@@ -1,4 +1,4 @@
-Bellum Civile Coop Compat v1.15.0 (by ModderLords)
+Bellum Civile Coop Compat v1.16.0 (by ModderLords)
 
 Makes Bellum Civile work in Bannerlord Coop.
 
@@ -75,11 +75,14 @@ You still play Bellum
   - Answer a relative of your house who means to leave for a mercenary
     company: support them (25000 denars), bless them, ask them to stay,
     or forbid it. A relative away from you leaves by letter.
+  - As a ruler, send a member of your house on a covert mission against
+    a foreign realm. The mission is carried out, and your agent comes
+    back to you, on the server.
 
 Not in co-op yet
 - Writing a treaty's terms yourself in the parley screen.
-- Bellum's other dialogue lines (spymasters and the like). They stay
-  hidden on players' PCs.
+- Bellum's few remaining dialogue lines. They stay hidden on players'
+  PCs.
 
 Install (server and every player)
 1. Bellum Civile and its requirements (Harmony).

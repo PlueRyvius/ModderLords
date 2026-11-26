@@ -1,0 +1,39 @@
+{
+  // A player ruler sends a member of their house on a covert mission against a foreign realm (stage 4d, Bellum's
+  // ProxyWarBehavior). The conversation and Bellum's two lists (the realm, then the action) run on the player's PC; the
+  // mission is started on the server as the player (the denars paid, the agent away), and ten days on Bellum resolves it
+  // as that player: the agent comes back to the player's party, unless a discovered plot cost their life.
+  "api": 2,
+  "name": "dialogue-covert-mission",
+  "mode": "coop",
+  "description": "A player ruler sends an agent on a covert mission; the server pays for it, resolves it, and returns the agent.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "q", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.makeRuler", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.addKin", "side": "server", "as": "agent", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.spyTarget", "side": "server", "as": "target", "args": { "heroName": "$me.heroName" } },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": "200000" } },
+    { "id": "hero.gold", "side": "server", "as": "before", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+
+    { "id": "bellum.talk", "side": "client:1", "args": {
+        "heroId": "$agent.value", "path": "spymaster_start|spymaster_action", "pick": "@target|Highwaymen", "target": "$target.name" } },
+    { "id": "bellum.covertMission", "side": "server", "args": { "heroId": "$agent.value", "expect": "yes" } },
+    { "id": "bellum.goldSpent", "side": "server", "args": { "heroName": "$me.heroName", "before": "$before.value", "spent": "50000" } },
+    { "id": "bellum.goldSpent", "side": "client:1", "args": { "heroName": "$me.heroName", "before": "$before.value", "spent": "50000" } },
+    { "id": "bellum.agentFate", "side": "server", "args": { "heroName": "$me.heroName", "heroId": "$agent.value", "expect": "away" } },
+
+    { "id": "bellum.passDays", "side": "server", "args": { "days": "11" } },
+    { "id": "bellum.covertMission", "side": "server", "args": { "heroId": "$agent.value", "expect": "no" } },
+    { "id": "bellum.agentFate", "side": "server", "args": { "heroName": "$me.heroName", "heroId": "$agent.value", "expect": "back|dead" } },
+    { "id": "bellum.agentFate", "side": "client:1", "args": { "heroName": "$me.heroName", "heroId": "$agent.value", "expect": "back|dead" } },
+
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

@@ -76,6 +76,8 @@ namespace BellumCivileCoopCompat
             // A relative's farewell before founding a mercenary company (stage 4d): the answer is carried out on the
             // server (Mercenaries).
             "BellumCivile.Behaviors.DynamicMercenaryBandBehavior",
+            // Covert missions (stage 4d): a player ruler's agent is sent, and the mission resolved, on the server (Spies).
+            "BellumCivile.Behaviors.ProxyWarBehavior",
         };
 
         /// <summary>

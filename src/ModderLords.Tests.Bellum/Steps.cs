@@ -47,6 +47,7 @@ public static class Steps
         MarriageSteps.Register();
         AsylumSteps.Register();
         MercenarySteps.Register();
+        SpySteps.Register();
     }
 
     // ---- the compat module ---------------------------------------------------------------------------------------

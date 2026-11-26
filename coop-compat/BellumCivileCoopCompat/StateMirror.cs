@@ -47,6 +47,7 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.HostagePactBehavior",
             "BellumCivile.Behaviors.ExiledClanRecoveryBehavior",
             "BellumCivile.Behaviors.DynamicMercenaryBandBehavior",
+            "BellumCivile.Behaviors.ProxyWarBehavior",
         };
 
         private const int Chunk = 24 * 1024;

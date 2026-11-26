@@ -88,8 +88,10 @@ public static class TalkSteps
         BarterManager.BarterBeginEventDelegate began = data => barter = data;
         if (wantsBarter) BarterManager.Instance.BarterBegin += began;
         // With pick, a list Bellum opens on the way (a multi-selection inquiry) is answered with the entry whose title
-        // contains pick, as its Confirm button does.
+        // contains pick, as its Confirm button does; "a|b" answers the lists that follow in turn, and "@arg" takes the text
+        // from the step's argument arg.
         MultiSelectionInquiryData? inquiry = null;
+        var picked = 0;
         Action<MultiSelectionInquiryData, bool, bool> shown = (data, _, _) => inquiry = data;
         if (ctx.HasArg("pick")) MBInformationManager.OnShowMultiSelectionInquiry += shown;
         InquiryData? question = null;
@@ -122,16 +124,22 @@ public static class TalkSteps
         var sameState = 0;
         var actions = 0;
         var said = "";
+        var pickCount = ctx.HasArg("pick") ? ctx.Arg("pick").Split('|').Length : 0;
+        var afterEnd = 0;
         bool Step()
         {
-            if (!cm.IsConversationInProgress) return true;
+            // A list Bellum opens as the conversation closes (a line that ends it) is still answered: up to 10 s after.
+            if (!cm.IsConversationInProgress && (inquiry == null && (picked >= pickCount || ++afterEnd > 33))) return true;
             try
             {
                 if (inquiry != null)
                 {
                     var data = inquiry;
                     inquiry = null;
-                    var pick = ctx.Arg("pick");
+                    // pick "a|b": the lists Bellum opens one after another, answered in turn.
+                    var picks = ctx.Arg("pick").Split('|').Select(e => e.StartsWith("@", StringComparison.Ordinal) ? ctx.Arg(e.Substring(1)) : e).ToArray();
+                    var pick = picks[Math.Min(picked, picks.Length - 1)];
+                    picked++;
                     var element = data.InquiryElements.FirstOrDefault(e => e.IsEnabled && (e.Title ?? "").Contains(pick));
                     if (element == null)
                     {
@@ -172,6 +180,7 @@ public static class TalkSteps
                     data.AffirmativeAction?.Invoke(text);
                     return false;
                 }
+                if (!cm.IsConversationInProgress) return false;   // waiting for the next list
                 var state = $"{cm.ActiveToken}/{LastSentenceId(cm)}";
                 sameState = state == lastState ? sameState + 1 : 0;
                 lastState = state;
@@ -244,6 +253,7 @@ public static class TalkSteps
         if (ctx.HasArg("confirm")) InformationManager.OnShowInquiry -= asked;
         if (ctx.HasArg("text")) InformationManager.OnShowTextInquiry -= boxed;
         if (problem == null && ctx.HasArg("confirm") && answered == 0) problem = "no yes/no question was asked on the way";
+        if (problem == null && picked < pickCount) problem = $"only {picked} of the {pickCount} lists to pick from were shown";
         if (problem == null && ctx.HasArg("text") && typed == 0) problem = "no text box was shown on the way";
         ctx.Dump("conversation", transcript.ToString());
         if (cm.IsConversationInProgress)
