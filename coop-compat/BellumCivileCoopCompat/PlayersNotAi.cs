@@ -107,8 +107,9 @@ namespace BellumCivileCoopCompat
             // the player, so a feud over a player's fief is no longer decided for them.
             new Target(F + "FeudalTitlePlayerActionService", "TryExecuteRevocation", "title.DeFactoHolderClanId", Answer.False, "a player's title revoked by AI"),
 
-            // Clan members split off into a mercenary band.
-            new Target(B + "DynamicMercenaryBandBehavior", "EvaluateClan", "clan", Answer.Skip, "a player's family split into a mercenary band"),
+            // Clan members split off into a mercenary band. Since 1.15.0 a connected player's relative asks them first
+            // (Mercenaries); an absent player's family stays as it is.
+            new Target(B + "DynamicMercenaryBandBehavior", "EvaluateClan", "clan", Answer.Skip, "a player's family split into a mercenary band", asked: true),
 
             // Court business run for a player's realm (wars, protection, alliances, decrees).
             new Target(B + "CourtAgendaBehavior", "TryGetCourtRuler", "realm", Answer.False, "court business run for a player's realm", Whose.Ruled),
@@ -205,8 +206,8 @@ namespace BellumCivileCoopCompat
             catch { return false; }
             if (!IsPlayers(who, target.Whose))
                 return false;
-            if (target.Asked && who is Kingdom realm && Prompts.CanAsk(realm.RulingClan?.Leader))
-                return false;   // the connected player is asked instead (Prompts)
+            if (target.Asked && Prompts.CanAsk(who is Kingdom realm ? realm.RulingClan?.Leader : who is Clan clan ? clan.Leader : who as Hero))
+                return false;   // the connected player is asked instead (Prompts, or the module that puts it to them)
             var key = Short(target);
             bool first;
             lock (Kept)

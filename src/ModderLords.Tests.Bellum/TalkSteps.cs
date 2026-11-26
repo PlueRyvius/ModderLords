@@ -65,7 +65,8 @@ public static class TalkSteps
     /// <c>conversation</c> dump. Reports value (the last line said).
     /// With <c>barter: accept</c>, the path's last line opens a barter: the player offers gold (as little as is accepted, up
     /// to all they have) with what the barter already offers, and the barter is accepted as its Offer button does. Reports
-    /// gold (what was offered). With <c>barterMargin</c> (percent), the player offers that much more than the least accepted.
+    /// gold (what was offered). With <c>join</c> "yes", the conversation is not opened but waited for (up to
+    /// <c>openSeconds</c>, default 30), as one the game or a mod opens. With <c>barterMargin</c> (percent), the player offers that much more than the least accepted.
     /// With <c>confirm</c> ("yes" or "no"), a yes/no question Bellum asks on the way (an inquiry) is answered so, as its
     /// buttons do; with <c>text</c>, a box Bellum asks to type in (a text inquiry, such as a new house's name) is answered
     /// with that text and its Done button. Either one asked for and never shown fails the step.
@@ -107,9 +108,13 @@ public static class TalkSteps
         Note(hero != null
             ? $"talking to {hero.StringId} \"{hero.Name}\" of {hero.Clan?.StringId} ({hero.Clan?.Kingdom?.StringId}); path {string.Join(" > ", path)}"
             : $"talking to {character.StringId} \"{character.Name}\" ({character.Occupation}); path {string.Join(" > ", path)}");
-        CampaignMapConversation.OpenConversation(new ConversationCharacterData(CharacterObject.PlayerCharacter, PartyBase.MainParty),
-            new ConversationCharacterData(character, hero?.PartyBelongedTo?.Party));
-        yield return ctx.Until(() => cm.IsConversationInProgress && cm.OneToOneConversationCharacter == character, "the conversation to open", TimeSpan.FromSeconds(30));
+        // With join: yes, the conversation is one the game or a mod opens (a relative who comes to say farewell): it is
+        // waited for, not opened.
+        if (ctx.Arg("join", "") != "yes")
+            CampaignMapConversation.OpenConversation(new ConversationCharacterData(CharacterObject.PlayerCharacter, PartyBase.MainParty),
+                new ConversationCharacterData(character, hero?.PartyBelongedTo?.Party));
+        yield return ctx.Until(() => cm.IsConversationInProgress && cm.OneToOneConversationCharacter == character, "the conversation to open",
+            TimeSpan.FromSeconds(ctx.ArgInt("openSeconds", 30)));
         Note($"open: [{TokenName(cm, cm.ActiveToken)}] {LastSentenceId(cm)}: {Safe(() => cm.CurrentSentenceText)}");
 
         string? problem = null;

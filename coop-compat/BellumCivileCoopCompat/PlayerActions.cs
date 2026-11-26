@@ -73,6 +73,9 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.SpecificMarriageProposalBehavior",
             // Asylum audiences (stage 4d): an exile's homage, estate or refusal is carried out on the server (Asylum).
             "BellumCivile.Behaviors.ExiledClanRecoveryBehavior",
+            // A relative's farewell before founding a mercenary company (stage 4d): the answer is carried out on the
+            // server (Mercenaries).
+            "BellumCivile.Behaviors.DynamicMercenaryBandBehavior",
         };
 
         /// <summary>

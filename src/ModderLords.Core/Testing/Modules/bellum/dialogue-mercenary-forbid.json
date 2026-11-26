@@ -1,0 +1,28 @@
+{
+  // A relative of the player's house means to leave for a mercenary company, and the player forbids it in the farewell
+  // conversation on their PC (stage 4d, Bellum's DynamicMercenaryBandBehavior). With a low obedience roll the relative
+  // obeys; the server decides it as the player with Bellum's own roll, and the relative stays in the house.
+  "api": 2,
+  "name": "dialogue-mercenary-forbid",
+  "mode": "coop",
+  "description": "A player forbids a relative to leave for a mercenary company; the relative obeys and stays.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.addKin", "side": "server", "as": "kin", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.mercenaryDeparture", "side": "server", "args": { "heroId": "$kin.value", "roll": "0" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "id": "bellum.departurePending", "side": "client:1", "args": { "heroId": "$kin.value", "expect": "yes" } },
+
+    { "id": "bellum.talk", "side": "client:1", "args": { "heroId": "$kin.value", "join": "yes", "openSeconds": "45", "path": "bc_dynamic_mercenary_departure_forbid" } },
+    { "id": "bellum.departurePending", "side": "server", "args": { "heroId": "$kin.value", "expect": "no" } },
+    { "id": "bellum.leftHouse", "side": "server", "args": { "heroName": "$me.heroName", "heroId": "$kin.value", "expect": "stayed" } },
+    { "id": "bellum.leftHouse", "side": "client:1", "args": { "heroName": "$me.heroName", "heroId": "$kin.value", "expect": "stayed" } },
+
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

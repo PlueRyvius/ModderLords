@@ -1,0 +1,33 @@
+{
+  // A relative of the player's house means to leave for a mercenary company and says farewell (stage 4d, Bellum's
+  // DynamicMercenaryBandBehavior). The departure is queued on the server for the player, who is asked in a conversation
+  // on their PC and supports the venture; the server carries it out as the player: the relative founds or joins a
+  // company, and the player pays the 25000 denars.
+  "api": 2,
+  "name": "dialogue-mercenary-support",
+  "mode": "coop",
+  "description": "A player supports a relative leaving for a mercenary company; the server places them and takes the denars.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.addKin", "side": "server", "as": "kin", "args": { "heroName": "$me.heroName" } },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": "30000" } },
+    { "id": "hero.gold", "side": "server", "as": "before", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.mercenaryDeparture", "side": "server", "args": { "heroId": "$kin.value" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "id": "bellum.departurePending", "side": "client:1", "args": { "heroId": "$kin.value", "expect": "yes" } },
+
+    { "id": "bellum.talk", "side": "client:1", "args": { "heroId": "$kin.value", "join": "yes", "openSeconds": "45", "path": "bc_dynamic_mercenary_departure_support" } },
+    { "id": "bellum.leftHouse", "side": "server", "args": { "heroName": "$me.heroName", "heroId": "$kin.value", "expect": "left" } },
+    { "id": "bellum.leftHouse", "side": "client:1", "args": { "heroName": "$me.heroName", "heroId": "$kin.value", "expect": "left" } },
+    { "id": "bellum.goldSpent", "side": "server", "args": { "heroName": "$me.heroName", "before": "$before.value", "spent": "25000" } },
+    { "id": "bellum.goldSpent", "side": "client:1", "args": { "heroName": "$me.heroName", "before": "$before.value", "spent": "25000" } },
+    { "id": "bellum.departurePending", "side": "server", "args": { "heroId": "$kin.value", "expect": "no" } },
+
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}
