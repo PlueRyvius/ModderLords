@@ -3,9 +3,8 @@
   // of the player's house to the unmarried son of a lord met in town, matrilineal, so the groom joins the player's house
   // (not the game's default, where the bride joins the groom's). The conversation and the barter run on the player's PC;
   // Coop concludes the barter on its server, where the terms the player chose are kept: both sides see the couple wed in
-  // the player's house, and the player pay what was offered. The player offers half again what the PC's price asks: Bellum
-  // reads relations through its own DynamicRelationBehavior, which is not mirrored to PCs, and the server's price can be
-  // higher than the PC's (Coop then refuses the offer, and the player offers again).
+  // the player's house, and the player pay what was offered. The player offers the least the PC's price accepts, so the
+  // server's price must agree with it (Relations: the PC reads the server's relations).
   "api": 2,
   "name": "dialogue-marriage",
   "mode": "coop",
@@ -28,8 +27,7 @@
         "path": "main_option_discussions_3|bc_specific_marriage_start|bc_specific_marriage_choose_player_relative~@bride|bc_specific_marriage_choose_other_relative~@groom|bc_specific_marriage_household_True|bc_specific_marriage_confirm_terms",
         "bride": "$bride.name",
         "groom": "$groom.name",
-        "barter": "accept",
-        "barterMargin": "50" } },
+        "barter": "accept" } },
 
     { "id": "bellum.married", "side": "server", "args": { "heroId": "$bride.value", "spouseId": "$groom.value", "house": "$me.heroName", "expect": "yes" } },
     { "id": "bellum.married", "side": "client:1", "args": { "heroId": "$bride.value", "spouseId": "$groom.value", "house": "$me.heroName", "expect": "yes" } },

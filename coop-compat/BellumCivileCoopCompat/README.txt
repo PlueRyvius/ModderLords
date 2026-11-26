@@ -1,4 +1,4 @@
-Bellum Civile Coop Compat v1.16.0 (by ModderLords)
+Bellum Civile Coop Compat v1.17.0 (by ModderLords)
 
 Makes Bellum Civile work in Bannerlord Coop.
 
