@@ -479,6 +479,7 @@ Stock server modules and Coop itself are never listed.
 | Role | Host mode only. See below. |
 | Bins | Host mode only. Which builds the mod ships: `server` (made for dedicated servers), `client`, or both. |
 | Compat | Host mode only. The curated verdict from the compatibility database (see below): green **Works**, amber **Needs recipe** (works with Server-only logic and the recorded behaviours), red **Broken**, grey **Unknown**. `· untested version` means your copy is not one of the versions the record was checked with. Hover for notes, tested versions and where the record came from. Empty = no record yet. |
+| Community | Both modes. What players reported on [Coodsz's community compatibility list](https://github.com/Coodsz/Coodsz-Coop-and-Friends/tree/main/compat-list): the status (green **Works**, red **Broken**, amber **Client only**, grey **Unknown**), how many reports said it works (✓) or broke (✗), and the Coop version they were made on. *· older Coop*, in italics, means that version is older than the Coop you have installed: most reports are from 0.1.6 and earlier. Hover for the note, the date of the last report and how the mod was matched. For reference only: the launcher acts on the Compat column, never on this. Empty = the list says nothing about the mod. See [Community reports](#community-reports). |
 | Settings | What the Mod settings tab will find for this mod: `MCM`, `own settings (N values)` (a plain settings class found by the scan), both, or `none found`. Hover for the class names. |
 | Server verdict | Host mode only. `server-safe`: no UI or client-only references. `guarded`: uses inquiries or screens that the server guards handle. `needs review`: constructs UI objects or references StoryMode; may still work (hover for details), test it. |
 | Notes | Host mode only. `version the game cannot read`: the manifest's version is not a form Bannerlord parses. `client-only tags`: its manifest asks servers to skip it (handled by the Server + Client role). `data only`: XML content, no code. |
@@ -747,6 +748,7 @@ Per-profile things without a tab of their own:
 | Mods downloaded for a verified profile (the maintainer's GitHub releases) | `%LOCALAPPDATA%\ModderLords\mods\<Id>\<version>\<Id>\` |
 | Mode, theme, window size | `%LOCALAPPDATA%\ModderLords\ui-state.json` |
 | Compatibility database | `compat-db.json` next to the launcher (bundled); the newer copy downloaded between releases in `%LOCALAPPDATA%\ModderLords\compat-db.remote.json` (with `compat-db.remote.meta.json`); your records in `%LOCALAPPDATA%\ModderLords\compat-db.local.json` |
+| Community reports | Coodsz's list as last downloaded: `%LOCALAPPDATA%\ModderLords\community-mods.remote.json` and `community-records.remote.json`, each with a `.meta.json` |
 | Mod settings overrides / cache | `%LOCALAPPDATA%\ModderLords\profiles\<profile>.settings.json`, `%LOCALAPPDATA%\ModderLords\cache\<profile>.settings-cache.json` |
 | Shadow mod folders (rewritten manifests + links) | `%LOCALAPPDATA%\ModderLords\overlay\<profile>\` |
 | Launcher logs | `%LOCALAPPDATA%\ModderLords\logs\launch-*.log`, `app-errors.log` |
@@ -974,6 +976,7 @@ changed.
   `.json` file. It writes your record as stored, without the bundled values that show through it; a mod you have no
   record for exports the bundled one. **Import…** merges such a file into your local database; when both sides have a
   record for the same mod the newer one wins and the kept ones are listed under Messages.
+- **Community reports**: see [below](#community-reports). They sit beside the database, never in it.
 - **Submitting**: **Submit…** offers the selected mod's settings to the maintainer for the bundled database, as a
   compatibility record. What is sent is the mod's record with its settings on the Mods tab written into it: the Role,
   the Server-only logic tick, and both folder lists from *Folders: server and client…*.
@@ -1029,6 +1032,25 @@ record's, and choosing **Server + Client** for everything means "leave nothing o
 folders.
 
 ---
+
+
+### Community reports
+
+The **Community** column shows Coodsz's community compatibility list (`compat-list/mods.json` and
+`compat-list/compat-records.json` in [Coodsz/Coodsz-Coop-and-Friends](https://github.com/Coodsz/Coodsz-Coop-and-Friends)),
+which collects what players report about mods under Coop. Credit for the list goes to Coodsz and the players who report
+to it.
+
+- **Fetched at start** with two plain GETs that send nothing about you or your mods, and cached in
+  `%LOCALAPPDATA%\ModderLords` (`community-mods.remote.json`, `community-records.remote.json`, each with a
+  `.meta.json`), so the column still shows offline. A file that does not read is refused and the cached copy kept.
+- **Matching**: by the Workshop item your copy came from first, then by module id. Most of the list's ids are guesses
+  made from the mod's name; a guessed id counts only when the list's name also matches the name in your mod's
+  `SubModule.xml` (ignoring case, spaces and punctuation).
+- **Never a verdict**: the launcher's defaults, roles and load order come from the compatibility database alone. Where
+  both have something to say, the Compat column is what counts, and the tooltip says so.
+- **Turning it off**: `MODDERLORDS_COMMUNITY_COMPAT=0`. The compatibility database's own switches
+  (`MODDERLORDS_COMPAT_REMOTE=0`, `"DownloadCompatDb": false`) turn this off too.
 
 ## Credits
 

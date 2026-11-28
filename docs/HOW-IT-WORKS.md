@@ -30,7 +30,7 @@ Most of ModderLords exists to fix that.
 
 | Tab | What it is for |
 |---|---|
-| **Mods** | Every mod on this PC. Tick, order, pick a role (where a mod's code runs), see a compatibility verdict. [More](../README.md#mods) |
+| **Mods** | Every mod on this PC. Tick, order, pick a role (where a mod's code runs), see a compatibility verdict and what the community reported. [More](../README.md#mods) |
 | **Saves** | Pick the world to host, or name a new one. Shows how a save differs from your mods, and keeps automatic backups. [More](../README.md#saves-host-mode) |
 | **Server** | Port, password, Steam visibility, autosave, and the switches for the two ModderLords modules. [More](../README.md#server-host-mode) |
 | **Host** | Running the server day to day: campaign time, scheduled restarts, and gameplay rules. [Below](#the-host-tab) |
@@ -54,6 +54,10 @@ If a mod is installed twice at different versions (a local copy and the Workshop
 which loads. **Profiles** keep named mod sets. A profile can be exported to a file and imported on another PC. The
 profile button on the top bar switches between pinned and recent ones; its **Manage profiles…** (Ctrl+P) opens the
 Profiles window, with groups, pins and a status per profile (ready, mods missing, or mods changed since its last launch).
+
+The **Community** column shows what players reported about each mod on Coodsz's community compatibility list: works,
+broken or client only, how many reports, and on which Coop version, marked *older Coop* when that is older than yours.
+It is for reference; the launcher goes by its own **Compat** verdicts. [Below](#community-reports)
 
 **Verified by ModderLords**, in the Profiles window, lists mod sets the maintainer has checked work together, each
 with its badge (gold: tested by the maintainer). Use one directly; **Get missing mods…** subscribes to the ones you
@@ -410,6 +414,20 @@ server or the game). A mod new to a profile takes those defaults; mods already i
   form opens.
 
 The **Supported mods** tab is separate: written descriptions of how each mod is supported, embedded in the app.
+
+### Community reports
+
+The **Community** column reads Coodsz's community list (`compat-list/mods.json`, plus `compat-list/compat-records.json`
+in our own record format) from Coodsz/Coodsz-Coop-and-Friends. `CommunityModsRemote` and `CommunityRecordsRemote`
+(`ModderLords.Core/Compat/CommunityCompat.cs`) fetch them at start the same way as the downloaded database
+(`RemoteDataFile`): a plain GET, a size cap, a cache with a sidecar in the data folder, and the cached copy kept when a
+download does not read. There is no bundled copy, so any file that parses is taken. `mods.json` is read leniently,
+entry by entry; the records file goes through the same parser as our own.
+
+`CommunityCompat.For` matches a row by the Workshop item id its folder sits under, then by module id. An entry whose id
+was guessed (`idGuess`) needs its name to match the manifest's name too. Entries with no status, no reports and no note
+give no chip. The chip is display only: nothing in a launch reads it, so a downloaded list is applied to the rows at
+once, where a downloaded database waits for the next Rescan.
 
 ## Verified profiles
 
