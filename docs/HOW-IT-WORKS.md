@@ -191,10 +191,14 @@ what works, what to turn on and what does not work. Mods you have installed are 
   game's "Mod change detected" box after the mod set changes. ModderLords does what pressing OK would have done
   before the game starts. [How](#your-own-game)
 - **Languages**: English and Simplified Chinese.
-- **Coop version**: built and tested against Bannerlord Coop 0.1.7 on Bannerlord v1.4.8. Coop 0.1.7 syncs town
-  stashes and the inventory screen's trades itself, so ModderLords leaves those to it. It does not run on v1.5.7: a
-  banner says so when the installed Coop makes calls the installed game no longer has, since then nobody on that
-  game version can join (the server itself runs).
+- **Coop version**: tested against Bannerlord Coop 0.1.8 on Bannerlord v1.5.7, and Coop 0.1.7 on v1.4.8. Each
+  Coop build runs on one game version. ModderLords goes by the game installed on this PC: it hosts from a server
+  package built for that game (the profile's folder, else one it finds), and loads the player's Coop built for it.
+  A banner says so when the installed Coop makes calls the installed game no longer has, since then nobody on that
+  game version can join. Coop 0.1.7 and later sync town stashes and the inventory screen's trades themselves, so
+  ModderLords leaves those to them.
+- **War Sails on a server**: Coop's v1.5.7 server packages include War Sails (NavalDLC). The server loads it only
+  when `modOptions.warSails` in the server's `mod-config.json` is on (off by default), as Coop's own host does.
 - **Bannerlord v1.5.7**: the "Mod change detected" box stays away there too (v1.5.7 changed the file it reads).
 
 ---
@@ -356,8 +360,8 @@ General co-op fixes that are not tied to one mod live here too:
 - **The load-menu guard** stops a saved town menu crashing a game that loads with no town.
 - **Field battles** skip scenes that would crash players' graphics.
 - **The inventory exchange event** is raised in co-op too, so the quests and mods that listen for it work. Coop 0.1.7
-  finishes the inventory screen's Done itself (the player's game gets the server's rosters and raises the event), so
-  on 0.1.7 this patch stands down, and so does putting a town stash back after Done. Doing either again doubled
+  and later finish the inventory screen's Done themselves (the player's game gets the server's rosters and raises the
+  event), so there this patch stands down, and so does putting a town stash back after Done. Doing either again doubled
   stashes and counted delivery quests twice.
 - **Client optional mods** are left out of Coop's join check.
 - **Offline freeze** and **player kingdom protection** back the Host tab's gameplay rules.

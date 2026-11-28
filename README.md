@@ -232,8 +232,10 @@ about the players' game, which is the copy the host is handing out.
 - **Version drift banner**: if a mod updated since your last launch, you are told players must update and the server
   needs a restart.
 - **Coop and game version check**: if the installed Coop makes calls the installed game no longer has (Coop 0.1.7 on
-  Bannerlord v1.5.7), a banner and the launch messages say that players on that game version cannot join. Keep the
-  game on the version Coop supports (Steam: Bannerlord, Properties, Betas) until Coop is updated.
+  Bannerlord v1.5.7), a banner and the launch messages say that players on that game version cannot join. Install
+  the Coop built for your game version (0.1.8 for v1.5.7), or keep the game on the version your Coop supports
+  (Steam: Bannerlord, Properties, Betas). With Coop builds for both versions installed, ModderLords hosts and plays
+  with the one that fits the installed game, and the Folders window names the game version each server runs.
 - **Safety**: the server is tied to the launcher, so it can never linger headless if the launcher closes; errors are
   logged instead of crashing the app.
 - **Server guards** (the bundled `DedicatedServer.ModderLordsCompat` module): single-player mods that open inquiries or
@@ -248,14 +250,19 @@ about the players' game, which is the copy the host is handing out.
 To play with mods:
 
 - Windows 10/11, 64-bit.
-- Mount & Blade II: Bannerlord v1.4.8 installed through Steam (ModderLords finds it in any Steam library).
+- Mount & Blade II: Bannerlord v1.5.7 or v1.4.8 installed through Steam (ModderLords finds it in any Steam library).
 - Your mods installed the normal way: under the game's `Modules` folder or subscribed on the Workshop.
 
 To host a coop server, additionally:
 
-- **Bannerlord Coop** subscribed on the Steam Workshop (item 3770450698). Its dedicated server lives inside that
-  workshop item; ModderLords finds it automatically. ModderLords 1.9.0 is built and tested against Coop 0.1.7 on
-  Bannerlord v1.4.8. Coop 0.1.7 does not run on v1.5.7.
+- **Bannerlord Coop** built for your game version:
+  - **v1.5.7**: Coop 0.1.8 (a client module and a dedicated server package). Put the client's `Coop` module in the game's `Modules`
+    folder, unpack the dedicated server package, and pick its folder under **Folders…** (ModderLords also finds it
+    in `Downloads\BannerlordCoop Dedicated Server`).
+  - **v1.4.8**: Coop 0.1.7, subscribed on the Steam Workshop (item 3770450698). Its dedicated server lives inside that
+    workshop item; ModderLords finds it automatically.
+
+  ModderLords 1.10.0 is tested against Coop 0.1.8 on Bannerlord v1.5.7.
 - Everyone who joins needs the same community mods and versions enabled in their own Bannerlord launcher, and the War
   Sails DLC disabled. Use the Share tab to hand them the list.
 
@@ -780,6 +787,11 @@ Get-ChildItem -Recurse '...\Mount & Blade II Bannerlord\Modules' | Unblock-File
 Send the Share tab list again and have them run **Check my client** on their PC with this tool, or compare versions by hand.
 
 **"DLC is not supported".** Coop does not work with War Sails; players must disable it.
+
+**The server exits with code 10.** War Sails was loaded on a server whose Coop cannot run it. ModderLords before
+1.10.0 loaded every module in a Coop 0.1.8 server package, War Sails included; update ModderLords. If it still
+happens, check that `modOptions.warSails` in the server's `server-data\mod-config.json` is `false`. Code 9 means the
+save and that setting disagree about War Sails.
 
 **The server exits with code 4.** The Coop module inside the server was modified. Verify the workshop item's files in Steam.
 
