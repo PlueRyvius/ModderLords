@@ -3,9 +3,11 @@
   // The PC's call (FeudalClaimFabricationBehavior.TryStartFabrication) is carried out by the server as the player, and
   // the fabrication's progress, which Bellum queues for "the player", reaches the player as a notice. Without the module
   // the fabrication started only on the player's PC, and its news went to nobody.
+  // It runs on the shared world: influence and gold are added to what the player has, and the fabrication is left half done.
   "api": 2,
   "name": "agency-fabrication",
   "mode": "coop",
+  "world": "shared",
   "description": "A player starts fabricating a claim from their PC: the server starts it as the player, and the fabrication's progress reaches the player.",
   "steps": [
     {

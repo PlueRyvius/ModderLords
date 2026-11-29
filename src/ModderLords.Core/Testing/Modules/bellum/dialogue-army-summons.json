@@ -2,10 +2,12 @@
   // A player who leads an army asks two lords of their realm to join it (stage 4d, Bellum's
   // ArmySummonsConversationBehavior lines). The player is a vassal, not the ruler or marshal, so under Bellum's feudal
   // summons neither lord is bound to answer: the one who is the player's friend joins for friendship's sake, and the
-  // other refuses. The friend's party joins the player's army on the server, and both sides see it there.
+  // other refuses. The friend's party joins the player's army on the server, and both sides see it there. It runs on
+  // the shared world, so it disbands the army and puts both relations back at the end.
   "api": 2,
   "name": "dialogue-army-summons",
   "mode": "coop",
+  "world": "shared",
   "description": "A vassal player summons two lords to their army: the friend joins it on the server, the other refuses.",
   "steps": [
     {
@@ -64,6 +66,7 @@
     {
       "id": "bellum.setRelation",
       "side": "server",
+      "as": "friendRelation",
       "args": {
         "heroName": "$me.heroName",
         "b": "$friend.value",
@@ -73,6 +76,7 @@
     {
       "id": "bellum.setRelation",
       "side": "server",
+      "as": "otherRelation",
       "args": {
         "heroName": "$me.heroName",
         "b": "$other.value",
@@ -133,6 +137,31 @@
         "heroName": "$me.heroName",
         "heroId": "$other.value",
         "expect": "no"
+      }
+    },
+    {
+      "id": "bellum.disbandArmy",
+      "side": "server",
+      "args": {
+        "heroName": "$me.heroName"
+      }
+    },
+    {
+      "id": "bellum.setRelation",
+      "side": "server",
+      "args": {
+        "heroName": "$me.heroName",
+        "b": "$friend.value",
+        "value": "$friendRelation.before"
+      }
+    },
+    {
+      "id": "bellum.setRelation",
+      "side": "server",
+      "args": {
+        "heroName": "$me.heroName",
+        "b": "$other.value",
+        "value": "$otherRelation.before"
       }
     },
     {

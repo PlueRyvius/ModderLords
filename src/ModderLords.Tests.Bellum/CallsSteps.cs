@@ -87,13 +87,18 @@ public static class CallsSteps
         ctx.Report("rebels", rebels?.StringId ?? "");
     }
 
-    /// <summary>Server: sets the relation between the player (<c>heroName</c>) and hero <c>b</c> (an id) to <c>value</c>.</summary>
+    /// <summary>
+    /// Server: sets the relation between the player (<c>heroName</c>) and hero <c>b</c> (an id) to <c>value</c>. Reports
+    /// the relation it had (before), so a suite on a shared world can put it back.
+    /// </summary>
     private static IEnumerable<StepWait?> SetRelation(StepContext ctx)
     {
         var a = HeroNames.Single(ctx.Arg("heroName"));
         var b = Hero.AllAliveHeroes.FirstOrDefault(h => h.StringId == ctx.Arg("b")) ?? throw new StepFailedException($"no hero '{ctx.Arg("b")}'");
+        var before = a.GetRelation(b);
         CharacterRelationManager.SetHeroRelation(a, b, ctx.ArgInt("value", 70));
         ctx.Report("value", a.GetRelation(b));
+        ctx.Report("before", before);
         yield break;
     }
 

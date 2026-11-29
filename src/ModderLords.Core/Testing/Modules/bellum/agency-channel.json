@@ -2,9 +2,11 @@
   // Player agency's channel (docs/BELLUM-COOP-COVERAGE.md, stage 3): the module's network part loads with Coop, its
   // channel opens on the server and on the player's PC, and a request from the player reaches the server, which knows
   // who sent it and answers that player alone.
+  // It changes nothing, so it runs on the shared world.
   "api": 2,
   "name": "agency-channel",
   "mode": "coop",
+  "world": "shared",
   "description": "The module's agency channel opens on both sides, and a player's request reaches the server, which answers that player by name.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
