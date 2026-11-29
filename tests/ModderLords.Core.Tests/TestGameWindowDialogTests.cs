@@ -27,6 +27,24 @@ public class TestGameWindowDialogTests
         finally { DestroyWindow(box); }
     }
 
+    [Fact]
+    public void The_Safe_Mode_box_No_button_is_found_by_its_caption()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var box = CreateWindowEx(0, "STATIC", TestGameWindow.SafeModeTitle, 0, 0, 0, 300, 200, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        try
+        {
+            Child(box, "STATIC", "Game shut down unexpectedly on previous session. Would you like to enable safe mode?");
+            var yes = CreateWindowEx(0, "BUTTON", "&Yes", WS_CHILD, 0, 0, 100, 20, box, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            var no = CreateWindowEx(0, "BUTTON", "&No", WS_CHILD, 0, 0, 100, 20, box, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+
+            Assert.Equal(no, TestGameWindow.FindButton(box, "No"));
+            Assert.Equal(yes, TestGameWindow.FindButton(box, "Yes"));
+            Assert.Null(TestGameWindow.FindButton(box, "Cancel"));
+        }
+        finally { DestroyWindow(box); }
+    }
+
     private static void Child(IntPtr parent, string cls, string text) =>
         Assert.NotEqual(IntPtr.Zero, CreateWindowEx(0, cls, text, WS_CHILD, 0, 0, 100, 20, parent, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero));
 
