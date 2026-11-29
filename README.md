@@ -239,8 +239,10 @@ about the players' game, which is the copy the host is handing out.
 - **Version drift banner**: if a mod updated since your last launch, you are told players must update and the server
   needs a restart.
 - **Coop and game version check**: if the installed Coop makes calls the installed game no longer has (Coop 0.1.7 on
-  Bannerlord v1.5.7, for example), a banner and the launch messages say that players on that game version cannot
-  join. Update Coop, or keep the game on the version Coop supports (Steam: Bannerlord, Properties, Betas).
+  Bannerlord v1.5.7), a banner and the launch messages say that players on that game version cannot join. Install
+  the Coop built for your game version (0.1.8 for v1.5.7), or keep the game on the version your Coop supports
+  (Steam: Bannerlord, Properties, Betas). With Coop builds for both versions installed, ModderLords hosts and plays
+  with the one that fits the installed game, and the Folders window names the game version each server runs.
 - **Coop's terms**: Coop's server will not start until its host accepts Coop's EULA and licence. ModderLords shows
   both in full on the Host tab and starts the server once you agree; it never accepts them for you.
 - **Safety**: the server is tied to the launcher, so it can never linger headless if the launcher closes; errors are
@@ -265,10 +267,15 @@ To play with mods:
 
 To host a coop server, additionally:
 
-- **Bannerlord Coop** subscribed on the Steam Workshop (item 3770450698). Its dedicated server lives inside that
-  workshop item; ModderLords finds it automatically. New Coop releases reach
-  [bannerlordcoop.com](https://bannerlordcoop.com/) before the Workshop. Use **Coop 0.1.8 on Bannerlord v1.5.7**,
-  or Coop 0.1.7 on v1.4.8. Coop 0.1.7 does not run on v1.5.7.
+- **Bannerlord Coop** built for your game version:
+  - **v1.5.7**: Coop 0.1.8 (a client module and a dedicated server package). New Coop releases reach
+    [bannerlordcoop.com](https://bannerlordcoop.com/) before the Workshop. Put the client's `Coop` module in the
+    game's `Modules` folder, unpack the dedicated server package, and pick its folder under **Folders…** (ModderLords
+    also finds it in `Downloads\BannerlordCoop Dedicated Server`).
+  - **v1.4.8**: Coop 0.1.7, subscribed on the Steam Workshop (item 3770450698). Its dedicated server lives inside that
+    workshop item; ModderLords finds it automatically. Coop 0.1.7 does not run on v1.5.7.
+
+  ModderLords 1.10.0 is tested against Coop 0.1.8 on Bannerlord v1.5.7.
 - Everyone who joins needs the same community mods and versions enabled in their own Bannerlord launcher. Use the
   Share tab to hand them the list.
 - **War Sails** works with Coop 0.1.8 on v1.5.7, but it is off on the server unless the host turns on
@@ -827,6 +834,16 @@ War Sails at all, so players must disable it. On Coop 0.1.8 either the players d
 **The server exits with code 9 or 10.** War Sails. Code 9: the save was made with War Sails on and the server has it
 off, or the other way round. Code 10: War Sails is on and this Coop build cannot run it. Both are set by
 `modOptions.warSails` in `mod-config.json`.
+
+**The server exits with code 10.** War Sails was loaded on a server whose Coop cannot run it. ModderLords before
+1.10.0 loaded every module in a Coop 0.1.8 server package, War Sails included; update ModderLords. If it still
+happens, check that `modOptions.warSails` in the server's `server-data\mod-config.json` is `false`. Code 9 means the
+save and that setting disagree about War Sails.
+
+**The server exits with code 6, or a "Bannerlord Coop server terms" window opens.** Coop's server won't start until you
+accept Coop's EULA and license. ModderLords shows both in full; read each to the end, tick the box if you agree, and
+press **Accept and start the server**. Coop remembers it, so this happens once per PC. You can also run
+`BannerlordCoopServer.exe` once from the server folder and accept there.
 
 **The server exits with code 4.** The Coop module inside the server was modified. Verify the workshop item's files in Steam.
 
