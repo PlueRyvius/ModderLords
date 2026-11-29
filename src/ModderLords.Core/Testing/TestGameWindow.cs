@@ -27,6 +27,13 @@ public sealed class TestGameWindow
     }
 
     /// <summary>
+    /// How a test run starts the game: minimized or behind the player's window, never with the focus. The watcher still
+    /// handles the game taking the focus later on.
+    /// </summary>
+    public static ModderLords.Core.Launch.GameWindowStart StartFor(bool minimized) =>
+        minimized ? ModderLords.Core.Launch.GameWindowStart.Minimized : ModderLords.Core.Launch.GameWindowStart.Behind;
+
+    /// <summary>
     /// Starts watching the game's window until the game exits or <paramref name="stop"/> is cancelled (the run is over;
     /// a game kept open is then the player's). Does nothing off Windows.
     /// </summary>
@@ -50,8 +57,9 @@ public sealed class TestGameWindow
                 var inFront = front != IntPtr.Zero && OwnerOf(front) == _game.Id;
                 if (_minimized && !minimizedOnce && MainWindow() is { } main && IsWindowVisible(main) && !IsDialog(main))
                 {
-                    // Minimized from the moment it shows, in front or not.
-                    ShowWindow(main, SW_MINIMIZE);
+                    // Minimized from the moment it shows, in front or not. A game started minimized is left as it is:
+                    // minimizing it again would move the focus away from the player's window.
+                    if (!IsIconic(main)) ShowWindow(main, SW_MINIMIZE);
                     minimizedOnce = true;
                     _say($"the game window was minimized; it keeps running (restore it from the taskbar to watch)");
                 }
@@ -141,6 +149,7 @@ public sealed class TestGameWindow
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
