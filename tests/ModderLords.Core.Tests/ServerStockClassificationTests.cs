@@ -185,6 +185,7 @@ public class ServerStockClassificationTests : IDisposable
     }
 
     [Theory]
+    [InlineData(6, "EULA accepted")]
     [InlineData(9, "War Sails mode")]
     [InlineData(10, "cannot run it")]
     [InlineData(11, "did not start loading")]
