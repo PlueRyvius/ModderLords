@@ -36,6 +36,7 @@ internal static class BuiltInSteps
         InGameTests.Register("game.trace", StepSide.Any, Trace);
         InGameTests.Register("party.toTownGate", StepSide.Server, PartyToTownGate);
         InGameTests.Register("settlement.enter", StepSide.Client, SettlementEnter);
+        InGameTests.Register("settlement.leave", StepSide.Client, SettlementLeave);
         InGameTests.Register("party.settlement", StepSide.Any, PartySettlement);
         InGameTests.Register("hero.addGold", StepSide.Server, AddGold);
         InGameTests.Register("hero.gold", StepSide.Any, Gold);
@@ -232,6 +233,53 @@ internal static class BuiltInSteps
             $"the party to be in {settlement.StringId} (Coop's server approves an entry only near the gate; {distance:F2} away)", TimeSpan.FromSeconds(45));
         ctx.Report("menu", Campaign.Current.CurrentMenuContext?.GameMenu?.StringId ?? "none");
         ctx.Report("value", settlement.StringId);
+    }
+
+    /// <summary>
+    /// Takes this player's party out of the settlement it is in, the way the settlement menu's Leave option does, and
+    /// waits until it is on the map. Nothing to do when it is on the map already. On v1.5.7 a new character starts
+    /// inside a town, so a suite that needs the party on the map runs this first. Reports <c>value</c>: the settlement
+    /// it left, or "none".
+    /// </summary>
+    private static IEnumerable<StepWait?> SettlementLeave(StepContext ctx)
+    {
+        yield return ctx.Until(() => Campaign.Current != null && MobileParty.MainParty != null, "the campaign");
+        var from = MobileParty.MainParty.CurrentSettlement;
+        ctx.Report("value", from?.StringId ?? "none");
+        if (from == null) yield break;
+        // The menu's own Leave option first: it runs the consequences a player's click runs, and Coop syncs those.
+        var menu = Campaign.Current.CurrentMenuContext;
+        var leave = LeaveOption(menu?.GameMenu);
+        if (leave >= 0)
+        {
+            ctx.Log($"in {from.StringId}: menu {menu!.GameMenu.StringId}, option {menu.GameMenu.MenuOptions.ElementAt(leave).IdString}");
+            Campaign.Current.GameMenuManager.RunConsequencesOfMenuOption(menu, leave);
+        }
+        else
+        {
+            // No settlement menu yet (a new character can start inside a town before one opens): leave as the menu would.
+            ctx.Log($"in {from.StringId}, menu {menu?.GameMenu?.StringId ?? "none"} has no Leave option: leaving through the encounter");
+            if (TaleWorlds.CampaignSystem.Encounters.PlayerEncounter.Current != null)
+            {
+                TaleWorlds.CampaignSystem.Encounters.PlayerEncounter.LeaveSettlement();
+                TaleWorlds.CampaignSystem.Encounters.PlayerEncounter.Finish(true);
+            }
+            else LeaveSettlementAction.ApplyForParty(MobileParty.MainParty);
+        }
+        yield return ctx.Until(() => MobileParty.MainParty.CurrentSettlement == null, $"the party to leave {from.StringId}", TimeSpan.FromSeconds(45));
+    }
+
+    /// <summary>The index of a settlement menu's Leave option ("town_leave", "castle_leave", "leave", ...), or -1.</summary>
+    private static int LeaveOption(TaleWorlds.CampaignSystem.GameMenus.GameMenu? menu)
+    {
+        if (menu == null) return -1;
+        int i = 0;
+        foreach (var option in menu.MenuOptions)
+        {
+            if (option.IdString.EndsWith("leave", StringComparison.OrdinalIgnoreCase)) return i;
+            i++;
+        }
+        return -1;
     }
 
     /// <summary>

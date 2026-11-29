@@ -632,7 +632,8 @@ logger's sinks, and in a test run the stack that first built Coop's logger), `ga
 itself, and the launcher no longer adds a fixed wait),
 `party.toTownGate` (server: Coop's own `coop.debug.mobile_party.move_to_settlement ... true` puts the party at the gate;
 Coop's server refuses a town entry from further away), `settlement.enter` (the player's party enters a town, as
-arriving there does),
+arriving there does), `settlement.leave` (the player's party leaves the settlement it is in, as the menu's Leave
+option does; on v1.5.7 a new character starts inside a town),
 `party.settlement`, `hero.addGold`, `hero.gold`, `hero.adminLevel` (server: the character editor's
 `modderlords.edit … level=N` command; `by: N` raises the level from where it is), `hero.level`, `hero.addPerk` (server: `HeroDeveloper.AddPerk`, as Coop's
 character screen does there), `hero.hasPerk`, `hero.maxHitPoints`, `rules.set` (server: turns a ModderLords gameplay
