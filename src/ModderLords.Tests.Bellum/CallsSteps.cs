@@ -35,10 +35,16 @@ public static class CallsSteps
 
     private static object Get(object o, string member) => o.GetType().GetProperty(member, Any)?.GetValue(o) ?? o.GetType().GetField(member, Any)?.GetValue(o)!;
 
-    /// <summary>Server: the faction in realm <c>kingdom</c> led by clan <c>leader</c>.</summary>
+    /// <summary>
+    /// Server: the faction in realm <c>kingdom</c> led by clan <c>leader</c>. Bellum's ideology factions (Glory, Nobility,
+    /// Liberty) are left out: they never rise as a rebel realm, and on a world that has run a while (one a server saved and
+    /// loaded) the same clan often leads one beside the faction bellum.factionIn formed.
+    /// </summary>
     private static object FactionLedBy(string kingdom, string leader) =>
-        Active(Manager()).Cast<object>().FirstOrDefault(f => (Get(f, "ParentKingdom") as Kingdom)?.StringId == kingdom && (Get(f, "Leader") as Clan)?.StringId == leader)
-        ?? throw new StepFailedException($"no faction in {kingdom} led by {leader}");
+        Active(Manager()).Cast<object>().FirstOrDefault(f => (Get(f, "ParentKingdom") as Kingdom)?.StringId == kingdom
+                                                            && (Get(f, "Leader") as Clan)?.StringId == leader
+                                                            && Get(f, "IsIdeology") is not true)
+        ?? throw new StepFailedException($"no faction in {kingdom} led by {leader}, other than an ideology faction");
 
     /// <summary>
     /// Server: a court faction of AI vassals forms in realm <c>kingdom</c> (Bellum's CreateFactionFromArgs, after lifting the
@@ -87,13 +93,18 @@ public static class CallsSteps
         ctx.Report("rebels", rebels?.StringId ?? "");
     }
 
-    /// <summary>Server: sets the relation between the player (<c>heroName</c>) and hero <c>b</c> (an id) to <c>value</c>.</summary>
+    /// <summary>
+    /// Server: sets the relation between the player (<c>heroName</c>) and hero <c>b</c> (an id) to <c>value</c>. Reports
+    /// the relation it had (before), so a suite on a shared world can put it back.
+    /// </summary>
     private static IEnumerable<StepWait?> SetRelation(StepContext ctx)
     {
         var a = HeroNames.Single(ctx.Arg("heroName"));
         var b = Hero.AllAliveHeroes.FirstOrDefault(h => h.StringId == ctx.Arg("b")) ?? throw new StepFailedException($"no hero '{ctx.Arg("b")}'");
+        var before = a.GetRelation(b);
         CharacterRelationManager.SetHeroRelation(a, b, ctx.ArgInt("value", 70));
         ctx.Report("value", a.GetRelation(b));
+        ctx.Report("before", before);
         yield break;
     }
 
