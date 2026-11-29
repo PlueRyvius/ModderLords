@@ -199,6 +199,11 @@ what works, what to turn on and what does not work. Mods you have installed are 
   ModderLords leaves those to them.
 - **War Sails on a server**: Coop's v1.5.7 server packages include War Sails (NavalDLC). The server loads it only
   when `modOptions.warSails` in the server's `mod-config.json` is on (off by default), as Coop's own host does.
+- **Coop's server terms**: Coop's server won't start until its host accepts Coop's EULA and license, and it can't
+  ask when ModderLords starts it (it stops with exit code 6). The Host tab then shows both documents in full, as the
+  server package ships them. Accept unlocks only after the host has scrolled each to its end and ticked "I have read
+  … and agree". ModderLords then starts the server once more with Coop's own acceptance switch (`DS_ACCEPT_EULA`),
+  and Coop records the acceptance itself. Declining starts nothing. ModderLords never accepts for anyone.
 - **Bannerlord v1.5.7**: the "Mod change detected" box stays away there too (v1.5.7 changed the file it reads).
 
 ---

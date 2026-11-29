@@ -793,6 +793,11 @@ Send the Share tab list again and have them run **Check my client** on their PC 
 happens, check that `modOptions.warSails` in the server's `server-data\mod-config.json` is `false`. Code 9 means the
 save and that setting disagree about War Sails.
 
+**The server exits with code 6, or a "Bannerlord Coop server terms" window opens.** Coop's server won't start until you
+accept Coop's EULA and license. ModderLords shows both in full; read each to the end, tick the box if you agree, and
+press **Accept and start the server**. Coop remembers it, so this happens once per PC. You can also run
+`BannerlordCoopServer.exe` once from the server folder and accept there.
+
 **The server exits with code 4.** The Coop module inside the server was modified. Verify the workshop item's files in Steam.
 
 **The server exits with code 2 or hangs at "loading... state=<none>".** The save could not be loaded. Check the Saves
