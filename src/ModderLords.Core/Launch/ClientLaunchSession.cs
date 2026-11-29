@@ -142,7 +142,12 @@ public static class ClientLaunchSession
     /// ModderLords must never close the player's game.
     /// </summary>
     /// <param name="note">Told what the launch did on the way that a player may need to know. Optional.</param>
-    public static System.Diagnostics.Process Start(ClientLaunchPlan plan, Action<string>? note = null)
+    /// <param name="window">
+    /// How the game's first window shows. Test runs pass <see cref="GameWindowStart.Behind"/> or
+    /// <see cref="GameWindowStart.Minimized"/> so the game never takes the player's focus or mouse. Applies to a launch
+    /// without operation inputs (those need their own environment, so they start as before).
+    /// </param>
+    public static System.Diagnostics.Process Start(ClientLaunchPlan plan, Action<string>? note = null, GameWindowStart window = GameWindowStart.Normal)
     {
         if (plan.MissingModules.Count > 0)
             throw new InvalidOperationException("Missing selected mods: " + string.Join(", ", plan.MissingModules) +
@@ -177,7 +182,12 @@ public static class ClientLaunchSession
         }
         foreach (var argument in plan.Arguments) psi.ArgumentList.Add(argument);
         System.Diagnostics.Process game;
-        try { game = System.Diagnostics.Process.Start(psi) ?? throw new InvalidOperationException("Windows did not start " + plan.Exe); }
+        try
+        {
+            game = window != GameWindowStart.Normal && psi.UseShellExecute && OperatingSystem.IsWindows()
+                ? BackgroundLaunch.Start(psi.FileName, psi.WorkingDirectory, psi.ArgumentList, window)
+                : System.Diagnostics.Process.Start(psi) ?? throw new InvalidOperationException("Windows did not start " + plan.Exe);
+        }
         catch { if (!ClientLauncher.IsClientRunning()) IntroVideo.RestoreAll(); throw; }
         IntroVideo.RestoreWhenExited(game);
         return game;
