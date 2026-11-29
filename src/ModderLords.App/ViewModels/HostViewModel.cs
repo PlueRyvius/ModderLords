@@ -605,6 +605,20 @@ public partial class HostViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanLaunch))]
     private async Task Launch()
     {
+        var launchProfile = await LaunchOnce(eulaAccepted: false);
+        // Coop's server stopped for its terms: started once more only if the host read them and accepted.
+        if (_eulaRefused && launchProfile is not null && OfferCoopTerms(launchProfile))
+            await LaunchOnce(eulaAccepted: true);
+    }
+
+    /// <summary>
+    /// One launch. <paramref name="eulaAccepted"/> is true only straight after the host accepted Coop's terms in
+    /// <see cref="CoopEulaWindow"/>; that launch alone carries Coop's acceptance switch, and Coop records it itself.
+    /// Returns the profile snapshot it launched.
+    /// </summary>
+    private async Task<Profile?> LaunchOnce(bool eulaAccepted)
+    {
+        _eulaRefused = false;
         Main.CollectProfileFromRows();
         ProfileStore.Save(Profile);
         Main.IsDirty = false;
@@ -637,7 +651,7 @@ public partial class HostViewModel : ObservableObject
             {
                 Status = Loc.T("Not launched: ") + pre.First(p => p.Blocking).Message;
                 IsRunning = false;
-                return;
+                return launchProfile;
             }
 
             var chosenVersion = Saves.FirstOrDefault(r => r.Name.Equals(launchProfile.SaveName, StringComparison.OrdinalIgnoreCase))?.ChosenVersion?.Version;
@@ -650,12 +664,13 @@ public partial class HostViewModel : ObservableObject
                     AddLine(LogCategory.Error, $"[ModderLords] could not load the chosen version of '{launchProfile.SaveName}': {ex.Message}");
                     Status = Loc.T("Not launched: the chosen version of the save could not be loaded (") + ex.Message + ")";
                     IsRunning = false;
-                    return;
+                    return launchProfile;
                 }
             }
 
             Status = Loc.T("Preparing…");
             var prepared = await Task.Run(() => LaunchSession.Prepare(launchProfile, allowWorldCreation: autoCreateWorld, experimentalCompat: experimentalCompat));
+            if (eulaAccepted) prepared = CoopEula.Accepting(prepared);
             _prepared = prepared;
             // Preparing can take long enough for the user to save more edits. Merge observations into
             // the latest saved document instead of overwriting it with the launch snapshot.
@@ -733,6 +748,7 @@ public partial class HostViewModel : ObservableObject
                                 var c = LogClassifier.Classify(line.Text);
                                 _launchLog?.WriteLine($"{line.At:HH:mm:ss.fff} {c.Category,-10} {line.Text}");
                                 _pending.Enqueue(new ConsoleLine(line.At.ToString("HH:mm:ss"), c.Category, line.Text));
+                                if (CoopEula.IsRefusalLine(line.Text)) _eulaRefused = true;
                                 _mapIdentity.ObserveCreation(line.Text);
                                 if (line.Text.Contains("worldcreate:", StringComparison.OrdinalIgnoreCase) ||
                                     line.Text.Contains("phase=", StringComparison.OrdinalIgnoreCase))
@@ -744,6 +760,7 @@ public partial class HostViewModel : ObservableObject
                 finally { _creationEngine = null; }
                 AddLine(LogCategory.Milestone, $"[ModderLords] world '{launchProfile.SaveName}' saved; starting the server");
                 prepared = await Task.Run(() => LaunchSession.Prepare(launchProfile, experimentalCompat: experimentalCompat));
+                if (eulaAccepted) prepared = CoopEula.Accepting(prepared);
                 _prepared = prepared;
                 // The serve phase is a second, independently prepared plan with its own environment. Describing
                 // only the creation plan hid a real divergence between the two: the served world loaded the vanilla
@@ -782,6 +799,7 @@ public partial class HostViewModel : ObservableObject
             _engine.LineReceived += line =>
             {
                 ServerLineObserved?.Invoke(line.Text);
+                if (CoopEula.IsRefusalLine(line.Text)) _eulaRefused = true;
                 if (line.Text.Contains("Applying server time control", StringComparison.Ordinal) || line.Text.Contains(SmokeSignals.ServerEventMarker, StringComparison.Ordinal))
                     Application.Current.Dispatcher.BeginInvoke(() => ObserveTime(line.Text));
                 // Two load-time bursts from Coop that say nothing about the session become one counted line each
@@ -865,6 +883,39 @@ public partial class HostViewModel : ObservableObject
         }
         LaunchCommand.NotifyCanExecuteChanged();
         StopCommand.NotifyCanExecuteChanged();
+        if (_eulaRefused && eulaAccepted)
+            // Coop refused a launch that carried its own acceptance switch; asking again would only loop.
+            AddLine(LogCategory.Error, "[ModderLords] " + Loc.T("Coop's server still asked for its terms after you accepted them. Run BannerlordCoopServer.exe once from the server folder to accept them there."));
+        return launchProfile;
+    }
+
+    /// <summary>Set from the engine's output thread when Coop's server stops because its terms have not been accepted.</summary>
+    private volatile bool _eulaRefused;
+
+    /// <summary>
+    /// Coop's server stopped because its terms have not been accepted: shows the host Coop's own documents in full.
+    /// True only when they read both to the end and accepted; declining, or closing the window, accepts nothing.
+    /// </summary>
+    private bool OfferCoopTerms(Profile launchProfile)
+    {
+        string root;
+        try { root = LaunchSession.ResolvePaths(launchProfile).DedicatedServerRoot; }
+        catch (Exception ex) { AddLine(LogCategory.Error, "[ModderLords] " + ex.Message); return false; }
+        if (CoopEula.ReadTerms(root) is not { } documents)
+        {
+            AddLine(LogCategory.Error, "[ModderLords] " + Loc.F("Coop's server needs its terms accepted, but EULA.md or LICENSE.txt could not be read in {0}. Re-download the server package.", root));
+            return false;
+        }
+        Status = Loc.T("Coop's server is waiting for you to accept its terms");
+        var window = new CoopEulaWindow(documents) { Owner = Application.Current.MainWindow };
+        if (window.ShowDialog() != true)
+        {
+            AddLine(LogCategory.Warning, "[ModderLords] " + Loc.T("Coop's terms were not accepted, so the server was not started."));
+            Status = Loc.T("Not started: Coop's terms were not accepted");
+            return false;
+        }
+        AddLine(LogCategory.Milestone, "[ModderLords] " + Loc.T("You accepted Coop's terms; starting the server again. Coop records your acceptance itself."));
+        return true;
     }
 
     private bool CanLaunch() => !IsRunning;
