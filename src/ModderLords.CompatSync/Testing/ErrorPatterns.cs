@@ -57,6 +57,18 @@ internal static class ErrorPatterns
     public static List<string> Matches(IEnumerable<string> seen, IReadOnlyList<Regex> patterns) =>
         seen.Where(line => patterns.Any(p => p.IsMatch(line)) && !CausedByTheRun.Any(c => c.IsMatch(Message(line)))).ToList();
 
+    /// <summary>
+    /// The lines among <paramref name="seen"/> that match any pattern, leaving out those the run caused and those that
+    /// match a pattern in <paramref name="except"/> (a JSON array, one pattern, or empty): messages a suite causes on
+    /// purpose, such as the refusal its own mismatch step expects. Every suite's <c>errorPatterns</c> reach every check
+    /// in a run, so a pattern one suite fails on can be what another suite expects to see.
+    /// </summary>
+    public static List<string> Matches(IEnumerable<string> seen, IReadOnlyList<Regex> patterns, string except)
+    {
+        var expected = Parse(except).Select(p => new Regex(p, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).ToList();
+        return Matches(seen, patterns).Where(line => !expected.Any(e => e.IsMatch(Message(line)))).ToList();
+    }
+
     /// <summary>A kept line without its time stamp ("17:04:23 pop-up: ..." → "pop-up: ...").</summary>
     private static string Message(string line) =>
         Regex.Match(line, @"^\d{1,2}:\d{2}:\d{2}\s+") is { Success: true } stamp ? line.Substring(stamp.Length) : line;

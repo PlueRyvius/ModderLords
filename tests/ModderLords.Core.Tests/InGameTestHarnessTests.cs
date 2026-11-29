@@ -478,6 +478,14 @@ public class TestPlanTests
     public void On_screen_errors_match_the_default_words_and_a_suites_own_patterns(string message, string extra, bool isError) =>
         Assert.Equal(isError, ModderLords.Testing.ErrorPatterns.Matches([message], ModderLords.Testing.ErrorPatterns.From(extra)).Count == 1);
 
+    // pax-coop makes the server refuse a craft on purpose; coop-craft's "host denied craft" pattern reaches its check too.
+    [Theory]
+    [InlineData("23:32:32 message: [MSmith:Coop] host denied craft: catalog/config mismatch (host 3eb5, client a311)", "[\"host denied craft: catalog/config mismatch\"]", false)]
+    [InlineData("23:32:32 message: [MSmith:Coop] host denied craft: recipe fingerprint mismatch.", "[\"host denied craft: catalog/config mismatch\"]", true)]
+    [InlineData("23:32:32 message: [MSmith:Coop] host denied craft: catalog/config mismatch (host 3eb5, client a311)", "", true)]
+    public void A_check_leaves_out_the_messages_its_suite_expects(string message, string except, bool isError) =>
+        Assert.Equal(isError, ModderLords.Testing.ErrorPatterns.Matches([message], ModderLords.Testing.ErrorPatterns.From("[\"host denied craft\"]"), except).Count == 1);
+
     [Fact]
     public void A_single_player_suite_runs_on_the_game_alone()
     {
