@@ -37,8 +37,9 @@ The record format itself, for other tools that read or write it, is described in
 3. **Refused:** the workflow comments on the issue with the reasons, in plain sentences, and stops. The run still
    counts as successful, so a bad submission does not send a failure mail. The submitter edits the issue and it is
    checked again.
-4. **Accepted:** the workflow merges the record into `compat-db.json` on the branch `compat-record/issue-<number>`,
-   opens one pull request for it (`Closes #<number>`), and comments on the issue with the link. Editing the issue
+4. **Accepted:** the workflow merges the record into `compat-db.json`, writes it to the mod's own file in
+   `compat-records/` and rebuilds `compat-db.json` from those files (see [One file per mod](#one-file-per-mod)), on
+   the branch `compat-record/issue-<number>`. It opens one pull request for it (`Closes #<number>`), and comments on the issue with the link. Editing the issue
    updates the same branch and the same pull request. An issue with several records still gives one pull request:
    its body says what happens to each mod and then shows every changed record in full, one after the other. A
    record the database already holds exactly is left alone and listed as such.
@@ -107,14 +108,35 @@ exactly what `Serialize` writes for it, and every other byte of the file is left
 
 - a record that came through the form looks different from its hand-written neighbours (every list is written, even
   when empty, and non-ASCII text is escaped). Both forms load identically;
-- a new record goes where `Serialize`'s ordering puts it only when the file is already in that order. Today it is
-  not, so new records are added at the end. To change that, sort the file once in a pull request of its own.
+- the merge adds a new record at the end of the file; the join that follows puts it in its place by id.
+
+## One file per mod
+
+Each mod's record lives in its own file, `compat-records/<Id>.json`: the record object alone, exactly as it sits
+inside `Records`. One file per mod means a mod's record can be shared, reviewed and changed on its own.
+`src/ModderLords.Core/compat-db.json` is still the file everything reads: the launcher bundles it, installed copies
+fetch it from `main` between releases, and the intake merges into it. It is the **join** of the record files: the
+records sorted by id (ordinal, ignoring case), each kept as written. CI fails when it is not.
+
+- **To change a record by hand:** edit its file in `compat-records/`, then rebuild the database with `join` (below)
+  and commit both.
+- **To add a mod by hand:** add `compat-records/<Id>.json` named after the record's `Id`, then `join`.
+- Two ids that differ only by case are refused: each is a file name, and Windows can't tell them apart.
+
+The code is `CompatRecordFiles` (`src/ModderLords.Core/Compat/CompatRecordFiles.cs`).
 
 ## Running it locally
 
 ```powershell
-# What CI runs: hold the committed database to the submission rules.
+# What CI runs: hold the committed database to the submission rules, and check it is the join of compat-records/.
 dotnet run --project tools/CompatRecordIntake -c Release -- check src/ModderLords.Core/compat-db.json
+dotnet run --project tools/CompatRecordIntake -c Release -- join compat-records src/ModderLords.Core/compat-db.json --check
+
+# After editing a record file: rebuild the database from compat-records/.
+dotnet run --project tools/CompatRecordIntake -c Release -- join compat-records src/ModderLords.Core/compat-db.json
+
+# Write the database's records out to compat-records/ (one file each; files for ids it no longer has are removed).
+dotnet run --project tools/CompatRecordIntake -c Release -- split src/ModderLords.Core/compat-db.json compat-records
 
 # What the workflow runs. body.md is an issue body as GitHub renders the form: "### <label>" headings, each followed
 # by the value, with the record inside a json code fence. It edits the --db file in place, so point it at a copy.

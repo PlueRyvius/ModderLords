@@ -1,4 +1,5 @@
-# Turns a "Compat record" issue into a pull request against src/ModderLords.Core/compat-db.json.
+# Turns a "Compat record" issue into a pull request against the mod's record file in compat-records/ and
+# src/ModderLords.Core/compat-db.json, the join of those files.
 # The maintainer reviews and merges that pull request by hand; nothing here merges anything. See docs/COMPAT-RECORDS.md.
 #
 # SECURITY. Anyone with a GitHub account can open the issue, so its title and body are hostile input.
@@ -44,6 +45,7 @@ jobs:
       ISSUE_NUMBER: ${{ github.event.issue.number }}
       BASE_BRANCH: ${{ github.event.repository.default_branch }}
       DB_PATH: src/ModderLords.Core/compat-db.json
+      RECORDS_DIR: compat-records
       # Relative on purpose: it is handed to git, gh and dotnet alike, and a relative path means the same to all three.
       WORK: .compat-record-intake
     steps:
@@ -78,15 +80,23 @@ jobs:
             --body "$WORK/issue-body.md" --db "$DB_PATH" --out "$WORK" --issue "$ISSUE_NUMBER" \
             --previous "$WORK/previous-db.json"
 
+      # Each mod's record lives in its own file; the database is rebuilt from those files, sorted by id.
+      - name: Write the record files and rebuild the database from them
+        if: steps.intake.outputs.outcome == 'ok'
+        run: |
+          set -euo pipefail
+          dotnet run --project tools/CompatRecordIntake/CompatRecordIntake.csproj -c Release -- split "$DB_PATH" "$RECORDS_DIR"
+          dotnet run --project tools/CompatRecordIntake/CompatRecordIntake.csproj -c Release -- join "$RECORDS_DIR" "$DB_PATH"
+
       - name: Push the branch and open or update the pull request
         if: steps.intake.outputs.outcome == 'ok'
         run: |
           set -euo pipefail
           BRANCH="compat-record/issue-$ISSUE_NUMBER"
           git checkout --quiet -B "$BRANCH"
-          git add -- "$DB_PATH"
+          git add -A -- "$DB_PATH" "$RECORDS_DIR"
           if git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" > /dev/null \
-             && git diff --cached --quiet "origin/$BRANCH" -- "$DB_PATH"; then
+             && git diff --cached --quiet "origin/$BRANCH" -- "$DB_PATH" "$RECORDS_DIR"; then
             echo "The branch already holds this record; nothing to push."
           else
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \

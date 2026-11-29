@@ -1,0 +1,17 @@
+{
+  "Id": "TAOM",
+  "Verdict": "NeedsRecipe",
+  "TestedVersions": [
+    "v2.0.27",
+    "v2.0.41"
+  ],
+  "TestedCoopVersion": "v0.1.8",
+  "DefaultRole": "AsShipped",
+  "DefaultSettings": {
+    "TAOM": {
+      "EnableTroopWeight": "false"
+    }
+  },
+  "Notes": "The Age of Machinery. Bannerlord v1.5.7, Coop v0.1.8 nightly, v2.0.41 (2026-11-22), with ModderLords' TAOM layer and no TAOM.CoopCompat: the server reached SERVING, and the in-game suites pass on a dedicated server with one player. They cover core, battle, leaving and rejoining, save, reload, hiring a wanderer (TAOM's oaths of service, sealed on the server) and supply lines. 2.0.41 moved its client-only code into a TAOM.Client submodule tagged DedicatedServerType=none, so AsShipped now loads TAOM.dll headless, with TAOM's campaign behaviours on the server. On older TAOM, AsShipped skips TAOM.SubModule (tagged none) and acts like DependencyOnly. Not covered yet: the layer's siege-defense component (2.0.41 moved SiegeDefenseService.Resolve), more than one player, and TAOM's other host-only features (oath topics, Warden's Tally). Bannerlord v1.4.8, v2.0.27, Coop v0.1.4: CO-OP SETTINGS 2026-09-12: EnableTroopWeight is forced off by default because TroopWeight trims party rosters from each peer's own simulation; TAOM's own co-op compat package turns it off on every peer too. A host override in Mod settings wins. The headless crash was 0Harmony: TAOM.Dependencies ships a different build of 0Harmony.dll reporting the same FileVersion 2.4.2.0, whose ILMerged MonoMod calls ILGenerator.MarkSequencePoint, which does not exist on the server's .NET 6. With StartupHook resolving shared runtime libraries from the server's own copies, TAOM:Run LOADS HEADLESS - measured repeatedly, no TypeInitializationException and no HarmonyException. Its manifest still tags TAOM.SubModule DedicatedServerType=none and TAOM.dll still constructs GauntletLayer, GauntletMovie, MapScreen, MissionView and ScreenBase, so the view code is real; it simply is not reached during load. What has NOT been shown is a TAOM server reaching SERVING: every attempt so far loaded the vanilla autosave, which no TAOM world can match, and stalled in campaign init. Testing that needs a world created by a client running TAOM (see: import-save). DefaultRole stays DependencyOnly until Run is proven to SERVING. DependencyOnly keeps the id+version for Coop's handshake and keeps every <Xmls> entry (81 ModuleData files: kingdoms, cultures, clans, lords, heroes), so the server still serves TAOM's world. CAVEAT: TAOM.dll also owns ~51 campaign behaviours (Diplomacy, WarOfTheRing, Enlistment, CareerSystem, SupplyLines, CultureConversion, SpecialResources, Siege, ...) and ~25 mission behaviours. Under DependencyOnly none of those run server-side, so the host runs vanilla campaign logic against TAOM data while clients run the full mod. Expect divergence on anything those behaviours drive. Reaching SERVING this way is a data-parity server, not a full TAOM coop server.",
+  "UpdatedAt": "2026-11-22T00:00:00Z"
+}

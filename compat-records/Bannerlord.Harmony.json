@@ -1,0 +1,8 @@
+{
+  "Id": "Bannerlord.Harmony",
+  "Verdict": "Works",
+  "TestedCoopVersion": "v0.1.4",
+  "DefaultRole": "DependencyOnly",
+  "Notes": "Client-side framework. Kept in the load order for the Coop handshake; no code is loaded on the server.",
+  "UpdatedAt": "2026-09-02T00:00:00Z"
+}

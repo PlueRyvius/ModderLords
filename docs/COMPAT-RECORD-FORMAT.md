@@ -35,11 +35,12 @@ A file is an object with a schema version and a list of records:
   empty object. A reader falls back to its own default for it.
 - **File names:** anything ending in `.json`. ModderLords names a single export `compat-<Id>.json`.
 
-The same shape is used in three places:
+The same shape is used in these places:
 
 | File | What it is |
 | --- | --- |
-| [`src/ModderLords.Core/compat-db.json`](../src/ModderLords.Core/compat-db.json) | The curated database. It ships with every release, and installed copies fetch the latest one from `main`. |
+| [`src/ModderLords.Core/compat-db.json`](../src/ModderLords.Core/compat-db.json) | The curated database. It ships with every release, and installed copies fetch the latest one from `main`. It is built from the per-mod files below. |
+| [`compat-records/<Id>.json`](../compat-records) | One curated record per mod: the record object alone, without the `SchemaVersion`/`Records` wrapper. Share or review one mod's record from here. |
 | `%LOCALAPPDATA%\ModderLords\compat-db.local.json` | The user's own records, written by Record… and Import…. |
 | Any exported file | What Export… writes and Import… reads. |
 

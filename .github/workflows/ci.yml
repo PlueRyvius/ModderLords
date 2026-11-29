@@ -44,6 +44,10 @@ jobs:
       - name: Check the compat database
         run: dotnet run --project tools/CompatRecordIntake/CompatRecordIntake.csproj -c Release -- check src/ModderLords.Core/compat-db.json
 
+      # Each mod's record lives in its own file under compat-records/; the bundled database is their join.
+      - name: Check the database is the join of compat-records/
+        run: dotnet run --project tools/CompatRecordIntake/CompatRecordIntake.csproj -c Release -- join compat-records src/ModderLords.Core/compat-db.json --check
+
       - name: Test
         run: dotnet test tests/ModderLords.Core.Tests/ModderLords.Core.Tests.csproj -c Release --nologo --logger "console;verbosity=normal"
 

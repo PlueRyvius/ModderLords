@@ -1,0 +1,8 @@
+{
+  "Id": "Bannerlord.ButterLib",
+  "Verdict": "Works",
+  "TestedCoopVersion": "v0.1.4",
+  "DefaultRole": "DependencyOnly",
+  "Notes": "Client-side framework; nothing to run on the headless server.",
+  "UpdatedAt": "2026-09-02T00:00:00Z"
+}

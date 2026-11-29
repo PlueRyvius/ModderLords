@@ -1,0 +1,12 @@
+{
+  "Id": "BetterEconomy",
+  "Verdict": "Unknown",
+  "TestedVersions": [],
+  "DefaultRole": "Run",
+  "IgnoreSettingsTypes": [
+    "BetterEconomy.Config.RuntimeSettings"
+  ],
+  "Notes": "Bannerlord Living Economy (ISKL, Nexus 10796). ModderLords ships a co-op layer for it inside ModderLords.Compat (docs/LIVING-ECONOMY-LAYER.md): the server runs the economy, players' towns and gold are treated as players', menu actions are carried out by the server, and the mod's records are mirrored to players. Needs Settings sync on (the launch is refused without it). Leave Server-only logic OFF for it. Its 583 tuning values (BetterEconomySettings) follow the host through Settings sync; RuntimeSettings is left out on purpose because it holds each player's own ledger preferences. Not yet tested live.",
+  "Url": "https://www.nexusmods.com/mountandblade2bannerlord/mods/10796",
+  "UpdatedAt": "2026-09-29T00:00:00Z"
+}
