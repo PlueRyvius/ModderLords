@@ -224,6 +224,10 @@ public static class InGameTestRun
             }
             // Not while a game kept open (--keep-client) runs: Coop's auto-join keeps the file read-only until it closes.
             if (carry.Config is { } config && !ClientLauncher.IsClientRunning()) say("[ModderLords] " + config.Restore());
+            // The hero save is this run's only: a later run may have other mods, another Coop or another game.
+            if (carry.HeroWorld is { } hero)
+                foreach (var file in new[] { hero, SavePreparer.SessionPath(hero) })
+                    try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
 
         async Task<InGameTestResult> RunCoopLaunches()
@@ -232,10 +236,19 @@ public static class InGameTestRun
         // What each suite's launch kept (suite → world) and reported, for the suites that continue its world.
         var keptBy = new Dictionary<string, string>(StringComparer.Ordinal);
         var valuesBy = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        string LaunchName(int i) => launches.Count == 1 ? "selected" : $"selected-{i + 1}";
+        // Every fresh world has no hero for the test player, so each join would make a character (about 35 s). When
+        // enough launches start from the run's world, a setup-only launch makes one first, and the server's save of it
+        // starts each of those launches instead. A suite that checks the join or a new character (NewPlayer), and one
+        // continuing a kept world (After), start as before.
+        bool OnHeroWorld(int i) => launches[i][0].After is null && !launches[i].Any(s => s.NewPlayer);
+        var runWorld = options.World ?? (WorldCreationRun.Generates(profile) ? ProfileTestWorld.Name(profile.Name) : null);
+        var heroPending = runWorld is not null && Enumerable.Range(0, launches.Count).Count(OnHeroWorld) >= HeroWorldMinLaunches;
+        bool HeroFirst(int i) => heroPending && OnHeroWorld(i);
         for (int n = 0; n < launches.Count && !cancel.IsCancellationRequested; n++)
         {
             say($"[ModderLords] launch {n + 1}/{launches.Count}: {string.Join(", ", launches[n].Select(p => p.Name))}");
-            var composed = SuiteSelection.Compose(launches.Count == 1 ? "selected" : $"selected-{n + 1}", launches[n], SuiteSelection.CoopSetup) with { Loads = loads };
+            var composed = SuiteSelection.Compose(LaunchName(n), launches[n], SuiteSelection.CoopSetup) with { Loads = loads };
             var launchOptions = options;
             if (launches[n][0].After is { } after)
             {
@@ -249,9 +262,24 @@ public static class InGameTestRun
                 launchOptions = options with { World = kept, NewWorld = false };
                 composed = composed with { Seed = valuesBy[after] };
             }
+            if (HeroFirst(n))
+            {
+                heroPending = false;
+                say($"[ModderLords] making this run's hero save: the server starts on {runWorld}, the player's game makes its character, and the server's save of it starts each later suite");
+                carry.NextName = composed.Name;
+                carry.MakeHero = true;
+                var heroRun = SuiteSelection.Compose("hero-world", [HeroSuite], SuiteSelection.CoopSetup) with { Loads = loads };
+                var made = await RunCoop(ProfileStore.Load(options.ProfileName)!, heroRun, options, say, cancel, null, carry);
+                carry.MakeHero = false;
+                carry.RejoinFailed = false;
+                if (carry.HeroWorld is null)
+                    say($"[ModderLords] no hero save was made{(made.Folder is null ? "" : $" (evidence: {made.Folder})")}; each suite makes its own character on joining");
+                if (cancel.IsCancellationRequested) break;
+            }
+            carry.UseHero = carry.HeroWorld is not null && OnHeroWorld(n);
             var fresh = ProfileStore.Load(options.ProfileName)!;
             var keptNow = new Dictionary<string, string>(StringComparer.Ordinal);
-            carry.NextName = n + 1 < launches.Count ? $"selected-{n + 2}" : null;
+            carry.NextName = n + 1 < launches.Count ? (HeroFirst(n + 1) ? "hero-world" : LaunchName(n + 1)) : null;
             var rejoining = carry.Game is { HasExited: false };
             var one = await RunCoop(fresh, composed, launchOptions, say, cancel, keptNow, carry);
             if (rejoining && carry.RejoinFailed && !cancel.IsCancellationRequested)
@@ -456,6 +484,28 @@ public static class InGameTestRun
     }
 
     /// <summary>
+    /// Keeps the hero save launch's world: the server's shutdown save <paramref name="serverSave"/> with Coop's session
+    /// file (which player plays which hero), copied to <paramref name="folder"/> once the player's game joined. Returns
+    /// what was done, for the log.
+    /// </summary>
+    private static string KeepHeroWorld(TestReport report, string serverSave, string folder, string world, CoopClientCarry carry)
+    {
+        if (!report.Steps.Any(s => s.Step == "game.joined" && s.Outcome == StepOutcome.Pass)) return "no hero save: the player's game never joined";
+        var session = SavePreparer.SessionPath(serverSave);
+        if (!File.Exists(serverSave) || !File.Exists(session)) return $"no hero save: {(File.Exists(serverSave) ? session : serverSave)} is missing";
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var to = Path.Combine(folder, world + ".sav");
+            File.Copy(serverSave, to, overwrite: true);
+            File.Copy(session, SavePreparer.SessionPath(to), overwrite: true);
+            carry.HeroWorld = to;
+            return $"hero save kept for this run -> {to}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "no hero save: " + ex.Message; }
+    }
+
+    /// <summary>
     /// <c>--package</c>: checks the release zip; if it is fit to publish, unpacks it into
     /// %LOCALAPPDATA%\ModderLords\package-tests\&lt;Mod&gt;-&lt;version&gt;-&lt;hash&gt; and pins that copy in the profile, in memory.
     /// With no suite or modules named, the run then picks the test modules that require the mod. Null when ready; the
@@ -558,7 +608,31 @@ public static class InGameTestRun
         public EngineConfigGuard? Config { get; set; }
         /// <summary>The kept game never got back onto the map: the caller starts this launch again with a new game.</summary>
         public bool RejoinFailed { get; set; }
+        /// <summary>
+        /// The run's hero save: the run's world as the server saved it just after the test player's character was made
+        /// (a .sav with Coop's session file beside it, in the launch's run folder); null until made.
+        /// </summary>
+        public string? HeroWorld { get; set; }
+        /// <summary>This launch is the setup-only one that makes <see cref="HeroWorld"/>.</summary>
+        public bool MakeHero { get; set; }
+        /// <summary>This launch's server starts on a fresh copy of <see cref="HeroWorld"/> instead of the plain world.</summary>
+        public bool UseHero { get; set; }
     }
+
+    /// <summary>
+    /// A hero save costs a launch of its own (a server start and a character); it pays when at least this many launches
+    /// start from it, each skipping its character creation.
+    /// </summary>
+    private const int HeroWorldMinLaunches = 3;
+
+    /// <summary>The hero save launch's one suite, after the usual Coop setup (on the map, joined, paused).</summary>
+    private static readonly TestPlan HeroSuite = new()
+    {
+        Name = "hero",
+        Api = TestPlan.SupportedApi,
+        Mode = SuiteMode.Coop,
+        Steps = [new PlanStep { Id = "game.whoAmI", Side = "client:1", As = "me" }],
+    };
 
     /// <summary>How long a kept game may take to answer the next run's hello once the launcher asks it to join.</summary>
     private static readonly TimeSpan JoinHelloTimeout = TimeSpan.FromMinutes(2);
@@ -644,14 +718,17 @@ public static class InGameTestRun
 
         if (world is not null)
         {
-            var worldFile = TestSuites.WorldPath(world);
+            var hero = carry is { UseHero: true, HeroWorld: { } heroSave } ? heroSave : null;
+            var worldFile = hero ?? TestSuites.WorldPath(world);
             if (!File.Exists(worldFile)) return Stop($"test world not found: {worldFile} (put a .sav there, with its co-op session file beside it)");
             try
             {
                 // The last run's copy is only a copy: replaced, not kept beside it.
                 var imported = SavePreparer.ImportFrom(worldFile, paths, "mltest-" + world, overwrite: true, testCopy: true);
                 foreach (var w in imported.Warnings) say("[ModderLords] WARNING " + w);
-                say($"[ModderLords] world {world} copied fresh -> {imported.SavePath}");
+                say(hero is null
+                    ? $"[ModderLords] world {world} copied fresh -> {imported.SavePath}"
+                    : $"[ModderLords] world {world} with the test player's hero copied fresh from this run's hero save -> {imported.SavePath}");
             }
             catch (Exception ex) { return Stop("could not copy the test world: " + ex.Message); }
             profile.SaveName = "mltest-" + world;
@@ -831,6 +908,8 @@ public static class InGameTestRun
         // has stopped (and a server kept running has saved nothing yet).
         if (testReport is not null && server.Exited.IsCompleted)
             foreach (var line in KeepCoopWorlds(testReport, paths.SavesDir, profile.SaveName, TestSuites.WorldsDir, kept)) say("[ModderLords] " + line);
+        if (carry is { MakeHero: true } && world is not null && testReport is not null && server.Exited.IsCompleted)
+            say("[ModderLords] " + KeepHeroWorld(testReport, SavePreparer.SavePath(paths, profile.SaveName), Path.Combine(channel.Folder, "hero-world"), world, carry));
         // Both reports count: steps that pass in a game that then crashed, or where Coop logged a fatal error, still fail.
         var passed = testReport?.Passed == true && smokeReport.Overall != Core.Smoke.SmokeVerdict.Fail;
         return (passed ? 0 : 1, testReport, channel.Folder, testReport is null ? "the game never reached the campaign map" : null);

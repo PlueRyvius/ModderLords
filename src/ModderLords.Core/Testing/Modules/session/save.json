@@ -5,6 +5,7 @@
   "api": 2,
   "name": "save",
   "mode": "coop",
+  "newPlayer": true,
   "description": "The server saves the world with Coop's save command, after giving the player gold and grain, and keeps it with Coop's session file for session/reload.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },

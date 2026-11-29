@@ -295,6 +295,9 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
   started on that save and a new player's game joining it, and reads the first suite's values as
   `"$<suite>/<step>.key"`. Without the first suite in the run, or when it kept nothing, it is left out or skipped.
   `session/save` and `session/reload` are the example.
+- **A new player in Coop:** a Coop run starts most fresh-world suites from its hero save, where the test player's hero
+  already exists, so a suite's world is fresh but the player is not new to it. A suite that checks the join itself or
+  a character just made says `"newPlayer": true` (core and the `session` suites do) and starts from the plain world.
 - **Leaving and joining again in Coop:** `coop.rejoin` on `client:1` leaves to the main menu (Coop ends its session
   when the game ends) and joins the same server through Coop's automatic join, waiting for Coop's join-finished
   signal. It fails if the player comes back as a different hero (`session/rejoin`).

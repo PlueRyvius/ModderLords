@@ -246,6 +246,15 @@ public class TestPlanTests
     }
 
     [Fact]
+    public void A_suite_can_ask_for_a_new_player()
+    {
+        Assert.True(TestPlan.Parse("""{ "api": 2, "name": "j", "mode": "coop", "newPlayer": true, "steps": [ { "id": "a", "side": "server" } ] }""").NewPlayer);
+        Assert.False(TestPlan.Parse("""{ "api": 2, "name": "k", "mode": "coop", "steps": [ { "id": "a", "side": "server" } ] }""").NewPlayer);
+        // The suites that check the join and a player's own hero keep a world without the run's hero.
+        Assert.True(TestSuites.Load("core").NewPlayer);
+    }
+
+    [Fact]
     public void A_runs_values_seed_the_next_launch()
     {
         var plan = TestPlan.Parse("""{ "api": 2, "name": "r", "mode": "coop", "after": "s", "steps": [ { "id": "a", "side": "server", "args": { "v": "$s/b.value" } } ] }""")

@@ -7,6 +7,7 @@
   "api": 2,
   "name": "battle",
   "mode": "coop",
+  "newPlayer": true,
   "world": "shared",
   "description": "The player attacks a map bandit party; the field battle is fought and won, and the bandits are gone on the server and the player's game alike.",
   "steps": [

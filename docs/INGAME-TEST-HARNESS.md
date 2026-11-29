@@ -509,8 +509,16 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   run folder and report. A kept game that cannot rejoin (the join step fails, or it never reaches the map) is closed
   and that launch runs again with a game of its own; a game that crashed, or could not leave, is closed and the next
   launch starts its own. Coop's log copy (`coop-client-1.log`) stays in the run folder of the game's first launch.
-  Each fresh world has no hero for this player, so the smoke test's random character creation runs again on every
+  Each fresh world has no hero for this player, so the smoke test's random character creation would run again on every
   rejoin (about 35 s of the roughly 2.5 minutes a launch takes; the server's start and world load is another 60 s).
+  **The run's hero save (built 2026-11-28):** when at least three launches start from the run's world, a setup-only
+  launch (`hero-world`: on the map, joined, paused, `game.whoAmI`) runs before the first of them. The server's shutdown
+  save of it, with Coop's session file (which player plays which hero), is kept in that launch's run folder, and each
+  of those launches starts its server on a fresh copy of the pair, so the kept game joins straight to the map as its
+  hero. The save is the run's only and is deleted when the run ends: a later run may load other mods, another Coop or
+  another game. A suite with `"newPlayer": true` (core, and the `session` suites, which check the join and the hero a
+  player gets) and a suite with `"after"` start from their usual world. If no hero save is made, every launch starts
+  from the plain world as before.
   A suite with `"after"` continues the world another
   suite kept with `coop.saveWorld`: it gets the launch after that suite's, its server starts on the kept save (and
   Coop's session file), and it starts with that launch's values (`"$suite/step.key"`). The launcher keeps the save as
