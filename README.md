@@ -269,8 +269,11 @@ To host a coop server, additionally:
   workshop item; ModderLords finds it automatically. New Coop releases reach
   [bannerlordcoop.com](https://bannerlordcoop.com/) before the Workshop. Use **Coop 0.1.8 on Bannerlord v1.5.7**,
   or Coop 0.1.7 on v1.4.8. Coop 0.1.7 does not run on v1.5.7.
-- Everyone who joins needs the same community mods and versions enabled in their own Bannerlord launcher, and the War
-  Sails DLC disabled. Use the Share tab to hand them the list.
+- Everyone who joins needs the same community mods and versions enabled in their own Bannerlord launcher. Use the
+  Share tab to hand them the list.
+- **War Sails** works with Coop 0.1.8 on v1.5.7, but it is off on the server unless the host turns on
+  `modOptions.warSails` in `mod-config.json`. Players match the server: War Sails on if the server has it on, off if
+  not. On Coop 0.1.7, players must disable it.
 
 The release zip is self-contained; no separate .NET install is needed.
 
@@ -817,7 +820,13 @@ Get-ChildItem -Recurse '...\Mount & Blade II Bannerlord\Modules' | Unblock-File
 **A player is rejected with "module X is required" or "wrong version".** Community mods must match exactly, both ways.
 Send the Share tab list again and have them run **Check my client** on their PC with this tool, or compare versions by hand.
 
-**"DLC is not supported".** Coop does not work with War Sails; players must disable it.
+**"DLC is not supported".** The player has War Sails on and the server does not run it. Coop 0.1.7 does not support
+War Sails at all, so players must disable it. On Coop 0.1.8 either the players disable it, or the host turns on
+`modOptions.warSails` in `mod-config.json` and restarts the server.
+
+**The server exits with code 9 or 10.** War Sails. Code 9: the save was made with War Sails on and the server has it
+off, or the other way round. Code 10: War Sails is on and this Coop build cannot run it. Both are set by
+`modOptions.warSails` in `mod-config.json`.
 
 **The server exits with code 4.** The Coop module inside the server was modified. Verify the workshop item's files in Steam.
 
