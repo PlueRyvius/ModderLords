@@ -653,7 +653,7 @@ public static class InGameTestRun
         var responder = CrashResponder.RunAsync(crash, () => serverDump.Writing, say, windowWatch.Token);
         var smokeReport = await runner.RunAsync(args =>
         {
-            var started = ClientLaunchSession.Start(client.Plan with { ExtraArguments = args }, note => say("[ModderLords] " + note));
+            var started = ClientLaunchSession.Start(client.Plan with { ExtraArguments = args }, note => say("[ModderLords] " + note), TestGameWindow.StartFor(options.Minimized));
             _ = TestGameWindow.Watch(started, options.Minimized, note => say("[ModderLords] " + note), windowWatch.Token);
             return started;
         }, cancel);
@@ -729,7 +729,7 @@ public static class InGameTestRun
 
         var crash = new CrashWatch(ServerPaths.CrashesDir);
         System.Diagnostics.Process game;
-        try { game = ClientLaunchSession.Start(plan, note => say("[ModderLords] " + note)); }
+        try { game = ClientLaunchSession.Start(plan, note => say("[ModderLords] " + note), TestGameWindow.StartFor(options.Minimized)); }
         catch (Exception ex) { return Stop("could not start the game: " + ex.Message); }
         using var windowWatch = new CancellationTokenSource();
         _ = TestGameWindow.Watch(game, options.Minimized, note => say("[ModderLords] " + note), windowWatch.Token);
