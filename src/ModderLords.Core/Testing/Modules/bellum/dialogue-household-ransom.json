@@ -2,9 +2,11 @@
   // A player ransoms a captured member of their house through a ransom broker (stage 4d, Bellum's HouseholdRansomBehavior
   // lines and its ransom list). The PC sends the captive the player confirmed; the server runs Bellum's own ransom as the
   // player, which pays the captor Bellum's price and frees the captive, and both sides then have him free.
+  // It runs on the shared world: gold is checked against what the player held, and the kinsman ends free.
   "api": 2,
   "name": "dialogue-household-ransom",
   "mode": "coop",
+  "world": "shared",
   "description": "A player ransoms a captured kinsman through a ransom broker: the server pays Bellum's price and frees him.",
   "steps": [
     {

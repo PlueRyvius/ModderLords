@@ -2,9 +2,11 @@
   // Players vote on Bellum's own decisions (DecisionSync, docs/BELLUM-COOP-COVERAGE.md stage 3, A6). Coop sends a realm's
   // decisions only of types it knows, or that a mod registers with its KingdomDecisionTypeRegistry; Bellum's were
   // decided by the server's AI. Here a lord proposes a privy council appointment and the player's PC has the vote too.
+  // It runs on the shared world: time stays stopped, so the open appointment vote decides nothing for later suites.
   "api": 2,
   "name": "agency-vote",
   "mode": "coop",
+  "world": "shared",
   "description": "A lord of the player's realm proposes a privy council appointment: the vote reaches the player's PC.",
   "steps": [
     {

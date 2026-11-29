@@ -2,9 +2,11 @@
   // A player bribes a lord's vote on a policy motion in conversation (stage 4b, Bellum's PolicyDeliberationBehavior
   // lines and its vote bribe). The PC knows the motion from the server's state; when the barter is accepted, the vote
   // Bellum records and the gold the player offered both go to the server, which records the vote and pays the lord.
+  // It runs on the shared world: gold is checked against what the player held, and the relation is put back.
   "api": 2,
   "name": "dialogue-policy-bribe",
   "mode": "coop",
+  "world": "shared",
   "description": "A player bribes a lord to vote for a policy motion: the server records the vote and takes the player's gold.",
   "steps": [
     {
@@ -56,6 +58,7 @@
     {
       "id": "bellum.setRelation",
       "side": "server",
+      "as": "lordRelation",
       "args": {
         "heroName": "$me.heroName",
         "b": "$lord.value",
@@ -134,6 +137,15 @@
         "policy": "$policy.value",
         "heroId": "$lord.value",
         "expect": "set"
+      }
+    },
+    {
+      "id": "bellum.setRelation",
+      "side": "server",
+      "args": {
+        "heroName": "$me.heroName",
+        "b": "$lord.value",
+        "value": "$lordRelation.before"
       }
     },
     {

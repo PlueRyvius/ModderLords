@@ -20,6 +20,20 @@ public static class ArmySteps
         InGameTests.Register("bellum.playerArmy", StepSide.Server, PlayerArmy);
         InGameTests.Register("bellum.summonableLord", StepSide.Server, SummonableLord);
         InGameTests.Register("bellum.inArmy", StepSide.Any, InArmy);
+        InGameTests.Register("bellum.disbandArmy", StepSide.Server, DisbandArmy);
+    }
+
+    /// <summary>
+    /// Server: disbands the army player <c>heroName</c> leads, if any, so a suite on a shared world leaves no army behind.
+    /// </summary>
+    private static IEnumerable<StepWait?> DisbandArmy(StepContext ctx)
+    {
+        var player = HeroNames.Single(ctx.Arg("heroName"));
+        var party = player.PartyBelongedTo ?? throw new StepFailedException("the player has no party");
+        if (party.Army is { } army && army.LeaderParty == party)
+            TaleWorlds.CampaignSystem.Actions.DisbandArmyAction.ApplyByUnknownReason(army);
+        yield return ctx.Until(() => party.Army == null, $"{player.Name}'s army to be disbanded", Sync);
+        ctx.Report("value", "disbanded");
     }
 
     /// <summary>
