@@ -8,7 +8,8 @@ leaves your launcher's own mod list alone. Ambiguous copies and custom mod folde
 It also **hosts the Bannerlord Coop dedicated server**, using the untouched official server from the Steam Workshop.
 That half is kept out of the way unless you ask for it: see [Player mode and Host mode](#player-mode-and-host-mode).
 
-Works on Mount & Blade II: Bannerlord v1.4.8; coop hosting needs Bannerlord Coop v0.1.5.
+Works on Mount & Blade II: Bannerlord v1.5.7 with Bannerlord Coop v0.1.8. Bannerlord v1.4.8 with Coop v0.1.7 still
+works: ModderLords picks the Coop build that fits the game version you have installed.
 
 ![The Mods tab: every mod found on this PC, with tick boxes, load order and per-mod compatibility, and the engine's resolved load order on the right](docs/images/mods-tab.png)
 
@@ -22,7 +23,7 @@ Works on Mount & Blade II: Bannerlord v1.4.8; coop hosting needs Bannerlord Coop
 
 ## Quick start
 
-**What you need:** Windows 10/11 64-bit, and Mount & Blade II: Bannerlord v1.4.8 installed through Steam. Your mods
+**What you need:** Windows 10/11 64-bit, and Mount & Blade II: Bannerlord v1.5.7 (or v1.4.8) installed through Steam. Your mods
 installed the normal way — under the game's `Modules` folder, or subscribed on the Workshop. Nothing else: the
 download is self-contained and needs no separate .NET install. Hosting a coop server needs one more thing; see
 [Requirements](#requirements).
@@ -56,12 +57,14 @@ Leave a box empty to keep finding it automatically in your Steam libraries. Mods
 
 #### Coop builds for different game versions
 
-Each Coop build runs on one game version: the Workshop release (module `Coop`) and the nightlies (module
-`CoopNightly`, installed by Coop's nightly installer) are often for different ones. When both are installed,
+Each Coop build runs on one game version: Coop 0.1.8 on v1.5.7, Coop 0.1.7 on v1.4.8. The Steam Workshop item is
+the main way to get Coop, but it can lag behind a new release; [bannerlordcoop.com](https://bannerlordcoop.com/) has
+new releases first. Coop's nightlies install as a separate module, `CoopNightly`. When more than one is installed,
 ModderLords goes by the game version installed on your PC:
 
-- **Hosting:** it uses the Coop server for your game version. That is the Workshop's, or the nightly installer's
-  default folder, `Downloads\BannerlordCoop Dedicated Server`. A server folder you set yourself is used while it runs
+- **Hosting:** it uses the Coop server for your game version. It looks in the Workshop item and in the nightly
+  installer's default folder, `Downloads\BannerlordCoop Dedicated Server`; a server you downloaded somewhere else is
+  set with **Folders…**. A server folder you set yourself is used while it runs
   your game version; if it runs another one, the launch log says so and hosts from the one that fits. The Folders
   dialog shows which game version each server runs.
 - **Playing:** a profile ticks one Coop. If that one was built for another game version and the other Coop fits
@@ -74,7 +77,9 @@ ModderLords goes by the game version installed on your PC:
 ## Quick start: hosting a coop server
 
 Hosting needs **Bannerlord Coop** subscribed on the Steam Workshop (item 3770450698); the dedicated server lives
-inside that workshop item and ModderLords finds it automatically.
+inside that workshop item and ModderLords finds it automatically. If the Workshop has not caught up with a new Coop
+release yet, download it from [bannerlordcoop.com](https://bannerlordcoop.com/) and point **Folders…** at the
+dedicated server folder.
 
 1. Switch to **Host mode** if you are not already in it.
 2. **Mods tab**: tick the mods you want on the server. Leave the roles at their defaults (see
@@ -99,7 +104,9 @@ inside that workshop item and ModderLords finds it automatically.
 
    ![The Server tab: join port, password, Steam discoverability and visibility, autosave, server guards, settings sync and log file](docs/images/server-tab.png)
 
-5. Click **Launch server**. The Console tab shows progress; the status line reads *SERVING, waiting for clients* when
+5. Click **Launch server**. The first time, Coop's server asks you to accept its terms: the **Host** tab shows them
+   in full, and once you have read them and agree, the server starts. ModderLords never accepts them for you. The
+   Console tab shows progress; the status line reads *SERVING, waiting for clients* when
    the server is ready. First load takes about a minute.
 
    ![The Console tab during startup, with the module-load lines classified and filterable by category](docs/images/console-tab.png)
@@ -236,12 +243,17 @@ about the players' game, which is the copy the host is handing out.
   the Coop built for your game version (0.1.8 for v1.5.7), or keep the game on the version your Coop supports
   (Steam: Bannerlord, Properties, Betas). With Coop builds for both versions installed, ModderLords hosts and plays
   with the one that fits the installed game, and the Folders window names the game version each server runs.
+- **Coop's terms**: Coop's server will not start until its host accepts Coop's EULA and licence. ModderLords shows
+  both in full on the Host tab and starts the server once you agree; it never accepts them for you.
 - **Safety**: the server is tied to the launcher, so it can never linger headless if the launcher closes; errors are
   logged instead of crashing the app.
 - **Server guards** (the bundled `DedicatedServer.ModderLordsCompat` module): single-player mods that open inquiries or
   screens on the headless server get their pop-ups answered and their screen pushes swallowed instead of crashing.
-  Server-only; players need nothing extra. The Mods tab shows a **Server verdict** per mod (server-safe / guarded /
-  needs review) from a scan of what the mod's DLLs reference; nothing is executed to compute it.
+  Server-only; players need nothing extra. The Mods tab's **Operation compatibility** column says, per mod, what the
+  analysis of its DLLs found; nothing is executed to compute it.
+- **Server upkeep and house rules** (Host tab): scheduled restarts with a warning to players, pausing while someone
+  joins, and optional rules such as freezing offline players' gold and XP or keeping AI kingdoms from declaring war on
+  players.
 
 ---
 
@@ -250,21 +262,25 @@ about the players' game, which is the copy the host is handing out.
 To play with mods:
 
 - Windows 10/11, 64-bit.
-- Mount & Blade II: Bannerlord v1.5.7 or v1.4.8 installed through Steam (ModderLords finds it in any Steam library).
+- Mount & Blade II: Bannerlord v1.5.7 (or v1.4.8) installed through Steam (ModderLords finds it in any Steam library).
 - Your mods installed the normal way: under the game's `Modules` folder or subscribed on the Workshop.
 
 To host a coop server, additionally:
 
 - **Bannerlord Coop** built for your game version:
-  - **v1.5.7**: Coop 0.1.8 (a client module and a dedicated server package). Put the client's `Coop` module in the game's `Modules`
-    folder, unpack the dedicated server package, and pick its folder under **Folders…** (ModderLords also finds it
-    in `Downloads\BannerlordCoop Dedicated Server`).
+  - **v1.5.7**: Coop 0.1.8 (a client module and a dedicated server package). New Coop releases reach
+    [bannerlordcoop.com](https://bannerlordcoop.com/) before the Workshop. Put the client's `Coop` module in the
+    game's `Modules` folder, unpack the dedicated server package, and pick its folder under **Folders…** (ModderLords
+    also finds it in `Downloads\BannerlordCoop Dedicated Server`).
   - **v1.4.8**: Coop 0.1.7, subscribed on the Steam Workshop (item 3770450698). Its dedicated server lives inside that
-    workshop item; ModderLords finds it automatically.
+    workshop item; ModderLords finds it automatically. Coop 0.1.7 does not run on v1.5.7.
 
   ModderLords 1.10.0 is tested against Coop 0.1.8 on Bannerlord v1.5.7.
-- Everyone who joins needs the same community mods and versions enabled in their own Bannerlord launcher, and the War
-  Sails DLC disabled. Use the Share tab to hand them the list.
+- Everyone who joins needs the same community mods and versions enabled in their own Bannerlord launcher. Use the
+  Share tab to hand them the list.
+- **War Sails** works with Coop 0.1.8 on v1.5.7, but it is off on the server unless the host turns on
+  `modOptions.warSails` in `mod-config.json`. Players match the server: War Sails on if the server has it on, off if
+  not. On Coop 0.1.7, players must disable it.
 
 The release zip is self-contained; no separate .NET install is needed.
 
@@ -454,13 +470,14 @@ one is known.
 
 ## The tabs
 
-**Mods** and **Share** are always there. **Saves**, **Server**, **Gameplay**, **Mod settings**, **Console**,
-**Characters**, **Smoke test** and **Performance** appear in Host mode only, and so do the coop-only columns of the Mods tab described below.
+**Mods**, **Share**, **Tests** and **Supported mods** are always there. **Saves**, **Server**, **Host**,
+**Gameplay**, **Mod settings**, **Console**, **Characters**, **Smoke test** and **Performance** appear in Host mode
+only, and so do the coop-only columns of the Mods tab described below.
 
 ### Mods
 
 
-![The Mods tab with its Kind, Version, Role, Settings, Bins, Compat, Server verdict, Notes and Folder columns](docs/images/mods-tab.png)
+![The Mods tab with its Kind, Version, Role, Settings, Bins, Compat, Operation compatibility, Notes and Folder columns](docs/images/mods-tab.png)
 Every module found on this PC, in three bands:
 
 1. **Frameworks** — mods whose manifest says the game's own modules load *after* them (Harmony, ButterLib,
@@ -487,7 +504,9 @@ Stock server modules and Coop itself are never listed.
 | Bins | Host mode only. Which builds the mod ships: `server` (made for dedicated servers), `client`, or both. |
 | Compat | Host mode only. The curated verdict from the compatibility database (see below): green **Works**, amber **Needs recipe** (works with Server-only logic and the recorded behaviours), red **Broken**, grey **Unknown**. `· untested version` means your copy is not one of the versions the record was checked with. Hover for notes, tested versions and where the record came from. Empty = no record yet. |
 | Settings | What the Mod settings tab will find for this mod: `MCM`, `own settings (N values)` (a plain settings class found by the scan), both, or `none found`. Hover for the class names. |
-| Server verdict | Host mode only. `server-safe`: no UI or client-only references. `guarded`: uses inquiries or screens that the server guards handle. `needs review`: constructs UI objects or references StoryMode; may still work (hover for details), test it. |
+| Locked to host | With Settings sync on: ticked, players get this mod's settings from the server and their own changes are put back; unticked, each player keeps their own. Leave it ticked for mods whose settings change the shared world. |
+| Operation compatibility | Host mode only. What the analysis of the mod's DLLs decided for it (see [operation compatibility](docs/OPERATION-COMPATIBILITY.md)); `Not analyzed` until it has run. |
+| Source | Where this copy was found (game `Modules`, Workshop, an extra folder), or `MISSING` for a mod in the profile that is not on this PC. |
 | Notes | Host mode only. `version the game cannot read`: the manifest's version is not a form Bannerlord parses. `client-only tags`: its manifest asks servers to skip it (handled by the Server + Client role). `data only`: XML content, no code. |
 | Folder | Where the mod lives. A number as the folder name means a Steam Workshop item. |
 
@@ -520,6 +539,7 @@ resolved. **Use engine order** sorts the list to match it. Messages about missin
 unreadable version numbers appear under it.
 
 **Rescan mods** re-reads the disk. **Re-sync junctions** (Host mode) recreates the links inside the server after a
+Workshop update or after Steam re-downloaded the server.
 
 **Toggles above the list**
 
@@ -528,7 +548,6 @@ unreadable version numbers appear under it.
 | My order wins | off | Use the list exactly as you wrote it, even where a mod's manifest declares a different order. Conflicts are still listed under the order preview, so you can see what you are overriding. Leave it off unless a mod's declared order is wrong — which does happen; see [Hosting a map-replacing mod](#hosting-a-map-replacing-mod). |
 | Automatic validated contracts | on (Host mode) | Let a shipped compatibility contract activate itself when it fingerprint-matches the exact binaries you have installed **and** has passed offline and integration validation. Nothing activates on a guess. Turn it off to run with no automatic adapters at all. |
 | Server-only logic | off per mod | Only visible with **Experimental compatibility** on (Server tab → Advanced). Ticking it on a Server + Client mod is the same as choosing **Server only** in the Role column. See [Server-only logic](#server-only-logic-layer-1-needs-settings-sync-on). |
-Workshop update or after Steam re-downloaded the server.
 
 ### Saves *(Host mode)*
 
@@ -589,6 +608,22 @@ Under **Advanced** there is one more:
 |---|---|---|
 | Experimental compatibility | off | Enables the **Server-only logic** column on the Mods tab and opt-in tracing. While it is off, Server-only logic ticks are kept in the profile but ignored at launch, and the launch console says so. It changes how a mod's own code runs and works for some mods only — see [Server-only logic](#server-only-logic-layer-1-needs-settings-sync-on). Applies to the next launch. |
 
+
+### Host *(Host mode)*
+
+How the server runs once it is up. Everything here is saved with the profile.
+
+- **Server upkeep**: **Restart every N hours** stops the server (the stop saves the campaign) and launches it again;
+  the Console and every player get a warning 10 minutes and 1 minute before. **Also export ModderLords.Compat to**
+  keeps an up-to-date copy of the client module in a folder you choose (a shared Dropbox or OneDrive folder, say), so
+  friends can copy it into their game.
+- **Campaign time**: pause the running server, and **Pause while a player is joining** holds it at Pause from the
+  moment a player connects until they reach the map.
+- **Gameplay rules** (need Settings sync): freeze offline players' gold and XP; protect player kingdoms from AI wars,
+  and optionally from rebellions; heroes get both perks of a pair. **Apply** sends them to a running server at once.
+- **Coop's terms**: when Coop's server stops because its EULA has not been accepted (exit code 6), this tab shows the
+  EULA and licence in full. Read to the end of each and agree, and the server starts. Coop records the acceptance
+  itself; ModderLords never accepts for anyone.
 
 ### Gameplay *(Host mode)*
 
@@ -707,6 +742,12 @@ running, and on a server with a password (the automatic join cannot send one). C
 From a command line: `ModderLords.Cli smoke --profile NAME`, or `smoke --attach --server-log PATH --profile-file PATH`
 against a server that is already running somewhere else. The exit code is 1 when the test fails.
 
+### Supported mods
+
+What ModderLords does to make mods work in co-op. **For every mod** covers what any mod gets; **Mods with specific
+support** lists the mods with their own compatibility work, installed ones first. Click a mod for what works, the
+host setup it needs, and its limits.
+
 ### Share
 
 Left, in both modes: the exact mod list to hand somebody, with Workshop links where known, plus **Copy**, **Export…**
@@ -786,7 +827,13 @@ Get-ChildItem -Recurse '...\Mount & Blade II Bannerlord\Modules' | Unblock-File
 **A player is rejected with "module X is required" or "wrong version".** Community mods must match exactly, both ways.
 Send the Share tab list again and have them run **Check my client** on their PC with this tool, or compare versions by hand.
 
-**"DLC is not supported".** Coop does not work with War Sails; players must disable it.
+**"DLC is not supported".** The player has War Sails on and the server does not run it. Coop 0.1.7 does not support
+War Sails at all, so players must disable it. On Coop 0.1.8 either the players disable it, or the host turns on
+`modOptions.warSails` in `mod-config.json` and restarts the server.
+
+**The server exits with code 9 or 10.** War Sails. Code 9: the save was made with War Sails on and the server has it
+off, or the other way round. Code 10: War Sails is on and this Coop build cannot run it. Both are set by
+`modOptions.warSails` in `mod-config.json`.
 
 **The server exits with code 10.** War Sails was loaded on a server whose Coop cannot run it. ModderLords before
 1.10.0 loaded every module in a Coop 0.1.8 server package, War Sails included; update ModderLords. If it still
