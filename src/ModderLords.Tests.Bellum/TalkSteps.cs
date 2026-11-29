@@ -57,14 +57,18 @@ public static class TalkSteps
 
     /// <summary>
     /// Player: talks to hero <c>heroId</c> in a map conversation and follows <c>path</c>, the ids of the player's lines to
-    /// pick, in order ("a|b|c"). The other side's lines are let through; where the player has options and none is the next
+    /// pick, in order ("a|b|c"; "id~text" picks the one offered with that id whose text contains text, as in a list of
+    /// heroes that repeats one line, and "id~@arg" takes that text from the step's argument arg). The other side's lines are let through; where the player has options and none is the next
     /// line on the path, a later one on the path is picked if offered (a greyed-out line gives way to a later one that can be
     /// picked), else the step fails with what was offered. After the
     /// last line the conversation is left (any "leave" line), or closed. Every line and option is in the
     /// <c>conversation</c> dump. Reports value (the last line said).
     /// With <c>barter: accept</c>, the path's last line opens a barter: the player offers gold (as little as is accepted, up
     /// to all they have) with what the barter already offers, and the barter is accepted as its Offer button does. Reports
-    /// gold (what was offered).
+    /// gold (what was offered). With <c>barterMargin</c> (percent), the player offers that much more than the least accepted.
+    /// With <c>confirm</c> ("yes" or "no"), a yes/no question Bellum asks on the way (an inquiry) is answered so, as its
+    /// buttons do; with <c>text</c>, a box Bellum asks to type in (a text inquiry, such as a new house's name) is answered
+    /// with that text and its Done button. Either one asked for and never shown fails the step.
     /// </summary>
     private static IEnumerable<StepWait?> Talk(StepContext ctx)
     {
@@ -73,7 +77,9 @@ public static class TalkSteps
         var hero = ctx.HasArg("heroId") ? HeroById(ctx.Arg("heroId")) : null;
         var character = hero?.CharacterObject ?? TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObject<CharacterObject>(ctx.Arg("characterId"))
             ?? throw new StepFailedException($"no character '{ctx.Arg("characterId")}'");
-        var path = ctx.Arg("path").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+        // "id~@name": the text is the step's argument name (a value an earlier step reported, such as a hero's name).
+        var path = ctx.Arg("path").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(e => e.IndexOf("~@", StringComparison.Ordinal) is var at and >= 0 ? e.Substring(0, at + 1) + ctx.Arg(e.Substring(at + 2)) : e).ToList();
         var cm = Campaign.Current.ConversationManager;
         var transcript = new StringBuilder();
         BarterData? barter = null;
@@ -85,6 +91,14 @@ public static class TalkSteps
         MultiSelectionInquiryData? inquiry = null;
         Action<MultiSelectionInquiryData, bool, bool> shown = (data, _, _) => inquiry = data;
         if (ctx.HasArg("pick")) MBInformationManager.OnShowMultiSelectionInquiry += shown;
+        InquiryData? question = null;
+        TextInquiryData? box = null;
+        var answered = 0;
+        var typed = 0;
+        Action<InquiryData, bool, bool> asked = (data, _, _) => question = data;
+        Action<TextInquiryData, bool, bool> boxed = (data, _, _) => box = data;
+        if (ctx.HasArg("confirm")) InformationManager.OnShowInquiry += asked;
+        if (ctx.HasArg("text")) InformationManager.OnShowTextInquiry += boxed;
         void Note(string line)
         {
             transcript.AppendLine(line);
@@ -124,6 +138,35 @@ public static class TalkSteps
                     data.AffirmativeAction?.Invoke(new List<InquiryElement> { element });
                     return false;
                 }
+                if (question != null)
+                {
+                    var data = question;
+                    question = null;
+                    var yes = ctx.Arg("confirm") == "yes";
+                    var action = yes ? data.AffirmativeAction : data.NegativeAction;
+                    Note($"P  -> {(yes ? data.AffirmativeText : data.NegativeText)} (to '{data.TitleText}'; {action?.Method.DeclaringType?.Name}.{action?.Method.Name ?? "none"})");
+                    answered++;
+                    InformationManager.HideInquiry();
+                    action?.Invoke();
+                    return false;
+                }
+                if (box != null)
+                {
+                    var data = box;
+                    box = null;
+                    var text = ctx.Arg("text");
+                    var check = data.TextCondition?.Invoke(text);
+                    if (check != null && !check.Item1)
+                    {
+                        problem = $"'{data.TitleText}' does not take '{text}': {check.Item2}";
+                        return true;
+                    }
+                    Note($"P  -> typed '{text}' (in '{data.TitleText}'; {data.AffirmativeAction?.Method.DeclaringType?.Name}.{data.AffirmativeAction?.Method.Name ?? "none"})");
+                    typed++;
+                    InformationManager.HideInquiry();
+                    data.AffirmativeAction?.Invoke(text);
+                    return false;
+                }
                 var state = $"{cm.ActiveToken}/{LastSentenceId(cm)}";
                 sameState = state == lastState ? sameState + 1 : 0;
                 lastState = state;
@@ -149,8 +192,8 @@ public static class TalkSteps
                 {
                     // The first line on the path that is offered and can be picked; a greyed-out one gives way to a later one
                     // on the path (alternatives, such as swaying a vote for or against).
-                    var at = path.FindIndex(id => options.Any(o => o.Id == id && o.IsClickable));
-                    if (at < 0) at = path.FindIndex(id => options.Any(o => o.Id == id));
+                    var at = path.FindIndex(id => options.Any(o => Matches(o, id) && o.IsClickable));
+                    if (at < 0) at = path.FindIndex(id => options.Any(o => Matches(o, id)));
                     if (at < 0 && TokenName(cm, cm.ActiveToken) != "hero_main_options"
                         && options.FirstOrDefault(o => o.IsClickable && !o.Id.Contains("leav") && !o.Id.Contains("goodbye")) is { Id: not null } on)
                     {
@@ -162,7 +205,8 @@ public static class TalkSteps
                         return false;
                     }
                     if (at < 0) { problem = $"none of {string.Join(", ", path)} is offered at [{TokenName(cm, cm.ActiveToken)}]"; return true; }
-                    var index = options.FindIndex(o => o.Id == path[at]);
+                    var index = options.FindIndex(o => Matches(o, path[at]) && o.IsClickable);
+                    if (index < 0) index = options.FindIndex(o => Matches(o, path[at]));
                     var option = options[index];
                     if (!option.IsClickable) { problem = $"{option.Id} is offered but not clickable: {option.HintText}"; return true; }
                     Note($"P  -> {option.Id}{(at > 0 ? $" (skipping {string.Join(", ", path.Take(at))})" : "")}");
@@ -185,13 +229,17 @@ public static class TalkSteps
             if (problem == null && path.Count == 0)
             {
                 yield return ctx.Until(() => barter != null, "the barter to open", TimeSpan.FromSeconds(30));
-                var offered = AcceptBarter(barter!, Note);
+                var offered = AcceptBarter(barter!, Note, ctx.ArgInt("barterMargin", 0));
                 ctx.Report("gold", offered);
                 yield return ctx.Delay(TimeSpan.FromSeconds(1));
             }
             BarterManager.Instance.BarterBegin -= began;
         }
         if (ctx.HasArg("pick")) MBInformationManager.OnShowMultiSelectionInquiry -= shown;
+        if (ctx.HasArg("confirm")) InformationManager.OnShowInquiry -= asked;
+        if (ctx.HasArg("text")) InformationManager.OnShowTextInquiry -= boxed;
+        if (problem == null && ctx.HasArg("confirm") && answered == 0) problem = "no yes/no question was asked on the way";
+        if (problem == null && ctx.HasArg("text") && typed == 0) problem = "no text box was shown on the way";
         ctx.Dump("conversation", transcript.ToString());
         if (cm.IsConversationInProgress)
         {
@@ -205,7 +253,7 @@ public static class TalkSteps
 
     // The barter's own terms stay as offered; the player's gold is raised until the other side accepts, then the barter is
     // applied and closed as its Offer button does (BarterManager.ApplyAndFinalizePlayerBarter, then Close).
-    private static int AcceptBarter(BarterData data, Action<string> note)
+    private static int AcceptBarter(BarterData data, Action<string> note, int margin)
     {
         var manager = BarterManager.Instance;
         var other = data.OtherHero;
@@ -224,10 +272,26 @@ public static class TalkSteps
                 if (amount >= most) throw new StepFailedException($"the lord would not accept even {most} gold");
             }
         }
+        // barterMargin (percent): more than the least accepted here, as the server may price the barter higher.
+        if (margin > 0 && gold != null)
+        {
+            amount = Math.Min(Hero.MainHero.Gold, Math.Max(amount, 1) * (100 + margin) / 100);
+            gold.SetIsOffered(true);
+            gold.CurrentAmount = amount;
+        }
         note($"offering {amount} gold; accepted");
         manager.ApplyAndFinalizePlayerBarter(Hero.MainHero, other, data);
         try { manager.Close(); } catch (Exception ex) { note("closing the barter threw: " + ex.Message); }
         return amount;
+    }
+
+    // A path entry is a line id, or "id~text" for the offered line with that id whose text contains text (one of a
+    // repeated line's entries, such as a hero in a list of candidates).
+    private static bool Matches(ConversationSentenceOption option, string entry)
+    {
+        var cut = entry.IndexOf('~');
+        if (cut < 0) return option.Id == entry;
+        return option.Id == entry.Substring(0, cut) && (Safe(() => option.Text?.ToString() ?? "")).Contains(entry.Substring(cut + 1));
     }
 
     private static readonly FieldInfo? SentencesField = typeof(ConversationManager).GetField("_sentences", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -329,7 +393,8 @@ public static class TalkSteps
     /// <summary>
     /// Server: a lord of kingdom <c>kingdom</c> (a house's leader, not its ruler's house nor player <c>heroName</c>'s) who
     /// would bargain over his vote: Bellum asks a lord's honor, mercy and generosity (a lord with any of them refuses
-    /// bribes outright), calculation and his relation with the player. Reports value (the lord's id).
+    /// bribes outright) and calculation. His relation with the player counts too, but a random new character can start
+    /// below 0 with every such lord, so the suite sets it (bellum.setRelation). Reports value (the lord's id).
     /// </summary>
     private static IEnumerable<StepWait?> BribableLord(StepContext ctx)
     {
@@ -338,8 +403,7 @@ public static class TalkSteps
         var clan = kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c != player.Clan && c.IsNoble && !c.IsMinorFaction && !c.IsEliminated
                 && !c.IsUnderMercenaryService && c.Leader != null && c.Leader.IsAlive && !c.Leader.IsChild && !c.Leader.IsPrisoner
                 && c.Leader.GetTraitLevel(DefaultTraits.Honor) <= 0 && c.Leader.GetTraitLevel(DefaultTraits.Mercy) <= 0
-                && c.Leader.GetTraitLevel(DefaultTraits.Generosity) <= 0 && c.Leader.GetTraitLevel(DefaultTraits.Calculating) >= 0
-                && c.Leader.GetRelation(player) >= 0)
+                && c.Leader.GetTraitLevel(DefaultTraits.Generosity) <= 0 && c.Leader.GetTraitLevel(DefaultTraits.Calculating) >= 0)
             .OrderBy(c => c.StringId).FirstOrDefault() ?? throw new StepFailedException($"{kingdom.StringId} has no lord who would bargain over his vote");
         ctx.Log($"{clan.StringId}, led by {clan.Leader.StringId}");
         ctx.Report("value", clan.Leader.StringId);

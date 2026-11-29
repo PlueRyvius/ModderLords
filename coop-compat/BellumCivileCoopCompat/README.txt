@@ -1,4 +1,4 @@
-Bellum Civile Coop Compat v1.9.0 (by ModderLords)
+Bellum Civile Coop Compat v1.13.0 (by ModderLords)
 
 Makes Bellum Civile work in Bannerlord Coop.
 
@@ -59,14 +59,21 @@ You still play Bellum
 - In conversation: grant or take back estates, retainers' indentures,
   returning an estate to your liege, releasing a client kingdom, lobbying
   or bribing a lord for a vote, buying a house into or out of a rebel
-  faction, and freeing a captured member of your house at a ransom broker.
-  The conversation runs on your PC, and the server makes the deal and moves
-  the gold.
+  faction, freeing a captured member of your house at a ransom broker,
+  asking a lord to join the army you lead, as a ruler, releasing or
+  executing a treaty hostage in your keeping, as a vassal, granting a
+  barony to a companion who founds a house under you, and proposing a
+  marriage between members of your house and a lord's, in the house you
+  choose. The conversation
+  runs on your PC, and the server makes the deal and moves the gold or
+  influence; a lord who agrees joins your army there, a hostage's fate is
+  carried out there, the companion's new house is founded there, and the
+  marriage is concluded there on the terms you agreed.
 
 Not in co-op yet
 - Writing a treaty's terms yourself in the parley screen.
-- Bellum's other dialogue lines (marriages, hostages, companion vassals,
-  spymasters and the like). They stay hidden on players' PCs.
+- Bellum's other dialogue lines (spymasters, exile asylum,
+  mercenary bands and the like). They stay hidden on players' PCs.
 
 Install (server and every player)
 1. Bellum Civile and its requirements (Harmony).
@@ -84,6 +91,6 @@ questions don't reach you.
 ModderLords installs and orders this for you, and also tells your realm a
 treaty's terms in chat.
 
-Made for Bellum Civile 1.5.1 (game 1.5.7) and the Bannerlord Coop nightly
-for 1.5.7. Not for game 1.4.8: version 1.0.0 was for Bellum Civile 1.3.1
-(game 1.4.8) and Coop 0.1.6.
+Made for Bellum Civile 1.5.1 on game 1.5.7, with Bannerlord Coop 0.1.8.
+Not for game 1.4.8: version 1.0.0 was for Bellum Civile 1.3.1 (game 1.4.8)
+and Coop 0.1.6.

@@ -41,6 +41,10 @@ public static class Steps
         FeudSteps.Register();
         ActionsSteps.Register();
         TalkSteps.Register();
+        ArmySteps.Register();
+        HostageSteps.Register();
+        SubinfeudationSteps.Register();
+        MarriageSteps.Register();
     }
 
     // ---- the compat module ---------------------------------------------------------------------------------------
