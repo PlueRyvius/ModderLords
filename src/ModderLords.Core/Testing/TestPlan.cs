@@ -108,6 +108,12 @@ public sealed record TestPlan
     /// no world, this one is left out.
     /// </summary>
     public string? After { get; init; }
+    /// <summary>
+    /// Coop: the suite needs a world where the test player has no hero yet (it checks the join or a new character), so
+    /// its launch starts from the plain world, never the run's hero save (docs/INGAME-TEST-HARNESS.md, "One launch,
+    /// many suites").
+    /// </summary>
+    public bool NewPlayer { get; init; }
     /// <summary>Values the run starts with, as "$name.key" reads them: an earlier launch's, for a suite with <see cref="After"/>.</summary>
     public IReadOnlyDictionary<string, string> Seed { get; init; } = new Dictionary<string, string>();
 
@@ -283,6 +289,7 @@ public sealed record TestPlan
             Manual = root["manual"]?.GetValue<bool>() ?? false,
             ErrorPatterns = errorPatterns,
             After = after,
+            NewPlayer = root["newPlayer"]?.GetValue<bool>() ?? false,
         };
     }
 

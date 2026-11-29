@@ -4,6 +4,7 @@
   "api": 2,
   "name": "rejoin",
   "mode": "coop",
+  "newPlayer": true,
   "world": "shared",
   "description": "The player leaves to the main menu and joins again; they get their own hero back, with the same gold on the server and their game.",
   "steps": [
