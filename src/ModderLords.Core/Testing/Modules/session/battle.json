@@ -12,6 +12,8 @@
   "description": "The player attacks a map bandit party; the field battle is fought and won, and the bandits are gone on the server and the player's game alike.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    // On v1.5.7 a new character starts inside a town; the battle needs the party on the map.
+    { "id": "settlement.leave", "side": "client:1" },
     { "id": "battle.placeEnemy", "side": "server", "as": "enemy", "args": { "heroName": "$me.heroName", "escort": 20 } },
     { "id": "battle.fight", "side": "client:1", "as": "fight", "timeoutSeconds": 900, "args": { "enemy": "$enemy.value", "battleSeconds": 480, "men": 21 } },
     { "id": "game.pause", "side": "server" },
