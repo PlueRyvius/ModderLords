@@ -50,6 +50,7 @@
 
     { "id": "smithing.setSetting", "side": "server", "as": "serverBack", "args": { "name": "pax_vanilla", "value": "$serverOn.before" } },
     { "id": "smithing.setSetting", "side": "client:1", "as": "playerBack", "args": { "name": "pax_vanilla", "value": "$playerOn.before" } },
-    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+    // The refusal above is expected; coop-craft's "host denied craft" pattern reaches this check too on a shared run.
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true, "args": { "except": [ "host denied craft: catalog/config mismatch" ] } }
   ]
 }

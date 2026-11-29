@@ -674,7 +674,10 @@ Parity steps (`ParitySteps.cs`), for what quietly differs between the sides:
 - `game.noErrors`: from the moment ModderLords.Compat is constructed in a test run, every on-screen message and
   pop-up is kept (the game's own `InformationManager` events; nothing is patched). The step fails on those that match
   an error pattern: whole words error, exception, failed, failure, crash, any case, plus the suite's
-  `errorPatterns`. With `new: true` it looks only at messages since the last check. `messages-<side>.txt` has every
+  `errorPatterns`. With `new: true` it looks only at messages since the last check. `except` (a list of patterns)
+  leaves out messages the suite causes on purpose, such as a refusal its own step expects: every suite's
+  `errorPatterns` reach every check in a run, so one suite's error can be another's expected result.
+  `messages-<side>.txt` has every
   message; the game's error log (`game-errors-<side>.txt`) and the last 60 lines of its log
   (`game-log-tail-<side>.txt`) are kept as evidence only, since vanilla's asserts make the error log too noisy to fail
   on. `game.showMessage` (`text`) shows a message as a mod does, to check this step itself. `game.sawMessage`

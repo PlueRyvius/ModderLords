@@ -167,7 +167,8 @@ internal static class ErrorSteps
     /// <summary>
     /// Fails on any message or pop-up so far that matches an error pattern: the default set plus <c>patterns</c> (a
     /// JSON array). With <c>new: true</c>, only messages since the last check (the run's closing check, after the core
-    /// suite's). Writes every message to <c>messages-&lt;side&gt;.txt</c>; the game's own error log
+    /// suite's). <c>except</c> (a JSON array of patterns) leaves out messages the suite caused on purpose: a refusal
+    /// its own step expected, say. Writes every message to <c>messages-&lt;side&gt;.txt</c>; the game's own error log
     /// (<c>rgl_log_errors_&lt;pid&gt;.txt</c>) and the last lines of its log as evidence only: vanilla's asserts make
     /// the error log too noisy to fail on.
     /// </summary>
@@ -180,7 +181,7 @@ internal static class ErrorSteps
             _checked = Seen.Count;
         }
         var patterns = ErrorPatterns.From(ctx.Arg("patterns", ""));
-        var errors = ErrorPatterns.Matches(seen, patterns);
+        var errors = ErrorPatterns.Matches(seen, patterns, ctx.Arg("except", ""));
         var side = ctx.Side.Replace(':', '-');
         ctx.Dump("messages-" + side, seen.Count == 0 ? "(no messages)" : string.Join(Environment.NewLine, seen));
         var logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Mount and Blade II Bannerlord", "logs");
