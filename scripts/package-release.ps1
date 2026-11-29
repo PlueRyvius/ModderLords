@@ -101,8 +101,11 @@ foreach ($m in 'Retinues', 'Smithing', 'Taom') {
 # (LaunchSession.CompanionModules). Each builds against the local game install, like the community repo's modules.
 # Projects: the module, then any Coop adapter it loads by hand (built into the same folder). Dlls: what ships.
 $companionModules = @(
+    # The .Net part (player agency, built against Coop) is a sibling folder; the module loads it by hand
+    # (Agency.NetAssembly). Without it Bellum's player agency stays off (1.10.0 shipped without it).
     @{ Folder = 'BellumCivileCoopCompat'; Id = 'BellumCivile.CoopCompat'
-       Projects = @('BellumCivileCoopCompat.csproj'); Dlls = @('BellumCivile.CoopCompat.dll') },
+       Projects = @('BellumCivileCoopCompat.csproj', '..\BellumCivileCoopCompat.Net\BellumCivileCoopCompat.Net.csproj')
+       Dlls = @('BellumCivile.CoopCompat.dll', 'BellumCivile.CoopCompat.Net.dll') },
     @{ Folder = 'BetterEconomyCoopCompat'; Id = 'BetterEconomy.CoopCompat'
        Projects = @('BetterEconomyCoopCompat.csproj', 'Coop\BetterEconomyCoopCompat.Coop.csproj')
        Dlls = @('BetterEconomy.CoopCompat.dll', 'BetterEconomy.CoopCompat.Coop.dll') }
