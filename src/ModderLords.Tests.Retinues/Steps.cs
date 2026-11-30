@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using Helpers;
 using ModderLords.Testing;
+using Retinues.Behaviors.Experience;
 using Retinues.Behaviors.Presets;
 using Retinues.Domain;
 using Retinues.Domain.Characters.Wrappers;
@@ -61,6 +62,7 @@ public static class Steps
         InGameTests.Register("retinues.rename", StepSide.Client, Rename);
         InGameTests.Register("retinues.giveSkillPoints", StepSide.Server, GiveSkillPoints);
         InGameTests.Register("retinues.skillUp", StepSide.Client, SkillUp);
+        InGameTests.Register("retinues.sharedPool", StepSide.Any, SharedPool);
         InGameTests.Register("retinues.equip", StepSide.Client, Equip);
         InGameTests.Register("retinues.unequip", StepSide.Client, Unequip);
         InGameTests.Register("retinues.toggleGender", StepSide.Client, ToggleGender);
@@ -339,6 +341,26 @@ public static class Steps
         ctx.Report("pointsBefore", points);
         ctx.Report("points", troop.SkillPoints);
         ctx.Report("value", troop.Skills.Get(skill));
+    }
+
+    /// <summary>
+    /// Any: the shared skill points pool (Retinues' SharedSkillPoolBehavior), which every custom troop earns into and
+    /// spends from while the Shared Skill Points Pool option is on. With <c>set</c> it first sets the pool on this game
+    /// (the server's in Coop, as XP earned there would). With <c>expected</c> it waits for that value: in Coop the pool
+    /// is the server's, and a player's game reads it from the server.
+    /// </summary>
+    private static IEnumerable<StepWait?> SharedPool(StepContext ctx)
+    {
+        var before = SharedSkillPoolBehavior.SharedSkillPoints;
+        if (ctx.HasArg("set"))
+            SharedSkillPoolBehavior.SharedSkillPoints = ctx.ArgInt("set");
+        if (ctx.HasArg("expected"))
+            yield return ctx.Settled(() => SharedSkillPoolBehavior.SharedSkillPoints, "the shared skill points pool",
+                ctx.ArgInt("expected"), timeout: Sync);
+        else
+            yield return ctx.Settled(() => SharedSkillPoolBehavior.SharedSkillPoints, "the shared skill points pool");
+        ctx.Report("before", before);
+        ctx.Report("value", SharedSkillPoolBehavior.SharedSkillPoints);
     }
 
     /// <summary>
