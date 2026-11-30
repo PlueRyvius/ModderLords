@@ -9,6 +9,7 @@ using Helpers;
 using ModderLords.Testing;
 using Retinues.Behaviors.Experience;
 using Retinues.Behaviors.Presets;
+using Retinues.Behaviors.Retinues;
 using Retinues.Domain;
 using Retinues.Domain.Characters.Wrappers;
 using Retinues.Domain.Equipments.Wrappers;
@@ -80,6 +81,12 @@ public static class Steps
         InGameTests.Register("retinues.recruit", StepSide.Client, Recruit);
         InGameTests.Register("retinues.troopKind", StepSide.Any, TroopKind);
         InGameTests.Register("retinues.noErrors", StepSide.Any, NoErrors);
+        InGameTests.Register("retinues.addProgress", StepSide.Server, AddProgress);
+        InGameTests.Register("retinues.popup", StepSide.Client, Popup);
+        InGameTests.Register("retinues.conversion", StepSide.Any, Conversion);
+        InGameTests.Register("retinues.addTroops", StepSide.Server, AddTroops);
+        InGameTests.Register("retinues.partyCount", StepSide.Any, PartyCount);
+        InGameTests.Register("retinues.convert", StepSide.Client, ConvertTroops);
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------
@@ -882,6 +889,184 @@ public static class Steps
 
         public static void Close() => Layer?.GetMethod("Close", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.Invoke(null, null);
     }
+
+    // ---- retinue unlocks --------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Server: adds retinue unlock progress (<c>amount</c>, of RetinuesBehavior.UnlockProgressTarget) for a culture
+    /// (<c>culture</c>; "other" = the first main culture other than the clan's whose retinue the hero's clan has not
+    /// unlocked) to a hero's clan (<c>heroName</c>), as winning a tournament does, with its progress message. Reaching
+    /// the target unlocks the culture's retinue and raises the New Retinue pop-up. In Coop the server has no screen, so
+    /// the message and pop-up go to that player's game. Reports the culture (<c>culture</c>) and its progress.
+    /// </summary>
+    private static IEnumerable<StepWait?> AddProgress(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var behavior = RetinuesBehavior.Instance ?? throw new StepFailedException("Retinues' RetinuesBehavior is not running");
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        var type = typeof(RetinuesBehavior);
+        var add = type.GetMethod("AddProgress", Any) ?? throw new StepFailedException("RetinuesBehavior has no AddProgress");
+        var isUnlocked = type.GetMethod("IsUnlocked", Any, null, new[] { typeof(string) }, null)
+            ?? throw new StepFailedException("RetinuesBehavior has no IsUnlocked(string)");
+        var getProgress = type.GetMethod("GetProgress", Any, null, new[] { typeof(string) }, null)
+            ?? throw new StepFailedException("RetinuesBehavior has no GetProgress(string)");
+        var sourceType = type.GetNestedType("RetinueProgressSource", Any)
+            ?? throw new StepFailedException("RetinuesBehavior has no RetinueProgressSource");
+        var source = Enum.Parse(sourceType, "TournamentWon");
+        using (Player.ActAs(hero))
+        {
+            var id = ctx.Arg("culture", "other");
+            if (id == "other")
+                id = MBObjectManager.Instance.GetObjectTypeList<CultureObject>()
+                    .Where(c => c.IsMainCulture && c != hero.Clan?.Culture && !(bool)isUnlocked.Invoke(behavior, new object[] { c.StringId })!)
+                    .Select(c => c.StringId).OrderBy(c => c, StringComparer.Ordinal).FirstOrDefault()
+                    ?? throw new StepFailedException($"{hero.Clan?.Name} has every main culture's retinue unlocked");
+            var culture = WCulture.Get(id) ?? throw new StepFailedException($"no culture '{id}'");
+            var before = (int)getProgress.Invoke(behavior, new object[] { id })!;
+            add.Invoke(behavior, new object[] { culture, ctx.ArgInt("amount"), source, true });
+            var after = (int)getProgress.Invoke(behavior, new object[] { id })!;
+            ctx.Assert(after > before, $"{id}'s retinue progress went from {before} to {after}");
+            ctx.Report("culture", id);
+            ctx.Report("before", before);
+            ctx.Report("unlocked", (bool)isUnlocked.Invoke(behavior, new object[] { id })!);
+            ctx.Report("value", after);
+        }
+        yield break;
+    }
+
+    /// <summary>
+    /// Player: waits for a pop-up whose title contains <c>title</c> to be on screen and answers it (<c>answer</c>, "y"
+    /// by default: the first button, as Retinues' OK is). Reads the pop-up on screen, so it finds one raised before the
+    /// step began.
+    /// </summary>
+    private static IEnumerable<StepWait?> Popup(StepContext ctx)
+    {
+        var title = ctx.Arg("title");
+        var field = ActiveQuery.Value ?? throw new StepFailedException("this game cannot show pop-ups (no Gauntlet UI)");
+        InquiryData? shown = null;
+        yield return ctx.Until(() =>
+        {
+            shown = field.GetValue(null) as InquiryData;
+            return shown?.TitleText?.IndexOf(title, StringComparison.OrdinalIgnoreCase) >= 0;
+        }, $"a pop-up titled '{title}'", TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 30)));
+        var answer = ctx.Arg("answer", "y");
+        ctx.Report("text", shown!.Text);
+        Answer(shown, answer);
+        ctx.Log($"answered '{shown.TitleText}' with '{answer}'");
+        yield return ctx.Until(() => !ReferenceEquals(field.GetValue(null), shown), $"the pop-up '{title}' to close", Sync);
+        ctx.Report("value", shown.TitleText);
+    }
+
+    // ---- converting into retinues --------------------------------------------------------------------------
+
+    /// <summary>
+    /// Any: a retinue of a hero's clan (<c>heroName</c>) and a troop that converts into it (its first conversion
+    /// source), as the party screen offers them. Reports <c>retinue</c> and <c>source</c>.
+    /// </summary>
+    private static IEnumerable<StepWait?> Conversion(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+        WCharacter? retinue = null;
+        yield return ctx.Until(() => (retinue = clan.RosterRetinues.FirstOrDefault(r => r.ConversionSources?.Count > 0)) != null,
+            $"{clan.Name} to have a retinue that troops convert into", Sync);
+        var source = retinue!.ConversionSources.OrderBy(t => t.StringId, StringComparer.Ordinal).First();
+        ctx.Report("retinue", retinue.StringId);
+        ctx.Report("source", source.StringId);
+        ctx.Report("value", $"{source.StringId} -> {retinue.StringId}");
+    }
+
+    /// <summary>
+    /// Server: adds <c>count</c> of a troop (<c>troop</c>) to a hero's party (<c>heroName</c>), each with <c>xp</c>
+    /// experience, as recruiting and battles do.
+    /// </summary>
+    private static IEnumerable<StepWait?> AddTroops(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var party = hero.PartyBelongedTo ?? throw new StepFailedException($"{hero.Name} has no party");
+        var troop = TroopArg(ctx).Base;
+        var count = ctx.ArgInt("count", 1);
+        party.MemberRoster.AddToCounts(troop, count);
+        var xp = ctx.ArgInt("xp", 0);
+        if (xp > 0) party.MemberRoster.AddXpToTroop(troop, xp * count);
+        ctx.Report("value", CountIn(party.MemberRoster, troop));
+        yield break;
+    }
+
+    /// <summary>
+    /// Any: how many of a troop (<c>troop</c>) are in a hero's party (<c>heroName</c>). With <c>expected</c> it waits
+    /// for that count.
+    /// </summary>
+    private static IEnumerable<StepWait?> PartyCount(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var party = hero.PartyBelongedTo ?? throw new StepFailedException($"{hero.Name} has no party");
+        var troop = TroopArg(ctx).Base;
+        if (ctx.HasArg("expected"))
+            yield return ctx.Settled(() => CountIn(party.MemberRoster, troop), $"{troop.StringId} in {party.Name}", ctx.ArgInt("expected"), timeout: Sync);
+        else
+            yield return ctx.Settled(() => CountIn(party.MemberRoster, troop), $"{troop.StringId} in {party.Name}");
+        ctx.Report("value", CountIn(party.MemberRoster, troop));
+    }
+
+    /// <summary>
+    /// Player: upgrades <c>count</c> (1 by default) of a troop (<c>troop</c>) in the main party into a retinue
+    /// (<c>target</c>) on the party screen, as its upgrade button does (Retinues offers the retinue as an extra upgrade
+    /// target there), then presses Done. In Coop the party screen runs on the player's game, and Coop sends the
+    /// roster's changes to the server.
+    /// </summary>
+    private static IEnumerable<StepWait?> ConvertTroops(StepContext ctx)
+    {
+        var troop = TroopArg(ctx).Base;
+        var targetId = ctx.Arg("target");
+        var count = ctx.ArgInt("count", 1);
+        var roster = MobileParty.MainParty.MemberRoster;
+        yield return ctx.Until(() => CountIn(roster, troop) >= count, $"{count} {troop.StringId} in the main party", Sync);
+
+        var campaign = typeof(PartyScreenLogic).Assembly;
+        var helper = campaign.GetTypes().FirstOrDefault(t => (t.Name == "PartyScreenHelper" || t.Name == "PartyScreenManager")
+            && t.GetMethod("OpenScreenAsNormal", BindingFlags.Static | BindingFlags.Public) != null)
+            ?? throw new StepFailedException("no OpenScreenAsNormal on PartyScreenHelper or PartyScreenManager");
+        var open = helper.GetMethod("OpenScreenAsNormal", BindingFlags.Static | BindingFlags.Public)!;
+        open.Invoke(null, open.GetParameters().Select(p => p.HasDefaultValue ? p.DefaultValue : null).ToArray());
+        yield return ctx.Until(() => ActiveState is PartyState, "the party screen", Sync);
+        var state = (PartyState)ActiveState!;
+        // Retinues adds the retinue to the troop's upgrade targets when the screen's view of the troop is made.
+        yield return ctx.Until(() => troop.UpgradeTargets?.Any(t => t?.StringId == targetId) == true,
+            $"the party screen to offer {targetId} as an upgrade of {troop.StringId}", Sync);
+        ctx.Report("offers", string.Join(",", troop.UpgradeTargets.Select(t => t?.StringId)));
+        var logic = state.PartyScreenLogic;
+        var side = PartyScreenLogic.PartyRosterSide.Right;
+        var members = logic.MemberRosters[(int)side];
+        var index = members.FindIndexOfTroop(troop);
+        var targetIndex = Array.FindIndex(troop.UpgradeTargets, t => t?.StringId == targetId);
+        var target = troop.UpgradeTargets[targetIndex];
+        var beforeSource = CountIn(members, troop);
+        var beforeTarget = CountIn(roster, target);
+        var command = new PartyScreenLogic.PartyCommand();
+        command.FillForUpgradeTroop(side, PartyScreenLogic.TroopType.Member, troop, count, targetIndex, index);
+        logic.AddCommand(command);
+        var screenTarget = CountIn(members, target);
+        ctx.Report("screenTarget", screenTarget);
+        ctx.Assert(CountIn(members, troop) == beforeSource - count,
+            $"the party screen upgraded {count} {troop.StringId}: it went from {beforeSource} to {CountIn(members, troop)}, {targetId} is {screenTarget}");
+        var done = typeof(PartyScreenLogic).GetMethod("DoneLogic", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            ?? throw new StepFailedException("PartyScreenLogic has no DoneLogic");
+        done.Invoke(logic, done.GetParameters().Select(p => p.ParameterType == typeof(bool) ? (object)false : null).ToArray());
+        var close = helper.GetMethod("ClosePartyPresentation", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(2);
+        while (ActiveState is PartyState && DateTime.UtcNow < until) yield return null;
+        if (ActiveState is PartyState && close != null)
+            close.Invoke(null, close.GetParameters().Select(p => p.ParameterType == typeof(bool) ? (object)false : null).ToArray());
+        yield return ctx.Until(() => ActiveState is not PartyState, "the party screen to close", Sync);
+        yield return ctx.Settled(() => CountIn(roster, target), $"{targetId} in the main party", beforeTarget + count, timeout: Sync);
+        ctx.Report("source", CountIn(roster, troop));
+        ctx.Report("sourceBefore", beforeSource);
+        ctx.Report("value", CountIn(roster, target));
+    }
+
+    private static int CountIn(TroopRoster roster, CharacterObject troop) =>
+        roster.GetTroopRoster().Where(e => e.Character == troop).Sum(e => e.Number);
 
     // ---- arguments and helpers -----------------------------------------------------------------------------
 

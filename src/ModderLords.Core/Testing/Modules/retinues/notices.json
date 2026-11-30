@@ -1,0 +1,28 @@
+{
+  // Retinue unlock progress shows a message in the player's log, and reaching the target unlocks the culture's retinue
+  // with a New Retinue Acquired pop-up. In Coop the progress is made on the server, which has no screen: it sends the
+  // message and the pop-up to the player whose clan made it (fork PR #19; on coop-2.0 without it the player sees
+  // neither). The player clan's own culture is unlocked from the start, so the progress is for another culture.
+  "api": 2,
+  "name": "notices",
+  "mode": "both",
+  "description": "Retinue unlock progress made for the player's clan shows its message on the player's game, and reaching the target shows the New Retinue Acquired pop-up there, which is answered with OK.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "compare": "retinues.clanRetinues", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "expected": "some" } },
+    // A tenth of the way, as a tournament win does.
+    { "id": "retinues.addProgress", "side": "game", "as": "progress", "args": { "heroName": "$me.heroName", "culture": "other", "amount": 100 } },
+    { "id": "game.sawMessage", "side": "player", "args": { "text": "progress towards unlocking" } },
+    // The rest of the way: the retinue unlocks.
+    { "id": "retinues.addProgress", "side": "game", "args": { "heroName": "$me.heroName", "culture": "$progress.culture", "amount": 1000 } },
+    { "id": "retinues.popup", "side": "player", "args": { "title": "New Retinue Acquired", "answer": "y" } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}
