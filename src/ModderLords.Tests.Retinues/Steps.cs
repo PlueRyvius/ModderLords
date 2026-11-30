@@ -152,6 +152,11 @@ public static class Steps
         var value = type.IsEnum ? Enum.Parse(type, text) : Convert.ChangeType(text, type, CultureInfo.InvariantCulture);
         var before = valueProperty.GetValue(option);
         valueProperty.SetValue(option, value);
+        // A co-op player's game uses the server's settings once the port sends them (COOP-PORT.md gap 4): the value
+        // set here is stored but the server's wins, so wait for the server's, which the suite sets first.
+        if (Coop.IsClient && !Equals(valueProperty.GetValue(option), value))
+            yield return ctx.Until(() => Equals(valueProperty.GetValue(option), value),
+                $"{name} to read {value} from the server's settings", TimeSpan.FromSeconds(15));
         var now = valueProperty.GetValue(option);
         ctx.Assert(Equals(now, value), $"{name} reads {now} after setting it to {value}");
         ctx.Report("before", before?.ToString());
