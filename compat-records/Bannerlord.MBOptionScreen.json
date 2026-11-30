@@ -1,0 +1,12 @@
+{
+  "Id": "Bannerlord.MBOptionScreen",
+  "Verdict": "Works",
+  "TestedCoopVersion": "v0.1.4",
+  "DefaultRole": "DependencyOnly",
+  "KeepSubModules": [
+    "MCM.MCMSubModule",
+    "MCM.Internal.MCMImplementationSubModule"
+  ],
+  "Notes": "MCM. Its settings core stays loaded so mods can read their settings on the server (and Settings sync can capture them); the UI submodules are dropped.",
+  "UpdatedAt": "2026-09-02T00:00:00Z"
+}

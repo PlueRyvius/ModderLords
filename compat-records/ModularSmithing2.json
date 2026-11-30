@@ -1,0 +1,9 @@
+{
+  "Id": "ModularSmithing2",
+  "Verdict": "Works",
+  "TestedCoopVersion": "v0.1.4",
+  "DefaultRole": "Run",
+  "Notes": "Ships its own Coop adapter; runs on the server as-is.",
+  "Url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3790263286",
+  "UpdatedAt": "2026-09-02T00:00:00Z"
+}

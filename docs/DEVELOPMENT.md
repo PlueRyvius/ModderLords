@@ -123,7 +123,8 @@ replaced items move to `.previous\` inside the install folder, and any failure p
 
 ### The compat database travels separately
 
-`compat-db.json` ships in every release, and installed copies also fetch it between releases
+`compat-db.json` is built from one record file per mod in `compat-records/`: edit those, then rebuild it with `join`
+(docs/COMPAT-RECORDS.md, "One file per mod"). It ships in every release, and installed copies also fetch it between releases
 (`src/ModderLords.Core/Compat/CompatDbRemote.cs`): once per app start, after the update check, from
 `https://raw.githubusercontent.com/PlueRyvius/ModderLords/main/src/ModderLords.Core/compat-db.json`. **Merging a change
 to that file into `main` therefore reaches every install on its next start, with no release and no click.** Review

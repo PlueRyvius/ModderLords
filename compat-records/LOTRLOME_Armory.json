@@ -1,0 +1,11 @@
+{
+  "Id": "LOTRLOME_Armory",
+  "Verdict": "Works",
+  "TestedVersions": [
+    "v2.0.41"
+  ],
+  "TestedCoopVersion": "v0.1.8",
+  "DefaultRole": "Run",
+  "Notes": "Item pack shipped alongside TAOM. Bannerlord v1.5.7, Coop v0.1.8, v2.0.41 (2026-11-22): WORKS with Run. The server loaded it, read its elephant monster and howdah prefabs, reached SERVING and passed the in-game suites (see TAOM). There were no elephant_rider_* or howdah_* animation failures. The animation warnings and 'Always Ignore?' prompts that remain are vanilla's and do not stop the server. Bannerlord v1.4.8, v2.0.26, Coop v0.1.4: BROKEN, as follows. Item pack shipped alongside TAOM. Measured, it is the single reason a TAOM server could not start. Its ModuleData/action_sets.xslt declares the elephant_rider_* / howdah_* animation set while the binaries live only in a client AssetPackages pack1.tpac (1.17 GB); the dedicated server reads DsAssetPackages, which this mod does not ship. <Xmls> is always processed, so the declarations load while the data cannot: 104-137 \"Could not find animation\" warnings and 52-77 blocking `Messagebox [Always Ignore?]` prompts, then exit -1. Dropping it removes every one of them - zero animation failures and zero modals with the same TAOM loadout. There is NO ROLE THAT FIXES THIS: DependencyOnly only removes <SubModule> elements and this mod has none. Two escapes were tried and both failed. Mapping its AssetPackages onto DsAssetPackages caused a native access violation (0xC0000005) during \"Registering items\" and failed EARLIER than without it; DsAssetPackages is a curated server subset from TaleWorlds' pipeline and cannot be synthesised from client packs. Suppressing the modal does not help either: the prompts never reach the managed IDebugManager (they are raised natively and printed straight to stdout), and with Utilities.SetAssertionsAndWarningsSetExitCode(false) + SetCrashOnAsserts(false) applied the run stops exiting through the assertion path and instead dies in native code with an Rgl.pdb / FairyTale.Library.pdb stack, before the loading steps begin. The modal was a symptom. Leave it off the server; clients keep it, and it is client-render content anyway.",
+  "UpdatedAt": "2026-11-22T00:00:00Z"
+}

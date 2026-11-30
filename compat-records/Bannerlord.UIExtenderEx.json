@@ -1,0 +1,8 @@
+{
+  "Id": "Bannerlord.UIExtenderEx",
+  "Verdict": "Works",
+  "TestedCoopVersion": "v0.1.4",
+  "DefaultRole": "DependencyOnly",
+  "Notes": "UI framework; nothing to run without a screen.",
+  "UpdatedAt": "2026-09-02T00:00:00Z"
+}

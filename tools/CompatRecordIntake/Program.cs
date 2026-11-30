@@ -19,6 +19,14 @@ using ModderLords.Core.Compat;
 //       A record that fails validation is an expected outcome, not an error: exit 0 with outcome "invalid".
 //       --previous is the pull request branch's copy of the database, when one exists, so a re-run of an unchanged
 //       submission produces the same bytes. --now fixes the timestamp for a reproducible local run.
+//
+//   split <compat-db.json> <compat-records dir>
+//       Writes each record of the database to <dir>/<Id>.json and removes record files whose id the database no
+//       longer has. The intake workflow runs it after intake, so the pull request changes the mod's own file too.
+//
+//   join <compat-records dir> <compat-db.json> [--check]
+//       Builds the database from the record files, sorted by id. With --check it writes nothing and exits 1 when the
+//       committed database is not exactly that join (CI runs this).
 
 const string Marker = "<!-- compat-record-intake -->";
 var utf8 = new UTF8Encoding(false);
@@ -27,6 +35,8 @@ try
 {
     return args.Length > 0 && args[0] == "check" && args.Length == 2 ? Check(args[1])
         : args.Length > 0 && args[0] == "intake" ? Intake(Options(args.Skip(1).ToArray()))
+        : args.Length == 3 && args[0] == "split" ? Split(args[1], args[2])
+        : args.Length is 3 or 4 && args[0] == "join" && (args.Length == 3 || args[3] == "--check") ? Join(args[1], args[2], args.Length == 4)
         : Usage();
 }
 catch (Exception ex)
@@ -39,7 +49,61 @@ int Usage()
 {
     Console.Error.WriteLine("usage: CompatRecordIntake check <compat-db.json>");
     Console.Error.WriteLine("       CompatRecordIntake intake --body <file> --db <compat-db.json> --out <dir> --issue <number> [--previous <file>] [--now <utc>]");
+    Console.Error.WriteLine("       CompatRecordIntake split <compat-db.json> <compat-records dir>");
+    Console.Error.WriteLine("       CompatRecordIntake join <compat-records dir> <compat-db.json> [--check]");
     return 64;
+}
+
+int Split(string dbPath, string dir)
+{
+    var records = CompatRecordFiles.Split(File.ReadAllText(dbPath));
+    Directory.CreateDirectory(dir);
+    var keep = new HashSet<string>(records.Select(r => r.FileName), StringComparer.OrdinalIgnoreCase);
+    foreach (var stale in Directory.GetFiles(dir, "*.json").Where(f => !keep.Contains(Path.GetFileName(f))))
+    {
+        File.Delete(stale);
+        Console.WriteLine($"removed {Path.GetFileName(stale)}");
+    }
+    foreach (var r in records)
+    {
+        var path = Path.Combine(dir, r.FileName);
+        var text = CompatRecordFiles.FileText(r);
+        if (File.Exists(path) && File.ReadAllText(path).Replace("\r\n", "\n") == text) continue;
+        File.WriteAllText(path, text, utf8);
+        Console.WriteLine($"wrote {r.FileName}");
+    }
+    Console.WriteLine($"{records.Count} record file(s) in {dir}");
+    return 0;
+}
+
+int Join(string dir, string dbPath, bool check)
+{
+    var records = new List<CompatRecordFiles.RecordText>();
+    foreach (var file in Directory.GetFiles(dir, "*.json").OrderBy(f => f, StringComparer.Ordinal))
+    {
+        var record = CompatRecordFiles.ReadFile(File.ReadAllText(file));
+        if (!string.Equals(record.FileName, Path.GetFileName(file), StringComparison.Ordinal))
+            throw new InvalidDataException($"{Path.GetFileName(file)} holds the record for '{record.Id}'; name it {record.FileName}");
+        records.Add(record);
+    }
+    var joined = CompatRecordFiles.Join(records);
+    // Splitting the join proves no two files clash on an id that differs only by case.
+    CompatRecordFiles.Split(joined);
+    if (!check)
+    {
+        File.WriteAllText(dbPath, joined, utf8);
+        Console.WriteLine($"wrote {dbPath} from {records.Count} record file(s)");
+        return 0;
+    }
+    var committed = File.Exists(dbPath) ? File.ReadAllText(dbPath).Replace("\r\n", "\n").TrimStart('﻿') : "";
+    if (committed == joined)
+    {
+        Console.WriteLine($"OK: {dbPath} is the join of the {records.Count} file(s) in {dir}.");
+        return 0;
+    }
+    Console.Error.WriteLine($"{dbPath} is not the join of the record files in {dir}. Edit the record files, then run:");
+    Console.Error.WriteLine($"  dotnet run --project tools/CompatRecordIntake/CompatRecordIntake.csproj -c Release -- join {dir} {dbPath}");
+    return 1;
 }
 
 Dictionary<string, string> Options(string[] rest)

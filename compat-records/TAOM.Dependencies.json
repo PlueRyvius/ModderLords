@@ -1,0 +1,22 @@
+{
+  "Id": "TAOM.Dependencies",
+  "Verdict": "NeedsRecipe",
+  "TestedVersions": [
+    "v2.0.26",
+    "v2.0.41"
+  ],
+  "TestedCoopVersion": "v0.1.8",
+  "DefaultRole": "DependencyOnly",
+  "KeepSubModules": [
+    "TAOM.Dependencies.SubModule"
+  ],
+  "EnsureLines": [
+    {
+      "File": "coop-modules.txt",
+      "Section": "modules",
+      "Value": "{coopModuleId}"
+    }
+  ],
+  "Notes": "Bannerlord v1.5.7, Coop v0.1.8, v2.0.41 (2026-11-22): the same recipe serves. The server got TAOM.Dependencies.SubModule and the two MCM settings-core submodules, nothing else. 2.0.41 now tags UIExtenderEx, ButterLib, MCM and the module loader DedicatedServerType=none itself. On a player's game, a profile that also loads the Workshop Harmony, ButterLib, UIExtenderEx and MCM gets TAOM's own 'TAOM.Dependencies already provides ...' notice: leave those off. Bannerlord v1.4.8, v2.0.26: TAOM's bundled BUTR stack: it packs UIExtenderEx, ButterLib, MCM and the MBOptionScreen module loader into one module, and lists UIExtenderEx FIRST with no DedicatedServerType tag, so the server tries to load a UI framework before anything else and dies there. DependencyOnly drops the bundled client frameworks; TAOM.Dependencies.SubModule is kept because it is TAOM's own dependency bootstrap, and MCM's two settings-core class types are kept through the shared keep-list.",
+  "UpdatedAt": "2026-11-22T00:00:00Z"
+}

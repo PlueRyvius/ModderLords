@@ -1,0 +1,12 @@
+{
+  "Id": "TAOM_Map",
+  "Verdict": "Works",
+  "TestedVersions": [
+    "v2.0.27",
+    "v2.0.41"
+  ],
+  "TestedCoopVersion": "v0.1.8",
+  "DefaultRole": "Run",
+  "Notes": "TAOM's campaign map. Bannerlord v1.5.7, Coop v0.1.8, v2.0.41 (2026-11-22): loaded with Run on a server that reached SERVING and passed the in-game suites (see TAOM). Bannerlord v1.4.8, v2.0.27: TAOM's campaign map. Data only - no <SubModule> entries and no managed bin - so Run loads its <Xmls> and scene data with no code to go wrong. Measured 2026-09-07: with TAOM_Map:Run the server reads Main_map successfully every time with a constant navmesh CRC=1465536726, and the map scene that loads is DedicatedServer.Windows's, not this mod's - so the repeated CreateMapScene loop seen in those runs is NOT a map failure, it is the campaign state machine re-entering after a swallowed exception. Verdict Works reflects loading cleanly; it has not yet been shown on a server that reached SERVING.",
+  "UpdatedAt": "2026-11-22T00:00:00Z"
+}

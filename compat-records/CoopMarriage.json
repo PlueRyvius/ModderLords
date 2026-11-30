@@ -1,0 +1,13 @@
+{
+  "Id": "CoopMarriage",
+  "Verdict": "NeedsRecipe",
+  "TestedVersions": [
+    "v1.1.1.0"
+  ],
+  "TestedCoopVersion": "v0.1.5",
+  "DefaultRole": "Run",
+  "ClientLoadsAfterCoop": true,
+  "Notes": "Must load AFTER Coop on a player's machine, and its manifest does not say so - it depends only on Harmony, ButterLib, UIExtenderEx, MCM and the official modules. Loaded first, ClanMemberMarriageValidationScope.TargetMethod() returns null, Harmony.PatchAll throws out of OnSubModuleLoad and Bannerlord dies at startup with 0xE0434352 before the main menu. Observed 2026-09-18 with Coop 0.1.5. The mod logs the failure to Configs\\CoopMarriage.runtime.log ('OnSubModuleLoad patch failure') but does not survive it.",
+  "Url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3797748062",
+  "UpdatedAt": "2026-09-18T00:00:00Z"
+}
