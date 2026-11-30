@@ -17,8 +17,8 @@
     { "compare": "retinues.clanRetinues", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "expected": "some" } },
     { "id": "retinues.conversion", "side": "player", "as": "conv", "args": { "heroName": "$me.heroName" } },
     { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
-    // Enough experience for any upgrade.
-    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "count": 3, "xp": 100000 } },
+    // Enough experience for any upgrade, and the item (a horse) the retinue's upgrade may need.
+    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "count": 3, "xp": 100000, "upgradeTo": "$conv.retinue" } },
     { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 3 } },
     { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": 0 } },
     { "id": "retinues.convert", "side": "player", "args": { "troop": "$conv.source", "target": "$conv.retinue", "count": 1 } },

@@ -1040,6 +1040,22 @@ public static class Steps
         party.MemberRoster.AddToCounts(troop, count);
         var xp = ctx.ArgInt("xp", 0);
         if (xp > 0) party.MemberRoster.AddXpToTroop(troop, xp * count);
+        // An upgrade into a mounted troop takes a horse from the party's inventory: with upgradeTo, add what that
+        // troop's upgrade needs, one per troop.
+        if (ctx.HasArg("upgradeTo"))
+        {
+            var target = WCharacter.Get(ctx.Arg("upgradeTo")) ?? throw new StepFailedException($"no troop '{ctx.Arg("upgradeTo")}'");
+            var category = target.Base.UpgradeRequiresItemFromCategory;
+            if (category != null)
+            {
+                var item = MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
+                    .Where(i => i.ItemCategory == category && !i.NotMerchandise)
+                    .OrderBy(i => i.Value).ThenBy(i => i.StringId, StringComparer.Ordinal).FirstOrDefault()
+                    ?? throw new StepFailedException($"no item of category {category.StringId} to add");
+                party.ItemRoster.AddToCounts(item, count);
+                ctx.Report("item", item.StringId);
+            }
+        }
         ctx.Report("value", CountIn(party.MemberRoster, troop));
         yield break;
     }
