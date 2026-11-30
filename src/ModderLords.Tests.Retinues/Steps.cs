@@ -1239,6 +1239,15 @@ public static class Steps
         var capture = Method(snapshots, "Capture", 1);
         var troopsOf = Method(snapshots, "TroopsOf", 1);
         var keyOf = Method(snapshots, "KeyOf", 1);
+        // A port that sends only changes captures to an object and builds the whole payload (what a joining player
+        // gets) with Whole; an earlier one captures straight to the payload.
+        var whole = snapshots.GetMethods(S).FirstOrDefault(m => m.Name == "Whole" && m.GetParameters().Length == 1);
+        string Payload(object faction)
+        {
+            var captured = capture.Invoke(null, new[] { faction });
+            return captured as string ?? (string)(whole ?? throw new StepFailedException("CoopSnapshots.Capture returns no payload and there is no Whole"))
+                .Invoke(null, new[] { captured })!;
+        }
 
         var parts = new List<string>();
         void Part(string name, object value)
@@ -1267,7 +1276,7 @@ public static class Steps
         {
             var key = (string)keyOf.Invoke(null, new[] { faction })!;
             var name = key.StartsWith("kingdom:", StringComparison.Ordinal) ? "kingdom" : "clan";
-            var payload = (string)capture.Invoke(null, new[] { faction })!;
+            var payload = Payload(faction);
             var troops = ((System.Collections.IEnumerable)troopsOf.Invoke(null, new[] { faction })!).Cast<object>().Count();
             Part($"{name}Troops", troops);
             Part($"{name}Bytes", Bytes(payload));
@@ -1290,7 +1299,7 @@ public static class Steps
                 Apply(payload);
             }
             else
-                Part($"{name}CaptureMs", Median(20, () => capture.Invoke(null, new[] { faction })));
+                Part($"{name}CaptureMs", Median(20, () => Payload(faction)));
         }
 
         if (!Coop.IsClient)
