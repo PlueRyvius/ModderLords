@@ -1,36 +1,32 @@
 {
-  // Recruit Anywhere: with Retinues' "Restrict To Owned Settlements" off, a player recruiting outside their own fiefs
-  // gets their clan's troops. In Coop the volunteers are everyone's and Coop hires on the server against the
-  // notable's slot, so the server turns the culture troops just hired into the player's clan troops. Retinues coop.2:
-  // a Coop player always got the culture troop.
+  // Retinues 2.0 swaps a settlement's volunteers for the player's own troops while the player is in its menu, and the
+  // recruit screen hires from them. In Coop, Coop hires on the server against the notable's slot, where nothing has
+  // been swapped; resolving the owner there is still to do in the port (COOP-PORT.md step 4), so the Coop hire is
+  // marked known-failing until then.
   "api": 2,
   "name": "recruit",
-  "mode": "coop",
-  "description": "Coop: a volunteer recruited in a town the player does not own joins as the player's clan troop with Recruit Anywhere on, and as the culture troop with it off.",
+  "mode": "both",
+  "description": "In the clan's own town the volunteers on offer are the clan's troops, and in Coop a volunteer hired there joins as the clan's troop.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [
-    { "id": "Retinues.health", "side": "server" },
-    { "id": "Retinues.health", "side": "client:1" },
-    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
-    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": 20000 } },
-    { "id": "retinues.ready", "side": "client:1" },
-    // The clan needs regular troops to recruit as: Retinues makes them once the clan holds a fief.
-    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
-    { "id": "retinues.ensureTroops", "side": "client:1", "args": { "regulars": "true" } },
-    { "id": "retinues.setOption", "side": "server", "args": { "option": "RestrictToOwnedSettlements", "value": "false" } },
-    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "RestrictToOwnedSettlements", "value": "false" } },
-    { "id": "party.toTownGate", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN2" } },
-    { "id": "settlement.enter", "side": "client:1", "args": { "town": "town_EN2" } },
-    { "id": "retinues.recruit", "side": "client:1", "as": "anywhere" },
-    { "compare": "retinues.troopKind", "sides": ["server", "client:1"], "args": { "troop": "$anywhere.value", "expected": "custom" } },
-    // With Recruit Anywhere off, the same hire stays the culture's troop.
-    { "id": "retinues.setOption", "side": "server", "args": { "option": "RestrictToOwnedSettlements", "value": "true" } },
-    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "RestrictToOwnedSettlements", "value": "true" } },
-    { "id": "retinues.recruit", "side": "client:1", "as": "owned" },
-    { "compare": "retinues.troopKind", "sides": ["server", "client:1"], "args": { "troop": "$owned.value", "expected": "culture" } },
-    { "id": "retinues.noErrors", "side": "server", "continueOnFail": true },
-    { "id": "retinues.noErrors", "side": "client:1", "continueOnFail": true },
-    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
-    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "id": "retinues.toTown", "side": "game", "mode": "singleplayer", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "party.toTownGate", "side": "game", "mode": "coop", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "settlement.enter", "side": "player", "args": { "town": "town_EN1" } },
+    { "id": "retinues.volunteers", "side": "player", "as": "offered", "args": { "town": "town_EN1", "expected": "custom" } },
+    { "id": "retinues.recruit", "side": "player", "mode": "coop", "as": "hired" },
+    { "compare": "retinues.troopKind", "sides": ["game", "player"], "mode": "coop", "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/blob/coop-2.0/docs/COOP-PORT.md", "args": { "troop": "$hired.value", "expected": "custom" } },
+    { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true }
   ]
 }

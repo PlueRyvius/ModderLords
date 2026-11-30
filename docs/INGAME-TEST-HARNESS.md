@@ -98,7 +98,7 @@ src/ModderLords.Core/Testing/Modules/          (built in, embedded like today's 
   perks/     module.json  both-perks.json
   parity/    module.json  parity.json
   world/     module.json  sp-world.json
-  retinues/  module.json  editor.json  unlocks.json  recruit.json  troops.json  kingdom.json  appearance.json  skills.json  equipment.json  retinues.json  special.json  xp.json  persist.json  persist-save.json  persist-reload.json  doctrines.json  global.json  timed.json  importexport.json
+  retinues/  module.json  editor.json  unlocks.json  recruit.json   (Retinues 2.0 and its coop-2.0 port)
   smithing/  module.json  health.json  ammo.json  tier-preview.json  heal-on-load.json  coop-craft.json  ballista.json  ballista-coop.json  pax-vanilla.json  pax-coop.json  looks-sample.json  looks-listed.json
   taom/      module.json  supply-lines.json  navpath.json (manual)
   bellum/    module.json  coop.json  server-decides.json  treaty-vote.json  treaty-lose.json  alliance-block.json  feud.json

@@ -1,12 +1,13 @@
 {
-  // Retinues' troop editor, edit by edit, as a player clicks it. In Coop (Retinues' Coop fork) the server owns every
-  // custom troop: the player's game relays each edit, the server runs it as that player and sends the troops back, so
-  // every edit is checked on the player's game and then compared with the server. In single player the same edits
-  // run locally.
+  // Retinues 2.0's troop editor, edit by edit. Each edit is a named editor action, run the way the co-op server runs a
+  // player's (an EditorState for the player's clan and troop, then the action), with its pop-ups answered as the
+  // player answers them. In Coop the player's game records those answers and relays the action; the server runs it as
+  // that player and sends the troops back, so each edit is checked on the player's game and then compared with the
+  // server. In single player the same edits run locally.
   "api": 2,
   "name": "editor",
   "mode": "both",
-  "description": "With the editor open, a player's troops are created, renamed, trained, equipped, unequipped, given a higher join limit and an upgrade that is then removed, and an item is unlocked; both sides agree after each.",
+  "description": "A clan's troops are made on its first fief, then renamed, given a skill point, equipped and unequipped, switched to the other gender, given an equipment set that is deleted again and an upgrade that is removed again; both sides agree after each.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [
     // Where Retinues' log ends, so retinues.noErrors reads only this suite's lines.
@@ -15,46 +16,42 @@
     { "id": "game.whoAmI", "side": "player", "as": "me" },
     { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
     { "id": "retinues.ready", "side": "player" },
-    { "id": "retinues.watchPopups", "side": "player" },
-    { "id": "retinues.coopRules", "side": "player", "mode": "coop", "continueOnFail": true },
-    // Retinues makes a clan's regular troops (the ones that take upgrades) only once it holds a fief.
+    // Retinues makes no troops until a settings preset is picked. Default: clan troops with the first fief, gear costs
+    // gold, skill points must be earned. A co-op player's game keeps its own options (COOP-PORT.md gap 4), so both.
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
     { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
-    { "id": "retinues.ensureTroops", "side": "player", "as": "troops", "args": { "regulars": "true" } },
-    // The editor reads every skill and slot of the troop it shows. Coop run 1: a troop from the server's snapshot had
-    // no skill table on the player's game, and the editor closed on its equipment page.
-    { "id": "retinues.editorPages", "side": "player", "args": { "troop": "$troops.retinue" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "made", "args": { "troop": "$troops.basicRoot" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "madeElite", "args": { "troop": "$troops.eliteRoot" } },
+    // The editor's screen builds every page's view of the troop.
+    { "id": "retinues.editorScreen", "side": "player", "args": { "troop": "$troops.basicRoot" } },
     { "id": "retinues.noErrors", "side": "player", "continueOnFail": true },
-    // From here the editor stays open, as it does while a player makes edits: in Coop each change the server sends
-    // back refreshes the open editor.
-    { "id": "retinues.openEditor", "side": "player", "args": { "troop": "$troops.retinue" } },
-    { "id": "retinues.rename", "side": "player", "args": { "troop": "$troops.retinue", "name": "Harness Guard" } },
-    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "renamed", "args": { "troop": "$troops.retinue", "expectedName": "Harness Guard" } },
-    { "id": "retinues.giveXp", "side": "game", "args": { "troop": "$troops.retinue", "amount": 5000 } },
-    { "id": "retinues.skillUp", "side": "player", "args": { "troop": "$troops.retinue", "skill": "OneHanded" } },
-    { "id": "retinues.equip", "side": "player", "as": "equip", "args": { "troop": "$troops.retinue", "slot": "Head" } },
+    { "id": "retinues.rename", "side": "player", "args": { "troop": "$troops.basicRoot", "name": "Harness Recruit" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "renamed", "args": { "troop": "$troops.basicRoot", "expectedName": "Harness Recruit" } },
+    // Skill points are the server's: given there, they reach the player's editor in the troop's snapshot.
+    { "id": "retinues.giveSkillPoints", "side": "game", "args": { "troop": "$troops.basicRoot", "amount": 5 } },
+    { "id": "retinues.skillUp", "side": "player", "args": { "troop": "$troops.basicRoot", "skill": "OneHanded" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "trained", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.equip", "side": "player", "as": "equip", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
     { "compare": "hero.gold", "sides": ["game", "player"], "args": { "heroName": "$me.heroName" } },
-    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "equipped", "args": { "troop": "$troops.retinue" } },
-    { "id": "retinues.unequip", "side": "player", "args": { "troop": "$troops.retinue", "slot": "Head" } },
-    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "unequipped", "args": { "troop": "$troops.retinue" } },
-    // The unequipped item goes into the campaign's stock. Retinues coop.2: stocks stayed as they were when the player
-    // joined, so the editor quoted the wrong price.
-    { "compare": "retinues.stock", "sides": ["game", "player"], "as": "stocked", "args": { "item": "$equip.item" } },
-    // Retinues coop.1: the join limit went to the server but never came back, so the editor stayed at 0 and a second
-    // click asked for 1 again.
-    { "id": "retinues.raiseJoinCap", "side": "player", "args": { "troop": "$troops.retinue", "times": 2 } },
-    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "joinLimit", "args": { "troop": "$troops.retinue" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "equipped", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.unequip", "side": "player", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "unequipped", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.toggleGender", "side": "player", "args": { "troop": "$troops.basicRoot" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "regendered", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.createSet", "side": "player", "as": "newSet", "args": { "troop": "$troops.basicRoot", "answer": "copy" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "setAdded", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.deleteSet", "side": "player", "args": { "troop": "$troops.basicRoot", "set": "$newSet.value" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "setDeleted", "args": { "troop": "$troops.basicRoot" } },
+    // A new troop is a clone; COOP-PORT.md gap 1: Coop blocks some constructors on players' games.
     { "id": "retinues.addUpgrade", "side": "player", "as": "upgrade", "args": { "troop": "$troops.basicRoot", "name": "Harness Veteran" } },
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "upgraded", "args": { "troop": "$upgrade.parent" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "newTroop", "args": { "troop": "$upgrade.value", "expectedName": "Harness Veteran" } },
     { "id": "retinues.remove", "side": "player", "args": { "troop": "$upgrade.value", "parent": "$upgrade.parent" } },
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "removed", "args": { "troop": "$upgrade.parent" } },
-    // An item unlocked on the server reaches the player's open editor. Retinues coop.2: it never did until rejoining.
-    { "id": "retinues.lockedItem", "side": "game", "as": "locked", "args": { "slot": "Head" } },
-    { "id": "retinues.isUnlocked", "side": "player", "args": { "item": "$locked.value", "expected": "false" } },
-    { "id": "retinues.unlock", "side": "game", "args": { "item": "$locked.value", "announce": "true" } },
-    { "compare": "retinues.isUnlocked", "sides": ["game", "player"], "as": "unlocked", "args": { "item": "$locked.value", "expected": "true" } },
-    { "id": "retinues.closeEditor", "side": "player" },
-    // Retinues shows "New Gear Unlocked" on the world map. Retinues coop.2: in Coop it showed only on the server.
-    { "id": "retinues.unlockPopup", "side": "player", "mode": "coop", "args": { "item": "$locked.value" } },
     { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
     { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
     { "id": "game.noErrors", "side": "game", "continueOnFail": true },
