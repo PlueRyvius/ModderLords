@@ -279,16 +279,21 @@ public static class Steps
     /// <summary>
     /// Any: everything Retinues saves for every active custom troop of a hero's clan (<c>heroName</c>), by troop id,
     /// in the canonical form retinues.serialize compares. A compare shows whether both sides hold the same troops.
+    /// <c>ignore</c> (attribute names, comma-separated) leaves out attributes known to differ for a reason outside the
+    /// test, such as an upstream bug.
     /// </summary>
     private static IEnumerable<StepWait?> ClanTroops(StepContext ctx)
     {
         var hero = HeroArg(ctx);
         var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+        var ignore = ctx.Arg("ignore", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(a => "/" + a.Trim() + "[").ToArray();
+        string Kept(string canonical) => string.Join("\n", canonical.Split('\n')
+            .Where(line => !ignore.Any(a => line.StartsWith(a, StringComparison.Ordinal))));
         string Read() => string.Join("\n", clan.Troops
             .Where(t => t != null && !t.IsHero && t.IsCustom)
             .GroupBy(t => t.StringId).Select(g => g.First())
             .OrderBy(t => t.StringId, StringComparer.Ordinal)
-            .Select(t => "## " + t.StringId + "\n" + Canonical(t.SerializeAll())));
+            .Select(t => "## " + t.StringId + "\n" + Kept(Canonical(t.SerializeAll()))));
         yield return ctx.Settled(() => Read(), $"{clan.Name}'s troops");
         var text = Read();
         ctx.Dump("troops", text);
@@ -1239,6 +1244,15 @@ public static class Steps
         var capture = Method(snapshots, "Capture", 1);
         var troopsOf = Method(snapshots, "TroopsOf", 1);
         var keyOf = Method(snapshots, "KeyOf", 1);
+        // A port that sends only changes captures to an object and builds the whole payload (what a joining player
+        // gets) with Whole; an earlier one captures straight to the payload.
+        var whole = snapshots.GetMethods(S).FirstOrDefault(m => m.Name == "Whole" && m.GetParameters().Length == 1);
+        string Payload(object faction)
+        {
+            var captured = capture.Invoke(null, new[] { faction });
+            return captured as string ?? (string)(whole ?? throw new StepFailedException("CoopSnapshots.Capture returns no payload and there is no Whole"))
+                .Invoke(null, new[] { captured })!;
+        }
 
         var parts = new List<string>();
         void Part(string name, object value)
@@ -1267,7 +1281,7 @@ public static class Steps
         {
             var key = (string)keyOf.Invoke(null, new[] { faction })!;
             var name = key.StartsWith("kingdom:", StringComparison.Ordinal) ? "kingdom" : "clan";
-            var payload = (string)capture.Invoke(null, new[] { faction })!;
+            var payload = Payload(faction);
             var troops = ((System.Collections.IEnumerable)troopsOf.Invoke(null, new[] { faction })!).Cast<object>().Count();
             Part($"{name}Troops", troops);
             Part($"{name}Bytes", Bytes(payload));
@@ -1290,7 +1304,7 @@ public static class Steps
                 Apply(payload);
             }
             else
-                Part($"{name}CaptureMs", Median(20, () => capture.Invoke(null, new[] { faction })));
+                Part($"{name}CaptureMs", Median(20, () => Payload(faction)));
         }
 
         if (!Coop.IsClient)
