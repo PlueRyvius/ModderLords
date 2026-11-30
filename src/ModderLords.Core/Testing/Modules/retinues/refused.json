@@ -1,0 +1,40 @@
+{
+  // An edit the server refuses. A player's game runs an edit itself before relaying it, so for a moment it holds
+  // something the server may never do. Here the server removes a troop while its snapshots are held, so the player's
+  // game still shows the troop and renames it; the server cannot. Once the server's snapshot of the clan arrives, the
+  // player's game must hold what the server holds: the troop gone from its parent, every active troop the same, and
+  // the removed troop's stub free (inactive) again.
+  "api": 2,
+  "name": "refused",
+  "mode": "coop",
+  "description": "The player renames a troop the server has just removed; after the server's next snapshot, the player's game agrees with the server.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.preset", "side": "server", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:1", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "client:1", "as": "troops" },
+    { "id": "retinues.addUpgrade", "side": "client:1", "as": "doomed", "args": { "troop": "$troops.basicRoot", "name": "Doomed Troop" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "made", "args": { "troop": "$doomed.value", "expectedName": "Doomed Troop" } },
+    // The server removes it, and the player's game does not hear of it yet.
+    { "id": "retinues.holdSnapshots", "side": "server", "args": { "hold": "true" } },
+    { "id": "retinues.removeOnServer", "side": "server", "args": { "troop": "$doomed.value", "parent": "$doomed.parent" } },
+    { "id": "retinues.rename", "side": "client:1", "continueOnFail": true, "args": { "troop": "$doomed.value", "name": "Refused Name" } },
+    { "id": "retinues.holdSnapshots", "side": "server", "args": { "hold": "false", "heroName": "$me.heroName" } },
+    // The server's snapshot wins on the player's game.
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "parentAfter", "args": { "troop": "$doomed.parent" } },
+    { "compare": "retinues.clanTroops", "sides": ["server", "client:1"], "as": "troopsAfter", "args": { "heroName": "$me.heroName" } },
+    // The removed troop's stub is not in any snapshot; it is free again (inactive), and reuse overwrites it.
+    { "id": "retinues.isActiveStub", "side": "server", "args": { "troop": "$doomed.value", "expected": "false" } },
+    { "id": "retinues.isActiveStub", "side": "client:1", "args": { "troop": "$doomed.value", "expected": "false" } },
+    { "id": "retinues.noErrors", "side": "server" },
+    { "id": "retinues.noErrors", "side": "client:1" }
+  ]
+}

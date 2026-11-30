@@ -81,7 +81,13 @@ public static class Steps
         InGameTests.Register("retinues.recruit", StepSide.Client, Recruit);
         InGameTests.Register("retinues.troopKind", StepSide.Any, TroopKind);
         InGameTests.Register("retinues.serialize", StepSide.Any, Serialize);
+        InGameTests.Register("retinues.clanTroops", StepSide.Any, ClanTroops);
+        InGameTests.Register("retinues.isActiveStub", StepSide.Any, IsActiveStub);
         InGameTests.Register("retinues.snapshotCost", StepSide.Any, SnapshotCost);
+        InGameTests.Register("retinues.holdSnapshots", StepSide.Server, HoldSnapshots);
+        InGameTests.Register("retinues.watchBroadcasts", StepSide.Server, WatchBroadcasts);
+        InGameTests.Register("retinues.applyCost", StepSide.Client, ApplyCost);
+        InGameTests.Register("retinues.removeOnServer", StepSide.Server, RemoveOnServer);
         InGameTests.Register("retinues.noErrors", StepSide.Any, NoErrors);
         InGameTests.Register("retinues.addProgress", StepSide.Server, AddProgress);
         InGameTests.Register("retinues.popup", StepSide.Client, Popup);
@@ -114,7 +120,7 @@ public static class Steps
             ctx.Log("no co-op session");
             yield break;
         }
-        ctx.Assert(Coop.HasSupport, "this Retinues has no Coop support (Retinues.Compatibility.Coop.CoopBridge is missing)");
+        ctx.Assert(Coop.HasSupport, "this Retinues has no Coop support (global::Retinues.Compatibility.Coop.CoopBridge is missing)");
         yield return ctx.Until(() => Coop.Ready, "the server to accept this game's Retinues", Sync);
     }
 
@@ -268,6 +274,40 @@ public static class Steps
         ctx.Dump("canonical", text);
         ctx.Report("name", troop.Name);
         ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Any: everything Retinues saves for every active custom troop of a hero's clan (<c>heroName</c>), by troop id,
+    /// in the canonical form retinues.serialize compares. A compare shows whether both sides hold the same troops.
+    /// </summary>
+    private static IEnumerable<StepWait?> ClanTroops(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+        string Read() => string.Join("\n", clan.Troops
+            .Where(t => t != null && !t.IsHero && t.IsCustom)
+            .GroupBy(t => t.StringId).Select(g => g.First())
+            .OrderBy(t => t.StringId, StringComparer.Ordinal)
+            .Select(t => "## " + t.StringId + "\n" + Canonical(t.SerializeAll())));
+        yield return ctx.Settled(() => Read(), $"{clan.Name}'s troops");
+        var text = Read();
+        ctx.Dump("troops", text);
+        ctx.Report("count", clan.Troops.Count(t => t != null && !t.IsHero && t.IsCustom));
+        ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Any: whether a troop (<c>troop</c>) is an active stub, one of a faction's troops. With <c>expected</c> it waits
+    /// for that: a removed troop's stub goes back to the pool, inactive.
+    /// </summary>
+    private static IEnumerable<StepWait?> IsActiveStub(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        if (ctx.HasArg("expected"))
+            yield return ctx.Settled(() => troop.IsActiveStub, $"whether {troop.StringId} is an active stub", ctx.Arg("expected") == "true", timeout: Sync);
+        else
+            yield return ctx.Settled(() => troop.IsActiveStub, $"whether {troop.StringId} is an active stub");
+        ctx.Report("value", troop.IsActiveStub);
     }
 
     /// <summary>
@@ -1234,7 +1274,20 @@ public static class Steps
             if (Coop.IsClient)
             {
                 var apply = Method(snapshots, "Apply", 2);
-                Part($"{name}ApplyMs", Median(5, () => apply.Invoke(null, new object[] { key, payload })));
+                void Apply(string p) => apply.Invoke(null, new object[] { key, p });
+                // A port that skips unchanged troops keeps what it last applied; clearing that makes an apply full.
+                var applied = snapshots.GetField("Applied", S)?.GetValue(null) as System.Collections.IDictionary;
+                var changed = WithOneTroopRenamed(payload);
+                Apply(payload);
+                Part($"{name}ApplyFullMs", Median(5, () => { applied?.Clear(); Apply(payload); }));
+                Apply(payload);
+                Part($"{name}ApplyUnchangedMs", Median(5, () => Apply(payload)));
+                if (changed != null)
+                {
+                    var flip = false;
+                    Part($"{name}ApplyOneChangedMs", Median(6, () => { flip = !flip; Apply(flip ? changed : payload); }));
+                }
+                Apply(payload);
             }
             else
                 Part($"{name}CaptureMs", Median(20, () => capture.Invoke(null, new[] { faction })));
@@ -1272,6 +1325,149 @@ public static class Steps
 
         ctx.Report("value", string.Join(" ", parts));
         yield break;
+    }
+
+    /// <summary>A snapshot payload with its first troop's name changed, or null if it holds no named troop.</summary>
+    private static string? WithOneTroopRenamed(string payload)
+    {
+        var root = System.Xml.Linq.XElement.Parse(payload);
+        foreach (var el in root.Elements("Troop"))
+        {
+            var troop = System.Xml.Linq.XElement.Parse(el.Value);
+            var name = troop.Element("NameAttribute");
+            if (name == null) continue;
+            name.Value += " (changed)";
+            el.ReplaceNodes(new System.Xml.Linq.XCData(troop.ToString(System.Xml.Linq.SaveOptions.DisableFormatting)));
+            return root.ToString(System.Xml.Linq.SaveOptions.DisableFormatting);
+        }
+        return null;
+    }
+
+    private static Action<string, string>? _watchedBroadcast;
+    private static readonly List<(string Key, string Payload)> Watched = new();
+
+    /// <summary>
+    /// Server: records what the port broadcasts (<c>action</c> "start"), or stops and reports it ("stop"): how many
+    /// faction snapshots went out (<c>count</c>), their UTF-8 bytes (<c>bytes</c>), and the largest one's key and
+    /// payload (<c>key</c>, <c>payload</c>), for a player's game to time applying it (retinues.applyCost). With
+    /// <c>wait</c> (seconds), stop waits that long for a first faction snapshot.
+    /// </summary>
+    private static IEnumerable<StepWait?> WatchBroadcasts(StepContext ctx)
+    {
+        static bool IsFaction(string key) => key.StartsWith("clan:", StringComparison.Ordinal) || key.StartsWith("kingdom:", StringComparison.Ordinal);
+        if (ctx.Arg("action", "start") == "start")
+        {
+            var inner = _watchedBroadcast ?? global::Retinues.Compatibility.Coop.CoopBridge.Broadcast
+                ?? throw new StepFailedException("the port has no broadcast (no co-op session?)");
+            _watchedBroadcast = inner;
+            lock (Watched) Watched.Clear();
+            global::Retinues.Compatibility.Coop.CoopBridge.Broadcast = (key, payload) =>
+            {
+                lock (Watched) Watched.Add((key, payload));
+                inner(key, payload);
+            };
+            ctx.Report("value", "watching");
+            yield break;
+        }
+        var wait = ctx.ArgInt("wait", 0);
+        if (wait > 0)
+            yield return ctx.Until(() => { lock (Watched) return Watched.Any(w => IsFaction(w.Key)); },
+                "a faction snapshot to go out", TimeSpan.FromSeconds(wait));
+        if (_watchedBroadcast != null)
+        {
+            global::Retinues.Compatibility.Coop.CoopBridge.Broadcast = _watchedBroadcast;
+            _watchedBroadcast = null;
+        }
+        List<(string Key, string Payload)> sent;
+        lock (Watched) sent = Watched.Where(w => IsFaction(w.Key)).ToList();
+        var largest = sent.OrderByDescending(w => w.Payload?.Length ?? 0).FirstOrDefault();
+        ctx.Report("count", sent.Count);
+        ctx.Report("bytes", sent.Sum(w => Encoding.UTF8.GetByteCount(w.Payload ?? "")));
+        ctx.Report("sizes", string.Join(",", sent.Select(w => $"{w.Key}:{Encoding.UTF8.GetByteCount(w.Payload ?? "")}")));
+        ctx.Report("key", largest.Key ?? "");
+        ctx.Report("payload", largest.Payload ?? "");
+        ctx.Report("value", $"count={sent.Count} bytes={sent.Sum(w => Encoding.UTF8.GetByteCount(w.Payload ?? ""))}");
+    }
+
+    /// <summary>
+    /// Player: times applying a snapshot payload the server sent (<c>key</c>, <c>payload</c>, as retinues.watchBroadcasts
+    /// reports them): again unchanged (median of 5), and alternately with one troop's name changed and back (median of
+    /// 6), so each apply holds one changed troop. Ends with the payload as sent.
+    /// </summary>
+    private static IEnumerable<StepWait?> ApplyCost(StepContext ctx)
+    {
+        var key = ctx.Arg("key");
+        var payload = ctx.Arg("payload");
+        if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(payload))
+            throw new StepFailedException("no payload to apply (did the server send a snapshot?)");
+        var apply = typeof(global::Retinues.Compatibility.Coop.CoopSnapshots).GetMethod("Apply", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            ?? throw new StepFailedException("CoopSnapshots has no Apply");
+        void Apply(string p) => apply.Invoke(null, new object[] { key, p });
+        static double Median(int runs, Action action)
+        {
+            var times = new List<double>();
+            var watch = new System.Diagnostics.Stopwatch();
+            for (int i = 0; i < runs; i++) { watch.Restart(); action(); watch.Stop(); times.Add(watch.Elapsed.TotalMilliseconds); }
+            times.Sort();
+            var mid = times.Count / 2;
+            return Math.Round(times.Count % 2 == 1 ? times[mid] : (times[mid - 1] + times[mid]) / 2, 3);
+        }
+        var parts = new List<string> { $"bytes={Encoding.UTF8.GetByteCount(payload)}", $"delta={payload.Contains("delta=\"1\"")}" };
+        parts.Add($"applyUnchangedMs={Median(5, () => Apply(payload))}");
+        var changed = WithOneTroopRenamed(payload);
+        if (changed != null)
+        {
+            var flip = false;
+            parts.Add($"applyOneChangedMs={Median(6, () => { flip = !flip; Apply(flip ? changed : payload); })}");
+        }
+        Apply(payload);
+        foreach (var part in parts) { var cut = part.IndexOf('='); ctx.Report(part.Substring(0, cut), part.Substring(cut + 1)); }
+        ctx.Report("value", string.Join(" ", parts));
+        yield break;
+    }
+
+    private static Action<string, string>? _heldBroadcast;
+
+    /// <summary>
+    /// Server: holds the port's snapshots (<c>hold</c> true) by taking away the broadcast they go out through, or lets
+    /// them go again (false), marking the faction of a hero (<c>heroName</c>) changed so its snapshot goes out at once.
+    /// While held, players' games keep what they have, so an edit they make is checked against the server's state.
+    /// </summary>
+    private static IEnumerable<StepWait?> HoldSnapshots(StepContext ctx)
+    {
+        if (ctx.Arg("hold", "true") == "true")
+        {
+            if (_heldBroadcast == null)
+            {
+                _heldBroadcast = global::Retinues.Compatibility.Coop.CoopBridge.Broadcast
+                    ?? throw new StepFailedException("the port has no broadcast (no co-op session?)");
+                global::Retinues.Compatibility.Coop.CoopBridge.Broadcast = null;
+            }
+            ctx.Report("value", "held");
+            yield break;
+        }
+        if (_heldBroadcast != null)
+        {
+            global::Retinues.Compatibility.Coop.CoopBridge.Broadcast = _heldBroadcast;
+            _heldBroadcast = null;
+        }
+        if (ctx.HasArg("heroName") && WClan.Get(HeroArg(ctx).Clan) is { } clan)
+            global::Retinues.Compatibility.Coop.CoopSnapshots.MarkChanged(clan);
+        ctx.Report("value", "released");
+    }
+
+    /// <summary>
+    /// Server: removes a troop (<c>troop</c>) from its tree, as the editor's Delete Unit does, without a player asking.
+    /// <c>parent</c> is the troop it upgrades from.
+    /// </summary>
+    private static IEnumerable<StepWait?> RemoveOnServer(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var parent = WCharacter.Get(ctx.Arg("parent")) ?? throw new StepFailedException($"no troop '{ctx.Arg("parent")}'");
+        var id = troop.StringId;
+        troop.Remove();
+        yield return ctx.Until(() => parent.UpgradeTargets.All(t => t.StringId != id), $"{id} to be gone from {parent.StringId}'s upgrades", Sync);
+        ctx.Report("value", string.Join(",", parent.UpgradeTargets.Select(t => t.StringId)));
     }
 
     // ---- arguments and helpers -----------------------------------------------------------------------------
