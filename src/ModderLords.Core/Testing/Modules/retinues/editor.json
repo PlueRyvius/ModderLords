@@ -22,6 +22,9 @@
     { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
     { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
     { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    // A player's clan has a default retinue; in Coop the server makes it when the player joins (the port's step 4).
+    { "id": "retinues.clanRetinues", "side": "game", "mode": "singleplayer", "args": { "heroName": "$me.heroName", "expected": "some" } },
+    { "compare": "retinues.clanRetinues", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/blob/coop-2.0/docs/COOP-PORT.md", "args": { "heroName": "$me.heroName", "expected": "some" } },
     { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
     { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "made", "args": { "troop": "$troops.basicRoot" } },

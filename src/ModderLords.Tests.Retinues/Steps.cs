@@ -55,6 +55,7 @@ public static class Steps
         InGameTests.Register("retinues.giveFief", StepSide.Server, GiveFief);
         InGameTests.Register("retinues.ensureTroops", StepSide.Client, EnsureTroops);
         InGameTests.Register("retinues.troop", StepSide.Any, Troop);
+        InGameTests.Register("retinues.clanRetinues", StepSide.Any, ClanRetinues);
         InGameTests.Register("retinues.editorScreen", StepSide.Client, EditorScreen);
         InGameTests.Register("retinues.action", StepSide.Client, ActionStep);
         InGameTests.Register("retinues.rename", StepSide.Client, Rename);
@@ -239,6 +240,21 @@ public static class Steps
         ctx.Dump("troop", text);
         ctx.Report("name", troop.Name);
         ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Any: the retinues of a hero's clan (<c>heroName</c>), by name. With <c>expected</c> "some" it waits for at least
+    /// one: Retinues gives a player's clan a default retinue (in Coop, when the player joins).
+    /// </summary>
+    private static IEnumerable<StepWait?> ClanRetinues(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+        string Names() => string.Join(",", clan.RosterRetinues.Select(r => r.Name).OrderBy(n => n, StringComparer.Ordinal));
+        if (ctx.Arg("expected", "") == "some")
+            yield return ctx.Until(() => clan.RosterRetinues.Any(), $"{clan.Name} to have a retinue", Sync);
+        yield return ctx.Settled(() => Names(), $"{clan.Name}'s retinues");
+        ctx.Report("value", Names());
     }
 
     // ---- the editor ------------------------------------------------------------------------------------------
