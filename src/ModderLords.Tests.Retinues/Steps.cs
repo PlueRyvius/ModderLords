@@ -81,6 +81,8 @@ public static class Steps
         InGameTests.Register("retinues.recruit", StepSide.Client, Recruit);
         InGameTests.Register("retinues.troopKind", StepSide.Any, TroopKind);
         InGameTests.Register("retinues.serialize", StepSide.Any, Serialize);
+        InGameTests.Register("retinues.clanTroops", StepSide.Any, ClanTroops);
+        InGameTests.Register("retinues.isActiveStub", StepSide.Any, IsActiveStub);
         InGameTests.Register("retinues.snapshotCost", StepSide.Any, SnapshotCost);
         InGameTests.Register("retinues.holdSnapshots", StepSide.Server, HoldSnapshots);
         InGameTests.Register("retinues.watchBroadcasts", StepSide.Server, WatchBroadcasts);
@@ -272,6 +274,40 @@ public static class Steps
         ctx.Dump("canonical", text);
         ctx.Report("name", troop.Name);
         ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Any: everything Retinues saves for every active custom troop of a hero's clan (<c>heroName</c>), by troop id,
+    /// in the canonical form retinues.serialize compares. A compare shows whether both sides hold the same troops.
+    /// </summary>
+    private static IEnumerable<StepWait?> ClanTroops(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+        string Read() => string.Join("\n", clan.Troops
+            .Where(t => t != null && !t.IsHero && t.IsCustom)
+            .GroupBy(t => t.StringId).Select(g => g.First())
+            .OrderBy(t => t.StringId, StringComparer.Ordinal)
+            .Select(t => "## " + t.StringId + "\n" + Canonical(t.SerializeAll())));
+        yield return ctx.Settled(() => Read(), $"{clan.Name}'s troops");
+        var text = Read();
+        ctx.Dump("troops", text);
+        ctx.Report("count", clan.Troops.Count(t => t != null && !t.IsHero && t.IsCustom));
+        ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Any: whether a troop (<c>troop</c>) is an active stub, one of a faction's troops. With <c>expected</c> it waits
+    /// for that: a removed troop's stub goes back to the pool, inactive.
+    /// </summary>
+    private static IEnumerable<StepWait?> IsActiveStub(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        if (ctx.HasArg("expected"))
+            yield return ctx.Settled(() => troop.IsActiveStub, $"whether {troop.StringId} is an active stub", ctx.Arg("expected") == "true", timeout: Sync);
+        else
+            yield return ctx.Settled(() => troop.IsActiveStub, $"whether {troop.StringId} is an active stub");
+        ctx.Report("value", troop.IsActiveStub);
     }
 
     /// <summary>

@@ -2,7 +2,8 @@
   // An edit the server refuses. A player's game runs an edit itself before relaying it, so for a moment it holds
   // something the server may never do. Here the server removes a troop while its snapshots are held, so the player's
   // game still shows the troop and renames it; the server cannot. Once the server's snapshot of the clan arrives, the
-  // player's game must hold what the server holds: the troop gone from its parent, and the same saved attributes.
+  // player's game must hold what the server holds: the troop gone from its parent, every active troop the same, and
+  // the removed troop's stub free (inactive) again.
   "api": 2,
   "name": "refused",
   "mode": "coop",
@@ -29,7 +30,10 @@
     { "id": "retinues.holdSnapshots", "side": "server", "args": { "hold": "false", "heroName": "$me.heroName" } },
     // The server's snapshot wins on the player's game.
     { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "parentAfter", "args": { "troop": "$doomed.parent" } },
-    { "compare": "retinues.serialize", "sides": ["server", "client:1"], "as": "doomedAfter", "args": { "troop": "$doomed.value" } },
+    { "compare": "retinues.clanTroops", "sides": ["server", "client:1"], "as": "troopsAfter", "args": { "heroName": "$me.heroName" } },
+    // The removed troop's stub is not in any snapshot; it is free again (inactive), and reuse overwrites it.
+    { "id": "retinues.isActiveStub", "side": "server", "args": { "troop": "$doomed.value", "expected": "false" } },
+    { "id": "retinues.isActiveStub", "side": "client:1", "args": { "troop": "$doomed.value", "expected": "false" } },
     { "id": "retinues.noErrors", "side": "server" },
     { "id": "retinues.noErrors", "side": "client:1" }
   ]
