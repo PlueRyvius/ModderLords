@@ -81,6 +81,7 @@ public static class Steps
         InGameTests.Register("retinues.recruit", StepSide.Client, Recruit);
         InGameTests.Register("retinues.troopKind", StepSide.Any, TroopKind);
         InGameTests.Register("retinues.serialize", StepSide.Any, Serialize);
+        InGameTests.Register("retinues.snapshotCost", StepSide.Any, SnapshotCost);
         InGameTests.Register("retinues.noErrors", StepSide.Any, NoErrors);
         InGameTests.Register("retinues.addProgress", StepSide.Server, AddProgress);
         InGameTests.Register("retinues.popup", StepSide.Client, Popup);
@@ -1166,6 +1167,112 @@ public static class Steps
 
     private static int CountIn(TroopRoster roster, CharacterObject troop) =>
         roster.GetTroopRoster().Where(e => e.Character == troop).Sum(e => e.Number);
+
+    // ---- co-op snapshot cost --------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Any: what the port's co-op snapshots cost, for a hero's clan (<c>heroName</c>) and the kingdom it is in, if any
+    /// (COOP-PORT.md gap 8). Calls Retinues.Compatibility.Coop's internals by reflection and times them with a
+    /// Stopwatch; reports medians in milliseconds. On the server: Capture of each faction (20 runs), its payload in UTF-8
+    /// bytes and its troop count; one CoopSnapshots.Tick with nothing changed and its 5 s timer forced past (10 runs);
+    /// CoopItems' capture and tick, and the settings payload and its tick, the same way. On a player's game: Apply of
+    /// each faction's payload (5 runs), captured here (the server sends the same troops). Reports everything as one
+    /// line in <c>value</c>.
+    /// </summary>
+    private static IEnumerable<StepWait?> SnapshotCost(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var asm = typeof(Player).Assembly;
+        const BindingFlags S = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        Type Need(string name) => asm.GetType("Retinues.Compatibility.Coop." + name, false) ?? throw new StepFailedException($"Retinues has no {name}");
+        var snapshots = Need("CoopSnapshots");
+        var items = Need("CoopItems");
+        var bridge = Need("CoopBridge");
+        MethodInfo Method(Type t, string name, int args) => t.GetMethods(S).FirstOrDefault(m => m.Name == name && m.GetParameters().Length == args)
+            ?? throw new StepFailedException($"{t.Name} has no {name}({args})");
+        FieldInfo Field(Type t, string name) => t.GetField(name, S) ?? throw new StepFailedException($"{t.Name} has no {name}");
+
+        var factions = new List<object>();
+        var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+        factions.Add(clan);
+        if (hero.Clan?.Kingdom != null && WKingdom.Get(hero.Clan.Kingdom) is { } kingdom) factions.Add(kingdom);
+        var capture = Method(snapshots, "Capture", 1);
+        var troopsOf = Method(snapshots, "TroopsOf", 1);
+        var keyOf = Method(snapshots, "KeyOf", 1);
+
+        var parts = new List<string>();
+        void Part(string name, object value)
+        {
+            parts.Add($"{name}={value}");
+            ctx.Report(name, value?.ToString());
+        }
+        static double Median(int runs, Action action)
+        {
+            var times = new List<double>();
+            var watch = new System.Diagnostics.Stopwatch();
+            for (int i = 0; i < runs; i++)
+            {
+                watch.Restart();
+                action();
+                watch.Stop();
+                times.Add(watch.Elapsed.TotalMilliseconds);
+            }
+            times.Sort();
+            var mid = times.Count / 2;
+            return Math.Round(times.Count % 2 == 1 ? times[mid] : (times[mid - 1] + times[mid]) / 2, 3);
+        }
+        static int Bytes(string? text) => text == null ? 0 : Encoding.UTF8.GetByteCount(text);
+
+        foreach (var faction in factions)
+        {
+            var key = (string)keyOf.Invoke(null, new[] { faction })!;
+            var name = key.StartsWith("kingdom:", StringComparison.Ordinal) ? "kingdom" : "clan";
+            var payload = (string)capture.Invoke(null, new[] { faction })!;
+            var troops = ((System.Collections.IEnumerable)troopsOf.Invoke(null, new[] { faction })!).Cast<object>().Count();
+            Part($"{name}Troops", troops);
+            Part($"{name}Bytes", Bytes(payload));
+            if (Coop.IsClient)
+            {
+                var apply = Method(snapshots, "Apply", 2);
+                Part($"{name}ApplyMs", Median(5, () => apply.Invoke(null, new object[] { key, payload })));
+            }
+            else
+                Part($"{name}CaptureMs", Median(20, () => capture.Invoke(null, new[] { faction })));
+        }
+
+        if (!Coop.IsClient)
+        {
+            // One full tick with nothing changed: the 5 s timer forced past, so it captures every owner faction to
+            // compare with what it last sent. A first tick sends anything not sent yet.
+            var lastCheck = Field(snapshots, "_lastCheck");
+            var tick = Method(snapshots, "Tick", 0);
+            lastCheck.SetValue(null, DateTime.MinValue);
+            tick.Invoke(null, null);
+            Part("snapshotTickMs", Median(10, () => { lastCheck.SetValue(null, DateTime.MinValue); tick.Invoke(null, null); }));
+
+            var itemsCapture = Method(items, "Capture", 0);
+            Part("itemsBytes", Bytes((string?)itemsCapture.Invoke(null, null)));
+            Part("itemsCaptureMs", Median(20, () => itemsCapture.Invoke(null, null)));
+            var itemsCheck = Field(items, "_lastCheck");
+            var itemsTick = Method(items, "Tick", 0);
+            itemsCheck.SetValue(null, DateTime.MinValue);
+            itemsTick.Invoke(null, null);
+            Part("itemsTickMs", Median(10, () => { itemsCheck.SetValue(null, DateTime.MinValue); itemsTick.Invoke(null, null); }));
+
+            var settings = Method(bridge, "SettingsForJoin", 0);
+            string Settings() => string.Join("\n", (IEnumerable<string>)settings.Invoke(null, null)!);
+            Part("settingsBytes", Bytes(Settings()));
+            Part("settingsCaptureMs", Median(20, () => Settings()));
+            var settingsCheck = Field(bridge, "_settingsChecked");
+            var settingsTick = Method(bridge, "SettingsTick", 0);
+            settingsCheck.SetValue(null, DateTime.MinValue);
+            settingsTick.Invoke(null, null);
+            Part("settingsTickMs", Median(10, () => { settingsCheck.SetValue(null, DateTime.MinValue); settingsTick.Invoke(null, null); }));
+        }
+
+        ctx.Report("value", string.Join(" ", parts));
+        yield break;
+    }
 
     // ---- arguments and helpers -----------------------------------------------------------------------------
 
