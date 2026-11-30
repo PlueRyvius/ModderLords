@@ -80,6 +80,7 @@ public static class Steps
         InGameTests.Register("retinues.volunteers", StepSide.Any, Volunteers);
         InGameTests.Register("retinues.recruit", StepSide.Client, Recruit);
         InGameTests.Register("retinues.troopKind", StepSide.Any, TroopKind);
+        InGameTests.Register("retinues.serialize", StepSide.Any, Serialize);
         InGameTests.Register("retinues.noErrors", StepSide.Any, NoErrors);
         InGameTests.Register("retinues.addProgress", StepSide.Server, AddProgress);
         InGameTests.Register("retinues.popup", StepSide.Client, Popup);
@@ -247,6 +248,21 @@ public static class Steps
         yield return ctx.Settled(() => Describe(troop), $"{troop.StringId}");
         var text = Describe(troop);
         ctx.Dump("troop", text);
+        ctx.Report("name", troop.Name);
+        ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Any: everything Retinues saves for a troop (<c>troop</c>; its SerializeAll, the XML a co-op snapshot carries),
+    /// settled, and saved as evidence. A compare shows whether both sides hold the same troop attribute by attribute,
+    /// for example a stub the server reused after another troop was removed.
+    /// </summary>
+    private static IEnumerable<StepWait?> Serialize(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        yield return ctx.Settled(() => troop.SerializeAll(), $"{troop.StringId}'s saved attributes");
+        var text = troop.SerializeAll();
+        ctx.Dump("serialized", text);
         ctx.Report("name", troop.Name);
         ctx.Report("value", text);
     }
