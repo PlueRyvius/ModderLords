@@ -31,6 +31,11 @@ namespace ModderLords.CompatSync.Coop;
 /// type name and saved fields instead. Client: the decision is rebuilt from them (the mod is installed there too) and
 /// added through Coop's own client path, so it sits at the same position and Coop's vote rounds work on it.
 /// </para>
+/// <para>
+/// All of that is Coop 0.1.7. From 0.1.8 Coop has <c>KingdomDecisionTypeRegistry</c>: its server's AI decides a type
+/// nobody registered and never sends it, so the lists stay in line, and a mod registers its own types to let players
+/// vote (Bellum Civile's DecisionSync does). There this class patches nothing; see <see cref="ModKingdomDecisionsPolicy"/>.
+/// </para>
 /// </summary>
 public static class ModKingdomDecisions
 {
@@ -50,15 +55,20 @@ public static class ModKingdomDecisions
         if (!Operations.OperationProcessSide.IsServer) return;
         try
         {
-            var handler = AccessTools.TypeByName("Coop.Core.Server.Services.Kingdoms.Handlers.ServerKingdomHandler");
-            var target = handler == null ? null : AccessTools.Method(handler, "HandleLocalDecisionAdded");
-            _converterField = handler == null ? null : AccessTools.Field(handler, "kingdomDecisionDataConverter");
-            var converter = AccessTools.TypeByName("GameInterface.Services.Kingdoms.KingdomDecisionDataConverter");
-            _table = converter == null ? null : AccessTools.Field(converter, "supportedConversions");
-            if (target == null || _converterField == null || _table == null)
+            var registry = AccessTools.TypeByName(ModKingdomDecisionsPolicy.RegistryType);
+            var handler = AccessTools.TypeByName(ModKingdomDecisionsPolicy.LegacyHandlerType);
+            var target = handler == null ? null : AccessTools.Method(handler, ModKingdomDecisionsPolicy.LegacyHandlerMethod);
+            _converterField = handler == null ? null : AccessTools.Field(handler, ModKingdomDecisionsPolicy.LegacyConverterField);
+            var converter = AccessTools.TypeByName(ModKingdomDecisionsPolicy.ConverterType);
+            _table = converter == null ? null : AccessTools.Field(converter, ModKingdomDecisionsPolicy.ConverterTable);
+            switch (ModKingdomDecisionsPolicy.Choose(registry != null, target != null && _converterField != null && _table != null))
             {
-                Log.Warn("mod kingdom votes: Coop's decision sync has changed shape; votes of a mod's own type stay server-only");
-                return;
+                case ModKingdomDecisionsPolicy.Hook.Registry:
+                    Log.Info("mod kingdom votes: Coop syncs the decision types mods register with its KingdomDecisionTypeRegistry; nothing to patch");
+                    return;
+                case ModKingdomDecisionsPolicy.Hook.Missing:
+                    Log.Warn("mod kingdom votes: Coop's decision sync has changed shape; votes of a mod's own type stay server-only");
+                    return;
             }
             Harmony.Patch(target, prefix: new HarmonyMethod(typeof(ModKingdomDecisions), nameof(Prefix)));
             Log.Info("mod kingdom votes: kingdom decisions of a mod's own type are sent to players");
