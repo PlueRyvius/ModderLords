@@ -1,0 +1,52 @@
+{
+  // What the port's co-op snapshots cost (COOP-PORT.md gap 8): on the server, capturing a player clan's troops, a full
+  // tick with nothing changed, and the items' and settings' payloads; on the player's game, applying the clan's troops.
+  // Measured with the clan's default trees, then again after about 20 more troops. Runs only when named.
+  "api": 2,
+  "name": "cost",
+  "mode": "coop",
+  "manual": true,
+  "description": "Times the co-op snapshots' capture, tick and apply, and counts their bytes and troops, before and after adding about 20 troops.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": 100000 } },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.preset", "side": "server", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:1", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "client:1", "as": "troops" },
+    // The clan's default trees.
+    { "id": "retinues.snapshotCost", "side": "server", "as": "serverBase", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.snapshotCost", "side": "client:1", "as": "playerBase", "args": { "heroName": "$me.heroName" } },
+    // About 20 more troops, added in the player's editor and relayed, half to each tree.
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 01" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 02" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 03" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 04" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 05" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 06" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 07" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 08" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 09" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 10" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 11" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 12" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 13" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 14" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 15" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 16" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 17" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 18" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 19" } },
+    { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 20" } },
+    { "id": "retinues.snapshotCost", "side": "server", "as": "serverMore", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.snapshotCost", "side": "client:1", "as": "playerMore", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.noErrors", "side": "server" },
+    { "id": "retinues.noErrors", "side": "client:1" }
+  ]
+}
