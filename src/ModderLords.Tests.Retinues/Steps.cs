@@ -1,26 +1,27 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using ModderLords.Testing;
-using Retinues.Configuration;
-using Retinues.Features.AutoJoin;
-using Retinues.Features.Experience;
-using Retinues.Features.Stocks;
-using Retinues.Features.Unlocks;
-using Retinues.Game;
-using Retinues.Game.Wrappers;
-using Retinues.Managers;
-using Retinues.Troops;
 using Helpers;
+using ModderLords.Testing;
+using Retinues.Behaviors.Presets;
+using Retinues.Domain;
+using Retinues.Domain.Characters.Wrappers;
+using Retinues.Domain.Equipments.Wrappers;
+using Retinues.Domain.Factions;
+using Retinues.Domain.Factions.Wrappers;
+using Retinues.Editor;
+using Retinues.Editor.MVC.Shared.Controllers;
+using Retinues.Settings;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Roster;
-using TaleWorlds.CampaignSystem.GameState;
-using TaleWorlds.CampaignSystem.Party;
-using TaleWorlds.CampaignSystem.Inventory;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.GameState;
+using TaleWorlds.CampaignSystem.Inventory;
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -29,14 +30,19 @@ using TaleWorlds.ObjectSystem;
 namespace ModderLords.Tests.Retinues;
 
 /// <summary>
-/// Steps for Retinues' troop editor. Each one calls what the editor's own button calls (the managers, or the editor's
-/// view-model), so in Coop it takes the same path a player's click does: the player's game relays the edit, the server
-/// runs it as that player, and the troops come back in the server's snapshot.
+/// Steps for Retinues 2.0 (bolaft's rewrite, upstream branch <c>unstable</c>) and its Coop port (fork branch
+/// <c>coop-2.0</c>). In 2.0 a clan's and a kingdom's troops are attributes of <see cref="WClan"/> and
+/// <see cref="WKingdom"/>, and every editor edit is a named <see cref="ControllerAction{TArg}"/>. A step makes an edit
+/// the way the co-op server runs a player's: it selects the faction and troop in a Player-mode
+/// <see cref="EditorState"/>, runs <c>ControllerActions.Find(name).Execute(arg)</c>, and answers the pop-ups the action
+/// opens as the player would. On a co-op player's game that is the player's own path: Retinues' relay records the
+/// answers and sends the action to the server, which runs it as that player and sends the troops back.
 ///
-/// Troops are passed by StringId: the server and the player's game use the same troop ids (the server allocates them).
-/// The Coop parts of Retinues (its Coop fork) are reached by reflection, so this compiles against any Retinues build.
+/// Troops are passed by StringId: the server and the player's game use the same troop ids (stubs the server
+/// allocates). The Coop parts of Retinues (only the fork has them) are reached by reflection, so this DLL also loads
+/// against upstream 2.0.
 /// </summary>
-public static partial class Steps
+public static class Steps
 {
     private static readonly TimeSpan Sync = TimeSpan.FromSeconds(30);
 
@@ -44,37 +50,36 @@ public static partial class Steps
     {
         InGameTests.Register("Retinues.health", StepSide.Any, Health);
         InGameTests.Register("retinues.ready", StepSide.Client, Ready);
-        InGameTests.Register("retinues.coopRules", StepSide.Any, CoopRules);
+        InGameTests.Register("retinues.preset", StepSide.Any, Preset);
+        InGameTests.Register("retinues.setOption", StepSide.Any, SetOption);
         InGameTests.Register("retinues.giveFief", StepSide.Server, GiveFief);
         InGameTests.Register("retinues.ensureTroops", StepSide.Client, EnsureTroops);
         InGameTests.Register("retinues.troop", StepSide.Any, Troop);
+        InGameTests.Register("retinues.editorScreen", StepSide.Client, EditorScreen);
+        InGameTests.Register("retinues.action", StepSide.Client, ActionStep);
         InGameTests.Register("retinues.rename", StepSide.Client, Rename);
-        InGameTests.Register("retinues.giveXp", StepSide.Server, GiveXp);
+        InGameTests.Register("retinues.giveSkillPoints", StepSide.Server, GiveSkillPoints);
         InGameTests.Register("retinues.skillUp", StepSide.Client, SkillUp);
         InGameTests.Register("retinues.equip", StepSide.Client, Equip);
         InGameTests.Register("retinues.unequip", StepSide.Client, Unequip);
+        InGameTests.Register("retinues.toggleGender", StepSide.Client, ToggleGender);
+        InGameTests.Register("retinues.createSet", StepSide.Client, CreateSet);
+        InGameTests.Register("retinues.deleteSet", StepSide.Client, DeleteSet);
         InGameTests.Register("retinues.addUpgrade", StepSide.Client, AddUpgrade);
-        InGameTests.Register("retinues.editorPages", StepSide.Client, EditorPages);
-        InGameTests.Register("retinues.openEditor", StepSide.Client, OpenEditorStep);
-        InGameTests.Register("retinues.closeEditor", StepSide.Client, CloseEditorStep);
-        InGameTests.Register("retinues.raiseJoinCap", StepSide.Client, RaiseJoinCap);
-        InGameTests.Register("retinues.stock", StepSide.Any, Stock);
+        InGameTests.Register("retinues.remove", StepSide.Client, Remove);
         InGameTests.Register("retinues.lockedItem", StepSide.Server, LockedItem);
         InGameTests.Register("retinues.unlock", StepSide.Server, Unlock);
         InGameTests.Register("retinues.isUnlocked", StepSide.Any, IsUnlocked);
-        InGameTests.Register("retinues.watchPopups", StepSide.Client, WatchPopups);
-        InGameTests.Register("retinues.unlockPopup", StepSide.Client, UnlockPopup);
-        InGameTests.Register("retinues.setOption", StepSide.Any, SetOption);
-        InGameTests.Register("retinues.reportKills", StepSide.Client, ReportKills);
         InGameTests.Register("retinues.discard", StepSide.Client, Discard);
+        InGameTests.Register("retinues.toTown", StepSide.Server, ToTown);
+        InGameTests.Register("retinues.openRecruit", StepSide.Client, OpenRecruit);
+        InGameTests.Register("retinues.volunteers", StepSide.Any, Volunteers);
         InGameTests.Register("retinues.recruit", StepSide.Client, Recruit);
         InGameTests.Register("retinues.troopKind", StepSide.Any, TroopKind);
-        InGameTests.Register("retinues.remove", StepSide.Client, Remove);
         InGameTests.Register("retinues.noErrors", StepSide.Any, NoErrors);
-        RegisterFeatures();
     }
 
-    // ---- health and session --------------------------------------------------------------------------------
+    // ---- health, session and settings ----------------------------------------------------------------------
 
     /// <summary>
     /// Retinues' own health, compared across sides by the core suite's mods.health: its version. Also notes where its
@@ -84,65 +89,95 @@ public static partial class Steps
     {
         var assembly = typeof(Player).Assembly;
         ctx.State["retinues.logStart"] = File.Exists(LogFile) ? new FileInfo(LogFile).Length : 0L;
-        ctx.Log($"co-op session: {Fork.InSession}, player's game: {Fork.IsClient}, log: {LogFile}");
+        ctx.Log($"co-op support: {Coop.HasSupport}, session: {Coop.InSession}, player's game: {Coop.IsClient}, log: {LogFile}");
         ctx.Report("value", assembly.GetName().Version?.ToString());
         yield break;
     }
 
-    /// <summary>Player: in Coop, waits until the server has accepted this game (Retinues' own hello); in single player, passes.</summary>
+    /// <summary>Player: in Coop, waits until the server has accepted this game's Retinues (its hello); in single player, passes.</summary>
     private static IEnumerable<StepWait?> Ready(StepContext ctx)
     {
-        if (!Fork.InSession)
+        if (!Coop.InSession)
         {
             ctx.Log("no co-op session");
             yield break;
         }
-        ctx.Assert(Fork.HasCoopSupport, "this Retinues has no Coop support (Retinues.Mods.Coop.CoopBridge is missing)");
-        yield return ctx.Until(() => Fork.Ready, "the server to accept this game's Retinues", Sync);
+        ctx.Assert(Coop.HasSupport, "this Retinues has no Coop support (Retinues.Compatibility.Coop.CoopBridge is missing)");
+        yield return ctx.Until(() => Coop.Ready, "the server to accept this game's Retinues", Sync);
     }
 
     /// <summary>
-    /// Coop: the options Retinues turns off for everyone in a session (doctrines, the global editor, edits that take
-    /// time), as this game reads them. Reported, so a compare also shows both sides use the server's settings.
+    /// Picks a settings preset for the campaign (<c>preset</c>: Default, Freeform or Realistic; Default if left out),
+    /// as the "Welcome to Retinues" prompt does on a new game. Retinues makes no troops until a preset is picked. With
+    /// the prompt on screen, the step answers it as the player's button does; without one (a co-op server or a co-op
+    /// player's game, which show none), it applies the preset the same way and says so in <c>how</c>.
     /// </summary>
-    private static IEnumerable<StepWait?> CoopRules(StepContext ctx)
+    private static IEnumerable<StepWait?> Preset(StepContext ctx)
     {
-        var options = new (string Name, bool Value)[]
-        {
-            ("EnableDoctrines", Config.EnableDoctrines),
-            ("EnableGlobalEditor", Config.EnableGlobalEditor),
-            ("EquippingTroopsTakesTime", Config.EquippingTroopsTakesTime),
-            ("TrainingTroopsTakesTime", Config.TrainingTroopsTakesTime),
-        };
-        var on = options.Where(o => o.Value).Select(o => o.Name).ToList();
-        ctx.Assert(on.Count == 0, "on in a co-op session, expected off: " + string.Join(", ", on));
-        ctx.Report("value", string.Join(",", options.Select(o => $"{o.Name}={o.Value}")));
+        yield return ctx.Until(() => Campaign.Current != null, "the campaign");
+        var name = ctx.Arg("preset", "Default");
+        var preset = (SettingsPreset)Enum.Parse(typeof(SettingsPreset), name);
+        // A new game shows the prompt once on the world map; give it a moment to show.
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(Coop.InSession ? 1 : 10);
+        while (!PresetPrompt.IsOpen && !PresetSelectionBehavior.IsPresetSelected && DateTime.UtcNow < until) yield return null;
+        var shown = PresetPrompt.IsOpen;
+        var behavior = Campaign.Current.GetCampaignBehavior<PresetSelectionBehavior>()
+            ?? throw new StepFailedException("Retinues' PresetSelectionBehavior is not in this campaign");
+        var apply = typeof(PresetSelectionBehavior).GetMethod("Apply", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(SettingsPreset) }, null)
+            ?? throw new StepFailedException("this Retinues has no PresetSelectionBehavior.Apply(SettingsPreset)");
+        // The prompt's button runs this choice's callback, then closes the prompt.
+        apply.Invoke(behavior, new object[] { preset });
+        if (shown) PresetPrompt.Close();
+        ctx.Assert(PresetSelectionBehavior.IsPresetSelected, $"no preset is selected after applying {preset}");
+        // Applying a preset unlocks the troops it allows at once (the option change runs Retinues' troop unlocker).
+        yield return ctx.Delay(TimeSpan.FromSeconds(1));
+        ctx.Log(shown ? $"answered the welcome prompt with {preset}" : $"no welcome prompt on this game: applied {preset} directly");
+        ctx.Report("how", shown ? "prompt" : "direct");
+        ctx.Report("value", preset.ToString());
+    }
+
+    /// <summary>
+    /// Sets one of Retinues' options (<c>option</c>, its field name in Retinues.Settings.Configuration) to
+    /// <c>value</c> on this game, as its Settings page does. A co-op player's game still keeps its own options
+    /// (COOP-PORT.md, known gap 4), so set it on both sides.
+    /// </summary>
+    private static IEnumerable<StepWait?> SetOption(StepContext ctx)
+    {
+        var name = ctx.Arg("option");
+        var option = typeof(Configuration).GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetValue(null)
+            ?? throw new StepFailedException($"Retinues has no option '{name}'");
+        var valueProperty = option.GetType().GetProperty("Value") ?? throw new StepFailedException($"{name} has no Value");
+        var type = valueProperty.PropertyType;
+        var text = ctx.Arg("value");
+        var value = type.IsEnum ? Enum.Parse(type, text) : Convert.ChangeType(text, type, CultureInfo.InvariantCulture);
+        var before = valueProperty.GetValue(option);
+        valueProperty.SetValue(option, value);
+        var now = valueProperty.GetValue(option);
+        ctx.Assert(Equals(now, value), $"{name} reads {now} after setting it to {value}");
+        ctx.Report("before", before?.ToString());
+        ctx.Report("value", now?.ToString());
         yield break;
     }
 
     // ---- troops --------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Server: gives a hero's clan a town (<c>town</c>), through the game's own action. Retinues makes a clan's regular
-    /// troops only once it holds a fief; before that a clan has its two retinues alone.
+    /// Server: gives a hero's clan a town (<c>town</c>) through the game's own action. With the Default preset Retinues
+    /// makes a clan's troops on its first fief. In single player it then shows "{clan} Troops" with Go to editor and
+    /// OK; the step answers OK (left open, the pop-up pauses the game). The co-op server shows none.
     /// </summary>
     private static IEnumerable<StepWait?> GiveFief(StepContext ctx)
     {
         var hero = HeroArg(ctx);
-        var town = Settlement.Find(ctx.Arg("town"));
-        ctx.Assert(town != null, $"no settlement '{ctx.Arg("town")}'");
-        // On a clan's first fief Retinues asks, in a pop-up on this game, whether to copy the culture's troop tree or
-        // start from scratch, and makes the troops on the answer. The step answers as a player would: copy.
+        var town = Settlement.Find(ctx.Arg("town")) ?? throw new StepFailedException($"no settlement '{ctx.Arg("town")}'");
         InquiryData? asked = null;
         void Capture(InquiryData data, bool pause, bool priority) => asked = data;
         InformationManager.OnShowInquiry += Capture;
         try
         {
-            if (town!.OwnerClan != hero.Clan) ChangeOwnerOfSettlementAction.ApplyByDefault(hero, town);
+            if (town.OwnerClan != hero.Clan) ChangeOwnerOfSettlementAction.ApplyByDefault(hero, town);
             yield return ctx.Until(() => town.OwnerClan == hero.Clan, $"{hero.Clan?.Name} to own {town.StringId}", Sync);
-            // In single player the pop-up comes a few frames later, from the map; left open it pauses the game, and
-            // run 1 of retinues/troops found campaign time stuck behind it. The co-op server asks nothing.
-            var until = DateTime.UtcNow + (Fork.InSession ? TimeSpan.FromSeconds(2) : TimeSpan.FromSeconds(30));
+            var until = DateTime.UtcNow + (Coop.InSession ? TimeSpan.FromSeconds(2) : TimeSpan.FromSeconds(10));
             while (asked == null && DateTime.UtcNow < until) yield return null;
         }
         finally
@@ -152,39 +187,37 @@ public static partial class Steps
         if (asked != null)
         {
             foreach (var wait in UntilShown(ctx, asked)) yield return wait;
-            var copy = ctx.Arg("answer", "copy") == "copy";
-            ctx.Log($"answered '{asked.TitleText}' with '{(copy ? asked.AffirmativeText : asked.NegativeText)}'");
+            ctx.Log($"answered '{asked.TitleText}' with '{asked.NegativeText}'");
             InformationManager.HideInquiry();
-            (copy ? asked.AffirmativeAction : asked.NegativeAction)?.Invoke();
+            asked.NegativeAction?.Invoke();
         }
         ctx.Report("asked", asked?.TitleText ?? "");
-        ctx.Report("value", town!.StringId);
+        ctx.Report("value", town.StringId);
     }
 
     /// <summary>
-    /// Player: makes sure the player's clan has its troops, as opening the editor does, and waits until they exist here
-    /// (in Coop they arrive in the server's snapshot). Reports the basic retinue's id as <c>retinue</c>.
+    /// Player: waits until the player's clan (or with <c>faction</c> "kingdom", their kingdom) has its own troop trees
+    /// here (in Coop they arrive in the server's snapshot). Reports the roots as <c>basicRoot</c> and
+    /// <c>eliteRoot</c>, and the basic root's first upgrade (when it has one) as <c>basicTier2</c>.
     /// </summary>
     private static IEnumerable<StepWait?> EnsureTroops(StepContext ctx)
     {
-        var clan = ctx.Arg("faction", "clan") == "kingdom" ? Player.Kingdom : Player.Clan;
-        ctx.Assert(clan != null, $"the player has no {ctx.Arg("faction", "clan")}");
-        TroopBuilder.EnsureTroopsExist(clan!);
-        yield return ctx.Until(() => clan!.RetinueBasic != null && clan.RetinueElite != null, "the clan's retinues", Sync);
-        ctx.Report("retinue", clan!.RetinueBasic.StringId);
-        ctx.Report("eliteRetinue", clan.RetinueElite.StringId);
-        ctx.Report("basicRoot", clan.RootBasic?.StringId);
-        if (ctx.Arg("regulars", "false") == "true")
-        {
-            yield return ctx.Until(() => clan.RootBasic != null, "the clan's regular troops (does the clan hold a fief?)", Sync);
-            ctx.Report("basicRoot", clan.RootBasic!.StringId);
-        }
-        ctx.Report("value", clan.RetinueBasic.StringId);
+        IBaseFaction? Faction() => ctx.Arg("faction", "clan") == "kingdom" ? Player.Kingdom : Player.Clan;
+        yield return ctx.Until(() => Faction()?.RootBasic != null && Faction()!.RootElite != null,
+            $"the player's {ctx.Arg("faction", "clan")} to have its own troops (was a preset picked, and does the clan hold a fief?)", Sync);
+        var faction = Faction()!;
+        ctx.Log($"{faction.StringId}: {faction.Troops.Count()} troop(s): {string.Join(", ", faction.Troops.Select(t => t.StringId))}");
+        ctx.Report("faction", faction.StringId);
+        ctx.Report("basicRoot", faction.RootBasic.StringId);
+        ctx.Report("eliteRoot", faction.RootElite.StringId);
+        ctx.Report("basicTier2", faction.RootBasic.UpgradeTargets.FirstOrDefault()?.StringId ?? faction.RootBasic.StringId);
+        ctx.Report("value", faction.RootBasic.StringId);
     }
 
     /// <summary>
-    /// A troop as this game holds it (name, skills, battle set, upgrade targets), settled. For compares: both sides must
-    /// hold the same troop. With <c>expectedName</c>, its name must be that.
+    /// A troop as this game holds it (name, gender, culture, skills and skill points, every equipment set, upgrade
+    /// targets), settled. For compares: both sides must hold the same troop. With <c>expectedName</c>, its name must
+    /// be that.
     /// </summary>
     private static IEnumerable<StepWait?> Troop(StepContext ctx)
     {
@@ -198,218 +231,214 @@ public static partial class Steps
         ctx.Report("value", text);
     }
 
-    /// <summary>Player: renames a troop as the editor's name box does, and waits for the name to hold.</summary>
+    // ---- the editor ------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Player: opens the troop editor on a troop, as the map bar's Troops button does (in Player mode), waits for its
+    /// screen, and leaves it again. The editor builds every page's view of the troop, so a troop this game cannot
+    /// show fails here through retinues.noErrors.
+    /// </summary>
+    private static IEnumerable<StepWait?> EditorScreen(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        EditorLauncher.Launch(EditorLaunchArgs.Player(troop.AssignedMapFaction ?? Player.Clan, troop));
+        yield return ctx.Until(() => ActiveState is EditorGameState, "the troop editor to open", TimeSpan.FromSeconds(20));
+        yield return ctx.Delay(TimeSpan.FromSeconds(2));
+        var manager = TaleWorlds.Core.Game.Current?.GameStateManager;
+        if (manager?.ActiveState is EditorGameState) manager.PopState();
+        yield return ctx.Until(() => !(ActiveState is EditorGameState), "the troop editor to close", TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>
+    /// Player: runs any editor action by name (<c>action</c>) on a troop (<c>troop</c>), with its argument
+    /// (<c>arg</c>: "troop" for the troop itself, the default; "none"; or text that is decoded for the action's
+    /// argument type) and the answers to the pop-ups it opens (<c>answers</c>, see <see cref="Answer"/>). For edits
+    /// no dedicated step covers yet.
+    /// </summary>
+    private static IEnumerable<StepWait?> ActionStep(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var name = ctx.Arg("action");
+        var action = Action(name);
+        var arg = ctx.Arg("arg", "troop") switch
+        {
+            "troop" => troop,
+            "none" => null,
+            var text => Decode(action.ArgType, text),
+        };
+        foreach (var wait in RunAction(ctx, troop, name, arg, Answers(ctx.Arg("answers", "")))) yield return wait;
+        ctx.Report("value", name);
+    }
+
+    /// <summary>Player: renames a troop with the editor's Rename button, answering its name box, and waits for the name to hold.</summary>
     private static IEnumerable<StepWait?> Rename(StepContext ctx)
     {
         var troop = TroopArg(ctx);
         var name = ctx.Arg("name");
-        troop.Name = name;
-        // The editor sends appearance edits (name, body, culture) after it refreshes the troop.
-        Fork.SendAppearanceIfChanged(troop);
+        foreach (var wait in RunAction(ctx, troop, "Rename", troop, new[] { "t:" + name })) yield return wait;
         yield return ctx.Settled(() => troop.Name, $"{troop.StringId}'s name", name, timeout: Sync);
         ctx.Report("value", troop.Name);
     }
 
-    /// <summary>Server: adds training XP to a troop (as battles do), so the player can spend it on a skill.</summary>
-    private static IEnumerable<StepWait?> GiveXp(StepContext ctx)
+    /// <summary>
+    /// Server: gives a troop skill points (<c>amount</c>), as XP from battles and training does. With the Default
+    /// preset a skill point is needed for every skill raise.
+    /// </summary>
+    private static IEnumerable<StepWait?> GiveSkillPoints(StepContext ctx)
     {
         var troop = TroopArg(ctx);
-        TroopXpBehavior.Add(troop, ctx.ArgInt("amount"));
-        ctx.Report("value", TroopXpBehavior.Get(troop));
+        troop.SkillPoints += ctx.ArgInt("amount");
+        ctx.Report("value", troop.SkillPoints);
         yield break;
     }
 
     /// <summary>
-    /// Player: raises one skill by a point, as the editor's skill arrow does. Waits for the XP to arrive first (in Coop it
-    /// comes with the server's snapshot), then for the point to land.
+    /// Player: raises one skill (<c>skill</c>, OneHanded by default) by a point, as the skill's arrow does. Waits for
+    /// the editor to allow it first (in Coop the skill points come with the server's snapshot), then for the point to
+    /// land.
     /// </summary>
     private static IEnumerable<StepWait?> SkillUp(StepContext ctx)
     {
         var troop = TroopArg(ctx);
-        var skill = MBObjectManager.Instance.GetObject<SkillObject>(ctx.Arg("skill", "OneHanded"));
-        ctx.Assert(skill != null, $"no skill '{ctx.Arg("skill", "OneHanded")}'");
-        yield return ctx.Until(() => SkillManager.CanIncrementSkill(troop, skill!), $"{troop.StringId} to be able to raise {skill!.StringId} (XP {TroopXpBehavior.Get(troop)})", Sync);
-        var before = troop.GetSkill(skill!);
-        SkillManager.ModifySkill(troop, skill!, increment: true);
-        // With TrainingTroopsTakesTime the point is staged for training in a fief and the skill stays as it was.
-        var staged = ctx.Arg("staged", "false") == "true";
-        yield return ctx.Settled(() => troop.GetSkill(skill!), $"{troop.StringId}'s {skill!.StringId}", staged ? before : before + 1, timeout: Sync);
+        var skill = SkillArg(ctx);
+        var action = Action("SkillIncrease");
+        string? reason = null;
+        yield return ctx.Until(() => (reason = ReasonFor(action, troop, skill)) == null,
+            $"the editor to allow raising {troop.StringId}'s {skill.StringId} (refused: {reason}; skill points {troop.SkillPoints})", Sync);
+        var before = troop.Skills.Get(skill);
+        var points = troop.SkillPoints;
+        foreach (var wait in RunAction(ctx, troop, "SkillIncrease", skill, Array.Empty<string>())) yield return wait;
+        yield return ctx.Settled(() => troop.Skills.Get(skill), $"{troop.StringId}'s {skill.StringId}", before + 1, timeout: Sync);
         ctx.Report("before", before);
-        ctx.Report("value", troop.GetSkill(skill!));
+        ctx.Report("pointsBefore", points);
+        ctx.Report("points", troop.SkillPoints);
+        ctx.Report("value", troop.Skills.Get(skill));
     }
 
     /// <summary>
-    /// Player: equips an item in a battle-set slot, as picking it in the equipment list does, and checks the gold it
-    /// cost was taken once. <c>slot</c> is an EquipmentIndex name (Head by default); <c>item</c> is optional: without it
-    /// the cheapest item this troop may equip there, other than the current one.
+    /// Player: equips an item in a slot of the troop's first battle set (<c>slot</c>, an EquipmentIndex name, Head by
+    /// default), as picking it in the equipment list does, and answers the purchase pop-up with Confirm. <c>item</c> is
+    /// optional: without it, the cheapest item the editor allows there, other than the current one. Reports the
+    /// item and the gold it cost (<c>cost</c>).
     /// </summary>
     private static IEnumerable<StepWait?> Equip(StepContext ctx)
     {
         var troop = TroopArg(ctx);
         var slot = SlotArg(ctx);
-        var current = troop.Loadout.Get(0).Get(slot)?.Base;
-        var item = ctx.HasArg("item")
-            ? new WItem(ctx.Arg("item"))
-            : Candidates(troop, slot).FirstOrDefault(i => i.Base != current);
-        ctx.Assert(item?.Base != null, $"no item {troop.StringId} may equip in {slot}");
-        var quote = EquipmentManager.QuoteEquip(troop, 0, slot, item!);
+        var action = Action("EquipItem");
+        var current = troop.FirstBattleEquipment?.Get(slot)?.StringId;
+        WItem? item;
+        using (Select(troop, slot))
+        {
+            item = ctx.HasArg("item")
+                ? WItem.Get(ctx.Arg("item"))
+                : MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
+                    .Where(i => i.Value > 0 && Equipment.IsItemFitsToSlot(slot, i) && i.StringId != current)
+                    .OrderBy(i => i.Value).ThenBy(i => i.StringId)
+                    .Select(i => WItem.Get(i))
+                    .FirstOrDefault(w => w != null && action.Reason(w) == null);
+        }
+        ctx.Assert(item != null, $"the editor allows no item in {troop.StringId}'s {slot}");
         var goldBefore = Player.Gold;
-        ctx.Log($"equipping {item!.Base.StringId} in {ctx.Arg("slot", "Head")} (quote: {quote.GoldCost} gold, {quote.CopiesFromStock} from stock); gold {goldBefore}");
-
-        var result = EquipmentManager.TryEquip(troop, 0, slot, item);
-        ctx.Assert(result.Ok, $"TryEquip refused {item.Base.StringId}: {result.Reason}");
-        yield return ctx.Settled(() => troop.Loadout.Get(0).Get(slot)?.Base?.StringId, $"{troop.StringId}'s {slot}", item.Base.StringId, timeout: Sync);
-        yield return ctx.Settled(() => Player.Gold, "the player's gold", goldBefore - quote.GoldCost, timeout: Sync);
-        ctx.Report("item", item.Base.StringId);
-        ctx.Report("cost", quote.GoldCost);
+        ctx.Log($"equipping {item!.StringId} ({item.Value} value, stock {item.Stock}) in {slot}; gold {goldBefore}");
+        foreach (var wait in RunAction(ctx, troop, "EquipItem", item, new[] { "y?" }, slot)) yield return wait;
+        yield return ctx.Settled(() => troop.FirstBattleEquipment?.Get(slot)?.StringId, $"{troop.StringId}'s {slot}", item.StringId, timeout: Sync);
+        yield return ctx.Settled(() => Player.Gold, "the player's gold");
+        ctx.Report("item", item.StringId);
+        ctx.Report("cost", goldBefore - Player.Gold);
         ctx.Report("value", Player.Gold);
     }
 
-    /// <summary>Player: empties a battle-set slot, as the slot's unequip button does; no gold changes hands.</summary>
+    /// <summary>Player: empties a slot of the troop's first battle set (<c>slot</c>), as the slot's unequip button does.</summary>
     private static IEnumerable<StepWait?> Unequip(StepContext ctx)
     {
         var troop = TroopArg(ctx);
         var slot = SlotArg(ctx);
-        var goldBefore = Player.Gold;
-        var result = EquipmentManager.TryUnequip(troop, 0, slot);
-        ctx.Assert(result.Ok, $"TryUnequip refused: {result.Reason}");
-        yield return ctx.Settled(() => troop.Loadout.Get(0).Get(slot)?.Base?.StringId ?? "", $"{troop.StringId}'s {slot}", "", timeout: Sync);
-        yield return ctx.Settled(() => Player.Gold, "the player's gold", goldBefore, timeout: Sync);
-        ctx.Report("value", Player.Gold);
+        var item = troop.FirstBattleEquipment?.Get(slot)?.StringId;
+        ctx.Assert(item != null, $"{troop.StringId}'s {slot} is empty already");
+        foreach (var wait in RunAction(ctx, troop, "UnequipItem", slot, new[] { "y?" }, slot)) yield return wait;
+        yield return ctx.Settled(() => troop.FirstBattleEquipment?.Get(slot)?.StringId ?? "", $"{troop.StringId}'s {slot}", "", timeout: Sync);
+        ctx.Report("item", item);
+        ctx.Report("value", item);
+    }
+
+    /// <summary>Player: switches a troop's gender with the editor's gender button and waits for it to hold.</summary>
+    private static IEnumerable<StepWait?> ToggleGender(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var before = troop.Base.IsFemale;
+        foreach (var wait in RunAction(ctx, troop, "ToggleGender", troop, Array.Empty<string>())) yield return wait;
+        yield return ctx.Settled(() => troop.Base.IsFemale, $"{troop.StringId}'s gender", !before, timeout: Sync);
+        ctx.Report("value", troop.Base.IsFemale ? "female" : "male");
     }
 
     /// <summary>
-    /// Player: adds an upgrade target, as the editor's add-upgrade button does, to the first troop of <c>troop</c>'s tree
-    /// that can take one (a copied culture tree is often full at its root). Reports the new troop's id as
-    /// <c>value</c> and the troop it upgrades from as <c>parent</c>.
+    /// Player: gives a troop a new battle set with the equipment page's add button, answering Copy or Empty
+    /// (<c>answer</c>: "copy", the default, or "empty"). Reports the new set's index.
+    /// </summary>
+    private static IEnumerable<StepWait?> CreateSet(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var before = troop.Equipments.Count;
+        var answer = ctx.Arg("answer", "copy") == "copy" ? "1" : "2";
+        foreach (var wait in RunAction(ctx, troop, "CreateSet", false, new[] { answer })) yield return wait;
+        yield return ctx.Settled(() => troop.Equipments.Count, $"{troop.StringId}'s equipment sets", before + 1, timeout: Sync);
+        ctx.Report("value", troop.Equipments.Count - 1);
+    }
+
+    /// <summary>Player: deletes a troop's set (<c>set</c>, its index) with the equipment page's delete button, answering Confirm.</summary>
+    private static IEnumerable<StepWait?> DeleteSet(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var before = troop.Equipments.Count;
+        var set = ctx.ArgInt("set");
+        ctx.Assert(set >= 0 && set < before, $"{troop.StringId} has {before} set(s), no set {set}");
+        foreach (var wait in RunAction(ctx, troop, "DeleteSet", troop.Equipments[set].IsCivilian, new[] { "y" }, set: set)) yield return wait;
+        yield return ctx.Settled(() => troop.Equipments.Count, $"{troop.StringId}'s equipment sets", before - 1, timeout: Sync);
+        ctx.Report("value", troop.Equipments.Count);
+    }
+
+    /// <summary>
+    /// Player: adds an upgrade target, as the editor's add-upgrade button does, to the first troop of <c>troop</c>'s
+    /// tree that can take one, answering the name box (<c>name</c>) and the equipment choice with No Equipment.
+    /// Reports the new troop's id as <c>value</c> and the troop it upgrades from as <c>parent</c>.
     /// </summary>
     private static IEnumerable<StepWait?> AddUpgrade(StepContext ctx)
     {
         var root = TroopArg(ctx);
         var name = ctx.Arg("name");
-        var troop = Tree(root).FirstOrDefault(UpgradeManager.CanAddUpgradeToTroop);
-        ctx.Assert(troop != null, $"no troop in {root.StringId}'s tree can take an upgrade: {UpgradeManager.GetAddUpgradeToTroopReason(root)}");
+        var action = Action("AddUpgradeTarget");
+        var troop = root.Tree.FirstOrDefault(t => ReasonFor(action, t, t) == null);
+        ctx.Assert(troop != null, $"no troop in {root.StringId}'s tree can take an upgrade: {ReasonFor(action, root, root)}");
         ctx.Report("parent", troop!.StringId);
-        UpgradeManager.AddUpgradeTarget(troop, name);
+        foreach (var wait in RunAction(ctx, troop, "AddUpgradeTarget", troop, new[] { "t:" + name, "2" })) yield return wait;
         WCharacter? added = null;
         yield return ctx.Until(() => (added = troop.UpgradeTargets.FirstOrDefault(t => t.Name == name)) != null, $"{troop.StringId} to have an upgrade named '{name}'", Sync);
         ctx.Report("value", added!.StringId);
     }
 
-    // ---- the editor screen ---------------------------------------------------------------------------------
-
     /// <summary>
-    /// Player: opens the troop editor on a troop, visits its equipment page and back, and closes it. The editor reads
-    /// every skill and slot, so a troop the game cannot show (Coop run 1: no skill table on the player's game) fails
-    /// here, through retinues.noErrors.
-    /// </summary>
-    private static IEnumerable<StepWait?> EditorPages(StepContext ctx)
-    {
-        var troop = TroopArg(ctx);
-        foreach (var wait in OpenEditor(ctx, troop)) yield return wait;
-        Editor.SwitchScreen("Equipment");
-        yield return ctx.Delay(TimeSpan.FromSeconds(1));
-        Editor.SwitchScreen("Troop");
-        yield return ctx.Delay(TimeSpan.FromSeconds(1));
-        foreach (var wait in CloseEditor(ctx)) yield return wait;
-    }
-
-    /// <summary>
-    /// Player: removes a troop with the editor's remove button and answers its pop-up with Confirm, then waits until the
-    /// troop is gone from its parent's upgrades (<c>parent</c>).
+    /// Player: removes a troop with the editor's delete button, answering Confirm, then waits until it is gone from its
+    /// parent's upgrades (<c>parent</c>).
     /// </summary>
     private static IEnumerable<StepWait?> Remove(StepContext ctx)
     {
         var troop = TroopArg(ctx);
-        var parent = new WCharacter(ctx.Arg("parent"));
+        var parent = WCharacter.Get(ctx.Arg("parent")) ?? throw new StepFailedException($"no troop '{ctx.Arg("parent")}'");
         var id = troop.StringId;
-        foreach (var wait in OpenEditor(ctx, troop)) yield return wait;
-
-        InquiryData? asked = null;
-        void Capture(InquiryData data, bool pause, bool priority) => asked = data;
-        InformationManager.OnShowInquiry += Capture;
-        try
-        {
-            Editor.Invoke("TroopScreen", "ExecuteRemoveTroop");
-            yield return ctx.Until(() => asked != null, "the remove pop-up", TimeSpan.FromSeconds(10));
-        }
-        finally
-        {
-            InformationManager.OnShowInquiry -= Capture;
-        }
-        ctx.Log("pop-up: " + asked!.TitleText);
-        foreach (var wait in UntilShown(ctx, asked)) yield return wait;
-        InformationManager.HideInquiry();
-        asked.AffirmativeAction?.Invoke();
+        foreach (var wait in RunAction(ctx, troop, "RemoveCharacter", troop, new[] { "y" })) yield return wait;
         yield return ctx.Until(() => parent.UpgradeTargets.All(t => t.StringId != id), $"{id} to be gone from {parent.StringId}'s upgrades", Sync);
-        foreach (var wait in CloseEditor(ctx)) yield return wait;
         ctx.Report("value", string.Join(",", parent.UpgradeTargets.Select(t => t.StringId)));
     }
 
-    /// <summary>
-    /// Player: opens the troop editor on a troop and leaves it open, as a player does while making several edits, so the
-    /// steps after it run with the editor showing (in Coop, each snapshot then refreshes the open editor).
-    /// </summary>
-    private static IEnumerable<StepWait?> OpenEditorStep(StepContext ctx)
-    {
-        var troop = TroopArg(ctx);
-        foreach (var wait in OpenEditor(ctx, troop)) yield return wait;
-        ctx.State[EditorKept] = true;
-    }
-
-    /// <summary>Player: closes the troop editor retinues.openEditor left open.</summary>
-    private static IEnumerable<StepWait?> CloseEditorStep(StepContext ctx)
-    {
-        ctx.State.Remove(EditorKept);
-        foreach (var wait in CloseEditor(ctx)) yield return wait;
-    }
-
-    /// <summary>
-    /// Player: raises a retinue's join limit with the editor's raise button, <c>times</c> times, waiting each time until
-    /// the editor shows the new limit (a player clicks again only after seeing it). Coop 0.1.7 / Retinues coop.1: the
-    /// limit was relayed to the server but never came back, so the editor stayed at 0 and every click asked for 1.
-    /// </summary>
-    private static IEnumerable<StepWait?> RaiseJoinCap(StepContext ctx)
-    {
-        var troop = TroopArg(ctx);
-        var times = ctx.ArgInt("times", 2);
-        foreach (var wait in OpenEditor(ctx, troop)) yield return wait;
-        var before = AutoJoinBehavior.GetJoinCap(troop);
-        for (var i = 1; i <= times; i++)
-        {
-            ctx.Assert(Editor.Get<bool>("TroopScreen", "CanRaiseRetinueCap"), $"the raise button is off at {AutoJoinBehavior.GetJoinCap(troop)} (max {Editor.Get<int>("TroopScreen", "RetinueCapMax")})");
-            Editor.Invoke("TroopScreen", "ExecuteRaiseRetinueCap");
-            var want = before + i;
-            yield return ctx.Until(() => Editor.Get<int>("TroopScreen", "RetinueCapValue") == want, $"the editor to show a join limit of {want} (shows {Editor.Get<int>("TroopScreen", "RetinueCapValue")})", Sync);
-        }
-        foreach (var wait in CloseEditor(ctx)) yield return wait;
-        ctx.Report("before", before);
-        ctx.Report("value", AutoJoinBehavior.GetJoinCap(troop));
-    }
-
-    // ---- unlocks and stocks -----------------------------------------------------------------------------
-
-    /// <summary>
-    /// How many of an item (<c>item</c>) are in stock, settled. Stocks are the campaign's, shared by every player: in
-    /// Coop the server holds them and the editor on each player's game quotes prices from them, so a compare checks
-    /// both sides agree.
-    /// </summary>
-    private static IEnumerable<StepWait?> Stock(StepContext ctx)
-    {
-        var id = ctx.Arg("item");
-        if (ctx.HasArg("expected"))
-            yield return ctx.Settled(() => StocksBehavior.Get(id), $"the stock of {id}", ctx.ArgInt("expected"), timeout: Sync);
-        else
-            yield return ctx.Settled(() => StocksBehavior.Get(id), $"the stock of {id}");
-        ctx.Report("value", StocksBehavior.Get(id));
-    }
+    // ---- unlocks ---------------------------------------------------------------------------------------------
 
     /// <summary>Server: an item of a slot (<c>slot</c>, Head by default) that is not unlocked yet, cheapest first.</summary>
     private static IEnumerable<StepWait?> LockedItem(StepContext ctx)
     {
         var slot = SlotArg(ctx);
         var item = MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
-            .Where(i => i.Value > 0 && Equipment.IsItemFitsToSlot(slot, i) && !UnlocksBehavior.IsUnlocked(i.StringId))
+            .Where(i => i.Value > 0 && Equipment.IsItemFitsToSlot(slot, i) && WItem.Get(i) is { IsUnlocked: false, UnlockProgress: 0 })
             .OrderBy(i => i.Value).ThenBy(i => i.StringId)
             .FirstOrDefault();
         ctx.Assert(item != null, $"every {slot} item is already unlocked");
@@ -417,132 +446,39 @@ public static partial class Steps
         yield break;
     }
 
-    /// <summary>
-    /// Server: unlocks an item for the campaign, as reaching its kill or discard count does. With <c>announce</c>
-    /// true it is also announced, as those unlocks are (a troop's own gear unlocks silently).
-    /// </summary>
+    /// <summary>Server: unlocks an item for the campaign, as reaching its kill, workshop or discard count does.</summary>
     private static IEnumerable<StepWait?> Unlock(StepContext ctx)
     {
         var item = ItemArg(ctx);
-        UnlocksBehavior.Unlock(item);
-        if (ctx.Arg("announce", "false") == "true")
-        {
-            var queue = typeof(UnlocksBehavior).GetMethod("QueueUnlockNotification", BindingFlags.NonPublic | BindingFlags.Instance)
-                ?? throw new StepFailedException("this Retinues has no UnlocksBehavior.QueueUnlockNotification");
-            queue.Invoke(UnlocksBehavior.Instance, new object[] { new List<ItemObject> { item } });
-        }
-        ctx.Report("value", UnlocksBehavior.IsUnlocked(item.StringId));
+        item.Unlock();
+        ctx.Report("value", item.IsUnlocked);
         yield break;
     }
 
     /// <summary>
-    /// Whether an item (<c>item</c>) is unlocked here, settled; with <c>expected</c>, it must be that. Retinues coop.2:
-    /// items unlocked on the server during a session never reached the players' editors.
+    /// Whether an item (<c>item</c>) is unlocked here, settled; with <c>expected</c>, it must be that. Unlocks are the
+    /// campaign's, shared by every player, so in Coop a compare checks the server's unlock reached the player.
     /// </summary>
     private static IEnumerable<StepWait?> IsUnlocked(StepContext ctx)
     {
-        var id = ctx.Arg("item");
-        if (ctx.HasArg("expected"))
-            yield return ctx.Settled(() => UnlocksBehavior.IsUnlocked(id), $"whether {id} is unlocked", ctx.Arg("expected") == "true", timeout: Sync);
-        else
-            yield return ctx.Settled(() => UnlocksBehavior.IsUnlocked(id), $"whether {id} is unlocked");
-        ctx.Report("value", UnlocksBehavior.IsUnlocked(id));
-    }
-
-    private const string Popups = "retinues.popups";
-
-    /// <summary>
-    /// Player: from here on, records the title of every pop-up this game shows (until the run ends), so a later step
-    /// can check one appeared while other steps ran.
-    /// </summary>
-    private static IEnumerable<StepWait?> WatchPopups(StepContext ctx)
-    {
-        if (!ctx.State.ContainsKey(Popups))
-        {
-            var seen = new List<InquiryData>();
-            ctx.State[Popups] = seen;
-            InformationManager.OnShowInquiry += (data, pause, priority) => { lock (seen) seen.Add(data); };
-        }
-        yield break;
-    }
-
-    /// <summary>
-    /// Player, Coop: waits for Retinues' "New Gear Unlocked" pop-up (shown on the world map), checks it names
-    /// <c>item</c>, and closes it as the player's OK does. Needs retinues.watchPopups earlier. In single player Retinues
-    /// shows it from the campaign tick, which a test run's paused time stops, so suites check it in Coop only.
-    /// </summary>
-    private static IEnumerable<StepWait?> UnlockPopup(StepContext ctx)
-    {
-        ctx.Assert(Config.UnlockPopup, "Retinues' unlock pop-up is off in its settings (UnlockPopup)");
-        var seen = ctx.State.TryGetValue(Popups, out var s) ? (List<InquiryData>)s! : throw new StepFailedException("retinues.watchPopups did not run first");
-        var name = ItemArg(ctx).Name.ToString();
-        InquiryData? popup = null;
-        yield return ctx.Until(() => { lock (seen) popup = seen.LastOrDefault(d => d.TitleText == "New Gear Unlocked" && d.Text.Contains(name)); return popup != null; }, $"the New Gear Unlocked pop-up naming {name}", Sync);
-        ctx.Log("pop-up text: " + popup!.Text);
-        InformationManager.HideInquiry();
-        popup.AffirmativeAction?.Invoke();
-        ctx.Assert(popup.Text.Contains(name), $"the pop-up does not name {name}: {popup.Text}");
-        ctx.Report("value", popup.Text);
-    }
-
-    /// <summary>
-    /// Sets one of Retinues' options (<c>option</c>, its name in Retinues.Configuration.Config) to <c>value</c> on this
-    /// game. In Coop a player's game runs with the server's settings (session overrides), so set it on both sides.
-    /// </summary>
-    private static IEnumerable<StepWait?> SetOption(StepContext ctx)
-    {
-        var name = ctx.Arg("option");
-        var option = typeof(Config).GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetValue(null)
-            ?? throw new StepFailedException($"Retinues has no option '{name}'");
-        var valueProperty = option.GetType().GetProperty("Value")!;
-        var value = Convert.ChangeType(ctx.Arg("value"), valueProperty.PropertyType, System.Globalization.CultureInfo.InvariantCulture);
-        valueProperty.SetValue(option, value);
-        // The fork's session overrides (the server's settings on a player's game) win over the stored value.
-        var key = option.GetType().GetProperty("Key")?.GetValue(option) as string;
-        var overrides = typeof(Player).Assembly.GetType("Retinues.Configuration.SessionOverrides", false);
-        if (key != null && overrides != null)
-        {
-            var args = new object?[] { key, null };
-            if ((bool)overrides.GetMethod("TryGet")!.Invoke(null, args)!)
-                overrides.GetMethod("Set")!.Invoke(null, new object[] { key, value });
-        }
-        var now = valueProperty.GetValue(option);
-        ctx.Assert(Equals(now, value), $"{name} reads {now} after setting it to {value}");
-        ctx.Report("value", now);
-        yield break;
-    }
-
-    /// <summary>
-    /// Player: reports kills of an item (<c>item</c>, <c>count</c> kills; "auto" = what unlocks it) the way Retinues
-    /// does at the end of a won battle: on a co-op player's game the battle runs there, and its kills go to the server
-    /// (Retinues coop.2: they were counted nowhere). A test run cannot fight a battle yet, so this calls the same
-    /// report the battle's end makes.
-    /// </summary>
-    private static IEnumerable<StepWait?> ReportKills(StepContext ctx)
-    {
         var item = ItemArg(ctx);
-        var count = ctx.Arg("count", "auto") == "auto" ? (int)Config.RequiredKillsPerItem : ctx.ArgInt("count");
-        var counts = new Dictionary<ItemObject, int> { [item] = count };
-        var report = typeof(UnlocksBehavior).GetMethod("ReportToServer", BindingFlags.NonPublic | BindingFlags.Static);
-        if (report == null || !(bool)report.Invoke(null, new object[] { counts, true })!)
-        {
-            // Single player, or a Retinues without the co-op report: the battle's end adds them here.
-            typeof(UnlocksBehavior).GetMethod("AddUnlockCounts", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .Invoke(UnlocksBehavior.Instance, new object[] { counts, true });
-        }
-        ctx.Report("value", count);
-        yield break;
+        if (ctx.HasArg("expected"))
+            yield return ctx.Settled(() => item.IsUnlocked, $"whether {item.StringId} is unlocked", ctx.Arg("expected") == "true", timeout: Sync);
+        else
+            yield return ctx.Settled(() => item.IsUnlocked, $"whether {item.StringId} is unlocked");
+        ctx.Report("progress", item.UnlockProgress);
+        ctx.Report("value", item.IsUnlocked);
     }
 
     /// <summary>
-    /// Player: discards <c>count</c> of an item (<c>item</c>; "auto" = what unlocks it) from the party's inventory, as
-    /// dragging it to the discard side and pressing Done does. Retinues counts discards toward unlocks (when its
-    /// UnlockItemsFromDiscards option is on); Retinues coop.2: in Coop the game's discard event fires on neither side.
+    /// Player: discards <c>count</c> of an item (<c>item</c>; "auto" = Retinues' RequiredDiscardsToUnlock) from the
+    /// party's inventory, as dragging it to the discard side and pressing Done does. With UnlockItemsThroughDiscards on,
+    /// Retinues counts discards toward unlocks.
     /// </summary>
     private static IEnumerable<StepWait?> Discard(StepContext ctx)
     {
-        var item = ItemArg(ctx);
-        var count = ctx.Arg("count", "auto") == "auto" ? (int)Config.RequiredDiscardsPerItem : ctx.ArgInt("count");
+        var item = ItemArg(ctx).Base;
+        var count = ctx.Arg("count", "auto") == "auto" ? (int)Configuration.RequiredDiscardsToUnlock : ctx.ArgInt("count");
         var party = MobileParty.MainParty.ItemRoster;
         yield return ctx.Until(() => party.GetItemNumber(item) >= count, $"the party to hold {count} {item.StringId} (holds {party.GetItemNumber(item)})", Sync);
         var before = party.GetItemNumber(item);
@@ -551,30 +487,77 @@ public static partial class Steps
         InventoryScreenHelper.OpenScreenAsInventory();
         yield return ctx.Until(() => InventoryScreenHelper.GetActiveInventoryState() != null, "the inventory screen to open", TimeSpan.FromSeconds(20));
         var logic = InventoryScreenHelper.GetActiveInventoryState().InventoryLogic;
-        ctx.Assert(logic.CanGainXpFromDiscarding, "the party inventory does not count discards here");
         logic.AddTransferCommand(TransferCommand.Transfer(count, InventoryLogic.InventorySide.PlayerInventory, InventoryLogic.InventorySide.OtherInventory,
             stack, EquipmentIndex.None, EquipmentIndex.None, Hero.MainHero.CharacterObject));
-        // Exactly what the screen's Done does (see BuiltInSteps' stash steps).
+        // Exactly what the screen's Done does (docs/WRITING-TEST-MODULES.md: the stash's Done).
         InventoryScreenHelper.CloseScreen(false);
-        yield return ctx.Until(() => !(GameStateManager.Current?.ActiveState is InventoryState), "the inventory screen to close", TimeSpan.FromSeconds(20));
+        yield return ctx.Until(() => !(ActiveState is InventoryState), "the inventory screen to close", TimeSpan.FromSeconds(20));
         yield return ctx.Settled(() => party.GetItemNumber(item), $"the party's {item.StringId}", before - count, timeout: Sync);
         ctx.Report("value", count);
     }
 
+    // ---- volunteers and recruits ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Server (single player): puts the player's party at a town's gate, so the player can enter it. In Coop use
+    /// party.toTownGate, which moves it through Coop.
+    /// </summary>
+    private static IEnumerable<StepWait?> ToTown(StepContext ctx)
+    {
+        var party = HeroArg(ctx).PartyBelongedTo ?? throw new StepFailedException("the hero has no party");
+        var town = Settlement.Find(ctx.Arg("town")) ?? throw new StepFailedException($"no settlement '{ctx.Arg("town")}'");
+        party.GetType().GetProperty("Position")!.SetValue(party, town.GatePosition);
+        yield return ctx.Until(() => party.Position.Distance(town.GatePosition) < 1f, $"the party at {town.StringId}'s gate", Sync);
+        ctx.Report("value", town.StringId);
+    }
+
+    /// <summary>
+    /// Player: picks the town menu's Recruit Volunteers option, as its button does, and waits for the screen to change.
+    /// Retinues 2.0 swaps the volunteers for the player's own troops in that option's consequence (and puts them back
+    /// when the town menu opens again). The party must be in the town (settlement.enter).
+    /// </summary>
+    private static IEnumerable<StepWait?> OpenRecruit(StepContext ctx)
+    {
+        var menu = Campaign.Current.CurrentMenuContext ?? throw new StepFailedException("no game menu is open (enter the town first)");
+        var option = menu.GameMenu.MenuOptions.FirstOrDefault(o => o.IdString.IndexOf("recruit_volunteers", StringComparison.OrdinalIgnoreCase) >= 0)
+            ?? throw new StepFailedException($"menu {menu.GameMenu.StringId} has no recruit option: " + string.Join(", ", menu.GameMenu.MenuOptions.Select(o => o.IdString)));
+        ctx.Log($"menu {menu.GameMenu.StringId}: {option.IdString}");
+        Campaign.Current.GameMenuManager.RunConsequencesOfMenuOption(menu, menu.GameMenu.MenuOptions.ToList().IndexOf(option));
+        yield return ctx.Delay(TimeSpan.FromSeconds(2));
+        ctx.Report("value", option.IdString);
+    }
+
+    /// <summary>
+    /// The volunteers on offer in a town (<c>town</c>): how many are custom troops. Retinues 2.0 swaps the volunteers
+    /// for the player's own troops while the player is in the town's menu, so enter it first (settlement.enter). With
+    /// <c>expected</c> "custom", at least one must be.
+    /// </summary>
+    private static IEnumerable<StepWait?> Volunteers(StepContext ctx)
+    {
+        var town = Settlement.Find(ctx.Arg("town")) ?? throw new StepFailedException($"no settlement '{ctx.Arg("town")}'");
+        IEnumerable<CharacterObject> All() => town.Notables.SelectMany(n => n.VolunteerTypes ?? Array.Empty<CharacterObject>()).Where(c => c != null);
+        int Custom() => All().Count(c => WCharacter.Get(c)?.IsCustom == true);
+        if (ctx.Arg("expected", "") == "custom")
+            yield return ctx.Until(() => Custom() > 0, $"a custom volunteer in {town.StringId} ({string.Join(",", All().Select(c => c.StringId))})", Sync);
+        yield return ctx.Settled(() => string.Join(",", All().Select(c => c.StringId)), $"{town.StringId}'s volunteers");
+        ctx.Report("custom", Custom());
+        ctx.Report("value", string.Join(",", All().Select(c => c.StringId)));
+    }
+
     /// <summary>
     /// Player, Coop: recruits one volunteer of the settlement the party is in, as the recruit screen's Done does on a
-    /// Coop player's game (Coop replaces RecruitmentVM.OnDone with its own message carrying the cart; the screen is
-    /// Coop's and unchanged), then waits for the hire to land and reports the troop that joined (<c>value</c>) and the
-    /// culture troop that was in the slot (<c>culture</c>). Retinues coop.2: with Recruit Anywhere on, a player got the
-    /// culture troop outside their own fiefs.
+    /// Coop player's game (Coop replaces RecruitmentVM.OnDone with its own message carrying the cart), then waits for
+    /// the hire to land and reports the troop that joined (<c>value</c>) and the troop that was in the slot
+    /// (<c>offered</c>).
     /// </summary>
     private static IEnumerable<StepWait?> Recruit(StepContext ctx)
     {
-        var settlement = Settlement.CurrentSettlement;
-        ctx.Assert(settlement != null, "the party is in no settlement: run settlement.enter first");
-        var slot = settlement!.Notables
+        var settlement = Settlement.CurrentSettlement ?? throw new StepFailedException("the party is in no settlement: run settlement.enter first");
+        var slot = settlement.Notables
             .SelectMany(n => (n.VolunteerTypes ?? Array.Empty<CharacterObject>()).Select((c, i) => (Hero: n, Troop: c, Index: i)))
-            .FirstOrDefault(s => s.Troop != null);
+            .Where(s => s.Troop != null)
+            .OrderByDescending(s => WCharacter.Get(s.Troop)?.IsCustom == true)
+            .FirstOrDefault();
         ctx.Assert(slot.Troop != null, $"no notable in {settlement.StringId} has a volunteer");
         var roster = MobileParty.MainParty.MemberRoster;
         var before = Counts(roster);
@@ -590,19 +573,14 @@ public static partial class Steps
         brokerType.GetMethod("Publish")!.MakeGenericMethod(messageType).Invoke(broker, new[] { (object)typeof(Steps), message });
         ctx.Log($"recruiting {slot.Troop.StringId} from {slot.Hero.Name} (slot {slot.Index}) in {settlement.StringId}");
 
-        CharacterObject? joined = null;
-        yield return ctx.Until(() => (joined = Counts(roster).FirstOrDefault(kv => kv.Value > (before.TryGetValue(kv.Key, out var b) ? b : 0)).Key) != null,
-            "a recruit to join the party", Sync);
+        CharacterObject? Joined() => Counts(roster).FirstOrDefault(kv => kv.Value > (before.TryGetValue(kv.Key, out var b) ? b : 0)).Key;
+        yield return ctx.Until(() => Joined() != null, "a recruit to join the party", Sync);
         yield return ctx.Settled(() => string.Join(",", Counts(roster).OrderBy(kv => kv.Key.StringId).Select(kv => kv.Key.StringId + "=" + kv.Value)), "the party's troops");
-        joined = Counts(roster).FirstOrDefault(kv => kv.Value > (before.TryGetValue(kv.Key, out var b) ? b : 0)).Key;
-        ctx.Report("culture", slot.Troop.StringId);
-        ctx.Report("value", joined?.StringId);
+        ctx.Report("offered", slot.Troop.StringId);
+        ctx.Report("value", Joined()?.StringId);
     }
 
-    /// <summary>
-    /// A troop (<c>troop</c>) belongs to the player's own clan or kingdom tree (a custom troop of theirs), or with
-    /// <c>expected</c> "culture", is not custom at all.
-    /// </summary>
+    /// <summary>Whether a troop (<c>troop</c>) is a custom troop ("custom") or not ("culture"); with <c>expected</c>, it must be that.</summary>
     private static IEnumerable<StepWait?> TroopKind(StepContext ctx)
     {
         var troop = TroopArg(ctx);
@@ -614,45 +592,7 @@ public static partial class Steps
         yield break;
     }
 
-    private static Dictionary<CharacterObject, int> Counts(TroopRoster roster)
-    {
-        var counts = new Dictionary<CharacterObject, int>();
-        for (int i = 0; i < roster.Count; i++)
-        {
-            var e = roster.GetElementCopyAtIndex(i);
-            if (e.Character != null && !e.Character.IsHero)
-                counts[e.Character] = (counts.TryGetValue(e.Character, out var c) ? c : 0) + e.Number;
-        }
-        return counts;
-    }
-
-    private static ItemObject ItemArg(StepContext ctx)
-    {
-        var id = ctx.Arg("item");
-        return MBObjectManager.Instance.GetObject<ItemObject>(id) ?? throw new StepFailedException($"no item '{id}'");
-    }
-
-    private const string EditorKept = "retinues.editorKept";
-
-    private static IEnumerable<StepWait?> OpenEditor(StepContext ctx, WCharacter troop)
-    {
-        if (!Editor.IsOpen)
-        {
-            Editor.Launch();
-            yield return ctx.Until(() => Editor.IsOpen, "the troop editor to open", TimeSpan.FromSeconds(20));
-        }
-        Editor.SelectTroop(troop);
-        yield return ctx.Delay(TimeSpan.FromSeconds(1));
-    }
-
-    /// <summary>Closes the editor, unless retinues.openEditor asked for it to stay open.</summary>
-    private static IEnumerable<StepWait?> CloseEditor(StepContext ctx)
-    {
-        if (ctx.State.ContainsKey(EditorKept)) yield break;
-        var manager = TaleWorlds.Core.Game.Current?.GameStateManager;
-        if (manager?.ActiveState is TaleWorlds.CampaignSystem.GameState.ClanState) manager.PopState();
-        yield return ctx.Until(() => !(TaleWorlds.Core.Game.Current?.GameStateManager?.ActiveState is TaleWorlds.CampaignSystem.GameState.ClanState), "the clan screen to close", TimeSpan.FromSeconds(10));
-    }
+    // ---- errors ----------------------------------------------------------------------------------------------
 
     /// <summary>
     /// Errors and exceptions Retinues wrote to its own log since retinues.health ran (or the whole log). <c>ignore</c>:
@@ -679,21 +619,232 @@ public static partial class Steps
         yield break;
     }
 
+    // ---- running editor actions ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Runs a named editor action on a troop of the player's, as the editor's button does: selects the troop's
+    /// faction, the troop, its set (<paramref name="set"/>, else its first battle set) and slot in a Player-mode editor
+    /// state, checks the action allows the argument, runs it, and answers its pop-ups in order.
+    /// </summary>
+    /// <remarks>
+    /// Answers use Retinues' own recording format: "y"/"n" (Confirm/Cancel), "1"/"2" (the first or second of two
+    /// choices), "t:text" (a name box), "s:index" (a list). An answer ending in "?" is for a pop-up that may not come
+    /// (a purchase pop-up shows only when the item costs gold).
+    /// </remarks>
+    private static IEnumerable<StepWait?> RunAction(StepContext ctx, WCharacter troop, string name, object? arg, IReadOnlyList<string> answers,
+        EquipmentIndex slot = EquipmentIndex.Weapon0, int set = -1)
+    {
+        var action = Action(name);
+        var popups = new PopupWatch();
+        // The pop-ups' callbacks read the editor's selection (the troop, its set), so it stays until they are answered.
+        var selection = Select(troop, slot, set);
+        try
+        {
+            var reason = action.Reason(arg);
+            ctx.Assert(reason == null, $"the editor refuses {name} on {troop.StringId}: {reason}");
+            ctx.Log($"{name}({Show(arg)}) on {troop.StringId}");
+            ctx.Assert(action.Execute(arg), $"{name} did not run on {troop.StringId}");
+            foreach (var answer in answers)
+            {
+                var optional = answer.EndsWith("?", StringComparison.Ordinal);
+                var text = optional ? answer.Substring(0, answer.Length - 1) : answer;
+                if (optional)
+                {
+                    var until = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+                    while (!popups.Any && DateTime.UtcNow < until) yield return null;
+                    if (!popups.Any)
+                    {
+                        ctx.Log($"no pop-up for the optional answer '{text}'");
+                        continue;
+                    }
+                }
+                else
+                {
+                    yield return ctx.Until(() => popups.Any, $"{name}'s pop-up for the answer '{text}'", TimeSpan.FromSeconds(10));
+                }
+                var popup = popups.Take();
+                foreach (var wait in UntilShown(ctx, popup)) yield return wait;
+                ctx.Log($"pop-up '{Title(popup)}': {text}");
+                Answer(popup, text);
+                yield return null;
+            }
+            // An unexpected question left open pauses the game and leaves the edit unsent.
+            var grace = DateTime.UtcNow + TimeSpan.FromSeconds(1);
+            while (DateTime.UtcNow < grace) yield return null;
+            if (popups.Any)
+            {
+                var extra = popups.Take();
+                throw new StepFailedException($"{name} asked '{Title(extra)}' with no answer given for it");
+            }
+        }
+        finally
+        {
+            popups.Dispose();
+            selection.Dispose();
+        }
+    }
+
+    /// <summary>Selects a troop in a Player-mode editor state for the length of the scope, as the editor shows it.</summary>
+    private static IDisposable Select(WCharacter troop, EquipmentIndex slot = EquipmentIndex.Weapon0, int set = -1)
+    {
+        var faction = troop.AssignedMapFaction ?? Player.Clan;
+        EditorState.Reset(EditorLaunchArgs.Player(faction, troop));
+        var state = EditorState.Instance;
+        var sets = troop.Equipments;
+        state.Equipment = set >= 0 && set < sets.Count ? sets[set] : troop.FirstBattleEquipment;
+        state.Slot = slot;
+        // The editor keeps its state while it is open; a step leaves nothing behind for the next one to trip on.
+        return new Scope(() => EditorState.ClearInstance());
+    }
+
+    private static IControllerAction Action(string name) =>
+        ControllerActions.Find(name) ?? throw new StepFailedException($"this Retinues has no editor action '{name}'");
+
+    /// <summary>Why the editor refuses an action on a troop (as its button's tooltip says), or null.</summary>
+    private static string? ReasonFor(IControllerAction action, WCharacter troop, object? arg)
+    {
+        using (Select(troop)) return action.Reason(arg)?.ToString();
+    }
+
+    private static IReadOnlyList<string> Answers(string text) =>
+        text.Length == 0 ? Array.Empty<string>() : text.Split('|');
+
+    private static object? Decode(Type type, string text)
+    {
+        if (type == typeof(bool)) return text == "true" || text == "1";
+        if (type == typeof(int)) return int.Parse(text, CultureInfo.InvariantCulture);
+        if (type == typeof(string)) return text;
+        if (type.IsEnum) return Enum.Parse(type, text);
+        if (type == typeof(WCharacter)) return WCharacter.Get(text) ?? throw new StepFailedException($"no troop '{text}'");
+        if (type == typeof(WItem)) return WItem.Get(text) ?? throw new StepFailedException($"no item '{text}'");
+        if (type == typeof(SkillObject)) return MBObjectManager.Instance.GetObject<SkillObject>(text) ?? throw new StepFailedException($"no skill '{text}'");
+        throw new StepFailedException($"retinues.action cannot pass a {type.Name}");
+    }
+
+    private static string Show(object? arg) => arg switch
+    {
+        null => "",
+        WCharacter c => c.StringId,
+        WItem i => i.StringId,
+        MBObjectBase o => o.StringId,
+        _ => arg.ToString(),
+    };
+
+    // ---- pop-ups -------------------------------------------------------------------------------------------------
+
+    /// <summary>The pop-ups the game shows while it is alive (yes/no, name boxes, lists), in order.</summary>
+    private sealed class PopupWatch : IDisposable
+    {
+        private readonly Queue<object> _shown = new();
+
+        public PopupWatch()
+        {
+            InformationManager.OnShowInquiry += OnInquiry;
+            InformationManager.OnShowTextInquiry += OnText;
+            MBInformationManager.OnShowMultiSelectionInquiry += OnMulti;
+        }
+
+        public bool Any => _shown.Count > 0;
+        public object Take() => _shown.Dequeue();
+
+        private void OnInquiry(InquiryData data, bool pause, bool priority) => _shown.Enqueue(data);
+        private void OnText(TextInquiryData data, bool pause, bool priority) => _shown.Enqueue(data);
+        private void OnMulti(MultiSelectionInquiryData data, bool pause, bool priority) => _shown.Enqueue(data);
+
+        public void Dispose()
+        {
+            InformationManager.OnShowInquiry -= OnInquiry;
+            InformationManager.OnShowTextInquiry -= OnText;
+            MBInformationManager.OnShowMultiSelectionInquiry -= OnMulti;
+        }
+    }
+
+    private static string Title(object popup) => popup switch
+    {
+        InquiryData d => d.TitleText,
+        TextInquiryData t => t.TitleText,
+        MultiSelectionInquiryData m => m.TitleText,
+        _ => popup.GetType().Name,
+    };
+
+    /// <summary>Answers a pop-up as its button does (see <see cref="RunAction"/> for the answers).</summary>
+    private static void Answer(object popup, string answer)
+    {
+        InformationManager.HideInquiry();
+        switch (popup)
+        {
+            case InquiryData d when answer is "y" or "1":
+                d.AffirmativeAction?.Invoke();
+                return;
+            case InquiryData d when answer is "n" or "2":
+                d.NegativeAction?.Invoke();
+                return;
+            case TextInquiryData t when answer.StartsWith("t:", StringComparison.Ordinal):
+                t.AffirmativeAction?.Invoke(answer.Substring(2));
+                return;
+            case TextInquiryData t when answer == "n":
+                t.NegativeAction?.Invoke();
+                return;
+            case MultiSelectionInquiryData m when answer.StartsWith("s:", StringComparison.Ordinal):
+                var index = int.Parse(answer.Substring(2), CultureInfo.InvariantCulture);
+                m.AffirmativeAction?.Invoke(new List<InquiryElement> { m.InquiryElements[index] });
+                return;
+            case MultiSelectionInquiryData m when answer == "n":
+                m.NegativeAction?.Invoke(new List<InquiryElement>());
+                return;
+            default:
+                throw new StepFailedException($"cannot answer '{Title(popup)}' ({popup.GetType().Name}) with '{answer}'");
+        }
+    }
+
+    /// <summary>
+    /// Waits until a pop-up is the one on screen (the game shows one at a time and queues the rest), so HideInquiry
+    /// closes it and not one in front of it. Where the active pop-up cannot be read (no Gauntlet UI), goes on at once.
+    /// </summary>
+    private static IEnumerable<StepWait?> UntilShown(StepContext ctx, object data)
+    {
+        var field = ActiveQuery.Value;
+        if (field == null) yield break;
+        yield return ctx.Until(() => ReferenceEquals(field.GetValue(null), data), $"the pop-up '{Title(data)}' to be on screen", TimeSpan.FromSeconds(60));
+    }
+
+    private static readonly Lazy<FieldInfo?> ActiveQuery = new(() => AppDomain.CurrentDomain.GetAssemblies()
+        .Where(a => a.GetName().Name == "TaleWorlds.MountAndBlade.GauntletUI")
+        .Select(a => a.GetType("TaleWorlds.MountAndBlade.GauntletUI.GauntletQueryManager", false))
+        .FirstOrDefault(t => t != null)
+        ?.GetField("_activeQueryData", BindingFlags.Static | BindingFlags.NonPublic));
+
+    /// <summary>Retinues' "Welcome to Retinues" prompt, its own Gauntlet layer (internal types, by reflection).</summary>
+    private static class PresetPrompt
+    {
+        private static Type? Layer => typeof(Player).Assembly.GetType("Retinues.Interface.Services.Popups.MultiChoicePopupLayer", false);
+
+        public static bool IsOpen => Layer?.GetField("_layer", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null) != null;
+
+        public static void Close() => Layer?.GetMethod("Close", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.Invoke(null, null);
+    }
+
     // ---- arguments and helpers -----------------------------------------------------------------------------
 
     /// <summary>The <c>heroName</c> argument's hero (as game.whoAmI reports it): a player's hero has another StringId on each side.</summary>
-    private static Hero HeroArg(StepContext ctx)
-    {
-        var name = ctx.Arg("heroName");
-        return HeroNames.Single(name);
-    }
+    private static Hero HeroArg(StepContext ctx) => HeroNames.Single(ctx.Arg("heroName"));
 
     private static WCharacter TroopArg(StepContext ctx)
     {
         var id = ctx.Arg("troop");
-        var troop = new WCharacter(id);
-        if (troop.Base == null) throw new StepFailedException($"no troop '{id}' in this game");
-        return troop;
+        return WCharacter.Get(id) ?? throw new StepFailedException($"no troop '{id}' in this game");
+    }
+
+    private static WItem ItemArg(StepContext ctx)
+    {
+        var id = ctx.Arg("item");
+        return WItem.Get(id) ?? throw new StepFailedException($"no item '{id}'");
+    }
+
+    private static SkillObject SkillArg(StepContext ctx)
+    {
+        var id = ctx.Arg("skill", "OneHanded");
+        return MBObjectManager.Instance.GetObject<SkillObject>(id) ?? throw new StepFailedException($"no skill '{id}'");
     }
 
     private static EquipmentIndex SlotArg(StepContext ctx)
@@ -702,132 +853,68 @@ public static partial class Steps
         return Enum.TryParse<EquipmentIndex>(name, out var slot) ? slot : throw new StepFailedException($"no equipment slot '{name}'");
     }
 
-    /// <summary>A troop and everything it upgrades into, breadth first.</summary>
-    private static IEnumerable<WCharacter> Tree(WCharacter root)
-    {
-        var seen = new HashSet<string>();
-        var queue = new Queue<WCharacter>();
-        queue.Enqueue(root);
-        while (queue.Count > 0)
-        {
-            var troop = queue.Dequeue();
-            if (!seen.Add(troop.StringId)) continue;
-            yield return troop;
-            foreach (var next in troop.UpgradeTargets) queue.Enqueue(next);
-        }
-    }
+    private static TaleWorlds.Core.GameState? ActiveState => TaleWorlds.Core.Game.Current?.GameStateManager?.ActiveState;
 
-    /// <summary>Items this troop may equip in a slot of its battle set, cheapest first.</summary>
-    private static IEnumerable<WItem> Candidates(WCharacter troop, EquipmentIndex slot) =>
-        MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
-            .Where(i => i.Value > 0 && Equipment.IsItemFitsToSlot(slot, i))
-            .OrderBy(i => i.Value).ThenBy(i => i.StringId)
-            .Select(i => new WItem(i.StringId))
-            .Where(w => EquipmentManager.CanEquip(troop, w));
+    private static Dictionary<CharacterObject, int> Counts(TroopRoster roster)
+    {
+        var counts = new Dictionary<CharacterObject, int>();
+        for (int i = 0; i < roster.Count; i++)
+        {
+            var e = roster.GetElementCopyAtIndex(i);
+            if (e.Character != null && !e.Character.IsHero)
+                counts[e.Character] = (counts.TryGetValue(e.Character, out var c) ? c : 0) + e.Number;
+        }
+        return counts;
+    }
 
     private static string Describe(WCharacter troop)
     {
         var sb = new StringBuilder();
         sb.Append(troop.StringId).Append(" '").Append(troop.Name).Append('\'');
-        sb.Append(troop.IsFemale ? " female" : " male").Append(" culture:").Append(troop.Culture?.StringId).Append(" formation:").Append((int)troop.FormationClassOverride);
-        sb.Append(" skills:").Append(string.Join(",", MBObjectManager.Instance.GetObjectTypeList<SkillObject>().OrderBy(s => s.StringId).Select(s => $"{s.StringId}={troop.GetSkill(s)}")));
-        var set = troop.Loadout.Get(0);
-        sb.Append(" battle:").Append(string.Join(",", Enumerable.Range(0, (int)EquipmentIndex.NumEquipmentSetSlots)
-            .Select(i => set.Get((EquipmentIndex)i)?.Base?.StringId ?? "-")));
+        sb.Append(troop.Base.IsFemale ? " female" : " male").Append(" culture:").Append(troop.Culture?.StringId);
+        sb.Append(" skills:").Append(string.Join(",", troop.Skills.OrderBy(s => s.Skill.StringId).Select(s => $"{s.Skill.StringId}={s.Value}")));
+        sb.Append(" points:").Append(troop.SkillPoints);
+        var sets = troop.Equipments;
+        for (int i = 0; i < sets.Count; i++)
+        {
+            var set = sets[i];
+            sb.Append(" set").Append(i).Append(set.IsCivilian ? "(civilian" : "(battle")
+                .Append(set.FieldBattleSet ? ",field" : "").Append(set.SiegeBattleSet ? ",siege" : "").Append("):");
+            sb.Append(string.Join(",", Enumerable.Range(0, (int)EquipmentIndex.NumEquipmentSetSlots)
+                .Select(s => set.Get((EquipmentIndex)s)?.StringId ?? "-")));
+        }
         sb.Append(" upgrades:").Append(string.Join(",", troop.UpgradeTargets.Select(t => t.StringId).OrderBy(x => x)));
-        if (troop.IsRetinue) sb.Append(" joinLimit:").Append(AutoJoinBehavior.GetJoinCap(troop));
         return sb.ToString();
     }
 
-    private static string LogFile
+    private static string LogFile =>
+        typeof(Player).Assembly.GetType("Retinues.Utilities.Log", false)
+            ?.GetProperty("FilePath", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)?.GetValue(null) as string
+        ?? "";
+
+    private sealed class Scope : IDisposable
     {
-        get
+        private Action? _dispose;
+        public Scope(Action dispose) => _dispose = dispose;
+        public void Dispose()
         {
-            // Retinues writes debug.log in its module folder, two levels above its DLL.
-            var bin = Path.GetDirectoryName(typeof(Player).Assembly.Location)!;
-            return Path.Combine(Directory.GetParent(bin)!.Parent!.FullName, "debug.log");
+            _dispose?.Invoke();
+            _dispose = null;
         }
     }
 
-    /// <summary>The parts of Retinues only its Coop fork has, by reflection.</summary>
-    private static class Fork
+    /// <summary>The Coop parts of Retinues (fork branch coop-2.0), by reflection.</summary>
+    private static class Coop
     {
-        private static Type? Bridge => typeof(Player).Assembly.GetType("Retinues.Mods.Coop.CoopBridge", false);
-        private static Type? State => typeof(Player).Assembly.GetType("Retinues.Mods.Coop.CoopState", false);
+        private static Type? Bridge => typeof(Player).Assembly.GetType("Retinues.Compatibility.Coop.CoopBridge", false);
+        private static Type? State => typeof(Player).Assembly.GetType("Retinues.Compatibility.Coop.CoopState", false);
 
-        public static bool HasCoopSupport => Bridge != null;
+        public static bool HasSupport => Bridge != null;
         public static bool InSession => Read(State, "InSession");
         public static bool IsClient => Read(State, "IsClient");
         public static bool Ready => Read(Bridge, "Ready");
 
-        /// <summary>Sends a troop edit to the server, as the editor's buttons do on a player's game.</summary>
-        public static void Relay(string op, params object[] args)
-        {
-            var relay = Bridge?.GetMethod("Relay", BindingFlags.Public | BindingFlags.Static)
-                ?? throw new StepFailedException("this Retinues has no CoopBridge.Relay");
-            if (relay.Invoke(null, new object[] { op, args }) is not true)
-                throw new StepFailedException($"CoopBridge.Relay did not send '{op}' (not a player's game in a session?)");
-        }
-
-        public static void SendAppearanceIfChanged(WCharacter troop) =>
-            Bridge?.GetMethod("SendAppearanceIfChanged", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, new object[] { troop });
-
         private static bool Read(Type? type, string property) =>
             type?.GetProperty(property, BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is true;
-    }
-
-    /// <summary>Retinues' troop editor (a tab of the clan screen), by reflection: its screen types need UIExtenderEx to compile.</summary>
-    private static class Editor
-    {
-        private static Assembly Retinues => typeof(Player).Assembly;
-        private static Type ClanScreen => Retinues.GetType("Retinues.GUI.Editor.ClanScreen", true)!;
-        public static object? Vm => ClanScreen.GetProperty("Instance")?.GetValue(null) is { } screen ? screen.GetType().GetProperty("Editor")?.GetValue(screen) : null;
-
-        public static bool IsOpen => Vm != null && TaleWorlds.Core.Game.Current?.GameStateManager?.ActiveState is TaleWorlds.CampaignSystem.GameState.ClanState;
-
-        /// <summary>The player's own troops (EditorMode.Personal), as the clan screen's Troops tab opens them.</summary>
-        public static void Launch(string modeName = "Personal")
-        {
-            var mode = Enum.Parse(Retinues.GetType("Retinues.GUI.Editor.EditorMode", true)!, modeName);
-            ClanScreen.GetMethod("LaunchEditor")!.Invoke(null, new[] { mode });
-        }
-
-        /// <summary>Picks a troop, as clicking it in the editor's troop list does.</summary>
-        public static void SelectTroop(WCharacter troop) =>
-            Retinues.GetType("Retinues.GUI.Editor.State", true)!.GetMethod("UpdateTroop")!.Invoke(null, new object[] { troop });
-
-        /// <summary>Shows one of the troop's equipment sets, as its arrows on the equipment page do.</summary>
-        public static void SelectSet(WEquipment set) =>
-            Retinues.GetType("Retinues.GUI.Editor.State", true)!.GetMethod("UpdateEquipment")!.Invoke(null, new object[] { set });
-
-        public static void SwitchScreen(string screen)
-        {
-            var vm = Vm ?? throw new StepFailedException("the troop editor is not open");
-            var type = Retinues.GetType("Retinues.GUI.Editor.VM.Screen", true)!;
-            vm.GetType().GetMethod("SwitchScreen")!.Invoke(vm, new[] { Enum.Parse(type, screen) });
-        }
-
-        /// <summary>Reads a property of one of the editor's pages, as its screen binds it.</summary>
-        /// <summary>A page of the editor by its property path ("TroopScreen", "TroopScreen.TroopPanel").</summary>
-        private static object Page(string page)
-        {
-            object current = Vm ?? throw new StepFailedException("the troop editor is not open");
-            foreach (var part in page.Split('.'))
-                current = current.GetType().GetProperty(part)?.GetValue(current) ?? throw new StepFailedException($"the editor has no {page}");
-            return current;
-        }
-
-        public static T Get<T>(string page, string property)
-        {
-            var screen = Page(page);
-            return (T)(screen.GetType().GetProperty(property)?.GetValue(screen) ?? throw new StepFailedException($"{page} has no {property}"));
-        }
-
-        /// <summary>Calls a button's method on one of the editor's pages (TroopScreen, EquipmentScreen).</summary>
-        public static void Invoke(string page, string method)
-        {
-            var screen = Page(page);
-            screen.GetType().GetMethod(method)!.Invoke(screen, null);
-        }
     }
 }
