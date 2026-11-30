@@ -229,6 +229,11 @@ public static class Steps
         var troop = TroopArg(ctx);
         if (ctx.HasArg("expectedName"))
             yield return ctx.Settled(() => troop.Name, $"{troop.StringId}'s name", ctx.Arg("expectedName"), timeout: Sync);
+        if (ctx.HasArg("expectedItem"))
+        {
+            var item = ctx.Arg("expectedItem");
+            yield return ctx.Until(() => Describe(troop).Contains(item), $"{troop.StringId} to wear {item}", Sync);
+        }
         yield return ctx.Settled(() => Describe(troop), $"{troop.StringId}");
         var text = Describe(troop);
         ctx.Dump("troop", text);

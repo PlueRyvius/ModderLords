@@ -38,6 +38,10 @@
     { "id": "retinues.equip", "side": "player", "as": "equip", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
     { "compare": "hero.gold", "sides": ["game", "player"], "args": { "heroName": "$me.heroName" } },
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "equipped", "args": { "troop": "$troops.basicRoot" } },
+    // Copy is the player's own; paste carries that clipboard to the server (COOP-PORT.md gap 3).
+    { "id": "retinues.action", "side": "player", "args": { "troop": "$troops.basicRoot", "action": "CopyEquipment", "arg": "true" } },
+    { "id": "retinues.action", "side": "player", "args": { "troop": "$troops.eliteRoot", "action": "PasteEquipment", "arg": "true", "answers": "y" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "pasted", "args": { "troop": "$troops.eliteRoot", "expectedItem": "$equip.item" } },
     { "id": "retinues.unequip", "side": "player", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "unequipped", "args": { "troop": "$troops.basicRoot" } },
     { "id": "retinues.toggleGender", "side": "player", "args": { "troop": "$troops.basicRoot" } },
