@@ -1,7 +1,8 @@
 {
   // What the port's co-op snapshots cost (COOP-PORT.md gap 8): on the server, capturing a player clan's troops, a full
   // tick with nothing changed, and the items' and settings' payloads; on the player's game, applying the clan's troops.
-  // Measured with the clan's default trees, then again after about 20 more troops. Runs only when named.
+  // Measured with the clan's default trees, then again after about 20 more troops, each time also for one relayed edit
+  // of one troop (what the server broadcasts, and the player's apply of it). Runs only when named.
   "api": 2,
   "name": "cost",
   "mode": "coop",
@@ -23,6 +24,11 @@
     // The clan's default trees.
     { "id": "retinues.snapshotCost", "side": "server", "as": "serverBase", "args": { "heroName": "$me.heroName" } },
     { "id": "retinues.snapshotCost", "side": "client:1", "as": "playerBase", "args": { "heroName": "$me.heroName" } },
+    // One relayed edit of one troop: what the server broadcasts for it, and what applying it costs the player.
+    { "id": "retinues.watchBroadcasts", "side": "server", "args": { "action": "start" } },
+    { "id": "retinues.rename", "side": "client:1", "args": { "troop": "$troops.basicRoot", "name": "Cost Edit Base" } },
+    { "id": "retinues.watchBroadcasts", "side": "server", "as": "editBase", "args": { "action": "stop", "wait": 15 } },
+    { "id": "retinues.applyCost", "side": "client:1", "as": "applyBase", "args": { "key": "$editBase.key", "payload": "$editBase.payload" } },
     // About 20 more troops, added in the player's editor and relayed, half to each tree.
     { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "name": "Cost Troop 01" } },
     { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 02" } },
@@ -46,6 +52,11 @@
     { "id": "retinues.addUpgrade", "side": "client:1", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "name": "Cost Troop 20" } },
     { "id": "retinues.snapshotCost", "side": "server", "as": "serverMore", "args": { "heroName": "$me.heroName" } },
     { "id": "retinues.snapshotCost", "side": "client:1", "as": "playerMore", "args": { "heroName": "$me.heroName" } },
+    // One relayed edit of one troop: what the server broadcasts for it, and what applying it costs the player.
+    { "id": "retinues.watchBroadcasts", "side": "server", "args": { "action": "start" } },
+    { "id": "retinues.rename", "side": "client:1", "args": { "troop": "$troops.basicRoot", "name": "Cost Edit More" } },
+    { "id": "retinues.watchBroadcasts", "side": "server", "as": "editMore", "args": { "action": "stop", "wait": 15 } },
+    { "id": "retinues.applyCost", "side": "client:1", "as": "applyMore", "args": { "key": "$editMore.key", "payload": "$editMore.payload" } },
     { "id": "retinues.noErrors", "side": "server" },
     { "id": "retinues.noErrors", "side": "client:1" }
   ]
