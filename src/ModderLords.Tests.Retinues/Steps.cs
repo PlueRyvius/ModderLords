@@ -279,16 +279,21 @@ public static class Steps
     /// <summary>
     /// Any: everything Retinues saves for every active custom troop of a hero's clan (<c>heroName</c>), by troop id,
     /// in the canonical form retinues.serialize compares. A compare shows whether both sides hold the same troops.
+    /// <c>ignore</c> (attribute names, comma-separated) leaves out attributes known to differ for a reason outside the
+    /// test, such as an upstream bug.
     /// </summary>
     private static IEnumerable<StepWait?> ClanTroops(StepContext ctx)
     {
         var hero = HeroArg(ctx);
         var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+        var ignore = ctx.Arg("ignore", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(a => "/" + a.Trim() + "[").ToArray();
+        string Kept(string canonical) => string.Join("\n", canonical.Split('\n')
+            .Where(line => !ignore.Any(a => line.StartsWith(a, StringComparison.Ordinal))));
         string Read() => string.Join("\n", clan.Troops
             .Where(t => t != null && !t.IsHero && t.IsCustom)
             .GroupBy(t => t.StringId).Select(g => g.First())
             .OrderBy(t => t.StringId, StringComparer.Ordinal)
-            .Select(t => "## " + t.StringId + "\n" + Canonical(t.SerializeAll())));
+            .Select(t => "## " + t.StringId + "\n" + Kept(Canonical(t.SerializeAll()))));
         yield return ctx.Settled(() => Read(), $"{clan.Name}'s troops");
         var text = Read();
         ctx.Dump("troops", text);
