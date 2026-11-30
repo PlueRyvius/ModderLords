@@ -22,6 +22,9 @@
     { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
     { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
     { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    // A player's clan has a default retinue; in Coop the server makes it when the player joins (the port's step 4).
+    { "id": "retinues.clanRetinues", "side": "game", "mode": "singleplayer", "args": { "heroName": "$me.heroName", "expected": "some" } },
+    { "compare": "retinues.clanRetinues", "sides": ["game", "player"], "mode": "coop", "args": { "heroName": "$me.heroName", "expected": "some" } },
     { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
     { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "made", "args": { "troop": "$troops.basicRoot" } },
@@ -38,6 +41,10 @@
     { "id": "retinues.equip", "side": "player", "as": "equip", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
     { "compare": "hero.gold", "sides": ["game", "player"], "args": { "heroName": "$me.heroName" } },
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "equipped", "args": { "troop": "$troops.basicRoot" } },
+    // Copy is the player's own; paste carries that clipboard to the server (COOP-PORT.md gap 3).
+    { "id": "retinues.action", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "action": "CopyEquipment", "arg": "true" } },
+    { "id": "retinues.action", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "action": "PasteEquipment", "arg": "true", "answers": "y" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "pasted", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "expectedItem": "$equip.item" } },
     { "id": "retinues.unequip", "side": "player", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "unequipped", "args": { "troop": "$troops.basicRoot" } },
     { "id": "retinues.toggleGender", "side": "player", "args": { "troop": "$troops.basicRoot" } },

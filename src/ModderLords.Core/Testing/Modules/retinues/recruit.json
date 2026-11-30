@@ -1,8 +1,7 @@
 {
   // Retinues 2.0 swaps a settlement's volunteers for the player's own troops while the player is in its menu, and the
-  // recruit screen hires from them. In Coop, Coop hires on the server against the notable's slot, where nothing has
-  // been swapped; resolving the owner there is still to do in the port (COOP-PORT.md step 4), so the Coop hire is
-  // marked known-failing until then.
+  // recruit screen hires from them. In Coop, Coop hires on the server against the notable's slot, so the server
+  // swaps that slot for the hiring player's troop as it hires (COOP-PORT.md step 4).
   "api": 2,
   "name": "recruit",
   "mode": "both",
@@ -25,8 +24,8 @@
     { "id": "retinues.openRecruit", "side": "player" },
     { "id": "retinues.volunteers", "side": "player", "as": "offered", "args": { "town": "town_EN1", "expected": "custom" } },
     // First Coop run (2026-11-29): the hire never landed; Coop hires on the server, where nothing was swapped.
-    { "id": "retinues.recruit", "side": "player", "mode": "coop", "as": "hired", "continueOnFail": true, "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/blob/coop-2.0/docs/COOP-PORT.md" },
-    { "compare": "retinues.troopKind", "sides": ["game", "player"], "mode": "coop", "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/blob/coop-2.0/docs/COOP-PORT.md", "args": { "troop": "$hired.value", "expected": "custom" } },
+    { "id": "retinues.recruit", "side": "player", "mode": "coop", "as": "hired" },
+    { "compare": "retinues.troopKind", "sides": ["game", "player"], "mode": "coop", "args": { "troop": "$hired.value", "expected": "custom" } },
     { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
     { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
     { "id": "game.noErrors", "side": "game", "continueOnFail": true },

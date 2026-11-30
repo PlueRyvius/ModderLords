@@ -55,6 +55,7 @@ public static class Steps
         InGameTests.Register("retinues.giveFief", StepSide.Server, GiveFief);
         InGameTests.Register("retinues.ensureTroops", StepSide.Client, EnsureTroops);
         InGameTests.Register("retinues.troop", StepSide.Any, Troop);
+        InGameTests.Register("retinues.clanRetinues", StepSide.Any, ClanRetinues);
         InGameTests.Register("retinues.editorScreen", StepSide.Client, EditorScreen);
         InGameTests.Register("retinues.action", StepSide.Client, ActionStep);
         InGameTests.Register("retinues.rename", StepSide.Client, Rename);
@@ -152,6 +153,11 @@ public static class Steps
         var value = type.IsEnum ? Enum.Parse(type, text) : Convert.ChangeType(text, type, CultureInfo.InvariantCulture);
         var before = valueProperty.GetValue(option);
         valueProperty.SetValue(option, value);
+        // A co-op player's game uses the server's settings once the port sends them (COOP-PORT.md gap 4): the value
+        // set here is stored but the server's wins, so wait for the server's, which the suite sets first.
+        if (Coop.IsClient && !Equals(valueProperty.GetValue(option), value))
+            yield return ctx.Until(() => Equals(valueProperty.GetValue(option), value),
+                $"{name} to read {value} from the server's settings", TimeSpan.FromSeconds(15));
         var now = valueProperty.GetValue(option);
         ctx.Assert(Equals(now, value), $"{name} reads {now} after setting it to {value}");
         ctx.Report("before", before?.ToString());
@@ -224,11 +230,31 @@ public static class Steps
         var troop = TroopArg(ctx);
         if (ctx.HasArg("expectedName"))
             yield return ctx.Settled(() => troop.Name, $"{troop.StringId}'s name", ctx.Arg("expectedName"), timeout: Sync);
+        if (ctx.HasArg("expectedItem"))
+        {
+            var item = ctx.Arg("expectedItem");
+            yield return ctx.Until(() => Describe(troop).Contains(item), $"{troop.StringId} to wear {item}", Sync);
+        }
         yield return ctx.Settled(() => Describe(troop), $"{troop.StringId}");
         var text = Describe(troop);
         ctx.Dump("troop", text);
         ctx.Report("name", troop.Name);
         ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Any: the retinues of a hero's clan (<c>heroName</c>), by name. With <c>expected</c> "some" it waits for at least
+    /// one: Retinues gives a player's clan a default retinue (in Coop, when the player joins).
+    /// </summary>
+    private static IEnumerable<StepWait?> ClanRetinues(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+        string Names() => string.Join(",", clan.RosterRetinues.Select(r => r.Name).OrderBy(n => n, StringComparer.Ordinal));
+        if (ctx.Arg("expected", "") == "some")
+            yield return ctx.Until(() => clan.RosterRetinues.Any(), $"{clan.Name} to have a retinue", Sync);
+        yield return ctx.Settled(() => Names(), $"{clan.Name}'s retinues");
+        ctx.Report("value", Names());
     }
 
     // ---- the editor ------------------------------------------------------------------------------------------
@@ -604,16 +630,27 @@ public static class Steps
         bool Ignored(string line) => ignore.Length > 0 && line.IndexOf(ignore, StringComparison.OrdinalIgnoreCase) >= 0;
         var start = ctx.State.TryGetValue("retinues.logStart", out var s) && s is long l ? l : 0L;
         var errors = new List<string>();
+        var evidence = new List<string>(); // each error with the stack lines that follow it
         if (File.Exists(LogFile))
         {
             using var stream = new FileStream(LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (start <= stream.Length) stream.Seek(start, SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
             string? line;
+            var inError = false;
             while ((line = reader.ReadLine()) != null)
-                if ((line.Contains("] [Error] ") || line.Contains("] [Critical] ")) && !Ignored(line)) errors.Add(line);
+            {
+                if (line.StartsWith("[", StringComparison.Ordinal)) inError = false;
+                if ((line.Contains("] [Error] ") || line.Contains("] [Critical] ")) && !Ignored(line))
+                {
+                    errors.Add(line);
+                    evidence.Add(line);
+                    inError = true;
+                }
+                else if (inError && evidence.Count < 2000) evidence.Add(line);
+            }
         }
-        if (errors.Count > 0) ctx.Dump("retinues-errors", string.Join(Environment.NewLine, errors));
+        if (errors.Count > 0) ctx.Dump("retinues-errors", string.Join(Environment.NewLine, evidence));
         ctx.Assert(errors.Count == 0, $"Retinues logged {errors.Count} error(s) this run; first: {errors.FirstOrDefault()}");
         ctx.Report("value", errors.Count);
         yield break;
