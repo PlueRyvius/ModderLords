@@ -614,16 +614,27 @@ public static class Steps
         bool Ignored(string line) => ignore.Length > 0 && line.IndexOf(ignore, StringComparison.OrdinalIgnoreCase) >= 0;
         var start = ctx.State.TryGetValue("retinues.logStart", out var s) && s is long l ? l : 0L;
         var errors = new List<string>();
+        var evidence = new List<string>(); // each error with the stack lines that follow it
         if (File.Exists(LogFile))
         {
             using var stream = new FileStream(LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (start <= stream.Length) stream.Seek(start, SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
             string? line;
+            var inError = false;
             while ((line = reader.ReadLine()) != null)
-                if ((line.Contains("] [Error] ") || line.Contains("] [Critical] ")) && !Ignored(line)) errors.Add(line);
+            {
+                if (line.StartsWith("[", StringComparison.Ordinal)) inError = false;
+                if ((line.Contains("] [Error] ") || line.Contains("] [Critical] ")) && !Ignored(line))
+                {
+                    errors.Add(line);
+                    evidence.Add(line);
+                    inError = true;
+                }
+                else if (inError && evidence.Count < 2000) evidence.Add(line);
+            }
         }
-        if (errors.Count > 0) ctx.Dump("retinues-errors", string.Join(Environment.NewLine, errors));
+        if (errors.Count > 0) ctx.Dump("retinues-errors", string.Join(Environment.NewLine, evidence));
         ctx.Assert(errors.Count == 0, $"Retinues logged {errors.Count} error(s) this run; first: {errors.FirstOrDefault()}");
         ctx.Report("value", errors.Count);
         yield break;
