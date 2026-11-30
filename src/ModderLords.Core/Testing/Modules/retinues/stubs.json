@@ -1,0 +1,37 @@
+{
+  // A new custom troop takes a free stub: a troop object Retinues registered ahead (stubs.xml), since Coop cannot make
+  // new objects on players' games. A removed troop's stub is free again, and the next new troop gets the lowest free
+  // one. So a troop added right after a remove reuses that stub, and it must not keep anything of the removed troop on
+  // either side (COOP-PORT.md gap 6). The last compare checks every attribute Retinues saves, on both sides.
+  "api": 2,
+  "name": "stubs",
+  "mode": "both",
+  "description": "An upgrade is added, renamed, trained and equipped, then removed; the next upgrade added reuses its stub and both sides hold the same new troop, attribute by attribute.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    // The first troop on the stub, with values a fresh troop does not have.
+    { "id": "retinues.addUpgrade", "side": "player", "as": "first", "args": { "troop": "$troops.basicRoot", "name": "Stub Probe" } },
+    { "id": "retinues.giveSkillPoints", "side": "game", "args": { "troop": "$first.value", "amount": 5 } },
+    { "id": "retinues.skillUp", "side": "player", "args": { "troop": "$first.value", "skill": "OneHanded" } },
+    { "id": "retinues.equip", "side": "player", "args": { "troop": "$first.value", "slot": "Head" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "as": "probe", "continueOnFail": true, "args": { "troop": "$first.value" } },
+    { "id": "retinues.remove", "side": "player", "args": { "troop": "$first.value", "parent": "$first.parent" } },
+    // The next troop takes the lowest free stub: the one just freed.
+    { "id": "retinues.addUpgrade", "side": "player", "as": "second", "args": { "troop": "$troops.basicRoot", "name": "Stub Reuse" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "reused", "args": { "troop": "$second.value", "expectedName": "Stub Reuse" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "as": "reusedSaved", "continueOnFail": true, "args": { "troop": "$second.value" } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}

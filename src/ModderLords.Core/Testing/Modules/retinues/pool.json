@@ -1,0 +1,33 @@
+{
+  // Retinues' Shared Skill Points Pool option: every custom troop earns skill points into one campaign-wide pool and
+  // spends them from it. In Coop the pool is the server's: the server sends it to players' games, and a player's
+  // relayed skill raise spends from it there (fork PR #18; on coop-2.0 without it the player's game never reads it).
+  "api": 2,
+  "name": "pool",
+  "mode": "both",
+  "description": "With the shared skill points pool on, a pool set on the server reaches the player's game, and a skill raised in the player's editor spends one point from it on both sides.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "SharedSkillPointsPool", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SharedSkillPointsPool", "value": "true" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    // A value no fresh campaign has, set where XP lands (the server in Coop).
+    { "id": "retinues.sharedPool", "side": "game", "args": { "set": 37, "expected": 37 } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "as": "sent", "args": { "expected": 37 } },
+    // A skill raise in the player's editor spends one point from the pool, not from the troop.
+    { "id": "retinues.skillUp", "side": "player", "args": { "troop": "$troops.basicRoot", "skill": "OneHanded" } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "as": "spent", "args": { "expected": 36 } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "trained", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}

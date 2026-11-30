@@ -1,0 +1,30 @@
+{
+  // Troops convert into a retinue on the party screen: Retinues offers the clan's retinue as an extra upgrade target of
+  // the troops it converts from. In Coop the party screen runs on the player's game, and Coop sends the roster's changes
+  // (not the upgrade itself) to the server, so the server's roster for the player's party must show the conversion.
+  "api": 2,
+  "name": "convert",
+  "mode": "both",
+  "description": "Troops in the player's party are upgraded into the clan's retinue on the party screen; afterwards both sides count one retinue more and one source troop less.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "compare": "retinues.clanRetinues", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "expected": "some" } },
+    { "id": "retinues.conversion", "side": "player", "as": "conv", "args": { "heroName": "$me.heroName" } },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    // Enough experience for any upgrade, and the item (a horse) the retinue's upgrade may need.
+    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "count": 3, "xp": 100000, "upgradeTo": "$conv.retinue" } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 3 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": 0 } },
+    { "id": "retinues.convert", "side": "player", "args": { "troop": "$conv.source", "target": "$conv.retinue", "count": 1 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "as": "retinues", "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": 1 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "as": "sources", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 2 } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}
