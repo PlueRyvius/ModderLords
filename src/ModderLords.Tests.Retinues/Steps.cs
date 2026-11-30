@@ -260,11 +260,41 @@ public static class Steps
     private static IEnumerable<StepWait?> Serialize(StepContext ctx)
     {
         var troop = TroopArg(ctx);
-        yield return ctx.Settled(() => troop.SerializeAll(), $"{troop.StringId}'s saved attributes");
-        var text = troop.SerializeAll();
-        ctx.Dump("serialized", text);
+        yield return ctx.Settled(() => Canonical(troop.SerializeAll()), $"{troop.StringId}'s saved attributes");
+        var raw = troop.SerializeAll();
+        var text = Canonical(raw);
+        ctx.Dump("serialized", raw);
+        ctx.Dump("canonical", text);
         ctx.Report("name", troop.Name);
         ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Saved XML in a form two games can compare: one line per value, as path=value, sorted, with doubles rounded to
+    /// 15 significant digits (the server's .NET and the game's .NET Framework print the last digit differently).
+    /// </summary>
+    private static string Canonical(string xml)
+    {
+        var lines = new List<string>();
+        void Walk(System.Xml.Linq.XElement e, string path)
+        {
+            var counts = new Dictionary<string, int>();
+            foreach (var child in e.Elements())
+            {
+                var tag = child.Name.LocalName;
+                counts[tag] = (counts.TryGetValue(tag, out var c) ? c : 0) + 1;
+                var key = $"{path}/{tag}[{counts[tag]}]";
+                if (child.HasElements) { Walk(child, key); continue; }
+                var value = child.Value;
+                if ((string?)child.Attribute("t") == "double" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
+                    value = d.ToString("G15", CultureInfo.InvariantCulture);
+                lines.Add($"{key}={value}");
+            }
+        }
+        try { Walk(System.Xml.Linq.XElement.Parse(xml), ""); }
+        catch (Exception) { return xml; }
+        lines.Sort(StringComparer.Ordinal);
+        return string.Join("\n", lines);
     }
 
     /// <summary>
@@ -1061,11 +1091,13 @@ public static class Steps
         var beforeTarget = CountIn(roster, target);
         var command = new PartyScreenLogic.PartyCommand();
         command.FillForUpgradeTroop(side, PartyScreenLogic.TroopType.Member, troop, count, targetIndex, index);
+        var why = UpgradeConditions(logic, members, troop, target, targetIndex, command);
+        ctx.Report("conditions", why);
         logic.AddCommand(command);
         var screenTarget = CountIn(members, target);
         ctx.Report("screenTarget", screenTarget);
         ctx.Assert(CountIn(members, troop) == beforeSource - count,
-            $"the party screen upgraded {count} {troop.StringId}: it went from {beforeSource} to {CountIn(members, troop)}, {targetId} is {screenTarget}");
+            $"the party screen upgraded {count} {troop.StringId}: it went from {beforeSource} to {CountIn(members, troop)}, {targetId} is {screenTarget} ({why})");
         var done = typeof(PartyScreenLogic).GetMethod("DoneLogic", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             ?? throw new StepFailedException("PartyScreenLogic has no DoneLogic");
         done.Invoke(logic, done.GetParameters().Select(p => p.ParameterType == typeof(bool) ? (object)false : null).ToArray());
@@ -1079,6 +1111,36 @@ public static class Steps
         ctx.Report("source", CountIn(roster, troop));
         ctx.Report("sourceBefore", beforeSource);
         ctx.Report("value", CountIn(roster, target));
+    }
+
+    /// <summary>What the party screen checks before an upgrade: experience, gold, a required item, its own validation.</summary>
+    private static string UpgradeConditions(PartyScreenLogic logic, TroopRoster members, CharacterObject troop, CharacterObject target,
+        int targetIndex, PartyScreenLogic.PartyCommand command)
+    {
+        var parts = new List<string>();
+        void Try(string name, Func<object?> read)
+        {
+            try { parts.Add($"{name}={read()}"); }
+            catch (Exception e) { parts.Add($"{name}=!{e.GetType().Name}: {e.Message}"); }
+        }
+        var party = MobileParty.MainParty.Party;
+        Try("xp", () => members.GetElementXp(members.FindIndexOfTroop(troop)));
+        Try("xpCost", () => troop.GetUpgradeXpCost(party, targetIndex));
+        Try("goldCost", () => Campaign.Current.Models.PartyTroopUpgradeModel.GetGoldCostForUpgrade(party, troop, target));
+        Try("gold", () => Hero.MainHero.Gold);
+        Try("needsItem", () => target.UpgradeRequiresItemFromCategory?.StringId ?? "-");
+        Try("targets", () => string.Join(",", troop.UpgradeTargets.Select(t => t?.StringId)));
+        foreach (var name in new[] { "ValidateCommand", "IsUpgradeTroopValid", "CanUpgradeTroop" })
+        {
+            var m = typeof(PartyScreenLogic).GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (m == null) continue;
+            var ps = m.GetParameters();
+            if (ps.Length == 1 && ps[0].ParameterType == typeof(PartyScreenLogic.PartyCommand))
+                Try(name, () => m.Invoke(logic, new object[] { command }));
+            else
+                parts.Add($"{name}({string.Join(",", ps.Select(x => x.ParameterType.Name))})");
+        }
+        return string.Join("; ", parts);
     }
 
     private static int CountIn(TroopRoster roster, CharacterObject troop) =>
