@@ -271,7 +271,8 @@ public static class Steps
 
     /// <summary>
     /// Saved XML in a form two games can compare: one line per value, as path=value, sorted, with doubles rounded to
-    /// 15 significant digits (the server's .NET and the game's .NET Framework print the last digit differently).
+    /// 15 significant digits and formation classes by number (the server's .NET and the game's .NET Framework print some
+    /// values differently).
     /// </summary>
     private static string Canonical(string xml)
     {
@@ -288,6 +289,10 @@ public static class Steps
                 var value = child.Value;
                 if ((string?)child.Attribute("t") == "double" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
                     value = d.ToString("G15", CultureInfo.InvariantCulture);
+                // FormationClass.Unset and NumberOfAllFormations are both 10, and the two runtimes print 10 under
+                // different names, so a formation class compares by number.
+                else if ((string?)child.Attribute("t") == "enum" && tag.Contains("FormationClass") && Enum.TryParse<FormationClass>(value, out var formation))
+                    value = ((int)formation).ToString(CultureInfo.InvariantCulture);
                 lines.Add($"{key}={value}");
             }
         }
