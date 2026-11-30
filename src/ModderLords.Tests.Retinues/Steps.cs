@@ -72,6 +72,7 @@ public static class Steps
         InGameTests.Register("retinues.isUnlocked", StepSide.Any, IsUnlocked);
         InGameTests.Register("retinues.discard", StepSide.Client, Discard);
         InGameTests.Register("retinues.toTown", StepSide.Server, ToTown);
+        InGameTests.Register("retinues.openRecruit", StepSide.Client, OpenRecruit);
         InGameTests.Register("retinues.volunteers", StepSide.Any, Volunteers);
         InGameTests.Register("retinues.recruit", StepSide.Client, Recruit);
         InGameTests.Register("retinues.troopKind", StepSide.Any, TroopKind);
@@ -508,6 +509,22 @@ public static class Steps
         party.GetType().GetProperty("Position")!.SetValue(party, town.GatePosition);
         yield return ctx.Until(() => party.Position.Distance(town.GatePosition) < 1f, $"the party at {town.StringId}'s gate", Sync);
         ctx.Report("value", town.StringId);
+    }
+
+    /// <summary>
+    /// Player: picks the town menu's Recruit Volunteers option, as its button does, and waits for the screen to change.
+    /// Retinues 2.0 swaps the volunteers for the player's own troops in that option's consequence (and puts them back
+    /// when the town menu opens again). The party must be in the town (settlement.enter).
+    /// </summary>
+    private static IEnumerable<StepWait?> OpenRecruit(StepContext ctx)
+    {
+        var menu = Campaign.Current.CurrentMenuContext ?? throw new StepFailedException("no game menu is open (enter the town first)");
+        var option = menu.GameMenu.MenuOptions.FirstOrDefault(o => o.IdString.IndexOf("recruit_volunteers", StringComparison.OrdinalIgnoreCase) >= 0)
+            ?? throw new StepFailedException($"menu {menu.GameMenu.StringId} has no recruit option: " + string.Join(", ", menu.GameMenu.MenuOptions.Select(o => o.IdString)));
+        ctx.Log($"menu {menu.GameMenu.StringId}: {option.IdString}");
+        Campaign.Current.GameMenuManager.RunConsequencesOfMenuOption(menu, menu.GameMenu.MenuOptions.ToList().IndexOf(option));
+        yield return ctx.Delay(TimeSpan.FromSeconds(2));
+        ctx.Report("value", option.IdString);
     }
 
     /// <summary>

@@ -21,6 +21,8 @@
     { "id": "retinues.toTown", "side": "game", "mode": "singleplayer", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
     { "id": "party.toTownGate", "side": "game", "mode": "coop", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
     { "id": "settlement.enter", "side": "player", "args": { "town": "town_EN1" } },
+    // The swap happens when the player picks Recruit Volunteers, not on entering the town.
+    { "id": "retinues.openRecruit", "side": "player" },
     { "id": "retinues.volunteers", "side": "player", "as": "offered", "args": { "town": "town_EN1", "expected": "custom" } },
     { "id": "retinues.recruit", "side": "player", "mode": "coop", "as": "hired" },
     { "compare": "retinues.troopKind", "sides": ["game", "player"], "mode": "coop", "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/blob/coop-2.0/docs/COOP-PORT.md", "args": { "troop": "$hired.value", "expected": "custom" } },
