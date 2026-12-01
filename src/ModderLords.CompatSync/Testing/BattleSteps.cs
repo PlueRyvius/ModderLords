@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Helpers;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Encounters;
+using TaleWorlds.CampaignSystem.GameState;
+using TaleWorlds.CampaignSystem.Inventory;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -164,7 +167,32 @@ internal static class BattleSteps
                 Campaign.Current.GameMenuManager.RunConsequencesOfMenuOption(Campaign.Current.CurrentMenuContext!, leave);
             return false;
         }, "the encounter to end and the map to return", TimeSpan.FromMinutes(2));
+        // A won battle with prisoners or loot opens the party screen (or the inventory) over the map; the player presses
+        // Done there. Left open, the next step's party screen stacks on it and never comes back to the map (Retinues
+        // feats, run 20261201-152236).
+        yield return ctx.Until(() =>
+        {
+            var state = GameStateManager.Current?.ActiveState;
+            if (state is PartyState) ClosePartyScreen(ctx);
+            else if (state is InventoryState) InventoryScreenHelper.CloseScreen(false);
+            return state is MapState;
+        }, "the map after the battle's party screen", TimeSpan.FromSeconds(30));
         ctx.Report("value", standing == 0 ? "won" : $"left with {standing} bandits standing");
+    }
+
+    /// <summary>
+    /// Closes the party screen as its Done button does, forced, so no question about prisoners left behind holds it
+    /// (PartyScreenHelper.CloseScreen, PartyScreenManager's on older games).
+    /// </summary>
+    private static void ClosePartyScreen(StepContext ctx)
+    {
+        var close = typeof(PartyState).Assembly.GetTypes()
+            .Where(t => t.Name == "PartyScreenHelper" || t.Name == "PartyScreenManager")
+            .Select(t => t.GetMethod("CloseScreen", BindingFlags.Static | BindingFlags.Public))
+            .FirstOrDefault(m => m != null)
+            ?? throw new StepFailedException("no static CloseScreen on PartyScreenHelper or PartyScreenManager");
+        ctx.Log("closing the party screen the won battle opened");
+        close.Invoke(null, close.GetParameters().Select((p, i) => p.ParameterType == typeof(bool) ? (object)(i == 0) : p.HasDefaultValue ? p.DefaultValue : null).ToArray());
     }
 
     /// <summary>The engage order a map click on <paramref name="enemy"/> gives (the overload differs across game versions).</summary>
