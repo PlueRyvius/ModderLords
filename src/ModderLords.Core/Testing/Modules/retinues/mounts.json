@@ -20,11 +20,9 @@
     { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
     { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
     { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
-    // The clan's tree, as made: every cavalry troop needs a mount. Retinues' tree clone links troops through the
-    // UpgradeTargets setter, which does not recompute requirements, so cavalry troops hold none (fork PR #25 covers
-    // AddUpgradeTarget only). A player's game recomputes when it applies a snapshot, so in Coop the sides differ too.
-    { "id": "retinues.mountRequirements", "side": "game", "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/pull/25", "continueOnFail": true, "args": { "heroName": "$me.heroName", "expected": "mounted" } },
-    { "compare": "retinues.mountRequirements", "sides": ["game", "player"], "mode": "coop", "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/pull/25", "continueOnFail": true, "args": { "heroName": "$me.heroName" } },
+    // The clan's tree, as made: every cavalry troop needs a mount, and in Coop both sides agree.
+    { "id": "retinues.mountRequirements", "side": "game", "args": { "heroName": "$me.heroName", "expected": "mounted" } },
+    { "compare": "retinues.mountRequirements", "sides": ["game", "player"], "mode": "coop", "args": { "heroName": "$me.heroName" } },
     // An upgrade made in the editor, then given a horse.
     { "id": "retinues.addUpgrade", "side": "player", "as": "rider", "args": { "troop": "$troops.basicRoot", "name": "Harness Rider" } },
     { "id": "retinues.mountRequirements", "side": "game", "args": { "troop": "$rider.value" } },
