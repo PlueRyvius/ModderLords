@@ -74,6 +74,17 @@ under its badge. [Below](#verified-profiles)
 ModderLords never copies or edits your mods. It links them into the server, so Workshop updates arrive by
 themselves. The banner tells you when a mod updated, because the server needs a restart and players need the update too.
 
+**Getting Coop.** If the PC has neither Coop nor its dedicated server, ModderLords offers to download both when it
+starts ("Download Coop"). On Yes it installs Coop in the game's `Modules\Coop` and the server in a folder you choose,
+and points the profile at it. When Coop publishes a newer release it offers that too. Nothing is downloaded until you
+say Yes, and Workshop or nightly copies of Coop are left alone.
+
+**Mods copied into the server.** Don't copy mods into the dedicated server's `Modules` folder yourself. ModderLords
+links each mod in, and it never touches a real folder of the same mod there, so the server would load your copy
+instead. A copy taken from the game has no server files, so the mod never runs on the server and its settings never
+reach **Mod settings**. If **Launch server** finds such copies of the profile's mods, it offers to move them to
+`<server>\ModderLords moved aside\<time>` first. Nothing is deleted.
+
 ### Roles: where a mod's code runs
 
 Each mod on the server has a role:
@@ -255,6 +266,8 @@ Two things happen before the game starts, so it reaches the main menu with nobod
 1. **Select** the modules and resolve the load order. On the server Coop always loads last, as the official host does.
 2. **Link** each mod into the server's `Modules` folder with an NTFS junction. No copies, and no admin rights. On
    exFAT or FAT32 drives, which cannot hold junctions, the server runs from a private view instead.
+   A real folder already sitting at a mod's place blocks its link. Before preparing, the Host tab looks for real
+   folders that are copies of the profile's mods (`ServerModuleCopies`) and offers to move them aside.
 3. **Overlay**: a mod whose manifest says "client only" gets a shadow copy of its `SubModule.xml` so the headless
    server accepts it. Folders a profile keeps off the server ("Folders: server and client") are left out the same way.
    The mod's own files are never changed.
@@ -479,6 +492,13 @@ zip. It refuses to package if the version numbers disagree, or if the in-game mo
 bump. That bump is what makes installed launchers update players' copies. The app checks GitHub's latest release at
 start, downloads the zip on request, checks its SHA-256 against GitHub's digest, and swaps itself in place, keeping
 the old files in `.previous`. [RELEASING.md](RELEASING.md) has the steps.
+
+**Coop itself** is offered the same way (`CoopInstaller` and `CoopPackageDownloader` in Core). The app reads the
+latest release of Bannerlord-Coop-Team/BannerlordCoop on GitHub and its `manifest.json`, which names the client zip
+and the dedicated server's `.7z` with their sizes and SHA-256. Each file is downloaded with resume, checked against that hash, and
+installed: the client first, after checking it fits the installed game, then the server, unpacked with SharpCompress
+into a staging folder and renamed into place. Workshop folders and a `CoopNightly` are never written.
+`coop-installs.json` records the servers it installed so other profiles and the CLI find them.
 
 ## Ground rules
 

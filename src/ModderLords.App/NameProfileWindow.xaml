@@ -4,7 +4,7 @@
         xmlns:l="clr-namespace:ModderLords.App.Localization"
         Title="{l:T 'Name profile'}" SizeToContent="Height" Width="420"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}">
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Foreground}">
     <StackPanel Margin="16">
         <TextBlock x:Name="PromptText" Text="{l:T 'Name this profile'}" Margin="0,0,0,8" />
         <TextBox x:Name="NameBox" TextChanged="NameChanged" />

@@ -831,6 +831,11 @@ file refuses to clear, close Bannerlord and its launcher and press the button ag
 Get-ChildItem -Recurse '...\Mount & Blade II Bannerlord\Modules' | Unblock-File
 ```
 
+**Mod settings is empty, or a mod does nothing on the server, and the launch log says "is a real folder (not a
+junction)".** The mod was copied into the dedicated server's `Modules` folder by hand. ModderLords will not replace a
+real folder there, so the server loads that copy, and a copy taken from the game has no server files. **Launch
+server** offers to move such copies to `<server>\ModderLords moved aside\<time>`; say Yes. Nothing is deleted.
+
 **A player is rejected with "module X is required" or "wrong version".** Community mods must match exactly, both ways.
 Send the Share tab list again and have them run **Check my client** on their PC with this tool, or compare versions by hand.
 
