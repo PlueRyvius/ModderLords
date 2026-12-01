@@ -1,0 +1,54 @@
+{
+  // Retinues' doctrines: a doctrine whose progress is complete is acquired on the doctrines page for gold, and
+  // acquiring the first of a category puts the next one in progress, whose feats then count. Each player clan has its
+  // own doctrines and feats (fork PR #27). In Coop the server holds them: it runs a player's Acquire as that player
+  // and charges that player, runs daily feats once per player, and sends each player's game its clan's state; the
+  // server's own clan keeps its own. In single player a save and load keeps them.
+  "api": 2,
+  "name": "doctrines",
+  "mode": "both",
+  "description": "Iron Discipline, completed on the server for the player's clan, is acquired in the player's editor for its gold cost, and a daily tick then advances Steadfast Soldiers' Public Safety feat for that clan; both sides agree, the server's own clan has neither, and in single player a save and load keeps both.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 50000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EnableDoctrines", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EnableDoctrines", "value": "true" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EnableFeatRequirements", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EnableFeatRequirements", "value": "true" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "DoctrinesCostMoney", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "DoctrinesCostMoney", "value": "true" } },
+    // A new clan has no influence to spend.
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "DoctrinesCostInfluence", "value": "false" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "DoctrinesCostInfluence", "value": "false" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    // Iron Discipline's progress completed where feats count (the server in Coop), for the player's clan.
+    { "id": "retinues.doctrine", "side": "game", "args": { "heroName": "$me.heroName", "doctrine": "doc_training_iron_discipline", "setProgress": 100, "expectedProgress": 100 } },
+    { "compare": "retinues.doctrine", "sides": ["game", "player"], "as": "unlocked", "args": { "heroName": "$me.heroName", "doctrine": "doc_training_iron_discipline", "expectedProgress": 100 } },
+    // Acquired in the player's editor: the player pays, and both sides hold it for the player's clan only.
+    { "id": "retinues.acquireDoctrine", "side": "player", "as": "acquired", "args": { "troop": "$troops.basicRoot", "doctrine": "doc_training_iron_discipline" } },
+    { "compare": "retinues.doctrine", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "doctrine": "doc_training_iron_discipline", "expectedAcquired": "true" } },
+    { "id": "retinues.doctrine", "side": "game", "mode": "coop", "args": { "doctrine": "doc_training_iron_discipline", "expectedAcquired": "false" } },
+    // Steadfast Soldiers is now in progress for the player's clan, so a day advances its Public Safety feat (the
+    // clan's best fief security) there, and nowhere else.
+    { "compare": "retinues.doctrine", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "doctrine": "doc_training_steadfast_soldiers" } },
+    { "id": "retinues.dailyTick", "side": "game" },
+    { "id": "retinues.feat", "side": "game", "as": "tick", "args": { "heroName": "$me.heroName", "feat": "feat_tr_public_safety", "expected": "some" } },
+    { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_tr_public_safety", "expected": "$tick.value" } },
+    { "id": "retinues.feat", "side": "game", "mode": "coop", "args": { "feat": "feat_tr_public_safety", "expected": 0 } },
+    // Single player: doctrines and feats are kept in the save.
+    { "id": "game.save", "side": "game", "mode": "singleplayer", "args": { "name": "mltest-retinues-doctrines" } },
+    { "id": "game.toMainMenu", "side": "game", "mode": "singleplayer", "timeoutSeconds": 300 },
+    { "id": "game.loadSave", "side": "game", "mode": "singleplayer", "timeoutSeconds": 900, "args": { "name": "mltest-retinues-doctrines" } },
+    { "id": "retinues.doctrine", "side": "game", "mode": "singleplayer", "args": { "heroName": "$me.heroName", "doctrine": "doc_training_iron_discipline", "expectedAcquired": "true" } },
+    { "id": "retinues.feat", "side": "game", "mode": "singleplayer", "args": { "heroName": "$me.heroName", "feat": "feat_tr_public_safety", "expected": "$tick.value" } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}

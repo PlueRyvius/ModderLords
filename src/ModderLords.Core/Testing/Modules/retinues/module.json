@@ -1,7 +1,7 @@
 {
   "id": "retinues",
   "title": "Retinues",
-  "description": "Retinues 2.0 and its Coop port (fork branch coop-2.0): a clan's troops made on its first fief, the troop editor's edits run as its buttons run them (rename, a skill point, equip and unequip, gender, an equipment set added and deleted, an upgrade added and removed), unlocks from the campaign and from discards, volunteers in the clan's own town, each player clan's shared skill points pool, skill points earned by troops, retinue unlock messages and pop-ups, troops converted into a retinue on the party screen, a reused troop stub, and mount requirements kept current. In Coop the server runs each edit as the player, and both sides then hold the same troops.",
+  "description": "Retinues 2.0 and its Coop port (fork branch coop-2.0): a clan's troops made on its first fief, the troop editor's edits run as its buttons run them (rename, a skill point, equip and unequip, gender, an equipment set added and deleted, an upgrade added and removed), unlocks from the campaign and from discards, volunteers in the clan's own town, each player clan's shared skill points pool, skill points earned by troops, each player clan's doctrines (one acquired for gold) and daily feats, retinue unlock messages and pop-ups, troops converted into a retinue on the party screen, a reused troop stub, and mount requirements kept current. In Coop the server runs each edit as the player, and both sides then hold the same troops.",
   "requires": [ { "id": "Retinues" } ],
   "steps": "ModderLords.Tests.Retinues.dll"
 }

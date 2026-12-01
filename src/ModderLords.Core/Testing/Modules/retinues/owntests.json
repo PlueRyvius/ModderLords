@@ -1,0 +1,15 @@
+{
+  // Retinues' own in-game tests (its Tests.RunAllTests), for one group. They are compiled into Retinues' Debug builds
+  // only, so this runs only when named, against a Debug build.
+  "api": 2,
+  "name": "owntests",
+  "mode": "singleplayer",
+  "manual": true,
+  "description": "Runs Retinues' own in-game doctrine tests (a Retinues Debug build) and passes when every one passes.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "retinues.ready", "side": "game" },
+    { "id": "retinues.ownTests", "side": "game", "args": { "group": "doctrines" } }
+  ]
+}
