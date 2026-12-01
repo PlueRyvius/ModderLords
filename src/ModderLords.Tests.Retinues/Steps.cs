@@ -871,7 +871,7 @@ public static class Steps
     /// <summary>
     /// Any: a doctrine's state (<c>doctrine</c>, its id). With <c>heroName</c> it is that player clan's state, read as
     /// that player, as Retinues reads it for them; without, this game's own clan's. With <c>setProgress</c> it first
-    /// sets the progress (as Retinues' loader does); with <c>expectedAcquired</c> ("true" or "false") and
+    /// sets the progress (as Retinues' loader does), and with <c>setAcquired</c> whether it is acquired; with <c>expectedAcquired</c> ("true" or "false") and
     /// <c>expectedProgress</c> it waits for those (in Coop a player's game reads its clan's doctrines from the server).
     /// Reports the state as one line, for comparing sides.
     /// </summary>
@@ -889,6 +889,9 @@ public static class Steps
         if (ctx.HasArg("setProgress"))
             using (hero != null ? Player.ActAs(hero) : null)
                 doctrine.ForceSet(ctx.ArgInt("setProgress"));
+        if (ctx.HasArg("setAcquired"))
+            using (hero != null ? Player.ActAs(hero) : null)
+                doctrine.IsAcquired = ctx.Arg("setAcquired") == "true";
         var whose = hero != null ? $"{hero.Clan?.Name}'s" : "this game's own clan's";
         if (ctx.HasArg("expectedAcquired"))
         {
@@ -1515,15 +1518,20 @@ public static class Steps
     }
 
     /// <summary>
-    /// Player: upgrades <c>count</c> (1 by default) of a troop (<c>troop</c>) in the main party into a retinue
-    /// (<c>target</c>) on the party screen, as its upgrade button does (Retinues offers the retinue as an extra upgrade
-    /// target there), then presses Done. In Coop the party screen runs on the player's game, and Coop sends the
+    /// Player: upgrades <c>count</c> (1 by default) of a troop (<c>troop</c>) in the main party into <c>target</c> on
+    /// the party screen, as its upgrade button does, then presses Done. The target is a retinue (Retinues offers it as
+    /// an extra upgrade target there) or "first", the troop's own first upgrade target. In Coop the party screen runs on the player's game, and Coop sends the
     /// roster's changes to the server.
     /// </summary>
     private static IEnumerable<StepWait?> ConvertTroops(StepContext ctx)
     {
         var troop = TroopArg(ctx).Base;
         var targetId = ctx.Arg("target");
+        // "first": the troop's own first upgrade target (a plain upgrade, not into a retinue).
+        if (targetId == "first")
+            targetId = troop.UpgradeTargets?.FirstOrDefault(t => t != null)?.StringId
+                ?? throw new StepFailedException($"{troop.StringId} has no upgrade target");
+        ctx.Report("target", targetId);
         var count = ctx.ArgInt("count", 1);
         var roster = MobileParty.MainParty.MemberRoster;
         yield return ctx.Until(() => CountIn(roster, troop) >= count, $"{count} {troop.StringId} in the main party", Sync);

@@ -1,0 +1,60 @@
+{
+  // Doctrine feats that count what a player does: a battle won against bandits (Bound by Honor's Bounty Hunters), an
+  // upgrade on the party screen (Iron Discipline's Forged in Battle) and troops converted into a retinue (Vanguard's
+  // Raise the Vanguard). A feat counts only while its doctrine is in progress, so the doctrines before each are
+  // acquired as the suite goes. In Coop the battle, the upgrade and the conversion land on the server, which credits
+  // the player's clan (fork PR #29); the server's own clan gains nothing. In single player the same flow must give the
+  // same progress as before #29.
+  "api": 2,
+  "name": "feats",
+  "mode": "both",
+  "description": "A won battle against a bandit party, two troops upgraded on the party screen and one troop converted into a retinue progress Bounty Hunters, Forged in Battle and Raise the Vanguard for the player's clan on both sides; in Coop the server's own clan gains nothing.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EnableDoctrines", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EnableDoctrines", "value": "true" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EnableFeatRequirements", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EnableFeatRequirements", "value": "true" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    // Battle: Indomitable acquired puts Bound by Honor in progress; beating a bandit party counts for Bounty Hunters.
+    // Retinues counts no battle feat since 76381b2c (single player too), so the bounty checks are marked known-failing.
+    { "id": "retinues.doctrine", "side": "game", "args": { "heroName": "$me.heroName", "doctrine": "doc_retinues_indomitable", "setAcquired": "true", "expectedAcquired": "true" } },
+    { "compare": "retinues.doctrine", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "doctrine": "doc_retinues_bound_by_honor" } },
+    { "id": "settlement.leave", "side": "player" },
+    { "id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": { "heroName": "$me.heroName", "escort": 20 } },
+    { "id": "battle.fight", "side": "player", "timeoutSeconds": 900, "args": { "enemy": "$enemy.value", "battleSeconds": 480, "men": 21 } },
+    { "id": "game.pause", "side": "game" },
+    { "id": "retinues.feat", "side": "game", "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/commit/76381b2c (BaseFeatBehavior compares MapEvent wrappers by StringId, which is null: no battle feat counts)", "args": { "heroName": "$me.heroName", "feat": "feat_ret_bounty_hunters", "expected": "some" } },
+    { "compare": "retinues.feat", "sides": ["game", "player"], "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/commit/76381b2c (BaseFeatBehavior compares MapEvent wrappers by StringId, which is null: no battle feat counts)", "args": { "heroName": "$me.heroName", "feat": "feat_ret_bounty_hunters", "expected": "some" } },
+    { "id": "retinues.feat", "side": "game", "mode": "coop", "args": { "feat": "feat_ret_bounty_hunters", "expected": 0 } },
+    // Upgrade: Iron Discipline is in progress from the start; two troops upgraded count for Forged in Battle.
+    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 3, "xp": 100000 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": 3 } },
+    { "id": "retinues.convert", "side": "player", "args": { "troop": "$troops.basicRoot", "target": "first", "count": 2 } },
+    { "id": "retinues.feat", "side": "game", "as": "forged", "args": { "heroName": "$me.heroName", "feat": "feat_tr_forged_in_battle", "expected": 2 } },
+    { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_tr_forged_in_battle", "expected": 2 } },
+    { "id": "retinues.feat", "side": "game", "mode": "coop", "args": { "feat": "feat_tr_forged_in_battle", "expected": 0 } },
+    // Retinue: Bound by Honor acquired puts Vanguard in progress; a troop converted into a retinue counts for Raise the
+    // Vanguard.
+    { "id": "retinues.doctrine", "side": "game", "args": { "heroName": "$me.heroName", "doctrine": "doc_retinues_bound_by_honor", "setAcquired": "true", "expectedAcquired": "true" } },
+    { "compare": "retinues.doctrine", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "doctrine": "doc_retinues_vanguard" } },
+    { "compare": "retinues.clanRetinues", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "expected": "some" } },
+    { "id": "retinues.conversion", "side": "player", "as": "conv", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "count": 3, "xp": 100000, "upgradeTo": "$conv.retinue" } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 3 } },
+    { "id": "retinues.convert", "side": "player", "args": { "troop": "$conv.source", "target": "$conv.retinue", "count": 1 } },
+    { "id": "retinues.feat", "side": "game", "as": "vanguard", "args": { "heroName": "$me.heroName", "feat": "feat_ret_raise_the_vanguard", "expected": 1 } },
+    { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_ret_raise_the_vanguard", "expected": 1 } },
+    { "id": "retinues.feat", "side": "game", "mode": "coop", "args": { "feat": "feat_ret_raise_the_vanguard", "expected": 0 } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}
