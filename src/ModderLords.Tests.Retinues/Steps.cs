@@ -11,6 +11,7 @@ using Retinues.Behaviors.Experience;
 using Retinues.Behaviors.Presets;
 using Retinues.Behaviors.Retinues;
 using Retinues.Domain;
+using Retinues.Domain.Characters.Helpers;
 using Retinues.Domain.Characters.Wrappers;
 using Retinues.Domain.Equipments.Wrappers;
 using Retinues.Domain.Factions;
@@ -83,6 +84,7 @@ public static class Steps
         InGameTests.Register("retinues.serialize", StepSide.Any, Serialize);
         InGameTests.Register("retinues.clanTroops", StepSide.Any, ClanTroops);
         InGameTests.Register("retinues.isActiveStub", StepSide.Any, IsActiveStub);
+        InGameTests.Register("retinues.mountRequirements", StepSide.Any, MountRequirements);
         InGameTests.Register("retinues.snapshotCost", StepSide.Any, SnapshotCost);
         InGameTests.Register("retinues.holdSnapshots", StepSide.Server, HoldSnapshots);
         InGameTests.Register("retinues.watchBroadcasts", StepSide.Server, WatchBroadcasts);
@@ -299,6 +301,46 @@ public static class Steps
         ctx.Dump("troops", text);
         ctx.Report("count", clan.Troops.Count(t => t != null && !t.IsHero && t.IsCustom));
         ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Any: each troop's mount requirement (the item category its sources need to upgrade into it) against what
+    /// Retinues computes from its equipment and its sources now. With <c>troop</c>, that troop only; otherwise every
+    /// custom troop of the hero's clan (<c>heroName</c>). Fails on any troop whose requirement is stale. With
+    /// <c>expected</c> "mounted", the troop must also need a mount.
+    /// </summary>
+    private static IEnumerable<StepWait?> MountRequirements(StepContext ctx)
+    {
+        List<WCharacter> Troops()
+        {
+            if (ctx.HasArg("troop")) return new List<WCharacter> { TroopArg(ctx) };
+            var hero = HeroArg(ctx);
+            var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+            return clan.Troops.Where(t => t != null && !t.IsHero && t.IsCustom)
+                .GroupBy(t => t.StringId).Select(g => g.First())
+                .OrderBy(t => t.StringId, StringComparer.Ordinal).ToList();
+        }
+        string Line(WCharacter t)
+        {
+            var held = t.Base.UpgradeRequiresItemFromCategory?.StringId ?? "-";
+            var key = UpgradeRequirementHelper.ComputeRequiredKeyFromSources(t, UpgradeRequirementHelper.GetItemRequirementSources(t));
+            var computed = UpgradeRequirementHelper.ResolveUpgradeItemCategory(key)?.StringId ?? "-";
+            var stored = typeof(WCharacter).GetProperty("UpgradeRequiresItemFromCategoryKey", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(t)?.ToString() ?? "?";
+            return $"{t.StringId} held={held} computed={computed} stored={stored}";
+        }
+        string Read() => string.Join("\n", Troops().Select(Line));
+        yield return ctx.Settled(() => Read(), "the troops' mount requirements");
+        var lines = Read().Split('\n').Where(l => l.Length > 0).ToList();
+        ctx.Dump("requirements", string.Join("\n", lines));
+        var stale = lines.Where(l => { var p = l.Split(' '); return p[1].Substring(5) != p[2].Substring(9); }).ToList();
+        var mounted = lines.Where(l => !l.Contains(" computed=- ")).ToList();
+        ctx.Report("troops", lines.Count);
+        ctx.Report("mounted", string.Join("; ", mounted));
+        ctx.Report("stale", string.Join("; ", stale));
+        ctx.Assert(stale.Count == 0, $"{stale.Count} troop(s) hold a stale mount requirement: {string.Join("; ", stale)}");
+        if (ctx.Arg("expected", "") == "mounted")
+            ctx.Assert(mounted.Count > 0, $"no troop needs a mount: {string.Join("; ", lines)}");
+        ctx.Report("value", mounted.Count);
     }
 
     /// <summary>
