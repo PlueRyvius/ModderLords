@@ -612,6 +612,50 @@ public partial class HostViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Copies of the profile's mods that sit as real folders in the server's engine\Modules stop ModderLords linking
+    /// those mods in, and a copy made by hand has no server build, so the mod never runs on the server
+    /// (<see cref="ServerModuleCopies"/>). Asks the host to move them aside. False only when the host cancels.
+    /// </summary>
+    private async Task<bool> OfferToMoveServerModuleCopies(Profile launchProfile)
+    {
+        var paths = LaunchSession.ResolvePaths(launchProfile);
+        var ids = launchProfile.EnabledMods.Where(m => m.Role != ServerRole.ClientOptional).Select(m => m.Id).ToList();
+        IReadOnlyList<ServerModuleCopies.Copy> copies;
+        try
+        {
+            copies = await Task.Run(() => ServerModuleCopies.Blocking(paths.StockModulesRoot,
+                ModuleCatalog.Scan(paths.StockModulesRoot, null, [], []).ForeignServerModules, ids));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+        if (copies.Count == 0) return true;
+
+        var list = string.Join("\n", copies.Select(c => "  " + c.FolderName + (c.FolderName.Equals(c.Id, StringComparison.OrdinalIgnoreCase) ? "" : $" ({c.Id})")));
+        var destination = Path.Combine(paths.DedicatedServerRoot, ServerModuleCopies.MovedAsideFolderName);
+        var answer = MessageBox.Show(
+            Loc.F("The dedicated server's Modules folder has its own copies of mods this profile enables:\n\n{0}\n\nThe server loads these copies instead of your mods, and copies taken from the game's Modules folder have no server files, so those mods do not run on the server and their settings never reach the Mod settings tab.\n\nMove them to {1} and launch? Nothing is deleted.\n\nYes: move them and launch.\nNo: launch with the copies as they are.\nCancel: do not launch.", list, destination),
+            Loc.T("Mods copied into the server"), MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+        if (answer == MessageBoxResult.Cancel) return false;
+        if (answer != MessageBoxResult.Yes)
+        {
+            AddLine(LogCategory.Warning, "[ModderLords] launching with the mod copies in the server's Modules folder left in place: " + string.Join(", ", copies.Select(c => c.FolderName)));
+            return true;
+        }
+        try
+        {
+            var moved = await Task.Run(() => ServerModuleCopies.MoveAside(paths.DedicatedServerRoot, copies, DateTime.Now));
+            foreach (var m in moved) AddLine(LogCategory.Tool, $"[ModderLords] moved {m.From} to {m.To}");
+            return true;
+        }
+        catch (IOException ex)
+        {
+            AddLine(LogCategory.Error, "[ModderLords] " + ex.Message);
+            MessageBox.Show(Loc.F("Could not move the copies aside, so the server was not launched:\n\n{0}\n\nClose any program using that folder and launch again.", ex.Message),
+                Loc.T("Mods copied into the server"), MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
+        }
+    }
+
+    /// <summary>
     /// One launch. <paramref name="eulaAccepted"/> is true only straight after the host accepted Coop's terms in
     /// <see cref="CoopEulaWindow"/>; that launch alone carries Coop's acceptance switch, and Coop records it itself.
     /// Returns the profile snapshot it launched.
@@ -650,6 +694,13 @@ public partial class HostViewModel : ObservableObject
             if (pre.Any(p => p.Blocking))
             {
                 Status = Loc.T("Not launched: ") + pre.First(p => p.Blocking).Message;
+                IsRunning = false;
+                return launchProfile;
+            }
+
+            if (!await OfferToMoveServerModuleCopies(launchProfile))
+            {
+                Status = Loc.T("Not launched.");
                 IsRunning = false;
                 return launchProfile;
             }
