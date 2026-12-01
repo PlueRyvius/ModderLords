@@ -1,0 +1,61 @@
+{
+  // The editor's library import: a troop exported to a file is imported over a troop of the clan. In Coop the player's
+  // game sends the file's contents, and the server imports them as the player, then holds the import to the editor's
+  // rules and charges what the editor would (fork PR #28): skill caps and totals, items the editor allows, and the
+  // skill points (pool or troop) and gold the change costs. An import that breaks a rule or that the player cannot pay
+  // for is undone, and the player's game shows why and takes the server's troop back. In single player an import
+  // bypasses the rules and is free, as before.
+  "api": 2,
+  "name": "import",
+  "mode": "both",
+  "description": "A troop exported with one skill raised is imported over itself: it applies on both sides and, in Coop, costs one point from the clan's pool (free in single player). In Coop an import over the skill cap, one the clan cannot pay for, and one wearing a locked item are refused, change nothing and say why.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "SkillPointsMustBeEarned", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SkillPointsMustBeEarned", "value": "true" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "SharedSkillPointsPool", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SharedSkillPointsPool", "value": "true" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EquipmentNeedsUnlocking", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EquipmentNeedsUnlocking", "value": "true" } },
+    // Items cost nothing here, so only skill points are charged.
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EquipmentCostsMoney", "value": "false" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EquipmentCostsMoney", "value": "false" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "id": "retinues.sharedPool", "side": "game", "args": { "heroName": "$me.heroName", "set": 5, "expected": 5 } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "expected": 5 } },
+    // Within the rules: one skill point raised, imported over the troop itself.
+    { "id": "retinues.importTroop", "side": "player", "as": "raised", "args": { "troop": "$troops.basicRoot", "skill": "OneHanded", "value": "+1", "expected": "applied" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "args": { "troop": "$troops.basicRoot" } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "mode": "coop", "args": { "heroName": "$me.heroName", "expected": 4 } },
+    { "id": "retinues.sharedPool", "side": "game", "mode": "singleplayer", "args": { "heroName": "$me.heroName", "expected": 5 } },
+    // Over the skill cap: refused, nothing changes or is charged.
+    { "id": "retinues.importTroop", "side": "player", "mode": "coop", "as": "overCap", "args": { "troop": "$troops.basicRoot", "skill": "OneHanded", "value": "cap+1", "expected": "refused" } },
+    { "id": "game.sawMessage", "side": "player", "mode": "coop", "args": { "text": "$overCap.capMessage" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "mode": "coop", "args": { "troop": "$troops.basicRoot" } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "mode": "coop", "args": { "heroName": "$me.heroName", "expected": 4 } },
+    // More than the clan can pay: refused, nothing changes or is charged.
+    { "id": "retinues.sharedPool", "side": "game", "mode": "coop", "args": { "heroName": "$me.heroName", "set": 0, "expected": 0 } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "mode": "coop", "args": { "heroName": "$me.heroName", "expected": 0 } },
+    { "id": "retinues.importTroop", "side": "player", "mode": "coop", "args": { "troop": "$troops.basicRoot", "skill": "OneHanded", "value": "+1", "expected": "refused" } },
+    { "id": "game.sawMessage", "side": "player", "mode": "coop", "args": { "text": "The import needs 1 skill points" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "mode": "coop", "args": { "troop": "$troops.basicRoot" } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "mode": "coop", "args": { "heroName": "$me.heroName", "expected": 0 } },
+    // A locked item: refused, nothing changes.
+    { "id": "retinues.lockedItem", "side": "game", "mode": "coop", "as": "locked", "args": { "slot": "Head" } },
+    { "id": "retinues.importTroop", "side": "player", "mode": "coop", "as": "lockedImport", "args": { "troop": "$troops.basicRoot", "item": "$locked.value", "slot": "Head", "expected": "refused" } },
+    { "id": "game.sawMessage", "side": "player", "mode": "coop", "args": { "text": "$lockedImport.itemMessage" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "mode": "coop", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}

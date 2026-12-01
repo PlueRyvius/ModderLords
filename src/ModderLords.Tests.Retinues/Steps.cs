@@ -14,12 +14,16 @@ using Retinues.Behaviors.Presets;
 using Retinues.Behaviors.Retinues;
 using Retinues.Domain;
 using Retinues.Domain.Characters.Helpers;
+using Retinues.Domain.Characters.Services.Skills;
 using Retinues.Domain.Characters.Wrappers;
 using Retinues.Domain.Equipments.Wrappers;
 using Retinues.Domain.Factions;
 using Retinues.Domain.Factions.Wrappers;
 using Retinues.Editor;
+using Retinues.Editor.MVC.Pages.Library.Controllers;
+using Retinues.Editor.MVC.Pages.Library.Services;
 using Retinues.Editor.MVC.Shared.Controllers;
+using Retinues.Exports;
 using Retinues.Settings;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -98,6 +102,7 @@ public static class Steps
         InGameTests.Register("retinues.feat", StepSide.Any, FeatStep);
         InGameTests.Register("retinues.dailyTick", StepSide.Server, DailyTick);
         InGameTests.Register("retinues.ownTests", StepSide.Any, OwnTests);
+        InGameTests.Register("retinues.importTroop", StepSide.Client, ImportTroop);
         InGameTests.Register("retinues.noErrors", StepSide.Any, NoErrors);
         InGameTests.Register("retinues.addProgress", StepSide.Server, AddProgress);
         InGameTests.Register("retinues.popup", StepSide.Client, Popup);
@@ -994,6 +999,126 @@ public static class Steps
     {
         var id = ctx.Arg("doctrine");
         return Doctrine.Get(id) ?? throw new StepFailedException($"Retinues has no doctrine '{id}'");
+    }
+
+    // ---- library import ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Player: imports a troop from the editor's library, as its Import button does. Builds an export of <c>troop</c>
+    /// (Retinues' CharacterExporter), changes it, writes it to this game's library folder, then runs
+    /// ImportLibraryItem on it and answers its pop-ups: the troop to replace (<c>target</c>, <c>troop</c> by
+    /// default), then the confirm. The change: <c>skill</c> set to <c>value</c> ("+N" from the troop's own, "cap+N"
+    /// above the target's skill cap, or a number), and/or <c>item</c> put in <c>slot</c> of the first battle set.
+    /// <c>expected</c> is "applied" (the target then holds the change) or "refused" (the target then holds what it
+    /// held before; in Coop the server refuses it and the player's game takes the server's troop back). Reports the
+    /// messages a refusal shows, for game.sawMessage.
+    /// </summary>
+    private static IEnumerable<StepWait?> ImportTroop(StepContext ctx)
+    {
+        var source = TroopArg(ctx);
+        var target = ctx.HasArg("target") ? WCharacter.Get(ctx.Arg("target")) ?? throw new StepFailedException($"no troop '{ctx.Arg("target")}'") : source;
+        if (!CharacterExporter.TryBuildExport(source, out var doc, out var error))
+            throw new StepFailedException($"Retinues cannot export {source.StringId}: {error}");
+
+        SkillObject? skill = null;
+        int? wanted = null;
+        var cap = SkillRules.GetSkillCap(target);
+        if (ctx.HasArg("skill"))
+        {
+            skill = SkillArg(ctx);
+            var element = doc.Descendants("Skill_" + skill.StringId).FirstOrDefault()
+                ?? throw new StepFailedException($"the export of {source.StringId} has no Skill_{skill.StringId}");
+            var own = source.Skills.Get(skill);
+            var text = ctx.Arg("value");
+            wanted = text.StartsWith("cap", StringComparison.Ordinal) ? cap + int.Parse(text.Substring(3).TrimStart('+'), CultureInfo.InvariantCulture)
+                : text.StartsWith("+", StringComparison.Ordinal) ? own + int.Parse(text.Substring(1), CultureInfo.InvariantCulture)
+                : int.Parse(text, CultureInfo.InvariantCulture);
+            element.Value = wanted.Value.ToString(CultureInfo.InvariantCulture);
+            ctx.Report("skillBefore", target.Skills.Get(skill));
+        }
+        string? itemName = null;
+        if (ctx.HasArg("item"))
+        {
+            var item = ItemArg(ctx);
+            itemName = item.Name;
+            var slot = (int)SlotArg(ctx);
+            var code = doc.Descendants("MEquipment")
+                .FirstOrDefault(e => (string?)e.Element("IsCivilianAttribute") != "true")?.Element("CodeAttribute")
+                ?? throw new StepFailedException($"the export of {source.StringId} has no battle set");
+            var marker = $"+{slot}-";
+            var at = code.Value.IndexOf(marker, StringComparison.Ordinal);
+            if (at < 0) throw new StepFailedException($"the export's battle set has no slot {slot}: {code.Value}");
+            var start = at + marker.Length;
+            var end = code.Value.IndexOf('-', start);
+            code.Value = code.Value.Substring(0, start) + item.StringId + code.Value.Substring(end);
+        }
+
+        var folder = ExportLibrary.ExportDirectory;
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, $"mltest-import-{Guid.NewGuid():N}.xml");
+        doc.Save(path);
+        try
+        {
+            var read = typeof(ExportLibrary).GetMethod("TryRead", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
+                ?? throw new StepFailedException("Retinues' ExportLibrary has no TryRead");
+            var args = new object?[] { path, null };
+            if (!(bool)read.Invoke(null, args)! || args[1] is not ExportLibrary.Entry entry)
+                throw new StepFailedException($"Retinues cannot read the export it wrote: {path}");
+
+            int index;
+            using (Select(target))
+            {
+                var targets = typeof(LibraryController).GetMethod("GetTroopImportTargets", BindingFlags.Static | BindingFlags.NonPublic)
+                    ?? throw new StepFailedException("Retinues' LibraryController has no GetTroopImportTargets");
+                var list = ((System.Collections.IEnumerable)targets.Invoke(null, new object?[] { EditorState.Instance.Faction })!).Cast<WCharacter>().ToList();
+                index = list.FindIndex(t => t.StringId == target.StringId);
+                ctx.Assert(index >= 0, $"{target.StringId} is not among the import's targets ({string.Join(", ", list.Select(t => t.StringId))})");
+            }
+
+            var before = Describe(target);
+            ctx.Dump("before", before);
+            var answers = ctx.Arg("answers", $"s:{index}|y|y?|y?");
+            foreach (var wait in RunAction(ctx, target, "ImportLibraryItem", entry, Answers(answers))) yield return wait;
+            // A successful import opens the editor on the imported troop.
+            yield return ctx.Delay(TimeSpan.FromSeconds(1));
+            var manager = TaleWorlds.Core.Game.Current?.GameStateManager;
+            if (manager?.ActiveState is EditorGameState)
+            {
+                manager.PopState();
+                yield return ctx.Until(() => !(ActiveState is EditorGameState), "the troop editor to close", TimeSpan.FromSeconds(10));
+            }
+
+            switch (ctx.Arg("expected", "applied"))
+            {
+                case "applied":
+                    if (skill != null)
+                        yield return ctx.Settled(() => target.Skills.Get(skill), $"{target.StringId}'s {skill.StringId}", wanted!.Value, timeout: Sync);
+                    else
+                        yield return ctx.Until(() => Describe(target) != before, $"{target.StringId} to change", Sync);
+                    break;
+                case "refused":
+                    yield return ctx.Settled(() => Describe(target), $"{target.StringId}", before, timeout: Sync);
+                    break;
+                default:
+                    throw new StepFailedException($"expected must be applied or refused, not '{ctx.Arg("expected")}'");
+            }
+            ctx.Dump("after", Describe(target));
+        }
+        finally
+        {
+            try { File.Delete(path); } catch (IOException) { }
+        }
+
+        ctx.Report("cap", cap);
+        if (skill != null)
+        {
+            ctx.Report("wanted", wanted!.Value);
+            ctx.Report("skill", target.Skills.Get(skill));
+            ctx.Report("capMessage", $"{skill.Name} {wanted.Value} is over the cap of {cap}");
+        }
+        if (itemName != null)
+            ctx.Report("itemMessage", $"{source.Name}: {itemName} (");
+        ctx.Report("value", Describe(target));
     }
 
     /// <summary>
