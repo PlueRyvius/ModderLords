@@ -1,11 +1,12 @@
 {
-  // Retinues' Shared Skill Points Pool option: every custom troop earns skill points into one campaign-wide pool and
-  // spends them from it. In Coop the pool is the server's: the server sends it to players' games, and a player's
-  // relayed skill raise spends from it there (fork PR #18; on coop-2.0 without it the player's game never reads it).
+  // Retinues' Shared Skill Points Pool option: a player clan's custom troops earn skill points into one pool and spend
+  // them from it. Each player clan has its own pool (fork PR #26). In Coop the pools are the server's: the server
+  // sends a player's game its clan's pool, and a player's relayed skill raise spends from that clan's pool only; the
+  // server's own clan keeps its own. In single player the pool is kept in the save.
   "api": 2,
   "name": "pool",
   "mode": "both",
-  "description": "With the shared skill points pool on, a pool set on the server reaches the player's game, and a skill raised in the player's editor spends one point from it on both sides.",
+  "description": "With the shared skill points pool on, a player clan's pool set on the server reaches that player's game, and a skill raised in the player's editor spends one point from that clan's pool on both sides, leaving the server's own clan's pool alone; in single player a save and load keeps the pool.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [
     { "id": "Retinues.health", "side": "game" },
@@ -20,13 +21,21 @@
     { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SharedSkillPointsPool", "value": "true" } },
     { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
     { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
-    // A value no fresh campaign has, set where XP lands (the server in Coop).
-    { "id": "retinues.sharedPool", "side": "game", "args": { "set": 37, "expected": 37 } },
-    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "as": "sent", "args": { "expected": 37 } },
-    // A skill raise in the player's editor spends one point from the pool, not from the troop.
+    // A value no fresh campaign has, set where XP lands (the server in Coop); in Coop the server's own clan gets a
+    // different one, which no player's game may show or spend.
+    { "id": "retinues.sharedPool", "side": "game", "mode": "coop", "args": { "set": 5, "expected": 5 } },
+    { "id": "retinues.sharedPool", "side": "game", "args": { "heroName": "$me.heroName", "set": 37, "expected": 37 } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "as": "sent", "args": { "heroName": "$me.heroName", "expected": 37 } },
+    // A skill raise in the player's editor spends one point from the clan's pool, not from the troop.
     { "id": "retinues.skillUp", "side": "player", "args": { "troop": "$troops.basicRoot", "skill": "OneHanded" } },
-    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "as": "spent", "args": { "expected": 36 } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "as": "spent", "args": { "heroName": "$me.heroName", "expected": 36 } },
+    { "id": "retinues.sharedPool", "side": "game", "mode": "coop", "as": "own", "args": { "expected": 5 } },
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "trained", "args": { "troop": "$troops.basicRoot" } },
+    // Single player: the pool is kept in the save.
+    { "id": "game.save", "side": "game", "mode": "singleplayer", "args": { "name": "mltest-retinues-pool" } },
+    { "id": "game.toMainMenu", "side": "game", "mode": "singleplayer", "timeoutSeconds": 300 },
+    { "id": "game.loadSave", "side": "game", "mode": "singleplayer", "timeoutSeconds": 900, "args": { "name": "mltest-retinues-pool" } },
+    { "id": "retinues.sharedPool", "side": "game", "mode": "singleplayer", "as": "loaded", "args": { "heroName": "$me.heroName", "expected": 36 } },
     { "id": "retinues.noErrors", "side": "game" },
     { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
   ]
