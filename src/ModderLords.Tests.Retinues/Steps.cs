@@ -7,6 +7,8 @@ using System.Reflection;
 using System.Text;
 using Helpers;
 using ModderLords.Testing;
+using Retinues.Behaviors.Doctrines;
+using Retinues.Behaviors.Doctrines.Definitions;
 using Retinues.Behaviors.Experience;
 using Retinues.Behaviors.Presets;
 using Retinues.Behaviors.Retinues;
@@ -91,6 +93,11 @@ public static class Steps
         InGameTests.Register("retinues.watchBroadcasts", StepSide.Server, WatchBroadcasts);
         InGameTests.Register("retinues.applyCost", StepSide.Client, ApplyCost);
         InGameTests.Register("retinues.removeOnServer", StepSide.Server, RemoveOnServer);
+        InGameTests.Register("retinues.doctrine", StepSide.Any, DoctrineStep);
+        InGameTests.Register("retinues.acquireDoctrine", StepSide.Client, AcquireDoctrine);
+        InGameTests.Register("retinues.feat", StepSide.Any, FeatStep);
+        InGameTests.Register("retinues.dailyTick", StepSide.Server, DailyTick);
+        InGameTests.Register("retinues.ownTests", StepSide.Any, OwnTests);
         InGameTests.Register("retinues.noErrors", StepSide.Any, NoErrors);
         InGameTests.Register("retinues.addProgress", StepSide.Server, AddProgress);
         InGameTests.Register("retinues.popup", StepSide.Client, Popup);
@@ -854,6 +861,141 @@ public static class Steps
 
     // ---- errors ----------------------------------------------------------------------------------------------
 
+    // ---- doctrines -----------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Any: a doctrine's state (<c>doctrine</c>, its id). With <c>heroName</c> it is that player clan's state, read as
+    /// that player, as Retinues reads it for them; without, this game's own clan's. With <c>setProgress</c> it first
+    /// sets the progress (as Retinues' loader does); with <c>expectedAcquired</c> ("true" or "false") and
+    /// <c>expectedProgress</c> it waits for those (in Coop a player's game reads its clan's doctrines from the server).
+    /// Reports the state as one line, for comparing sides.
+    /// </summary>
+    private static IEnumerable<StepWait?> DoctrineStep(StepContext ctx)
+    {
+        var doctrine = DoctrineArg(ctx);
+        var hero = ctx.HasArg("heroName") ? HeroArg(ctx) : null;
+        bool Acquired() { using (hero != null ? Player.ActAs(hero) : null) return doctrine.IsAcquired; }
+        int Progress() { using (hero != null ? Player.ActAs(hero) : null) return doctrine.Progress; }
+        string Read()
+        {
+            using (hero != null ? Player.ActAs(hero) : null)
+                return $"{doctrine.Id} acquired={doctrine.IsAcquired} progress={doctrine.Progress} state={doctrine.GetState()}";
+        }
+        if (ctx.HasArg("setProgress"))
+            using (hero != null ? Player.ActAs(hero) : null)
+                doctrine.ForceSet(ctx.ArgInt("setProgress"));
+        var whose = hero != null ? $"{hero.Clan?.Name}'s" : "this game's own clan's";
+        if (ctx.HasArg("expectedAcquired"))
+        {
+            var want = ctx.Arg("expectedAcquired") == "true";
+            yield return ctx.Until(() => Acquired() == want, $"{whose} {doctrine.Id} to be {(want ? "" : "not ")}acquired ({Read()})", Sync);
+        }
+        if (ctx.HasArg("expectedProgress"))
+            yield return ctx.Settled(() => Progress(), $"{whose} {doctrine.Id} progress", ctx.ArgInt("expectedProgress"), timeout: Sync);
+        yield return ctx.Settled(() => Read(), $"{whose} {doctrine.Id}");
+        ctx.Report("acquired", Acquired());
+        ctx.Report("progress", Progress());
+        ctx.Report("value", Read());
+    }
+
+    /// <summary>
+    /// Player: acquires a doctrine (<c>doctrine</c>) with the doctrines page's Acquire button, answering its confirm
+    /// pop-up (<c>answers</c>, "y" by default). Waits for the editor to allow it (in Coop the progress comes from the
+    /// server), then for the doctrine to be acquired and the player's gold to drop by its money cost. <c>troop</c> is
+    /// any of the clan's troops, for the editor's selection.
+    /// </summary>
+    private static IEnumerable<StepWait?> AcquireDoctrine(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var doctrine = DoctrineArg(ctx);
+        var action = Action("Acquire");
+        string? reason = null;
+        yield return ctx.Until(() => (reason = ReasonFor(action, troop, doctrine)) == null,
+            $"the editor to allow acquiring {doctrine.Id} (refused: {reason}; progress {doctrine.Progress})", Sync);
+        var gold = Player.Gold;
+        var cost = doctrine.MoneyCost;
+        foreach (var wait in RunAction(ctx, troop, "Acquire", doctrine, Answers(ctx.Arg("answers", "y")))) yield return wait;
+        yield return ctx.Until(() => doctrine.IsAcquired, $"{doctrine.Id} to be acquired", Sync);
+        yield return ctx.Settled(() => Player.Gold, "the player's gold", gold - cost, timeout: Sync);
+        ctx.Report("cost", cost);
+        ctx.Report("influenceCost", doctrine.InfluenceCost);
+        ctx.Report("goldBefore", gold);
+        ctx.Report("gold", Player.Gold);
+        ctx.Report("value", doctrine.IsAcquired);
+    }
+
+    /// <summary>
+    /// Any: a feat's progress (<c>feat</c>, its id), for <c>heroName</c>'s clan or this game's own, as
+    /// <see cref="DoctrineStep"/> reads. <c>set</c> sets it first; <c>expected</c> waits for a number, or "some" for
+    /// any progress at all.
+    /// </summary>
+    private static IEnumerable<StepWait?> FeatStep(StepContext ctx)
+    {
+        var id = ctx.Arg("feat");
+        var feat = DoctrinesRegistry.GetFeat(id) ?? throw new StepFailedException($"Retinues has no feat '{id}'");
+        var hero = ctx.HasArg("heroName") ? HeroArg(ctx) : null;
+        int Read() { using (hero != null ? Player.ActAs(hero) : null) return feat.Progress; }
+        if (ctx.HasArg("set"))
+            using (hero != null ? Player.ActAs(hero) : null)
+                feat.ForceSet(ctx.ArgInt("set"));
+        var what = $"{(hero != null ? $"{hero.Clan?.Name}'s" : "this game's own clan's")} {id} progress";
+        var expected = ctx.Arg("expected", "");
+        if (expected == "some")
+            yield return ctx.Until(() => Read() > 0, $"{what} above 0", Sync);
+        else if (expected.Length > 0)
+            yield return ctx.Settled(() => Read(), what, ctx.ArgInt("expected"), timeout: Sync);
+        else
+            yield return ctx.Settled(() => Read(), what);
+        ctx.Report("target", feat.Target);
+        ctx.Report("value", Read());
+    }
+
+    /// <summary>
+    /// Server: fires the campaign's daily tick event once (CampaignEvents.DailyTickEvent), as a new day does, so
+    /// behaviors' daily handlers run: Retinues' daily feats among them, once per player in Coop.
+    /// </summary>
+    private static IEnumerable<StepWait?> DailyTick(StepContext ctx)
+    {
+        var tick = CampaignEvents.DailyTickEvent;
+        var invoke = tick.GetType().GetMethod("Invoke", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null)
+            ?? throw new StepFailedException($"{tick.GetType().Name} has no Invoke()");
+        invoke.Invoke(tick, null);
+        ctx.Report("value", "fired");
+        yield break;
+    }
+
+    /// <summary>
+    /// Any: runs Retinues' own in-game tests (its Tests.RunAllTests; compiled into its Debug builds only) for a group
+    /// (<c>group</c>) and passes when every one of them did. Dumps the runner's summary.
+    /// </summary>
+    private static IEnumerable<StepWait?> OwnTests(StepContext ctx)
+    {
+        const BindingFlags Any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        var type = typeof(Player).Assembly.GetType("Retinues.Tests.Tests")
+            ?? throw new StepFailedException("this Retinues has no in-game tests (they are in its Debug builds only)");
+        var run = type.GetMethod("RunAllTests", Any) ?? throw new StepFailedException("Retinues' Tests has no RunAllTests");
+        var group = ctx.Arg("group", "");
+        var summary = (string?)run.Invoke(null, new object?[] { group.Length == 0 ? null : group, null, false }) ?? "";
+        ctx.Dump("summary", summary);
+        var last = type.GetProperty("LastRun", Any)?.GetValue(null) ?? throw new StepFailedException("Retinues' Tests kept no LastRun");
+        int Count(string name) => (int)(last.GetType().GetProperty(name)?.GetValue(last) ?? -1);
+        var passed = Count("Passed");
+        var failed = Count("Failed");
+        ctx.Report("passed", passed);
+        ctx.Report("failed", failed);
+        ctx.Report("skipped", Count("Skipped"));
+        ctx.Assert(passed > 0, $"no test of group '{group}' passed: {summary}");
+        ctx.Assert(failed == 0, $"{failed} of Retinues' own tests failed: {summary}");
+        ctx.Report("value", passed);
+        yield break;
+    }
+
+    private static Doctrine DoctrineArg(StepContext ctx)
+    {
+        var id = ctx.Arg("doctrine");
+        return Doctrine.Get(id) ?? throw new StepFailedException($"Retinues has no doctrine '{id}'");
+    }
+
     /// <summary>
     /// Errors and exceptions Retinues wrote to its own log since retinues.health ran (or the whole log). <c>ignore</c>:
     /// text that marks an error this suite expects (written to the evidence, not failed on).
@@ -988,6 +1130,7 @@ public static class Steps
         if (type.IsEnum) return Enum.Parse(type, text);
         if (type == typeof(WCharacter)) return WCharacter.Get(text) ?? throw new StepFailedException($"no troop '{text}'");
         if (type == typeof(WItem)) return WItem.Get(text) ?? throw new StepFailedException($"no item '{text}'");
+        if (type == typeof(Doctrine)) return Doctrine.Get(text) ?? throw new StepFailedException($"no doctrine '{text}'");
         if (type == typeof(SkillObject)) return MBObjectManager.Instance.GetObject<SkillObject>(text) ?? throw new StepFailedException($"no skill '{text}'");
         throw new StepFailedException($"retinues.action cannot pass a {type.Name}");
     }
