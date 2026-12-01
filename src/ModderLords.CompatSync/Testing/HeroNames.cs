@@ -17,6 +17,9 @@ public static class HeroNames
 {
     private static readonly FieldInfo? NameField = typeof(Hero).GetField("_name", BindingFlags.Instance | BindingFlags.NonPublic);
 
+    /// <summary>True in Coop's dedicated server (it runs from its own Win64_Shipping_Server folder).</summary>
+    private static bool OnServer => System.IO.Directory.GetCurrentDirectory().EndsWith("Win64_Shipping_Server", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The hero's stored name, without any mod's additions to <see cref="Hero.Name"/>.</summary>
     public static string? Plain(Hero hero)
     {
@@ -47,10 +50,16 @@ public static class HeroNames
         return found;
     }
 
-    /// <summary>The one hero named <paramref name="name"/>, or a failed step naming the problem.</summary>
+    /// <summary>
+    /// The one hero named <paramref name="name"/>, or a failed step naming the problem. On a player's game (or in single
+    /// player) a name this game's own hero shares with another hero means that hero: a new campaign's random player name
+    /// can be a lord's or a wanderer's too ("2 heroes are named 'Forencard'", run 20261201-130534). Not on the server,
+    /// whose main hero is no player's.
+    /// </summary>
     public static Hero Single(string name)
     {
         var found = Find(name);
+        if (found.Count > 1 && Hero.MainHero != null && found.Contains(Hero.MainHero) && !OnServer) return Hero.MainHero;
         if (found.Count != 1) throw new StepFailedException(found.Count == 0 ? $"no hero named '{name}' in this world" : $"{found.Count} heroes are named '{name}'");
         return found[0];
     }

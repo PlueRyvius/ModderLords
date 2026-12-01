@@ -1167,7 +1167,8 @@ public static class Steps
     /// <remarks>
     /// Answers use Retinues' own recording format: "y"/"n" (Confirm/Cancel), "1"/"2" (the first or second of two
     /// choices), "t:text" (a name box), "s:index" (a list). An answer ending in "?" is for a pop-up that may not come
-    /// (a purchase pop-up shows only when the item costs gold).
+    /// (a purchase pop-up shows only when the item costs gold); a notice in its place is left to the run, which closes
+    /// notices itself.
     /// </remarks>
     private static IEnumerable<StepWait?> RunAction(StepContext ctx, WCharacter troop, string name, object? arg, IReadOnlyList<string> answers,
         EquipmentIndex slot = EquipmentIndex.Weapon0, int set = -1)
@@ -1201,6 +1202,13 @@ public static class Steps
                     yield return ctx.Until(() => popups.Any, $"{name}'s pop-up for the answer '{text}'", TimeSpan.FromSeconds(10));
                 }
                 var popup = popups.Take();
+                // A notice (one button, such as Retinues' "Import Refused") is closed by the run itself, as the player
+                // would; answering it here races that and can wait for a pop-up already gone.
+                if (optional && IsNotice(popup))
+                {
+                    ctx.Log($"notice '{Title(popup)}': left to the run");
+                    continue;
+                }
                 foreach (var wait in UntilShown(ctx, popup)) yield return wait;
                 ctx.Log($"pop-up '{Title(popup)}': {text}");
                 Answer(popup, text);
@@ -1209,9 +1217,14 @@ public static class Steps
             // An unexpected question left open pauses the game and leaves the edit unsent.
             var grace = DateTime.UtcNow + TimeSpan.FromSeconds(1);
             while (DateTime.UtcNow < grace) yield return null;
-            if (popups.Any)
+            while (popups.Any)
             {
                 var extra = popups.Take();
+                if (IsNotice(extra))
+                {
+                    ctx.Log($"notice '{Title(extra)}': left to the run");
+                    continue;
+                }
                 throw new StepFailedException($"{name} asked '{Title(extra)}' with no answer given for it");
             }
         }
@@ -1297,6 +1310,9 @@ public static class Steps
             MBInformationManager.OnShowMultiSelectionInquiry -= OnMulti;
         }
     }
+
+    /// <summary>One button and nothing to choose: the run closes these as the player would (game.noErrors' notices).</summary>
+    private static bool IsNotice(object popup) => popup is InquiryData d && d.IsNegativeOptionShown != d.IsAffirmativeOptionShown;
 
     private static string Title(object popup) => popup switch
     {
