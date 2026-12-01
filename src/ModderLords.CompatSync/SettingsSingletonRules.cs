@@ -25,6 +25,15 @@ internal static class SettingsSingletonRules
     /// </summary>
     public const int MaxNullReads = 40;
 
+    /// <summary>
+    /// Whether a singleton behind a real getter (one that may build the object, so it may need the game) can be read
+    /// now. In a campaign, only once it has a main hero: while a new world loads, Campaign.Current exists before
+    /// Hero.MainHero, and Retinues 2.0's EditorState.Instance threw a NullReferenceException in Player.get_MainHero
+    /// when read then (2026-12-01). With no campaign, only after the grace period from the first scan.
+    /// </summary>
+    public static bool MayReadDeferred(bool campaignExists, bool mainHeroExists, bool graceOver) =>
+        campaignExists ? mainHeroExists : graceOver;
+
     public static bool IsEvidenceByItself(string memberName) => EvidenceByThemselves.Contains(memberName, StringComparer.Ordinal);
 
     public static bool GiveUp(int nullReads) => nullReads >= MaxNullReads;

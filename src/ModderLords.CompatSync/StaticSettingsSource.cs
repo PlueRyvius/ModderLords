@@ -68,7 +68,7 @@ public sealed class StaticSettingsSource : ISettingsSource
         public Type Type = null!;
         public string ModuleId = "";
         public Func<object?> Resolve = null!;
-        public bool Deferred;                     // non-auto getter: only read once a campaign exists / after the grace period
+        public bool Deferred;                     // non-auto getter: SettingsSingletonRules.MayReadDeferred
         public Type? HolderType;
         public Func<object?>? Holder;
         public int NullReads;                     // reads that returned null once it could be read
@@ -187,10 +187,10 @@ public sealed class StaticSettingsSource : ISettingsSource
     {
         if (_pending.Count == 0) return;
         var campaignUp = CampaignExists();
-        var graceOver = (DateTime.UtcNow - _firstRefresh).TotalSeconds > 60;
+        var mayReadDeferred = SettingsSingletonRules.MayReadDeferred(campaignUp, campaignUp && MainHeroExists(), (DateTime.UtcNow - _firstRefresh).TotalSeconds > 60);
         foreach (var p in _pending.ToList())
         {
-            if (p.Deferred && !campaignUp && !graceOver) continue;
+            if (p.Deferred && !mayReadDeferred) continue;
             object? instance;
             try { instance = p.Resolve(); }
             catch (Exception ex)
@@ -352,6 +352,16 @@ public sealed class StaticSettingsSource : ISettingsSource
         {
             var t = Type.GetType("TaleWorlds.CampaignSystem.Campaign, TaleWorlds.CampaignSystem", false);
             return t?.GetProperty("Current", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) != null;
+        }
+        catch { return false; }
+    }
+
+    private static bool MainHeroExists()
+    {
+        try
+        {
+            var t = Type.GetType("TaleWorlds.CampaignSystem.Hero, TaleWorlds.CampaignSystem", false);
+            return t?.GetProperty("MainHero", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) != null;
         }
         catch { return false; }
     }
