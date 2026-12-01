@@ -85,6 +85,9 @@ public partial class UpdateViewModel : ObservableObject
                 _main.Status = !result.Reached ? "Could not reach GitHub to check for updates. Try again later."
                     : result.Release is { } r ? $"ModderLords {UpdateChecker.Format(r.Version)} is available."
                     : $"ModderLords {UpdateChecker.Format(Running)} is the latest version.";
+            // The same button checks Coop: it is how someone who once said No gets the offer back.
+            if (userAsked && await CoopDownloadOffer.CheckAsync(_main, _ui, userAsked: true) is { } coop)
+                _main.Status = result.Release is null ? $"{_main.Status} {coop}" : coop;
         }
         finally { IsBusy = false; }
     }

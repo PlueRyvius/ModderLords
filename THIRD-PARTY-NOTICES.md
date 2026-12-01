@@ -12,6 +12,7 @@ Nothing in this project's licence grants any rights over them.
 | Bannerlord.ModuleManager / .Models | 6.0.249 | MIT | Reads and validates Bannerlord module manifests. |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | MVVM source generators used by the WPF app. |
 | Mono.Cecil | 0.11.6 | MIT | Reads managed metadata and IL for operation analysis without executing mod assemblies. |
+| SharpCompress | 0.50.12 | MIT (Adam Hathcock) | Unpacks the Coop dedicated server's `.7z` when ModderLords downloads Coop for the user. |
 | Newtonsoft.Json | 13.0.3 | MIT | Shared plan integrity parsing in launcher and protocol code; the Coop adapter also resolves Newtonsoft from the Coop installation. |
 
 ## Build-time only, never redistributed
@@ -34,7 +35,9 @@ These are referenced with `ExcludeAssets="runtime"`, so they are compiled agains
 - **Bannerlord Coop** (Steam Workshop item 3770450698, source-available). The launcher locates the
   Coop workshop item on the user's machine and runs the server that ships inside it. Coop's own code is
   never bundled or modified — this was a deliberate design boundary from the start, and the compatibility
-  work lives entirely in this project's hook and overlay.
+  work lives entirely in this project's hook and overlay. When the user says Yes to the offer to download
+  Coop, ModderLords fetches Coop's own published release files from the URLs in that release's
+  `manifest.json` and checks each one's SHA-256 before installing it; nothing of Coop is bundled with ModderLords.
 - **Community mods** loaded through the launcher remain under whatever terms their authors set. The
   launcher links to them where they already live via NTFS junctions and never edits a mod folder.
 

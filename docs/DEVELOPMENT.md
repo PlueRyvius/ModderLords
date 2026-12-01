@@ -162,6 +162,35 @@ Consequences for whoever edits the file:
   later.
 - **A schema bump strands old launchers on their last good copy**, by design: they refuse the new file and say so once.
 
+## Downloading Coop for the user (2026-12-01)
+
+New users kept installing Coop and its dedicated server by hand into odd places (a server in Downloads, ModderLords
+run from an archive tool's temporary folder). So the app now offers them, from `src/ModderLords.Core/CoopDownload`
+and `CoopDownloadWindow`:
+
+- **Source of truth**: Coop's GitHub `releases/latest` (drafts and prereleases skipped) and that release's
+  `manifest.json` asset: `tag`, then `client` and `windows`, each with `name`, `bytes`, `sha256` and an https `url`.
+  A manifest whose tag differs from its release, or with any field missing or malformed, is ignored.
+- **What is offered** (`CoopInstallPlanner.Decide`): a PC with no Coop client (`Coop` or `CoopNightly`, in the game's
+  Modules or the Workshop) and no Coop server gets both. Otherwise only what is installed and older than the release:
+  a player without a server is never offered one, and a nightly client is left alone. No marks the release declined
+  (`UiState.CoopDeclinedTag`); a later release is offered again, and the Updates button offers it whatever was said.
+- **Nothing is downloaded before Yes.** Then: the client zip first (13 MB), checked against the game version it was
+  built for, so a release for another game stops before the 2.6 GB server; then the server, unpacked with
+  SharpCompress into a new folder (never over an existing one) beside which it is staged and renamed when complete;
+  the game's `Modules\Coop` is replaced last, as a whole. A Workshop folder, a link, or a `CoopNightly` in
+  `Modules\Coop` is never written.
+- Downloads wait in `%LOCALAPPDATA%\ModderLords\downloads\coop\<tag>` and resume from their `.part` file
+  (an HTTP Range request; a server that ignores it restarts the file). A verified file is kept until its install
+  succeeds, so a failed unpack retries without downloading again.
+- Installed servers are listed in `%LOCALAPPDATA%\ModderLords\coop-installs.json`; `ServerPaths.FindCoopServerRoots`
+  includes them, so the CLI and other profiles find them. The profile that downloaded one is pointed at it.
+
+**Trying it on a PC that already has Coop**: set `MODDERLORDS_COOP_FEED` to a local manifest.json (its `url`s may be
+`file:///` paths, for example to release files already downloaded) and, in a Debug build only,
+`MODDERLORDS_COOP_LOOKUP=profile` so the offer looks only at the profile's game folder and ModderLords' own installs.
+Point the profile's game folder at a copy with an empty `Modules` and a `bin\Win64_Shipping_Client\Version.xml`.
+
 ## Licensing note
 
 Bannerlord Coop is source-available, not open source. This project launches its binaries and relies only on their public
