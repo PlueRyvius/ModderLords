@@ -622,5 +622,9 @@
   "Coop's server is waiting for you to accept its terms": "Coop 服务器正在等待你接受其条款",
   "Coop's terms were not accepted, so the server was not started.": "未接受 Coop 的条款，因此服务器未启动。",
   "Not started: Coop's terms were not accepted": "未启动：未接受 Coop 的条款",
-  "You accepted Coop's terms; starting the server again. Coop records your acceptance itself.": "你已接受 Coop 的条款，正在重新启动服务器。Coop 会自行记录你的接受。"
+  "You accepted Coop's terms; starting the server again. Coop records your acceptance itself.": "你已接受 Coop 的条款，正在重新启动服务器。Coop 会自行记录你的接受。",
+  "Not launched.": "未启动。",
+  "Mods copied into the server": "复制到服务器中的模组",
+  "The dedicated server's Modules folder has its own copies of mods this profile enables:\n\n{0}\n\nThe server loads these copies instead of your mods, and copies taken from the game's Modules folder have no server files, so those mods do not run on the server and their settings never reach the Mod settings tab.\n\nMove them to {1} and launch? Nothing is deleted.\n\nYes: move them and launch.\nNo: launch with the copies as they are.\nCancel: do not launch.": "专用服务器的 Modules 文件夹中有此配置所启用模组的副本：\n\n{0}\n\n服务器会加载这些副本而不是你的模组；从游戏 Modules 文件夹复制来的副本没有服务器文件，因此这些模组不会在服务器上运行，其设置也不会出现在“模组设置”标签页中。\n\n将它们移动到 {1} 并启动吗？不会删除任何内容。\n\n是：移动并启动。\n否：保留副本直接启动。\n取消：不启动。",
+  "Could not move the copies aside, so the server was not launched:\n\n{0}\n\nClose any program using that folder and launch again.": "无法移走这些副本，因此服务器未启动：\n\n{0}\n\n请关闭正在使用该文件夹的程序后重新启动。"
 }
