@@ -1,0 +1,40 @@
+{
+  // Skill points earned by a player's troops. A battle the player fought gives the clan's custom troops XP, and enough
+  // XP makes a skill point: into the clan's pool while the Shared Skill Points Pool option is on, into the troop
+  // otherwise, with a message to the player. In Coop that XP lands on the server, which runs it as the player who
+  // owns the party (fork PR #26; before it, players' troops earned nothing there) and sends the message to that
+  // player's game.
+  "api": 2,
+  "name": "earn",
+  "mode": "both",
+  "description": "XP for one skill point earned by a player's troop adds a point to the player clan's pool with the shared pool on, and to the troop with it off; both sides agree, and the player's game shows each earned-a-skill-point message.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "SkillPointsMustBeEarned", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SkillPointsMustBeEarned", "value": "true" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "XpFromManualBattles", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "XpFromManualBattles", "value": "true" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "SharedSkillPointsPool", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SharedSkillPointsPool", "value": "true" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    // Pool on: the point goes to the player clan's pool, and the player's game shows it and the message.
+    { "id": "retinues.earnSkillPoint", "side": "game", "as": "pooled", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": "pool" } },
+    { "compare": "retinues.sharedPool", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "expected": "$pooled.value" } },
+    { "id": "game.sawMessage", "side": "player", "args": { "text": "Your troops earned a skill point" } },
+    // Pool off: the point goes to the troop.
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "SharedSkillPointsPool", "value": "false" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SharedSkillPointsPool", "value": "false" } },
+    { "id": "retinues.earnSkillPoint", "side": "game", "as": "own", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": "troop" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "args": { "troop": "$troops.basicRoot" } },
+    { "id": "game.sawMessage", "side": "player", "args": { "text": "$own.name earned a skill point" } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}

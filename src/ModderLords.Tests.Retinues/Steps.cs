@@ -65,6 +65,7 @@ public static class Steps
         InGameTests.Register("retinues.giveSkillPoints", StepSide.Server, GiveSkillPoints);
         InGameTests.Register("retinues.skillUp", StepSide.Client, SkillUp);
         InGameTests.Register("retinues.sharedPool", StepSide.Any, SharedPool);
+        InGameTests.Register("retinues.earnSkillPoint", StepSide.Server, EarnSkillPoint);
         InGameTests.Register("retinues.equip", StepSide.Client, Equip);
         InGameTests.Register("retinues.unequip", StepSide.Client, Unequip);
         InGameTests.Register("retinues.toggleGender", StepSide.Client, ToggleGender);
@@ -491,22 +492,86 @@ public static class Steps
 
     /// <summary>
     /// Any: the shared skill points pool (Retinues' SharedSkillPoolBehavior), which every custom troop earns into and
-    /// spends from while the Shared Skill Points Pool option is on. With <c>set</c> it first sets the pool on this game
-    /// (the server's in Coop, as XP earned there would). With <c>expected</c> it waits for that value: in Coop the pool
-    /// is the server's, and a player's game reads it from the server.
+    /// spends from while the Shared Skill Points Pool option is on. With <c>heroName</c> it is that player clan's pool
+    /// (read as that player, as Retinues reads it for them); without, this game's own clan's. With <c>set</c> it first
+    /// sets the pool on this game (the server's in Coop, as XP earned there would). With <c>expected</c> it waits for
+    /// that value: in Coop the pool is the server's, and a player's game reads its clan's pool from the server.
     /// </summary>
     private static IEnumerable<StepWait?> SharedPool(StepContext ctx)
     {
-        var before = SharedSkillPoolBehavior.SharedSkillPoints;
+        var hero = ctx.HasArg("heroName") ? HeroArg(ctx) : null;
+        int Read()
+        {
+            using (hero != null ? Player.ActAs(hero) : null)
+                return SharedSkillPoolBehavior.SharedSkillPoints;
+        }
+        var before = Read();
         if (ctx.HasArg("set"))
-            SharedSkillPoolBehavior.SharedSkillPoints = ctx.ArgInt("set");
+            using (hero != null ? Player.ActAs(hero) : null)
+                SharedSkillPoolBehavior.SharedSkillPoints = ctx.ArgInt("set");
+        var what = hero != null ? $"{hero.Clan?.Name}'s skill points pool" : "this game's own skill points pool";
         if (ctx.HasArg("expected"))
-            yield return ctx.Settled(() => SharedSkillPoolBehavior.SharedSkillPoints, "the shared skill points pool",
-                ctx.ArgInt("expected"), timeout: Sync);
+            yield return ctx.Settled(() => Read(), what, ctx.ArgInt("expected"), timeout: Sync);
         else
-            yield return ctx.Settled(() => SharedSkillPoolBehavior.SharedSkillPoints, "the shared skill points pool");
+            yield return ctx.Settled(() => Read(), what);
         ctx.Report("before", before);
-        ctx.Report("value", SharedSkillPoolBehavior.SharedSkillPoints);
+        ctx.Report("value", Read());
+    }
+
+    /// <summary>
+    /// Server: a player's troop earns XP for exactly one skill point, as a battle the player fought does: Retinues'
+    /// SkillPointExperienceGain.ApplyXpToSkillPointProgress for <c>troop</c> in the party of <c>heroName</c>, with the
+    /// XP that troop needs for a point there. With the Shared Skill Points Pool option on the point goes to that
+    /// player clan's pool; with it off, to the troop. <c>expected</c> ("pool" or "troop") checks which one gained it.
+    /// </summary>
+    private static IEnumerable<StepWait?> EarnSkillPoint(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var troop = TroopArg(ctx);
+        var party = hero.PartyBelongedTo?.Party ?? throw new StepFailedException($"{hero.Name} is in no party");
+        const BindingFlags Any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        var type = typeof(SharedSkillPoolBehavior).Assembly.GetType("Retinues.Behaviors.Experience.SkillPointExperienceGain")
+            ?? throw new StepFailedException("Retinues has no SkillPointExperienceGain");
+        var required = type.GetMethod("GetXpRequiredForSkillPoint", Any)
+            ?? throw new StepFailedException("SkillPointExperienceGain has no GetXpRequiredForSkillPoint");
+        var apply = type.GetMethod("ApplyXpToSkillPointProgress", Any)
+            ?? throw new StepFailedException("SkillPointExperienceGain has no ApplyXpToSkillPointProgress");
+        var source = Enum.Parse(typeof(SkillXpSource), ctx.Arg("source", "ManualBattle"));
+        var xp = (int)required.Invoke(null, new object[] { troop.Base, party })!;
+        int Pool()
+        {
+            using (Player.ActAs(hero))
+                return SharedSkillPoolBehavior.SharedSkillPoints;
+        }
+        var poolBefore = Pool();
+        var ownBefore = SharedSkillPoolBehavior.SharedSkillPoints;
+        var pointsBefore = troop.SkillPoints;
+        apply.Invoke(null, new object[] { troop, party, xp, source });
+        var pool = Pool();
+        var points = troop.SkillPoints;
+        ctx.Report("xp", xp);
+        ctx.Report("name", troop.Name);
+        ctx.Report("poolBefore", poolBefore);
+        ctx.Report("pool", pool);
+        ctx.Report("pointsBefore", pointsBefore);
+        ctx.Report("points", points);
+        ctx.Report("ownPool", SharedSkillPoolBehavior.SharedSkillPoints);
+        switch (ctx.Arg("expected", ""))
+        {
+            case "pool":
+                ctx.Assert(pool == poolBefore + 1, $"{hero.Clan?.Name}'s pool went from {poolBefore} to {pool}, not up by one ({xp} XP)");
+                ctx.Assert(points == pointsBefore, $"{troop.StringId}'s skill points went from {pointsBefore} to {points}");
+                break;
+            case "troop":
+                ctx.Assert(points == pointsBefore + 1, $"{troop.StringId}'s skill points went from {pointsBefore} to {points}, not up by one ({xp} XP)");
+                ctx.Assert(pool == poolBefore, $"{hero.Clan?.Name}'s pool went from {poolBefore} to {pool}");
+                break;
+        }
+        if (hero.Clan != Hero.MainHero?.Clan)
+            ctx.Assert(SharedSkillPoolBehavior.SharedSkillPoints == ownBefore,
+                $"this game's own pool went from {ownBefore} to {SharedSkillPoolBehavior.SharedSkillPoints}");
+        ctx.Report("value", ctx.Arg("expected", "") == "troop" ? points : pool);
+        yield break;
     }
 
     /// <summary>
