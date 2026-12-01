@@ -33,4 +33,21 @@ public sealed class SettingsSingletonRulesTests
         Assert.True(SettingsSingletonRules.GiveUp(SettingsSingletonRules.MaxNullReads));
         Assert.Equal(40, SettingsSingletonRules.MaxNullReads);   // 40 reads at the 3 s settings tick
     }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]   // the grace period does not override a world that is still loading
+    public void A_getter_is_not_read_while_a_world_loads_without_a_main_hero(bool campaign, bool mainHero, bool graceOver) =>
+        Assert.False(SettingsSingletonRules.MayReadDeferred(campaign, mainHero, graceOver));
+
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    [InlineData(false, false, true)]
+    public void A_getter_is_read_in_a_loaded_world_or_after_the_grace_period(bool campaign, bool mainHero, bool graceOver) =>
+        Assert.True(SettingsSingletonRules.MayReadDeferred(campaign, mainHero, graceOver));
+
+    [Fact]
+    public void A_getter_is_not_read_at_the_menu_during_the_grace_period() =>
+        Assert.False(SettingsSingletonRules.MayReadDeferred(false, false, false));
 }
