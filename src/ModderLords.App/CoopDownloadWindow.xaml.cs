@@ -53,16 +53,17 @@ public partial class CoopDownloadWindow : Window
 
         var lines = new List<string>();
         if (offer.Client)
-            lines.Add(Loc.F("• Coop {0}, the game module ({1}), into {2}", manifest.Tag, Size(manifest.Client.Bytes),
+            lines.Add(Loc.F("Coop {0} game module ({1}), into {2}", manifest.Tag, Size(manifest.Client.Bytes),
                 gameRoot is null ? "Modules\\Coop" : CoopInstallPlanner.ClientFolder(gameRoot))
                 + (offer.ClientFrom is { } c ? Loc.F(", replacing {0}", c) : ""));
         if (offer.Server)
-            lines.Add(Loc.F("• The Coop {0} dedicated server ({1} download, about {2} installed)", manifest.Tag, Size(manifest.Server.Bytes),
+            lines.Add(Loc.F("Coop {0} dedicated server ({1} download, about {2} installed)", manifest.Tag, Size(manifest.Server.Bytes),
                 Size(CoopInstallPlanner.ServerExtractEstimate(manifest.Server.Bytes)))
                 + (offer.ServerFrom is { } s ? Loc.F(". Your {0} server stays where it is.", s) : ""));
         if (offer.Kind == CoopOfferKind.FirstInstall && !offer.Client)
             lines.Add(Loc.T("The game module is not included: Bannerlord was not found, or its Modules\\Coop folder holds something ModderLords leaves alone."));
-        Packages.Text = string.Join("\n", lines);
+        foreach (var line in lines)
+            Packages.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
 
         ServerFolderPanel.Visibility = offer.Server ? Visibility.Visible : Visibility.Collapsed;
         ServerFolder.Text = defaultServerFolder;

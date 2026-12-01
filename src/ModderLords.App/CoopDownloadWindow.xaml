@@ -3,11 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:ModderLords.App.Localization"
         Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Foreground}"
-        Title="{l:T 'Bannerlord Coop'}" Width="640" SizeToContent="Height" MinWidth="480"
+        Title="{l:T 'Download Coop'}" Width="640" SizeToContent="Height" MinWidth="480"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip">
     <StackPanel Margin="16">
         <TextBlock x:Name="Question" FontWeight="Bold" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,10" />
-        <TextBlock x:Name="Packages" TextWrapping="Wrap" Margin="0,0,0,10" />
+        <!-- One line per package, filled in by the code-behind. -->
+        <StackPanel x:Name="Packages" Margin="0,0,0,10" />
 
         <!-- Where the server goes: only shown when the server is part of the offer. -->
         <StackPanel x:Name="ServerFolderPanel" Margin="0,0,0,10">
@@ -19,7 +20,7 @@
         </StackPanel>
 
         <TextBlock x:Name="Notes" Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,0,0,10"
-                   Text="{l:T 'Each file comes from the release the Coop team published and is checked against the SHA-256 that release publishes before it is used. Steam Workshop folders and a Coop nightly are left as they are. You can stop at any time; a stopped download resumes where it left off.'}" />
+                   Text="{l:T 'Downloaded from the release the Coop team published and checked against its published checksum. Workshop and nightly copies are left alone. A stopped download picks up where it left off.'}" />
 
         <!-- Progress, once the user has said Yes. -->
         <StackPanel x:Name="ProgressPanel" Visibility="Collapsed" Margin="0,0,0,10">
