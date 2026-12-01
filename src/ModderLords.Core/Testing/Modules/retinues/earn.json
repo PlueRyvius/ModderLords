@@ -33,7 +33,7 @@
     { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SharedSkillPointsPool", "value": "false" } },
     { "id": "retinues.earnSkillPoint", "side": "game", "as": "own", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": "troop" } },
     { "compare": "retinues.troop", "sides": ["game", "player"], "args": { "troop": "$troops.basicRoot" } },
-    { "id": "game.sawMessage", "side": "player", "args": { "text": "$own.name earned a skill point" } },
+    { "id": "game.sawMessage", "side": "player", "args": { "text": "$own.troopMessage" } },
     { "id": "retinues.noErrors", "side": "game" },
     { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
   ]

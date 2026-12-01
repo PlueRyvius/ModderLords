@@ -551,6 +551,7 @@ public static class Steps
         var points = troop.SkillPoints;
         ctx.Report("xp", xp);
         ctx.Report("name", troop.Name);
+        ctx.Report("troopMessage", $"{troop.Name} earned a skill point");
         ctx.Report("poolBefore", poolBefore);
         ctx.Report("pool", pool);
         ctx.Report("pointsBefore", pointsBefore);
