@@ -60,6 +60,9 @@ public partial class MainWindow : Window
             await ViewModel.EnsureClientModuleAtStartupAsync();
             try { if (ViewModel.Update is { } update) await update.CheckOnStartupAsync(); }
             catch (Exception) { }
+            // After ModderLords' own update: Coop and its dedicated server for a PC without them, or a newer Coop release.
+            try { if (await CoopDownloadOffer.CheckAsync(ViewModel, _ui, userAsked: false) is { } coop) ViewModel.Status = coop; }
+            catch (Exception ex) { ViewModel.Log(ModderLords.Core.Logs.LogCategory.Tool, "[ModderLords] Coop release check skipped: " + ex.Message); }
             // Last, and on its own: nothing waits on it, and a failure here must not cost the update check above.
             try { await ViewModel.DownloadCompatDbAtStartupAsync(); }
             catch (Exception) { }

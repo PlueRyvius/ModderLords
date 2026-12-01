@@ -36,7 +36,7 @@
                     <Button Content="{l:T 'Report a problem…'}" Click="ReportProblem_Click" MinWidth="116" Margin="4,0"
                             ToolTip="{l:T 'Create a private-on-this-PC, redacted support ZIP, then open the public GitHub bug-report form. Nothing is uploaded automatically.'}" />
                     <Button Content="{l:T 'Updates'}" Command="{Binding Update.CheckNowCommand}" MinWidth="64" Margin="4,0,4,0"
-                            ToolTip="{l:T 'Check GitHub for a newer ModderLords release now. Nothing is downloaded unless you then click Update now.'}" />
+                            ToolTip="{l:T 'Check GitHub for a newer ModderLords release, and for a newer Bannerlord Coop release, now. Nothing is downloaded unless you then say so.'}" />
                     <Button x:Name="ThemeButton" Content="{l:T 'Dark'}" Click="Theme_Click" MinWidth="52" Margin="4,0,4,0"
                             ToolTip="{l:T 'Switch between the light and dark theme'}" />
                     <!-- Player mode launches the mods you picked; Host mode launches the game that joins the server

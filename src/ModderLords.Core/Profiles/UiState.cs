@@ -40,6 +40,15 @@ public sealed class UiState
     public string? SkippedVersion { get; set; }
 
     /// <summary>
+    /// A Bannerlord Coop release the user said No to downloading (or one that does not fit their game). It is not
+    /// offered again on startup; a later release is, and the Updates button offers it whatever was said.
+    /// </summary>
+    public string? CoopDeclinedTag { get; set; }
+
+    /// <summary>When the startup check for a Coop release last found nothing to offer, so it asks GitHub at most every few hours.</summary>
+    public DateTime? LastCoopCheckUtc { get; set; }
+
+    /// <summary>
     /// Whether to pick up a newer compatibility database from GitHub between releases, and use the one already
     /// downloaded. Read by CompatDbRemote, so the CLI honours it too. No checkbox yet: edit ui-state.json.
     /// </summary>

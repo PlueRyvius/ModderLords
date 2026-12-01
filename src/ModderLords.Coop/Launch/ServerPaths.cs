@@ -102,11 +102,13 @@ public sealed record ServerPaths(string DedicatedServerRoot, string DataDir, str
 
     /// <summary>
     /// Every Coop server package this PC has in a known place: the Workshop item's (Coop's release, for one game
-    /// version) and the nightly installer's default folder (the nightlies, often for a newer one).
+    /// version), the servers ModderLords downloaded for the user (newest first), and the nightly installer's default
+    /// folder (the nightlies, often for a newer one).
     /// </summary>
     public static IEnumerable<string> FindCoopServerRoots()
     {
         foreach (var root in FindWorkshopDedicatedServerRoots()) yield return root;
+        foreach (var root in ModderLords.Core.CoopDownload.CoopInstaller.KnownServerRoots()) yield return root;
         var nightly = NightlyInstallerDefaultRoot();
         if (File.Exists(Path.Combine(nightly, "BannerlordCoopServer.exe"))) yield return nightly;
     }

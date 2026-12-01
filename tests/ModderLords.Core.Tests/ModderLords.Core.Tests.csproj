@@ -24,6 +24,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- A 372-byte Coop server .7z made with 7-Zip (LZMA2 + BCJ, as Coop packs its own), for CoopDownloadTests. -->
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\ModderLords.Core\ModderLords.Core.csproj" />
     <ProjectReference Include="..\..\src\ModderLords.Operations\ModderLords.Operations.csproj" />
     <ProjectReference Include="..\..\src\ModderLords.Coop\ModderLords.Coop.csproj" />

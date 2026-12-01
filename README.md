@@ -76,10 +76,16 @@ ModderLords goes by the game version installed on your PC:
 
 ## Quick start: hosting a coop server
 
-Hosting needs **Bannerlord Coop** subscribed on the Steam Workshop (item 3770450698); the dedicated server lives
-inside that workshop item and ModderLords finds it automatically. If the Workshop has not caught up with a new Coop
-release yet, download it from [bannerlordcoop.com](https://bannerlordcoop.com/) and point **Folders…** at the
-dedicated server folder.
+Hosting needs **Bannerlord Coop** and its dedicated server. **If your PC has neither, ModderLords offers to download
+both** the first time it starts ("Download Coop and the Coop dedicated server?"): on Yes it fetches them from the Coop
+team's own GitHub release, checks each file's SHA-256, puts Coop in the game's `Modules\Coop` and the server in a
+folder you can change (by default `Documents\BannerlordCoop Dedicated Server v<version>`), and points your profile at
+it. When Coop publishes a newer release than the one you have, it offers that too; **Updates** asks again if you said
+No. Nothing is downloaded until you say Yes.
+
+You can also install Coop yourself: subscribe on the Steam Workshop (item 3770450698), whose dedicated server
+ModderLords finds automatically, or download it from [bannerlordcoop.com](https://bannerlordcoop.com/) and point
+**Folders…** at the dedicated server folder.
 
 1. Switch to **Host mode** if you are not already in it.
 2. **Mods tab**: tick the mods you want on the server. Leave the roles at their defaults (see
@@ -269,9 +275,10 @@ To host a coop server, additionally:
 
 - **Bannerlord Coop** built for your game version:
   - **v1.5.7**: Coop 0.1.8 (a client module and a dedicated server package). New Coop releases reach
-    [bannerlordcoop.com](https://bannerlordcoop.com/) before the Workshop. Put the client's `Coop` module in the
-    game's `Modules` folder, unpack the dedicated server package, and pick its folder under **Folders…** (ModderLords
-    also finds it in `Downloads\BannerlordCoop Dedicated Server`).
+    [bannerlordcoop.com](https://bannerlordcoop.com/) before the Workshop. ModderLords offers to download and install
+    both for you. To do it by hand, put the client's `Coop` module in the game's `Modules` folder, unpack the dedicated
+    server package, and pick its folder under **Folders…** (ModderLords also finds it in
+    `Downloads\BannerlordCoop Dedicated Server`).
   - **v1.4.8**: Coop 0.1.7, subscribed on the Steam Workshop (item 3770450698). Its dedicated server lives inside that
     workshop item; ModderLords finds it automatically. Coop 0.1.7 does not run on v1.5.7.
 
