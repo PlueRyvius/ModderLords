@@ -4,7 +4,7 @@
         xmlns:l="clr-namespace:ModderLords.App.Localization"
         Title="{l:T 'Download link'}" SizeToContent="Height" Width="520"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}">
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Foreground}">
     <StackPanel Margin="16">
         <TextBlock x:Name="PromptText" TextWrapping="Wrap" Margin="0,0,0,8" />
         <TextBox x:Name="LinkBox" TextChanged="LinkChanged" />

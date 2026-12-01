@@ -4,7 +4,7 @@
         xmlns:l="clr-namespace:ModderLords.App.Localization"
         Title="{l:T 'Bannerlord Coop server terms'}" Width="760" Height="720" MinWidth="520" MinHeight="480"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}">
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Foreground}">
     <DockPanel Margin="16">
         <!-- Whose terms these are and what accepting does, before the documents themselves. -->
         <TextBlock x:Name="IntroText" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,12" />
