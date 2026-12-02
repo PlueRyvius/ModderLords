@@ -166,12 +166,30 @@ internal static class BattleSteps
         // Then the encounter's result menus.
         mission.EndMission();
         yield return ctx.Until(() => Mission.Current == null, "the battle to close", TimeSpan.FromSeconds(90));
+        // Leave as a player does: once the encounter menu has been up a moment, and once per try. In Coop the battle's
+        // end is still arriving from the server when the menu first opens, and leaving at once (or on every tick) can
+        // throw inside the game's leave (IndexOutOfRangeException in MenuHelper.EncounterLeaveConsequence, Retinues
+        // feats, run 20261202-021633). A throw is retried a few seconds later, up to three times.
+        DateTime? menuSince = null;
+        var nextLeave = DateTime.MinValue;
+        var failedLeaves = 0;
         yield return ctx.Until(() =>
         {
             if (PlayerEncounter.Current == null) return true;
             var menu = Campaign.Current.CurrentMenuContext?.GameMenu?.StringId;
-            if (menu == "encounter" && LeaveOption() is var leave and >= 0)
+            if (menu != "encounter") { menuSince = null; return false; }
+            var now = DateTime.UtcNow;
+            menuSince ??= now;
+            if (now - menuSince < TimeSpan.FromSeconds(2) || now < nextLeave || LeaveOption() is not (var leave and >= 0)) return false;
+            nextLeave = now.AddSeconds(5);
+            try
+            {
                 Campaign.Current.GameMenuManager.RunConsequencesOfMenuOption(Campaign.Current.CurrentMenuContext!, leave);
+            }
+            catch (Exception ex) when (++failedLeaves < 3)
+            {
+                ctx.Log($"leaving the encounter threw, trying again: {ex.GetBaseException().GetType().Name}: {ex.GetBaseException().Message}");
+            }
             return false;
         }, "the encounter to end and the map to return", TimeSpan.FromMinutes(2));
         // A won battle with prisoners or loot opens the party screen (or the inventory) over the map; the player presses
