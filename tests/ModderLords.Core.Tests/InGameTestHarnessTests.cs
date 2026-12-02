@@ -926,6 +926,24 @@ public sealed class TestSequencerTests : IDisposable
         Assert.Equal(side, TestRunSwitch.From(args, env, isServer)?.Side);
     }
 
+    /// <summary>
+    /// TestPlayerId (a Harmony patch on Coop's player id, shipped in ModderLords.CompatSync.Coop) is installed only for
+    /// a test switch naming client:2 or higher: never without the switch, nor for client:1, the server or single player.
+    /// </summary>
+    [Theory]
+    [InlineData(new string[0], null, false, 0)]                                                                  // a normal launch
+    [InlineData(new[] { "/autoconnect", "127.0.0.1:4200" }, null, false, 0)]                                     // a normal Coop join
+    [InlineData(new string[0], null, true, 0)]                                                                   // a hosted server
+    [InlineData(new[] { "/modderlords-test", "C:\\runs\\r1|client:1|abc" }, null, false, 0)]
+    [InlineData(new string[0], "C:\\runs\\r1|server|abc", true, 0)]
+    [InlineData(new[] { "/modderlords-test", "C:\\runs\\r1|game|abc" }, null, false, 0)]
+    [InlineData(new[] { "/modderlords-test", "C:\\runs\\r1|client:2|abc" }, null, false, 2)]
+    [InlineData(new[] { "/modderlords-test", "C:\\runs\\r1|client:3|abc" }, null, false, 3)]
+    public void The_test_player_id_is_installed_only_for_client_2_and_up(string[] args, string? env, bool isServer, int slot)
+    {
+        Assert.Equal(slot, TestRunSwitch.From(args, env, isServer)?.TestPlayerIdSlot ?? 0);
+    }
+
     [Fact]
     public void A_run_json_still_being_written_is_read_on_a_later_tick()
     {

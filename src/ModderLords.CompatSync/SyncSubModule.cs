@@ -163,10 +163,11 @@ public sealed class SyncSubModule : MBSubModuleBase
             // Before any campaign loads: a stored menu is reopened the moment a save finishes loading.
             try { if (bridge?.GetMethod("InstallLoadGuards", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, null) is string guards) Log.Info(guards); }
             catch (Exception ex) { Log.Warn("load guards failed to install: " + ex.GetBaseException().Message); }
-            // Test runs only: a second player's game on this PC joins as a player of its own, before Coop sets its id.
-            if (ModderLords.Testing.TestHost.ClientSlot >= 2)
+            // Test runs only, and only for client:2 and up (TestRunSwitch.TestPlayerIdSlot): a second player's game on this
+            // PC joins as a player of its own. Without that switch TestPlayerId is never touched and nothing is patched.
+            if (ModderLords.Testing.TestHost.TestPlayerIdSlot > 0)
             {
-                try { if (bridge?.GetMethod("InstallTestPlayerId", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, new object[] { ModderLords.Testing.TestHost.ClientSlot }) is string id) Log.Info(id); }
+                try { if (bridge?.GetMethod("InstallTestPlayerId", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, new object[] { ModderLords.Testing.TestHost.TestPlayerIdSlot }) is string id) Log.Info(id); }
                 catch (Exception ex) { Log.Warn("TEST MODE: the test player id failed to install: " + ex.GetBaseException().Message); }
             }
             var typeCount = asm.GetTypes().Length;   // forces the type load now, inside our try, not in some other mod's scan
