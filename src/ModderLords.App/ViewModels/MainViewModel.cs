@@ -225,7 +225,7 @@ public partial class ModRow : ObservableObject
 
     /// <summary>Curated verdict from the compat database (bundled + local override); refreshed by Rescan and after Record….</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CompatText), nameof(CompatVerdictValue), nameof(CompatTip))]
+    [NotifyPropertyChangedFor(nameof(CompatText), nameof(CompatVerdictValue), nameof(CompatTip), nameof(CommunityTip))]
     private CompatBadge _compat = CompatBadge.None;
 
     public string CompatText => Compat.Verdict switch
@@ -260,6 +260,74 @@ public partial class ModRow : ObservableObject
             if (!string.IsNullOrWhiteSpace(r.Url)) lines.Add(r.Url);
             lines.Add("Source: " + (Compat.Source != CompatSource.Local ? "bundled with the launcher"
                 : "your local record (compat-db.local.json)" + (Compat.OverBundled ? ", over the one bundled with the launcher" : "")));
+            return string.Join("\n", lines);
+        }
+    }
+
+    /// <summary>
+    /// What Coodsz's community list says about this mod, for the Community chip. Shown only: nothing the launcher
+    /// does reads it, and the Compat column above stays the verdict. Set by Rescan and when a download arrives.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CommunityText), nameof(CommunityTip), nameof(HasCommunity), nameof(CommunityStatus))]
+    private CommunityBadge? _community;
+
+    /// <summary>The Coop version this install runs, for the tooltip's "older Coop" line. Set with <see cref="Community"/>.</summary>
+    public string? InstalledCoop { get; set; }
+
+    public bool HasCommunity => Community is not null && !IsMissing;
+
+    /// <summary>The status as the grid colours it: Works, Broken, ClientOnly or anything else.</summary>
+    public string CommunityStatus => Community?.Status ?? "";
+
+    public string CommunityText
+    {
+        get
+        {
+            if (Community is not { } c) return "";
+            var text = StatusLabel(c.Status);
+            if (c.Mod is { } m && m.Works + m.Broken > 0) text += $" · {m.Works}✓ {m.Broken}✗";
+            if (c.Coop is { } coop) text += " · " + coop;
+            if (c.OlderCoop) text += Loc.T(" · older Coop");
+            return text;
+        }
+    }
+
+    private static string StatusLabel(string status) => status.ToLowerInvariant() switch
+    {
+        "works" => Loc.T("Works"),
+        "broken" => Loc.T("Broken"),
+        "clientonly" => Loc.T("Client only"),
+        "unknown" => Loc.T("Unknown"),
+        _ => status,
+    };
+
+    public string CommunityTip
+    {
+        get
+        {
+            if (Community is not { } c) return "";
+            var lines = new List<string> { Loc.T("Community reports, from Coodsz's compatibility list (Coodsz Coop and Friends).") };
+            if (c.Mod is { } m)
+            {
+                lines.Add($"{m.Name}: {StatusLabel(m.Status)}, " + Loc.F("{0} works, {1} broken", m.Works, m.Broken));
+                if (!string.IsNullOrWhiteSpace(m.Note)) lines.Add(m.Note);
+                if (m.LastReport is not null) lines.Add(Loc.T("Last report: ") + m.LastReport);
+                if (m.TestedWith.Count > 0) lines.Add(Loc.T("Tested with: ") + string.Join(", ", m.TestedWith));
+            }
+            if (c.Record is { } r)
+            {
+                lines.Add(Loc.T("Coodsz's record: ") + StatusLabel(r.Verdict.ToString()));
+                if (!string.IsNullOrWhiteSpace(r.Notes)) lines.Add(r.Notes);
+            }
+            if (c.Coop is { } coop)
+                lines.Add(c.OlderCoop
+                    ? Loc.F("Reported on an older Coop: {0}, and this install runs {1}.", coop, InstalledCoop ?? "?")
+                    : Loc.T("Reported on Coop ") + coop);
+            lines.Add(c.ByWorkshop ? Loc.T("Matched by the Workshop item this copy came from.") : Loc.T("Matched by module id."));
+            lines.Add(Compat.Source != CompatSource.None
+                ? Loc.T("ModderLords' own record (the Compat column) is what the launcher goes by; this is for reference.")
+                : Loc.T("For reference only: the launcher does not act on it."));
             return string.Join("\n", lines);
         }
     }
@@ -1245,6 +1313,8 @@ public partial class MainViewModel : ObservableObject
             foreach (var row in Mods) row.PropertyChanged += ModRowChanged;
 
             foreach (var row in Mods) row.Compat = db.For(row.Id, row.Version);
+            _communityCompat = CommunityCompat.LoadCached(CommunityModsRemote.Default, CommunityRecordsRemote.Default);
+            ApplyCommunity();
             NotifyMissingChanged();
             CheckCoopOrder();
             StartBackgroundScan();
@@ -1328,6 +1398,48 @@ public partial class MainViewModel : ObservableObject
         var outcome = await Task.Run(() => verified.RefreshAsync(http, bundled.Problems.Count > 0 ? null : file));
         if (outcome is { Outcome: CompatDbRemoteOutcome.Rejected, AlreadyReported: false })
             Messages.Add($"verified profiles: the downloaded file was not used ({outcome.Reason}); keeping the one in use");
+
+        await DownloadCommunityCompatAsync(http);
+    }
+
+    /// <summary>Coodsz's community list as last downloaded; read from the cache on Rescan, so it shows offline.</summary>
+    private CommunityCompat _communityCompat = CommunityCompat.Empty;
+
+    /// <summary>The Coop version this install runs: the server's in Host mode, else the Coop mod that is ticked.</summary>
+    private string? InstalledCoopVersion => CoopVersion ?? Mods.FirstOrDefault(r => r.IsCoop && r.Enabled && !r.IsMissing)?.Version;
+
+    /// <summary>Puts the community chip on every row. Display only, so unlike the database it can change at any time.</summary>
+    private void ApplyCommunity()
+    {
+        var coop = InstalledCoopVersion;
+        foreach (var row in Mods)
+        {
+            row.InstalledCoop = coop;
+            row.Community = row.IsMissing ? null
+                : _communityCompat.For(row.Id, row.Module.Info?.Name, CommunityCompat.WorkshopIdOf(row.Module), coop);
+        }
+    }
+
+    /// <summary>
+    /// Fetches Coodsz's community list (mods.json and compat-records.json): two plain GETs, nothing sent. Applied at
+    /// once when one arrives, since the chip decides nothing; refused or unreachable, the cached copy stays.
+    /// </summary>
+    private async Task DownloadCommunityCompatAsync(System.Net.Http.HttpClient http)
+    {
+        var mods = CommunityModsRemote.Default;
+        var records = CommunityRecordsRemote.Default;
+        if (!mods.Enabled) return;
+        var a = await Task.Run(() => mods.RefreshAsync(http, null));
+        var b = await Task.Run(() => records.RefreshAsync(http, null));
+        if (a is { Outcome: CompatDbRemoteOutcome.Rejected, AlreadyReported: false })
+            Messages.Add($"community compat: the downloaded list was not used ({a.Reason}); keeping the one in use");
+        if (b is { Outcome: CompatDbRemoteOutcome.Rejected, AlreadyReported: false })
+            Messages.Add($"community compat: the downloaded records were not used ({b.Reason}); keeping the ones in use");
+        if (a.Outcome == CompatDbRemoteOutcome.Updated || b.Outcome == CompatDbRemoteOutcome.Updated)
+        {
+            _communityCompat = CommunityCompat.LoadCached(mods, records);
+            ApplyCommunity();
+        }
     }
 
     private void RefreshCompatBadges()

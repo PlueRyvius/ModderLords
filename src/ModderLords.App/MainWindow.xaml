@@ -444,6 +444,45 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
+                                <!-- Coodsz's community list. Both modes: players pick mods too. Never the verdict: that is the Compat column. -->
+                                <DataGridTemplateColumn Header="{l:T 'Community'}" x:Name="CommunityColumn" Width="250" SortMemberPath="CommunityStatus">
+                                    <DataGridTemplateColumn.HeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                            <Setter Property="ToolTip" Value="{l:T 'What players reported on Coodsz\&#x27;s community compatibility list (Coodsz Coop and Friends). For reference: the launcher goes by its own Compat verdicts.'}" />
+                                        </Style>
+                                    </DataGridTemplateColumn.HeaderStyle>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="3" Padding="5,0" Margin="2,1" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    ToolTip="{Binding CommunityTip}" ToolTipService.ShowDuration="60000">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource BadgeBackground}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasCommunity}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                            <DataTrigger Binding="{Binding CommunityStatus}" Value="Works"><Setter Property="Background" Value="{DynamicResource SuccessBackground}" /></DataTrigger>
+                                                            <DataTrigger Binding="{Binding CommunityStatus}" Value="Broken"><Setter Property="Background" Value="{DynamicResource DangerBackground}" /></DataTrigger>
+                                                            <DataTrigger Binding="{Binding CommunityStatus}" Value="ClientOnly"><Setter Property="Background" Value="{DynamicResource WarningBackground}" /></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding CommunityText}" FontSize="11">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding CommunityStatus}" Value="Works"><Setter Property="Foreground" Value="{DynamicResource SuccessForeground}" /></DataTrigger>
+                                                                <DataTrigger Binding="{Binding CommunityStatus}" Value="Broken"><Setter Property="Foreground" Value="{DynamicResource DangerForeground}" /></DataTrigger>
+                                                                <DataTrigger Binding="{Binding CommunityStatus}" Value="ClientOnly"><Setter Property="Foreground" Value="{DynamicResource WarningForeground}" /></DataTrigger>
+                                                                <DataTrigger Binding="{Binding Community.OlderCoop}" Value="True"><Setter Property="FontStyle" Value="Italic" /></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="{l:T 'Operation compatibility'}" x:Name="ServerVerdictColumn" Binding="{Binding OperationSummary}" IsReadOnly="True" Width="190">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{l:T 'Use Analyze operations for evidence. A recognized provider is not a runtime verification.'}" /></Style>
