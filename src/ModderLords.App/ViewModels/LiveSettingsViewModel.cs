@@ -179,6 +179,29 @@ public partial class LiveObjectVm : ObservableObject
 /// directory and sends edits back. Offline: shows the last description the server reported (cache) and edits the
 /// host overrides that the launcher stages at the next launch. Everything UI-facing runs on the dispatcher.
 /// </summary>
+/// <summary>One preset button on the Host tab.</summary>
+public sealed class HostPresetVm
+{
+    public HostPresetVm(string setId, string setName, string name) { SetId = setId; SetName = setName; Name = name; }
+    public string SetId { get; }
+    public string SetName { get; }
+    public string Name { get; }
+}
+
+/// <summary>A mod's presets on the Host tab (Retinues 2.0: Default, Freeform, Realistic).</summary>
+public sealed class HostPresetSetVm
+{
+    public HostPresetSetVm(LivePresetSet set)
+    {
+        Id = set.Id;
+        DisplayName = set.DisplayName;
+        foreach (var n in set.Names) Presets.Add(new HostPresetVm(set.Id, set.DisplayName, n));
+    }
+    public string Id { get; }
+    public string DisplayName { get; }
+    public List<HostPresetVm> Presets { get; } = new();
+}
+
 public partial class LiveSettingsViewModel : ObservableObject
 {
     private LiveSettingsClient? _client;
@@ -249,6 +272,51 @@ public partial class LiveSettingsViewModel : ObservableObject
         catch (Exception ex) { HostOptionsReport = Loc.T("Saved; live apply failed: ") + ex.Message; }
     }
 
+    // ---- mods' presets (Host tab) ----------------------------------------------------------------------------
+
+    /// <summary>Presets the server's mods offer (live or from the last run); applying one needs the server running.</summary>
+    public ObservableCollection<HostPresetSetVm> HostPresetSets { get; } = new();
+    [ObservableProperty] private string _hostPresetsReport = "";
+
+    /// <summary>Asks before a preset rewrites a mod's settings for everyone. Replaced in tests, which have no message box.</summary>
+    public Func<string, bool> Confirm { get; set; } = message =>
+        System.Windows.MessageBox.Show(message, Loc.T("Apply preset"), System.Windows.MessageBoxButton.OKCancel, System.Windows.MessageBoxImage.Warning) == System.Windows.MessageBoxResult.OK;
+
+    private void LoadPresets(LiveSettingsDocument? doc)
+    {
+        var sets = doc?.Presets ?? new List<LivePresetSet>();
+        var same = sets.Count == HostPresetSets.Count && sets.Zip(HostPresetSets, (a, b) => a.Id == b.Id && a.Names.SequenceEqual(b.Presets.Select(p => p.Name))).All(x => x);
+        if (same) return;
+        HostPresetSets.Clear();
+        foreach (var set in sets.Where(s => s.Names.Count > 0)) HostPresetSets.Add(new HostPresetSetVm(set));
+    }
+
+    private bool CanApplyPreset(HostPresetVm? preset) => preset is not null && _client is not null && !IsBusy;
+
+    /// <summary>Asks the running server to apply a mod's preset; the mod saves it and the settings sync sends it to players.</summary>
+    [RelayCommand(CanExecute = nameof(CanApplyPreset))]
+    private async Task ApplyPreset(HostPresetVm? preset)
+    {
+        if (preset is null || _client is null) return;
+        if (!Confirm(Loc.F("Apply the {0} preset of {1} on the server?\n\nIt rewrites every {1} setting, and in co-op those are every player's rules. Players get them within a few seconds.", preset.Name, preset.SetName))) return;
+        IsBusy = true;
+        ApplyPresetCommand.NotifyCanExecuteChanged();
+        HostPresetsReport = Loc.T("Sending to the server…");
+        try
+        {
+            var ack = await _client.ApplyPresetAsync(preset.SetId, preset.Name, TimeSpan.FromSeconds(15));
+            HostPresetsReport = ack is null ? Loc.T("No answer from the server within 15 s. Is the ModderLords.Compat module loaded?")
+                : (ack.Ok ? "" : Loc.T("Failed: ")) + ack.Report;
+            Log?.Invoke($"preset {preset.SetName} {preset.Name}: {(ack is null ? "no ack" : (ack.Ok ? "ok, " : "FAILED, ") + ack.Report)}");
+        }
+        catch (Exception ex) { HostPresetsReport = ex.Message; }
+        finally
+        {
+            IsBusy = false;
+            ApplyPresetCommand.NotifyCanExecuteChanged();
+        }
+    }
+
     /// <summary>Console sink for tool lines (set by the main view model).</summary>
     public Action<string>? Log { get; set; }
 
@@ -312,6 +380,7 @@ public partial class LiveSettingsViewModel : ObservableObject
         GateHint = Loc.T("Live while the server runs.");
         foreach (var p in Objects.SelectMany(o => o.AllProperties)) p.OfflineMode = false;
         _client = new LiveSettingsClient(liveDir);
+        ApplyPresetCommand.NotifyCanExecuteChanged();
         _client.Changed += doc => Application.Current?.Dispatcher.BeginInvoke(() => OnDocument(doc));
         var initial = _client.Read();
         if (initial is not null) OnDocument(initial);
@@ -331,6 +400,7 @@ public partial class LiveSettingsViewModel : ObservableObject
     {
         _client?.Dispose();
         _client = null;
+        ApplyPresetCommand.NotifyCanExecuteChanged();
     }
 
     // ---- documents ----------------------------------------------------------------------------------------
@@ -354,6 +424,7 @@ public partial class LiveSettingsViewModel : ObservableObject
         _last = doc;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         LoadOwnOptions(doc);
+        LoadPresets(doc);
         foreach (var o in doc.Objects)
         {
             if (o.SettingsId == OwnSettingsId) continue;   // the Host tab shows these

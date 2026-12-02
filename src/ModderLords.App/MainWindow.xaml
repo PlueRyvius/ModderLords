@@ -682,6 +682,8 @@
                             </StackPanel>
                             <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,6,0,0"
                                        Text="{l:T 'These run on the server and need Settings sync (Server tab). Apply sends them to a running server at once and keeps them for every launch of this profile.'}" />
+
+                            <controls:HostPresetsPanel DataContext="{Binding LiveSettings}" Margin="0,16,0,0" />
                         </StackPanel>
                     </Grid>
                 </ScrollViewer>
