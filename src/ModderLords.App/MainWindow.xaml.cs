@@ -48,6 +48,13 @@ public partial class MainWindow : Window
         ViewModel.ExperimentalCompat = _ui.ExperimentalCompat;
         ViewModel.AutoSubscribeWorkshop = _ui.AutoSubscribeWorkshop;
         ViewModel.AlwaysSubscribeCoop = _ui.AlwaysSubscribeCoop;
+        ViewModel.Supported.GeneralExpanded = !_ui.SupportedGeneralCollapsed;
+        ViewModel.Supported.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(SupportedModsViewModel.GeneralExpanded)) return;
+            _ui.SupportedGeneralCollapsed = !ViewModel.Supported.GeneralExpanded;
+            UiStateStore.Save(_ui);
+        };
         ViewModel.ApplyMode(AppMode.Host);
         _baseTitle = Title;
         ViewModel.Update = new UpdateViewModel(ViewModel, _ui);

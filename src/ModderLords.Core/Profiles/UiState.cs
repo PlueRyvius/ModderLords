@@ -63,6 +63,9 @@ public sealed class UiState
     /// <summary>On import, make sure the Bannerlord Coop Workshop item is subscribed, whatever the list says. On by default: nobody joins without it.</summary>
     public bool AlwaysSubscribeCoop { get; set; } = true;
 
+    /// <summary>The Supported mods tab's "For every mod" box was folded away. Open until someone closes it.</summary>
+    public bool SupportedGeneralCollapsed { get; set; }
+
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }
     public double? WindowWidth { get; set; }
