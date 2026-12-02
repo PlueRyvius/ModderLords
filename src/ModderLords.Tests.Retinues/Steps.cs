@@ -483,7 +483,8 @@ public static class Steps
 
     /// <summary>
     /// Server: raises a troop's skills (<c>troop</c>), each up to its cap, until they use the whole skill total its tier
-    /// allows, as training a troop to its limit does. A retinue ranks up only then. Reports the total used.
+    /// allows, as training a troop to its limit does. A retinue ranks up only then. In Coop, <c>heroName</c> (the
+    /// troop's owner) sends the change in the next snapshot. Reports the total used.
     /// </summary>
     private static IEnumerable<StepWait?> MaxSkills(StepContext ctx)
     {
@@ -496,6 +497,9 @@ public static class Steps
             if (value < cap) troop.Skills.Set(skill, value + Math.Min(cap - value, room));
         }
         ctx.Assert(troop.SkillTotalUsed >= troop.SkillTotal, $"{troop.StringId} uses {troop.SkillTotalUsed} of {troop.SkillTotal} skill points with every skill at its cap {cap}");
+        // A change made here, outside an edit, goes out in the next snapshot only when its faction is marked changed.
+        if (Coop.InSession && ctx.HasArg("heroName") && WClan.Get(HeroArg(ctx).Clan) is { } clan)
+            global::Retinues.Compatibility.Coop.CoopSnapshots.MarkChanged(clan);
         ctx.Report("total", troop.SkillTotal);
         ctx.Report("value", troop.SkillTotalUsed);
         yield break;
