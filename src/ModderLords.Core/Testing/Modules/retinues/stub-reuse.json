@@ -1,0 +1,58 @@
+{
+  // COOP-PORT.md gap 6: a custom troop removed and its stub reused. WCharacter.Remove() puts the stub back in the pool
+  // (inactive, creation day 0, hidden from the encyclopedia) but leaves its values, and the next new troop takes the
+  // lowest free stub: the one just freed. A snapshot sends every attribute Retinues saves, so what could survive is
+  // state no attribute covers, on the CharacterObject itself (retinues.troopBase), on either side.
+  // The removed troop is made as unlike a fresh one as the editor allows: renamed, the other gender, a horse (so a
+  // mounted upgrade), every skill at its cap. The new troop comes from a different, plain source with no equipment.
+  "api": 2,
+  "name": "stub-reuse",
+  "mode": "both",
+  "description": "A troop made distinctive (renamed, other gender, a horse, skills maxed) is removed; the next troop added, from another source, reuses its stub, reads the same on both sides down to the game's own object, keeps none of the removed troop's values and shares no skill container.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 50000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "TrainingTakesTime", "value": "false" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "TrainingTakesTime", "value": "false" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "id": "game.pause", "side": "game" },
+
+    // The troop to remove, as unlike a fresh one as the editor makes it.
+    { "id": "retinues.addUpgrade", "side": "player", "as": "doomed", "args": { "troop": "$troops.basicRoot", "name": "Doomed Rider" } },
+    { "id": "retinues.toggleGender", "side": "player", "args": { "troop": "$doomed.value" } },
+    { "id": "retinues.equip", "side": "player", "as": "horse", "args": { "troop": "$doomed.value", "slot": "Horse" } },
+    { "id": "retinues.maxSkills", "side": "game", "as": "maxed", "args": { "troop": "$doomed.value", "heroName": "$me.heroName" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "doomedTroop", "args": { "troop": "$doomed.value", "expectedName": "Doomed Rider", "expectedSkillTotal": "$maxed.value" } },
+    { "compare": "retinues.troopBase", "sides": ["game", "player"], "as": "doomedBase", "continueOnFail": true, "args": { "troop": "$doomed.value" } },
+    // Its formation, for the check below (a compare reports only the whole description).
+    { "id": "retinues.troopBase", "side": "game", "as": "doomedOwn", "args": { "troop": "$doomed.value" } },
+
+    // Removed through the editor (relayed to the server in Coop): its stub goes back to the pool.
+    { "id": "retinues.remove", "side": "player", "args": { "troop": "$doomed.value", "parent": "$doomed.parent" } },
+    { "compare": "retinues.isActiveStub", "sides": ["game", "player"], "args": { "troop": "$doomed.value", "expected": "false" } },
+
+    // A plain troop from another source takes the freed stub.
+    { "id": "retinues.addUpgrade", "side": "player", "as": "fresh", "args": { "troop": "$troops.eliteRoot", "name": "Fresh Recruit", "expectedId": "$doomed.value" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "as": "freshTroop", "continueOnFail": true, "args": { "troop": "$fresh.value", "expectedName": "Fresh Recruit" } },
+    { "compare": "retinues.troopBase", "sides": ["game", "player"], "as": "freshBase", "continueOnFail": true, "args": { "troop": "$fresh.value" } },
+    // None of the removed troop's values on either side.
+    { "id": "retinues.troopBase", "side": "game", "as": "freshClean", "continueOnFail": true, "args": { "troop": "$fresh.value", "absent": "Doomed Rider,$horse.item", "sameGenderAs": "$fresh.parent", "skillTotalBelow": "$maxed.value", "notFormation": "$doomedOwn.formation" } },
+    { "id": "retinues.troopBase", "side": "player", "mode": "coop", "as": "freshCleanPlayer", "continueOnFail": true, "args": { "troop": "$fresh.value", "absent": "Doomed Rider,$horse.item", "sameGenderAs": "$fresh.parent", "skillTotalBelow": "$maxed.value", "notFormation": "$doomedOwn.formation" } },
+    // Its skill container is its own, on each side.
+    { "id": "retinues.troopBase", "side": "game", "as": "freshOwnSkills", "continueOnFail": true, "args": { "troop": "$fresh.value", "notShared": "true" } },
+    { "id": "retinues.troopBase", "side": "player", "mode": "coop", "as": "freshOwnSkillsPlayer", "continueOnFail": true, "args": { "troop": "$fresh.value", "notShared": "true" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "as": "freshSaved", "continueOnFail": true, "args": { "troop": "$fresh.value" } },
+
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}
