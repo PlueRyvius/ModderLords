@@ -1,25 +1,25 @@
 {
     "asOf":  "2026-12-02",
     "partial":  true,
-    "sessions":  45,
+    "sessions":  46,
     "groups":  [
                    {
                        "name":  "ModderLords",
-                       "sessions":  28,
-                       "input":  21442,
-                       "output":  6481504,
-                       "cacheRead":  2438844204,
-                       "cacheCreation":  35259763,
-                       "total":  2480606913
+                       "sessions":  29,
+                       "input":  21588,
+                       "output":  6512011,
+                       "cacheRead":  2447631916,
+                       "cacheCreation":  35486666,
+                       "total":  2489652181
                    },
                    {
                        "name":  "Retinues",
                        "sessions":  4,
-                       "input":  7882,
-                       "output":  2308609,
-                       "cacheRead":  1020811324,
-                       "cacheCreation":  10104962,
-                       "total":  1033232777
+                       "input":  8020,
+                       "output":  2357484,
+                       "cacheRead":  1040666028,
+                       "cacheCreation":  10193728,
+                       "total":  1053225260
                    },
                    {
                        "name":  "Modular Smithing 2",
@@ -67,7 +67,7 @@
                        "total":  15532522
                    },
                    {
-                       "name":  "Compat records (Coodsz era)",
+                       "name":  "Compat records",
                        "sessions":  2,
                        "input":  266,
                        "output":  81804,

@@ -63,7 +63,7 @@ $Groups = [ordered]@{
     'TAOM'                            = '(?i)\bTAOM\b'
     'Bellum Civile'                   = '(?i)bellum'
     'Fourberie'                       = '(?i)fou?r?berie'
-    'Compat records (Coodsz era)'     = '(?i)coodsz|ModKingdomDecisions|compat record'
+    'Compat records'                  = '(?i)coodsz|ModKingdomDecisions|compat record'
 }
 
 function Find-Group([string]$text) {
