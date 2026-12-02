@@ -149,11 +149,23 @@ public static class Steps
     /// Picks a settings preset for the campaign (<c>preset</c>: Default, Freeform or Realistic; Default if left out),
     /// as the "Welcome to Retinues" prompt does on a new game. Retinues makes no troops until a preset is picked. With
     /// the prompt on screen, the step answers it as the player's button does; without one (a co-op server or a co-op
-    /// player's game, which show none), it applies the preset the same way and says so in <c>how</c>.
+    /// player's game, which show none), it applies the preset the same way and says so in <c>how</c>. On a co-op server whose Retinues has host
+    /// presets (fork PR #32) it picks nothing: that server keeps the host's settings itself, and the step waits for it
+    /// (<c>how</c> "kept").
     /// </summary>
     private static IEnumerable<StepWait?> Preset(StepContext ctx)
     {
         yield return ctx.Until(() => Campaign.Current != null, "the campaign");
+        // A co-op server whose Retinues has host presets (fork PR #32) answers the welcome prompt itself, keeping the
+        // host's settings: the step leaves that to it and only waits for it, so every suite runs as a host's server does.
+        if (Coop.InSession && !Coop.IsClient && typeof(Configuration).Assembly.GetType("Retinues.Settings.HostPresets", false) != null)
+        {
+            yield return ctx.Until(() => PresetSelectionBehavior.IsPresetSelected, "the co-op server to keep the host's settings by itself (no preset picked)", TimeSpan.FromSeconds(30));
+            ctx.Log("the co-op server picked its settings itself (host presets): the step applies nothing");
+            ctx.Report("how", "kept");
+            ctx.Report("value", "kept");
+            yield break;
+        }
         var name = ctx.Arg("preset", "Default");
         var preset = (SettingsPreset)Enum.Parse(typeof(SettingsPreset), name);
         // A new game shows the prompt once on the world map; give it a moment to show.
