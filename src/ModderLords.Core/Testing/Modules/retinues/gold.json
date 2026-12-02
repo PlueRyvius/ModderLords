@@ -67,10 +67,10 @@
     // Skills raised at once, not over days of training.
     { "id": "retinues.setOption", "side": "server", "args": { "option": "TrainingTakesTime", "value": "false" } },
     { "id": "retinues.setOption", "side": "client:1", "args": { "option": "TrainingTakesTime", "value": "false" } },
-    { "id": "retinues.maxSkills", "side": "server", "args": { "troop": "$conv.retinue", "heroName": "$me.heroName" } },
+    { "id": "retinues.maxSkills", "side": "server", "as": "maxed", "args": { "troop": "$conv.retinue", "heroName": "$me.heroName" } },
     { "id": "retinues.giveSkillPoints", "side": "server", "args": { "troop": "$conv.retinue", "amount": 200 } },
     { "id": "retinues.sharedPool", "side": "server", "args": { "heroName": "$me.heroName", "set": 200 } },
-    { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "ready", "args": { "troop": "$conv.retinue" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "ready", "args": { "troop": "$conv.retinue", "expectedSkillTotal": "$maxed.value" } },
     { "id": "retinues.action", "side": "client:1", "args": { "troop": "$conv.retinue", "action": "RankUp", "answers": "y" } },
     { "id": "hero.gold", "side": "server", "args": { "heroName": "$me.heroName", "below": "$afterBought.value" } },
     { "compare": "hero.gold", "sides": ["server", "client:1"], "args": { "heroName": "$me.heroName" } },

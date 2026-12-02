@@ -257,11 +257,17 @@ public static class Steps
     /// <summary>
     /// A troop as this game holds it (name, gender, culture, skills and skill points, every equipment set, upgrade
     /// targets), settled. For compares: both sides must hold the same troop. With <c>expectedName</c>, its name must
-    /// be that.
+    /// be that. With <c>expectedSkillTotal</c>, it first waits for the troop's skills to add up to that (a change the
+    /// server made outside an edit reaches a player's game with a later snapshot).
     /// </summary>
     private static IEnumerable<StepWait?> Troop(StepContext ctx)
     {
         var troop = TroopArg(ctx);
+        if (ctx.HasArg("expectedSkillTotal"))
+        {
+            var total = ctx.ArgInt("expectedSkillTotal");
+            yield return ctx.Until(() => troop.SkillTotalUsed == total, $"{troop.StringId}'s skills to add up to {total} (now {troop.SkillTotalUsed})", Sync);
+        }
         if (ctx.HasArg("expectedName"))
             yield return ctx.Settled(() => troop.Name, $"{troop.StringId}'s name", ctx.Arg("expectedName"), timeout: Sync);
         if (ctx.HasArg("expectedItem"))
