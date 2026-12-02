@@ -35,8 +35,8 @@
     { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_ret_bounty_hunters", "expected": "some" } },
     { "id": "retinues.feat", "side": "game", "mode": "coop", "args": { "feat": "feat_ret_bounty_hunters", "expected": 0 } },
     // Upgrade: Iron Discipline is in progress from the start; two troops upgraded count for Forged in Battle.
-    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 3, "xp": 100000 } },
-    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": 3 } },
+    { "id": "retinues.addTroops", "side": "game", "as": "upgradees", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 3, "xp": 100000 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": "$upgradees.value" } },
     { "id": "retinues.convert", "side": "player", "args": { "troop": "$troops.basicRoot", "target": "first", "count": 2 } },
     { "id": "retinues.feat", "side": "game", "as": "forged", "args": { "heroName": "$me.heroName", "feat": "feat_tr_forged_in_battle", "expected": 2 } },
     { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_tr_forged_in_battle", "expected": 2 } },
@@ -47,8 +47,9 @@
     { "compare": "retinues.doctrine", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "doctrine": "doc_retinues_vanguard" } },
     { "compare": "retinues.clanRetinues", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "expected": "some" } },
     { "id": "retinues.conversion", "side": "player", "as": "conv", "args": { "heroName": "$me.heroName" } },
-    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "count": 3, "xp": 100000, "upgradeTo": "$conv.retinue" } },
-    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 3 } },
+    // The source may be the troop upgraded above, so the party can hold more than the three added here.
+    { "id": "retinues.addTroops", "side": "game", "as": "converts", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "count": 3, "xp": 100000, "upgradeTo": "$conv.retinue" } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": "$converts.value" } },
     { "id": "retinues.convert", "side": "player", "args": { "troop": "$conv.source", "target": "$conv.retinue", "count": 1 } },
     { "id": "retinues.feat", "side": "game", "as": "vanguard", "args": { "heroName": "$me.heroName", "feat": "feat_ret_raise_the_vanguard", "expected": 1 } },
     { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_ret_raise_the_vanguard", "expected": 1 } },
