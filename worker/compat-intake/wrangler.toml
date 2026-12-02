@@ -15,13 +15,11 @@ id = "8df0bcfaf1f94fe8919318f03d3bd033"
 #   GITHUB_TOKEN  fine-grained token, repository PlueRyvius/ModderLords only, permission Issues: read and write
 #   IP_SALT       any long random string; it keeps the rate-limit keys from being reversed into IPs
 
-# Mod suggestions and votes for the Thank you tab (src/suggestions.js). Create the database once with
-# `npx wrangler d1 create modderlords-suggestions`, paste the id it prints below, uncomment the block, and apply
-# schema.sql (see README.md). Until then /suggestions answers 503 and the tab says suggestions are unavailable.
-# [[d1_databases]]
-# binding = "SUGGESTIONS"
-# database_name = "modderlords-suggestions"
-# database_id = "<paste the id here>"
-#
+# Mod suggestions and votes for the Thank you tab (src/suggestions.js). Tables: schema.sql (see README.md).
+[[d1_databases]]
+binding = "SUGGESTIONS"
+database_name = "modderlords-suggestions"
+database_id = "d318abd5-51ba-4c19-9e91-fc24125059b1"
+
 # ADMIN_TOKEN (secret, `npx wrangler secret put ADMIN_TOKEN`): any long random string; it lets the maintainer hide a
 # suggestion with POST /suggestions/<id>/hide.
