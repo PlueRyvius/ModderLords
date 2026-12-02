@@ -617,7 +617,8 @@ public static class Steps
     /// Player: equips an item in a slot of the troop's first battle set (<c>slot</c>, an EquipmentIndex name, Head by
     /// default), as picking it in the equipment list does, and answers the purchase pop-up with Confirm. <c>item</c> is
     /// optional: without it, the cheapest item the editor allows there, other than the current one. Reports the
-    /// item and the gold it cost (<c>cost</c>).
+    /// item and the gold it cost (<c>cost</c>). With <c>unowned</c> "true" the pick also skips items the clan has in
+    /// stock or wears already, so the edit is one the editor charges for.
     /// </summary>
     private static IEnumerable<StepWait?> Equip(StepContext ctx)
     {
@@ -625,6 +626,17 @@ public static class Steps
         var slot = SlotArg(ctx);
         var action = Action("EquipItem");
         var current = troop.FirstBattleEquipment?.Get(slot)?.StringId;
+        // With unowned "true", skip items the editor would not charge for: any the clan holds in stock or already
+        // wears in some troop's set. A world earlier suites ran in may hold the cheapest item already.
+        var owned = new HashSet<string>(StringComparer.Ordinal);
+        if (ctx.Arg("unowned", "false") == "true")
+        {
+            var clan = WClan.Get(Hero.MainHero?.Clan) ?? throw new StepFailedException("this game's main hero has no clan");
+            foreach (var t in clan.Troops.Where(t => t != null && !t.IsHero))
+                foreach (var set in t.Equipments)
+                    foreach (var worn in set.Items)
+                        if (worn != null) owned.Add(worn.StringId);
+        }
         WItem? item;
         using (Select(troop, slot))
         {
@@ -634,7 +646,7 @@ public static class Steps
                     .Where(i => i.Value > 0 && Equipment.IsItemFitsToSlot(slot, i) && i.StringId != current)
                     .OrderBy(i => i.Value).ThenBy(i => i.StringId)
                     .Select(i => WItem.Get(i))
-                    .FirstOrDefault(w => w != null && action.Reason(w) == null);
+                    .FirstOrDefault(w => w != null && action.Reason(w) == null && (owned.Count == 0 || (w.Stock == 0 && !owned.Contains(w.StringId))));
         }
         ctx.Assert(item != null, $"the editor allows no item in {troop.StringId}'s {slot}");
         var goldBefore = Player.Gold;
