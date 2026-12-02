@@ -1,0 +1,201 @@
+<UserControl x:Class="ModderLords.App.SupportedModsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:ModderLords.App.Localization"
+             xmlns:controls="clr-namespace:ModderLords.App.Controls">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- Both badges on a card share this shape: a small pill with a 1px border in its own colour. -->
+        <Style x:Key="Pill" TargetType="Border">
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="8,1,8,2" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="PillText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <!-- One bulleted list in an expanded card: What works, Host setup or Limits. -->
+        <Style x:Key="Section" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <!-- SUPPORTED MODS (SupportedModsViewModel): what ModderLords does for each mod it has specific support for
+         (supported-mods.json), so nobody has to read the patch notes. Both modes. "For every mod" spans the window in
+         two columns and folds away once read; the mod cards below sit in two columns (ColumnsPanel keeps each card in
+         its own column, so expanding one never leaves a gap in the other), installed mods first, with a filter bar. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="14,10,14,14" MaxWidth="1500" HorizontalAlignment="Stretch" TextElement.FontSize="13">
+            <TextBlock Text="{l:T 'Supported mods'}" FontWeight="Bold" FontSize="18" />
+            <TextBlock Foreground="{DynamicResource Foreground}" Opacity="0.85" TextWrapping="Wrap" Margin="0,3,0,10" LineHeight="20" MaxWidth="980" HorizontalAlignment="Left"
+                       Text="{l:T 'What ModderLords does to make mods work in co-op. Mods installed on this PC are listed first; click a mod for the details. A mod not listed here still gets everything under For every mod.'}" />
+
+            <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="6" Padding="10,6,12,6" Margin="0,0,0,14" Background="{DynamicResource ControlBackground}">
+                <Expander IsExpanded="{Binding GeneralExpanded}" HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
+                            <TextBlock Text="{l:T 'For every mod'}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:T 'what every mod gets, listed here or not'}" Foreground="{DynamicResource MutedForeground}" Margin="10,1,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Expander.Header>
+                    <ItemsControl ItemsSource="{Binding General}" Margin="26,8,0,2">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <controls:ColumnsPanel MinColumnWidth="340" ColumnSpacing="28" FillColumnsFirst="True" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,8">
+                                    <Run Text="{Binding Lead, Mode=OneWay}" FontWeight="Bold" /><Run Text="  " /><Run Text="{Binding Text, Mode=OneWay}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+            </Border>
+
+            <!-- Heading and filters: the filters wrap under the heading on a narrow window. -->
+            <WrapPanel Margin="0,0,0,8">
+                <TextBlock Text="{l:T 'Mods with specific support'}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Margin="0,0,18,4" />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <Grid Width="220" VerticalAlignment="Center">
+                        <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"
+                                 ToolTip="{l:T 'Find a mod by name, module id or anything its card says.'}" />
+                        <TextBlock Text="{l:T 'Search mods'}" Foreground="{DynamicResource SubtleForeground}" Margin="7,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <CheckBox Content="{l:T 'Installed only'}" IsChecked="{Binding InstalledOnly}" Margin="12,0,6,0" />
+                    <ComboBox ItemsSource="{Binding Verdicts}" SelectedItem="{Binding Verdict}" DisplayMemberPath="Label" Width="140" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding CountText}" Foreground="{DynamicResource MutedForeground}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                </StackPanel>
+            </WrapPanel>
+
+            <TextBlock Text="{l:T 'No supported mod matches these filters.'}" Foreground="{DynamicResource MutedForeground}" Margin="2,4,0,0"
+                       Visibility="{Binding NothingMatches, Converter={StaticResource BoolToVis}}" />
+
+            <ItemsControl ItemsSource="{Binding View}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <controls:ColumnsPanel MinColumnWidth="440" ColumnSpacing="10" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="6" Padding="10,7,12,7" Margin="0,0,0,8" Background="{DynamicResource ControlBackground}">
+                            <Expander HorizontalContentAlignment="Stretch">
+                                <Expander.Header>
+                                    <StackPanel Margin="4,0,0,0">
+                                        <WrapPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Margin="0,0,0,2" />
+                                            <Border>
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                                                        <Setter Property="Background" Value="{DynamicResource BadgeBackground}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource MutedForeground}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Mod.Status}" Value="Works">
+                                                                <Setter Property="Background" Value="{DynamicResource SuccessBackground}" />
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource SuccessForeground}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Mod.Status}" Value="Settings">
+                                                                <Setter Property="Background" Value="{DynamicResource SuccessBackground}" />
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource SuccessForeground}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Mod.Status}" Value="Partial">
+                                                                <Setter Property="Background" Value="{DynamicResource WarningBackground}" />
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource WarningForeground}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Mod.Status}" Value="Broken">
+                                                                <Setter Property="Background" Value="{DynamicResource DangerBackground}" />
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerForeground}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding StatusText}" Style="{StaticResource PillText}" Foreground="{DynamicResource Foreground}" />
+                                            </Border>
+                                            <Border Style="{StaticResource Pill}" BorderBrush="{DynamicResource SuccessForeground}" Background="Transparent"
+                                                    Visibility="{Binding Installed, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Style="{StaticResource PillText}" Foreground="{DynamicResource SuccessForeground}">
+                                                    <Run Text="&#x2713;" /> <Run Text="{l:T 'Installed'}" />
+                                                </TextBlock>
+                                            </Border>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Foreground}" Opacity="0.8" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Expander.Header>
+                                <StackPanel Margin="26,2,4,2">
+                                    <StackPanel Style="{StaticResource Section}" Visibility="{Binding HasDetails, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{l:T 'What works'}" FontWeight="Bold" Margin="0,0,0,4" />
+                                        <ItemsControl ItemsSource="{Binding Details}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,0,0,4">
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="18" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="&#x2713;" Foreground="{DynamicResource SuccessForeground}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" LineHeight="19" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource Section}" Visibility="{Binding HasSetup, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{l:T 'Host setup'}" FontWeight="Bold" Margin="0,0,0,4" />
+                                        <ItemsControl ItemsSource="{Binding Setup}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,0,0,4">
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="18" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="&#x2192;" Foreground="{DynamicResource Foreground}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" LineHeight="19" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource Section}" Visibility="{Binding HasLimits, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{l:T 'Limits'}" FontWeight="Bold" Margin="0,0,0,4" />
+                                        <ItemsControl ItemsSource="{Binding Limits}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,0,0,4">
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="18" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="&#x2715;" Foreground="{DynamicResource DangerForeground}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" LineHeight="19" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,6,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Footer}" Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap"
+                                                       Visibility="{Binding HasFooter, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding Ids}" FontSize="11" Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Expander>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
