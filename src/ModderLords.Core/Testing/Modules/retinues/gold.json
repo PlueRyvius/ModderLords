@@ -9,7 +9,7 @@
   "api": 2,
   "name": "gold",
   "mode": "coop",
-  "description": "A helmet bought for a troop the server has just removed costs the player nothing on either side; a helmet bought for a real troop and a retinue's rank-up each lower the player's gold on both sides, and the server's own hero's gold stays as it was.",
+  "description": "A helmet bought, a stocked item taken and a skill raised for a troop the server has just removed leave the player's gold, the stock and the clan's pool as the server holds them; a helmet bought for a real troop and a retinue's rank-up each lower the player's gold on both sides, and the server's own hero's gold stays as it was.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [
     { "id": "Retinues.health", "side": "server" },
@@ -28,18 +28,31 @@
     // The server's own hero: no edit here is theirs, so their gold must not move.
     { "id": "hero.gold", "side": "server", "as": "serverHero", "args": { "own": "true" } },
 
-    // Refused: the server removes a troop the player's game still shows, and the player buys it a helmet.
+    // Refused: the server removes a troop the player's game still shows, and the player buys it a helmet, takes a
+    // stocked item for it and raises one of its skills from the clan's pool. The server does none of it, so after its
+    // next snapshot the player's game must hold the server's gold, stock and pool.
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "SharedSkillPointsPool", "value": "true" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "SharedSkillPointsPool", "value": "true" } },
+    { "id": "retinues.sharedPool", "side": "server", "args": { "heroName": "$me.heroName", "set": 10 } },
+    { "id": "retinues.stock", "side": "server", "as": "stocked", "args": { "slot": "Body", "add": 2 } },
+    { "compare": "retinues.stock", "sides": ["server", "client:1"], "args": { "item": "$stocked.item" } },
     { "id": "retinues.addUpgrade", "side": "client:1", "as": "doomed", "args": { "troop": "$troops.basicRoot", "name": "Doomed Buyer" } },
     { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "made", "args": { "troop": "$doomed.value", "expectedName": "Doomed Buyer" } },
     { "compare": "hero.gold", "sides": ["server", "client:1"], "as": "beforeRefused", "args": { "heroName": "$me.heroName" } },
     { "id": "retinues.holdSnapshots", "side": "server", "args": { "hold": "true" } },
     { "id": "retinues.removeOnServer", "side": "server", "args": { "troop": "$doomed.value", "parent": "$doomed.parent" } },
     { "id": "retinues.equip", "side": "client:1", "as": "refusedBuy", "continueOnFail": true, "args": { "troop": "$doomed.value", "slot": "Head" } },
+    { "id": "retinues.equip", "side": "client:1", "as": "refusedStock", "continueOnFail": true, "args": { "troop": "$doomed.value", "slot": "Body", "item": "$stocked.item" } },
+    { "id": "retinues.skillUp", "side": "client:1", "continueOnFail": true, "args": { "troop": "$doomed.value", "skill": "OneHanded" } },
     { "id": "retinues.holdSnapshots", "side": "server", "args": { "hold": "false", "heroName": "$me.heroName" } },
     { "compare": "retinues.clanTroops", "sides": ["server", "client:1"], "args": { "heroName": "$me.heroName" } },
     // The server charged nothing, so the player's game must not have charged either.
     { "id": "hero.gold", "side": "server", "args": { "heroName": "$me.heroName", "expected": "$beforeRefused.value" } },
     { "compare": "hero.gold", "sides": ["server", "client:1"], "as": "afterRefused", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.stock", "side": "server", "args": { "item": "$stocked.item", "expected": "$stocked.value" } },
+    { "compare": "retinues.stock", "sides": ["server", "client:1"], "args": { "item": "$stocked.item" } },
+    { "id": "retinues.sharedPool", "side": "server", "args": { "heroName": "$me.heroName", "expected": 10 } },
+    { "compare": "retinues.sharedPool", "sides": ["server", "client:1"], "args": { "heroName": "$me.heroName" } },
 
     // Bought: a helmet for a real troop is charged by the server, and the player's game shows the same gold.
     { "id": "retinues.equip", "side": "client:1", "as": "bought", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
@@ -53,6 +66,7 @@
     { "id": "retinues.conversion", "side": "server", "as": "conv", "args": { "heroName": "$me.heroName" } },
     { "id": "retinues.maxSkills", "side": "server", "args": { "troop": "$conv.retinue" } },
     { "id": "retinues.giveSkillPoints", "side": "server", "args": { "troop": "$conv.retinue", "amount": 200 } },
+    { "id": "retinues.sharedPool", "side": "server", "args": { "heroName": "$me.heroName", "set": 200 } },
     { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "ready", "args": { "troop": "$conv.retinue" } },
     { "id": "retinues.action", "side": "client:1", "args": { "troop": "$conv.retinue", "action": "RankUp", "answers": "y" } },
     { "id": "hero.gold", "side": "server", "args": { "heroName": "$me.heroName", "below": "$afterBought.value" } },

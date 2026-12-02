@@ -83,6 +83,7 @@ public static class Steps
         InGameTests.Register("retinues.lockedItem", StepSide.Server, LockedItem);
         InGameTests.Register("retinues.unlock", StepSide.Server, Unlock);
         InGameTests.Register("retinues.isUnlocked", StepSide.Any, IsUnlocked);
+        InGameTests.Register("retinues.stock", StepSide.Any, StockStep);
         InGameTests.Register("retinues.discard", StepSide.Client, Discard);
         InGameTests.Register("retinues.toTown", StepSide.Server, ToTown);
         InGameTests.Register("retinues.openRecruit", StepSide.Client, OpenRecruit);
@@ -737,6 +738,38 @@ public static class Steps
         ctx.Assert(item != null, $"every {slot} item is already unlocked");
         ctx.Report("value", item!.StringId);
         yield break;
+    }
+
+    /// <summary>
+    /// Any: an item's stock (Retinues' WItem.Stock, the campaign's, which the server sends to players' games). With
+    /// <c>add</c> (on the server) it first picks the item if none is given (<c>slot</c>, Body by default: the cheapest
+    /// item for it), unlocks it and adds that many to its stock, so equipping it takes one from stock instead of gold.
+    /// With <c>expected</c> it waits for that stock. Reports <c>item</c>.
+    /// </summary>
+    private static IEnumerable<StepWait?> StockStep(StepContext ctx)
+    {
+        WItem item;
+        if (ctx.HasArg("item")) item = ItemArg(ctx);
+        else
+        {
+            var slot = ctx.HasArg("slot") ? SlotArg(ctx) : EquipmentIndex.Body;
+            var found = MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
+                .Where(i => i.Value > 0 && Equipment.IsItemFitsToSlot(slot, i))
+                .OrderBy(i => i.Value).ThenBy(i => i.StringId)
+                .Select(i => WItem.Get(i)).FirstOrDefault(w => w != null);
+            item = found ?? throw new StepFailedException($"no item fits {slot}");
+        }
+        if (ctx.HasArg("add"))
+        {
+            if (!item.IsUnlocked) item.Unlock();
+            item.IncreaseStock(ctx.ArgInt("add"));
+        }
+        if (ctx.HasArg("expected"))
+            yield return ctx.Settled(() => item.Stock, $"{item.StringId}'s stock", ctx.ArgInt("expected"), timeout: Sync);
+        else
+            yield return ctx.Settled(() => item.Stock, $"{item.StringId}'s stock");
+        ctx.Report("item", item.StringId);
+        ctx.Report("value", item.Stock);
     }
 
     /// <summary>Server: unlocks an item for the campaign, as reaching its kill, workshop or discard count does.</summary>
