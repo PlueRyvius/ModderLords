@@ -1,0 +1,95 @@
+<UserControl x:Class="ModderLords.App.ThankYouView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:ModderLords.App.Localization">
+    <!-- THANK YOU: donors on the left, the Claude tokens the work took on the right (ThankYouViewModel). -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="12,10" MaxWidth="1000" HorizontalAlignment="Left" TextElement.FontSize="13">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="220" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="2*" MinWidth="420" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Donors -->
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{l:T 'Thank you'}" FontWeight="Bold" FontSize="18" />
+                <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,4,0,14" LineHeight="20"
+                           Text="{l:T 'To everyone who chipped in to keep ModderLords going:'}" />
+                <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="6" Padding="14,10"
+                        Background="{DynamicResource ControlBackground}">
+                    <ItemsControl ItemsSource="{Binding Donors}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontSize="15" FontWeight="SemiBold" Margin="0,3" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+
+            <!-- Claude token counts -->
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="{l:T 'Built with Claude'}" FontWeight="Bold" FontSize="18" />
+                <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,4,0,14" LineHeight="20"
+                           Text="{l:T 'ModderLords and its Coop support for each mod were written with Claude Code. These are the tokens that work took. Total counts everything Claude read and wrote; most of it is the project re-read from cache on every step. Written is the code, text and reasoning Claude produced.'}" />
+                <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="6" Padding="14,10"
+                        Background="{DynamicResource ControlBackground}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="70" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{l:T 'Project'}" Foreground="{DynamicResource MutedForeground}" />
+                        <TextBlock Grid.Column="1" Text="{l:T 'Total'}" Foreground="{DynamicResource MutedForeground}" TextAlignment="Right" />
+                        <TextBlock Grid.Column="2" Text="{l:T 'Written'}" Foreground="{DynamicResource MutedForeground}" TextAlignment="Right" />
+                        <TextBlock Grid.Column="3" Text="{l:T 'Sessions'}" Foreground="{DynamicResource MutedForeground}" TextAlignment="Right" />
+
+                        <ItemsControl Grid.Row="1" Grid.ColumnSpan="4" ItemsSource="{Binding Rows}" Margin="0,6,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="70" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="{Binding Weight}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Total}" FontWeight="{Binding Weight}" TextAlignment="Right" FontFamily="Consolas" FontSize="14" ToolTip="{Binding TotalExact}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Output}" FontWeight="{Binding Weight}" TextAlignment="Right" FontFamily="Consolas" FontSize="14" ToolTip="{Binding OutputExact}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Sessions}" FontWeight="Normal" TextAlignment="Right" Foreground="{DynamicResource MutedForeground}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Grid.Row="2" Grid.ColumnSpan="4" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="70" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{l:T 'All together'}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="1" Text="{Binding GrandTotal}" FontWeight="Bold" TextAlignment="Right" FontFamily="Consolas" FontSize="14" ToolTip="{Binding GrandTotalExact}" />
+                                <TextBlock Grid.Column="2" Text="{Binding GrandOutput}" FontWeight="Bold" TextAlignment="Right" FontFamily="Consolas" FontSize="14" />
+                                <TextBlock Grid.Column="3" Text="{Binding Sessions}" FontWeight="Normal" TextAlignment="Right" Foreground="{DynamicResource MutedForeground}" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+                <TextBlock Text="{Binding AsOf}" Foreground="{DynamicResource MutedForeground}" Margin="0,8,0,0" />
+                <TextBlock Text="{Binding PartialNote}" Foreground="{DynamicResource MutedForeground}" FontStyle="Italic" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="20" />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>
