@@ -229,7 +229,9 @@ public class TestPlanTests
         // Its setup waits for both players' games to be on the map and joined.
         var plan = SuiteSelection.Compose("selected-2", launches[1], SuiteSelection.CoopSetup);
         Assert.Equal(["server", "client:1", "client:2"], plan.Sides);
-        Assert.Contains(plan.Steps, s => s.Id == "game.joined" && s.Side == "client:2");
+        // client:2 makes its character before its join finishes, so its setup waits longer than client:1's.
+        Assert.Equal(TimeSpan.FromMinutes(10), plan.Steps.Single(s => s.Id == "game.joined" && s.Side == "client:2").Timeout);
+        Assert.Equal(TimeSpan.FromSeconds(60), plan.Steps.Single(s => s.Id == "game.joined" && s.Side == "client:1").Timeout);
         Assert.Contains(plan.Steps, s => s.Id == "game.onMap" && s.Side == "client:2");
         // A one-player launch keeps the setup it had.
         var one = SuiteSelection.Compose("selected-1", launches[0], SuiteSelection.CoopSetup);

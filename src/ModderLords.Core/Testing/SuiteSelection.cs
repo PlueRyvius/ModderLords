@@ -225,8 +225,12 @@ public static class SuiteSelection
         for (var n = 1; n <= Math.Max(1, suite.Clients); n++)
         {
             var tag = n == 1 ? "" : n.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            steps.Add(new PlanStep { Id = "game.onMap", Side = "client:" + n, As = $"client{tag}.onMap" });
-            steps.Add(new PlanStep { Id = "game.joined", Side = "client:" + n, As = "joined" + tag });
+            // client:1 reaches these steps once the server lists it on the map. Another player's game joins on its
+            // own, making its character first (about 2 minutes, on the map for a moment before the world reloads), so
+            // its join may finish well after the default minute.
+            var wait = TimeSpan.FromMinutes(n == 1 ? 1 : 10);
+            steps.Add(new PlanStep { Id = "game.onMap", Side = "client:" + n, As = $"client{tag}.onMap", Timeout = wait });
+            steps.Add(new PlanStep { Id = "game.joined", Side = "client:" + n, As = "joined" + tag, Timeout = wait });
         }
         steps.Add(new PlanStep { Id = "game.pause", Side = "server", As = "pause" });
         return steps;
