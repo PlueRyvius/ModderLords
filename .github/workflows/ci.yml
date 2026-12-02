@@ -51,7 +51,11 @@ jobs:
       - name: Test
         run: dotnet test tests/ModderLords.Core.Tests/ModderLords.Core.Tests.csproj -c Release --nologo --logger "console;verbosity=normal"
 
-      # The compat-record intake worker (plain JavaScript, Node's own test runner, no packages to install).
+      # The compat-record intake worker (plain JavaScript, Node's own test runner, no packages to install). Its
+      # suggestion tests run the D1 SQL on node:sqlite, so pin a Node that has it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Test the compat intake worker
         working-directory: worker/compat-intake
         run: npm test

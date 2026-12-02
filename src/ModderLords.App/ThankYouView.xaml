@@ -1,8 +1,13 @@
 <UserControl x:Class="ModderLords.App.ThankYouView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:l="clr-namespace:ModderLords.App.Localization">
-    <!-- THANK YOU: donors on the left, the Claude tokens the work took on the right (ThankYouViewModel). -->
+             xmlns:l="clr-namespace:ModderLords.App.Localization"
+             Loaded="UserControl_Loaded">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+    <!-- THANK YOU: donors on the left, the Claude tokens the work took on the right (ThankYouViewModel), and below both
+         the players' mod suggestions and votes (ModSuggestionsViewModel). -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="12,10" MaxWidth="1000" HorizontalAlignment="Left" TextElement.FontSize="13">
             <Grid.ColumnDefinitions>
@@ -10,6 +15,10 @@
                 <ColumnDefinition Width="24" />
                 <ColumnDefinition Width="2*" MinWidth="360" />
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
             <!-- Donors -->
             <StackPanel Grid.Column="0">
@@ -77,6 +86,61 @@
                 </Border>
                 <TextBlock Text="{Binding AsOf}" Foreground="{DynamicResource MutedForeground}" Margin="0,8,0,0" />
                 <TextBlock Text="{Binding PartialNote}" Foreground="{DynamicResource MutedForeground}" FontStyle="Italic" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="20" />
+            </StackPanel>
+
+            <!-- Suggest a mod -->
+            <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,28,0,0" DataContext="{Binding Suggestions}">
+                <TextBlock Text="{l:T 'Suggest a mod to make work with Coop'}" FontWeight="Bold" FontSize="18" />
+                <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,4,0,10" LineHeight="20"
+                           Text="{l:T 'Paste the mod\&#x27;s page on Nexus Mods or the Steam Workshop and give its name, or vote for one already listed. One vote per mod from each internet connection.'}" />
+                <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Column="0" Text="{l:T 'Link'}" Foreground="{DynamicResource MutedForeground}" Margin="0,0,0,2" />
+                    <TextBlock Grid.Column="2" Text="{l:T 'Mod name'}" Foreground="{DynamicResource MutedForeground}" Margin="0,0,0,2" />
+                    <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding Link, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" Padding="4,3" />
+                    <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="80" VerticalContentAlignment="Center" Padding="4,3" />
+                    <Button Grid.Row="1" Grid.Column="4" Content="{l:T 'Suggest'}" Command="{Binding SuggestCommand}" MinWidth="80" />
+                </Grid>
+                <TextBlock Text="{Binding LinkHint}" Foreground="{DynamicResource WarningBorder}" TextWrapping="Wrap" />
+                <DockPanel Margin="0,8,0,6">
+                    <Button DockPanel.Dock="Right" Content="{l:T 'Refresh'}" Command="{Binding RefreshCommand}" />
+                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock Text="{l:T 'No suggestions yet. Be the first!'}" Foreground="{DynamicResource MutedForeground}" FontStyle="Italic"
+                           Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="6" Padding="12,6" Margin="0,0,0,6"
+                                    Background="{DynamicResource ControlBackground}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Votes}" FontFamily="Consolas" FontSize="18" FontWeight="Bold"
+                                               MinWidth="44" VerticalAlignment="Center" />
+                                    <Button DockPanel.Dock="Right" Content="{Binding VoteLabel}" ToolTip="{Binding VoteTip}" MinWidth="80"
+                                            Command="{Binding DataContext.ToggleVoteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock>
+                                            <Hyperlink Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                       CommandParameter="{Binding}" ToolTip="{Binding Url}"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /></Hyperlink>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Site}" Foreground="{DynamicResource MutedForeground}" FontSize="11" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </Grid>
     </ScrollViewer>
