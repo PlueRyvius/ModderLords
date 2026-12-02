@@ -25,15 +25,14 @@
     { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
     { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
     // Battle: Indomitable acquired puts Bound by Honor in progress; beating a bandit party counts for Bounty Hunters.
-    // Retinues counts no battle feat since 76381b2c (single player too), so the bounty checks are marked known-failing.
     { "id": "retinues.doctrine", "side": "game", "args": { "heroName": "$me.heroName", "doctrine": "doc_retinues_indomitable", "setAcquired": "true", "expectedAcquired": "true" } },
     { "compare": "retinues.doctrine", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "doctrine": "doc_retinues_bound_by_honor" } },
     { "id": "settlement.leave", "side": "player" },
     { "id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": { "heroName": "$me.heroName", "escort": 20 } },
     { "id": "battle.fight", "side": "player", "timeoutSeconds": 900, "args": { "enemy": "$enemy.value", "battleSeconds": 480, "men": 21 } },
     { "id": "game.pause", "side": "game" },
-    { "id": "retinues.feat", "side": "game", "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/commit/76381b2c (BaseFeatBehavior compares MapEvent wrappers by StringId, which is null: no battle feat counts)", "args": { "heroName": "$me.heroName", "feat": "feat_ret_bounty_hunters", "expected": "some" } },
-    { "compare": "retinues.feat", "sides": ["game", "player"], "knownFailing": "https://github.com/PlueRyvius/bannerlord-retinues-coop/commit/76381b2c (BaseFeatBehavior compares MapEvent wrappers by StringId, which is null: no battle feat counts)", "args": { "heroName": "$me.heroName", "feat": "feat_ret_bounty_hunters", "expected": "some" } },
+    { "id": "retinues.feat", "side": "game", "args": { "heroName": "$me.heroName", "feat": "feat_ret_bounty_hunters", "expected": "some" } },
+    { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_ret_bounty_hunters", "expected": "some" } },
     { "id": "retinues.feat", "side": "game", "mode": "coop", "args": { "feat": "feat_ret_bounty_hunters", "expected": 0 } },
     // Upgrade: Iron Discipline is in progress from the start; two troops upgraded count for Forged in Battle.
     { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 3, "xp": 100000 } },
