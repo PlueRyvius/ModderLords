@@ -69,6 +69,7 @@ public static class Steps
         InGameTests.Register("retinues.action", StepSide.Client, ActionStep);
         InGameTests.Register("retinues.rename", StepSide.Client, Rename);
         InGameTests.Register("retinues.giveSkillPoints", StepSide.Server, GiveSkillPoints);
+        InGameTests.Register("retinues.maxSkills", StepSide.Server, MaxSkills);
         InGameTests.Register("retinues.skillUp", StepSide.Client, SkillUp);
         InGameTests.Register("retinues.sharedPool", StepSide.Any, SharedPool);
         InGameTests.Register("retinues.earnSkillPoint", StepSide.Server, EarnSkillPoint);
@@ -82,6 +83,7 @@ public static class Steps
         InGameTests.Register("retinues.lockedItem", StepSide.Server, LockedItem);
         InGameTests.Register("retinues.unlock", StepSide.Server, Unlock);
         InGameTests.Register("retinues.isUnlocked", StepSide.Any, IsUnlocked);
+        InGameTests.Register("retinues.stock", StepSide.Any, StockStep);
         InGameTests.Register("retinues.discard", StepSide.Client, Discard);
         InGameTests.Register("retinues.toTown", StepSide.Server, ToTown);
         InGameTests.Register("retinues.openRecruit", StepSide.Client, OpenRecruit);
@@ -255,11 +257,17 @@ public static class Steps
     /// <summary>
     /// A troop as this game holds it (name, gender, culture, skills and skill points, every equipment set, upgrade
     /// targets), settled. For compares: both sides must hold the same troop. With <c>expectedName</c>, its name must
-    /// be that.
+    /// be that. With <c>expectedSkillTotal</c>, it first waits for the troop's skills to add up to that (a change the
+    /// server made outside an edit reaches a player's game with a later snapshot).
     /// </summary>
     private static IEnumerable<StepWait?> Troop(StepContext ctx)
     {
         var troop = TroopArg(ctx);
+        if (ctx.HasArg("expectedSkillTotal"))
+        {
+            var total = ctx.ArgInt("expectedSkillTotal");
+            yield return ctx.Until(() => troop.SkillTotalUsed == total, $"{troop.StringId}'s skills to add up to {total} (now {troop.SkillTotalUsed})", Sync);
+        }
         if (ctx.HasArg("expectedName"))
             yield return ctx.Settled(() => troop.Name, $"{troop.StringId}'s name", ctx.Arg("expectedName"), timeout: Sync);
         if (ctx.HasArg("expectedItem"))
@@ -480,6 +488,30 @@ public static class Steps
     }
 
     /// <summary>
+    /// Server: raises a troop's skills (<c>troop</c>), each up to its cap, until they use the whole skill total its tier
+    /// allows, as training a troop to its limit does. A retinue ranks up only then. In Coop, <c>heroName</c> (the
+    /// troop's owner) sends the change in the next snapshot. Reports the total used.
+    /// </summary>
+    private static IEnumerable<StepWait?> MaxSkills(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var cap = troop.SkillCap;
+        foreach (var (skill, value) in troop.Skills.ToList())
+        {
+            var room = troop.SkillTotal - troop.SkillTotalUsed;
+            if (room <= 0) break;
+            if (value < cap) troop.Skills.Set(skill, value + Math.Min(cap - value, room));
+        }
+        ctx.Assert(troop.SkillTotalUsed >= troop.SkillTotal, $"{troop.StringId} uses {troop.SkillTotalUsed} of {troop.SkillTotal} skill points with every skill at its cap {cap}");
+        // A change made here, outside an edit, goes out in the next snapshot only when its faction is marked changed.
+        if (Coop.InSession && ctx.HasArg("heroName") && WClan.Get(HeroArg(ctx).Clan) is { } clan)
+            global::Retinues.Compatibility.Coop.CoopSnapshots.MarkChanged(clan);
+        ctx.Report("total", troop.SkillTotal);
+        ctx.Report("value", troop.SkillTotalUsed);
+        yield break;
+    }
+
+    /// <summary>
     /// Player: raises one skill (<c>skill</c>, OneHanded by default) by a point, as the skill's arrow does. Waits for
     /// the editor to allow it first (in Coop the skill points come with the server's snapshot), then for the point to
     /// land.
@@ -591,7 +623,8 @@ public static class Steps
     /// Player: equips an item in a slot of the troop's first battle set (<c>slot</c>, an EquipmentIndex name, Head by
     /// default), as picking it in the equipment list does, and answers the purchase pop-up with Confirm. <c>item</c> is
     /// optional: without it, the cheapest item the editor allows there, other than the current one. Reports the
-    /// item and the gold it cost (<c>cost</c>).
+    /// item and the gold it cost (<c>cost</c>). With <c>unowned</c> "true" the pick also skips items the clan has in
+    /// stock or wears already, so the edit is one the editor charges for.
     /// </summary>
     private static IEnumerable<StepWait?> Equip(StepContext ctx)
     {
@@ -599,6 +632,17 @@ public static class Steps
         var slot = SlotArg(ctx);
         var action = Action("EquipItem");
         var current = troop.FirstBattleEquipment?.Get(slot)?.StringId;
+        // With unowned "true", skip items the editor would not charge for: any the clan holds in stock or already
+        // wears in some troop's set. A world earlier suites ran in may hold the cheapest item already.
+        var owned = new HashSet<string>(StringComparer.Ordinal);
+        if (ctx.Arg("unowned", "false") == "true")
+        {
+            var clan = WClan.Get(Hero.MainHero?.Clan) ?? throw new StepFailedException("this game's main hero has no clan");
+            foreach (var t in clan.Troops.Where(t => t != null && !t.IsHero))
+                foreach (var set in t.Equipments)
+                    foreach (var worn in set.Items)
+                        if (worn != null) owned.Add(worn.StringId);
+        }
         WItem? item;
         using (Select(troop, slot))
         {
@@ -608,7 +652,7 @@ public static class Steps
                     .Where(i => i.Value > 0 && Equipment.IsItemFitsToSlot(slot, i) && i.StringId != current)
                     .OrderBy(i => i.Value).ThenBy(i => i.StringId)
                     .Select(i => WItem.Get(i))
-                    .FirstOrDefault(w => w != null && action.Reason(w) == null);
+                    .FirstOrDefault(w => w != null && action.Reason(w) == null && (owned.Count == 0 || (w.Stock == 0 && !owned.Contains(w.StringId))));
         }
         ctx.Assert(item != null, $"the editor allows no item in {troop.StringId}'s {slot}");
         var goldBefore = Player.Gold;
@@ -716,6 +760,38 @@ public static class Steps
         ctx.Assert(item != null, $"every {slot} item is already unlocked");
         ctx.Report("value", item!.StringId);
         yield break;
+    }
+
+    /// <summary>
+    /// Any: an item's stock (Retinues' WItem.Stock, the campaign's, which the server sends to players' games). With
+    /// <c>add</c> (on the server) it first picks the item if none is given (<c>slot</c>, Body by default: the cheapest
+    /// item for it), unlocks it and adds that many to its stock, so equipping it takes one from stock instead of gold.
+    /// With <c>expected</c> it waits for that stock. Reports <c>item</c>.
+    /// </summary>
+    private static IEnumerable<StepWait?> StockStep(StepContext ctx)
+    {
+        WItem item;
+        if (ctx.HasArg("item")) item = ItemArg(ctx);
+        else
+        {
+            var slot = ctx.HasArg("slot") ? SlotArg(ctx) : EquipmentIndex.Body;
+            var found = MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
+                .Where(i => i.Value > 0 && Equipment.IsItemFitsToSlot(slot, i))
+                .OrderBy(i => i.Value).ThenBy(i => i.StringId)
+                .Select(i => WItem.Get(i)).FirstOrDefault(w => w != null);
+            item = found ?? throw new StepFailedException($"no item fits {slot}");
+        }
+        if (ctx.HasArg("add"))
+        {
+            if (!item.IsUnlocked) item.Unlock();
+            item.IncreaseStock(ctx.ArgInt("add"));
+        }
+        if (ctx.HasArg("expected"))
+            yield return ctx.Settled(() => item.Stock, $"{item.StringId}'s stock", ctx.ArgInt("expected"), timeout: Sync);
+        else
+            yield return ctx.Settled(() => item.Stock, $"{item.StringId}'s stock");
+        ctx.Report("item", item.StringId);
+        ctx.Report("value", item.Stock);
     }
 
     /// <summary>Server: unlocks an item for the campaign, as reaching its kill, workshop or discard count does.</summary>
