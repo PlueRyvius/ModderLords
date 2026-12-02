@@ -406,9 +406,19 @@ internal static class BuiltInSteps
         return output ?? "";
     }
 
+    /// <summary>
+    /// A hero's gold (<c>heroName</c>; with <c>own</c> "true", this game's own main hero, which on the Coop server is
+    /// no player's), settled. With <c>expected</c> it must be that; with <c>below</c> it waits for it to drop under that
+    /// first (a charge the server makes and Coop brings to the player's game).
+    /// </summary>
     private static IEnumerable<StepWait?> Gold(StepContext ctx)
     {
-        var hero = HeroArg(ctx);
+        var hero = ctx.Arg("own", "false") == "true" ? Hero.MainHero ?? throw new StepFailedException("this game has no main hero") : HeroArg(ctx);
+        if (ctx.HasArg("below"))
+        {
+            var below = ctx.ArgInt("below");
+            yield return ctx.Until(() => hero.Gold < below, $"{hero.StringId}'s gold to drop below {below} (now {hero.Gold})", Sync);
+        }
         object? expected = ctx.HasArg("expected") ? ctx.ArgInt("expected") : (object?)null;
         yield return ctx.Settled(() => hero.Gold, $"{hero.StringId}'s gold", expected, timeout: Sync);
         ctx.Report("value", hero.Gold);

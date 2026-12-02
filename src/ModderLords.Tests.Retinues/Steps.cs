@@ -69,6 +69,7 @@ public static class Steps
         InGameTests.Register("retinues.action", StepSide.Client, ActionStep);
         InGameTests.Register("retinues.rename", StepSide.Client, Rename);
         InGameTests.Register("retinues.giveSkillPoints", StepSide.Server, GiveSkillPoints);
+        InGameTests.Register("retinues.maxSkills", StepSide.Server, MaxSkills);
         InGameTests.Register("retinues.skillUp", StepSide.Client, SkillUp);
         InGameTests.Register("retinues.sharedPool", StepSide.Any, SharedPool);
         InGameTests.Register("retinues.earnSkillPoint", StepSide.Server, EarnSkillPoint);
@@ -476,6 +477,26 @@ public static class Steps
         var troop = TroopArg(ctx);
         troop.SkillPoints += ctx.ArgInt("amount");
         ctx.Report("value", troop.SkillPoints);
+        yield break;
+    }
+
+    /// <summary>
+    /// Server: raises a troop's skills (<c>troop</c>), each up to its cap, until they use the whole skill total its tier
+    /// allows, as training a troop to its limit does. A retinue ranks up only then. Reports the total used.
+    /// </summary>
+    private static IEnumerable<StepWait?> MaxSkills(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var cap = troop.SkillCap;
+        foreach (var (skill, value) in troop.Skills.ToList())
+        {
+            var room = troop.SkillTotal - troop.SkillTotalUsed;
+            if (room <= 0) break;
+            if (value < cap) troop.Skills.Set(skill, value + Math.Min(cap - value, room));
+        }
+        ctx.Assert(troop.SkillTotalUsed >= troop.SkillTotal, $"{troop.StringId} uses {troop.SkillTotalUsed} of {troop.SkillTotal} skill points with every skill at its cap {cap}");
+        ctx.Report("total", troop.SkillTotal);
+        ctx.Report("value", troop.SkillTotalUsed);
         yield break;
     }
 

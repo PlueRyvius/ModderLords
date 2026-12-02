@@ -1,0 +1,66 @@
+{
+  // Gold the editor charges, in Coop (fork PR #31, COOP-PORT.md gap 2). Gold is the server's: it charges an edit as
+  // it runs it, and Coop brings the result to the player's game. A player's game runs an edit ahead of the server, so
+  // if it charged gold itself, an edit the server refuses would leave the player's game with less gold than the
+  // server holds, until the server's gold next changed. Here the server removes a troop while its snapshots are held,
+  // so the player's game still shows the troop and buys it a helmet; the server cannot. Then a helmet bought for a
+  // real troop, and a retinue ranked up, are each charged once to the player, on both sides, and never to the
+  // server's own hero.
+  "api": 2,
+  "name": "gold",
+  "mode": "coop",
+  "description": "A helmet bought for a troop the server has just removed costs the player nothing on either side; a helmet bought for a real troop and a retinue's rank-up each lower the player's gold on both sides, and the server's own hero's gold stays as it was.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": 50000 } },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.preset", "side": "server", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:1", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "client:1", "as": "troops" },
+    // Time stands still, so no income or wage moves anyone's gold during the suite.
+    { "id": "game.pause", "side": "server" },
+    // The server's own hero: no edit here is theirs, so their gold must not move.
+    { "id": "hero.gold", "side": "server", "as": "serverHero", "args": { "own": "true" } },
+
+    // Refused: the server removes a troop the player's game still shows, and the player buys it a helmet.
+    { "id": "retinues.addUpgrade", "side": "client:1", "as": "doomed", "args": { "troop": "$troops.basicRoot", "name": "Doomed Buyer" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "made", "args": { "troop": "$doomed.value", "expectedName": "Doomed Buyer" } },
+    { "compare": "hero.gold", "sides": ["server", "client:1"], "as": "beforeRefused", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.holdSnapshots", "side": "server", "args": { "hold": "true" } },
+    { "id": "retinues.removeOnServer", "side": "server", "args": { "troop": "$doomed.value", "parent": "$doomed.parent" } },
+    { "id": "retinues.equip", "side": "client:1", "as": "refusedBuy", "continueOnFail": true, "args": { "troop": "$doomed.value", "slot": "Head" } },
+    { "id": "retinues.holdSnapshots", "side": "server", "args": { "hold": "false", "heroName": "$me.heroName" } },
+    { "compare": "retinues.clanTroops", "sides": ["server", "client:1"], "args": { "heroName": "$me.heroName" } },
+    // The server charged nothing, so the player's game must not have charged either.
+    { "id": "hero.gold", "side": "server", "args": { "heroName": "$me.heroName", "expected": "$beforeRefused.value" } },
+    { "compare": "hero.gold", "sides": ["server", "client:1"], "as": "afterRefused", "args": { "heroName": "$me.heroName" } },
+
+    // Bought: a helmet for a real troop is charged by the server, and the player's game shows the same gold.
+    { "id": "retinues.equip", "side": "client:1", "as": "bought", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
+    { "id": "hero.gold", "side": "server", "args": { "heroName": "$me.heroName", "below": "$afterRefused.value" } },
+    { "compare": "hero.gold", "sides": ["server", "client:1"], "as": "afterBought", "args": { "heroName": "$me.heroName" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot", "expectedItem": "$bought.item" } },
+
+    // Rank-up: a retinue with its skills maxed and the skill points it needs ranks up for gold, charged to the player
+    // whose edit it is (it charged the server's own hero before #31).
+    { "compare": "retinues.clanRetinues", "sides": ["server", "client:1"], "args": { "heroName": "$me.heroName", "expected": "some" } },
+    { "id": "retinues.conversion", "side": "server", "as": "conv", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.maxSkills", "side": "server", "args": { "troop": "$conv.retinue" } },
+    { "id": "retinues.giveSkillPoints", "side": "server", "args": { "troop": "$conv.retinue", "amount": 200 } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "ready", "args": { "troop": "$conv.retinue" } },
+    { "id": "retinues.action", "side": "client:1", "args": { "troop": "$conv.retinue", "action": "RankUp", "answers": "y" } },
+    { "id": "hero.gold", "side": "server", "args": { "heroName": "$me.heroName", "below": "$afterBought.value" } },
+    { "compare": "hero.gold", "sides": ["server", "client:1"], "args": { "heroName": "$me.heroName" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "as": "rankedUp", "args": { "troop": "$conv.retinue" } },
+    { "id": "hero.gold", "side": "server", "args": { "own": "true", "expected": "$serverHero.value" } },
+
+    { "id": "retinues.noErrors", "side": "server" },
+    { "id": "retinues.noErrors", "side": "client:1" }
+  ]
+}
