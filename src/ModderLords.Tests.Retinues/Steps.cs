@@ -64,6 +64,7 @@ public static class Steps
         InGameTests.Register("retinues.giveFief", StepSide.Server, GiveFief);
         InGameTests.Register("retinues.ensureTroops", StepSide.Client, EnsureTroops);
         InGameTests.Register("retinues.troop", StepSide.Any, Troop);
+        InGameTests.Register("retinues.troopBase", StepSide.Any, TroopBase);
         InGameTests.Register("retinues.clanRetinues", StepSide.Any, ClanRetinues);
         InGameTests.Register("retinues.editorScreen", StepSide.Client, EditorScreen);
         InGameTests.Register("retinues.action", StepSide.Client, ActionStep);
@@ -280,6 +281,83 @@ public static class Steps
         ctx.Dump("troop", text);
         ctx.Report("name", troop.Name);
         ctx.Report("value", text);
+    }
+
+    /// <summary>
+    /// Any: a troop as the game itself holds it, below Retinues' attributes: the CharacterObject's name, level, tier,
+    /// default formation, gender, culture, encyclopedia visibility, the item category its upgrade needs, its upgrade
+    /// targets, every equipment set, every skill's value and the other characters (if any) whose skill container it
+    /// shares. Settled, saved as evidence. A compare shows whether a reused stub kept anything on one side only
+    /// (COOP-PORT.md gap 6). <c>absent</c> (comma-separated) lists text the description must not contain, such as a
+    /// removed troop's name or horse; <c>notShared</c> "true" fails a shared skill container; <c>sameGenderAs</c> (a
+    /// troop) wants that troop's gender; <c>skillTotalBelow</c> wants a lower sum of skills; <c>notFormation</c> fails
+    /// that default formation, unless it is Infantry, every troop's default. Reports <c>female</c>, <c>formation</c>,
+    /// <c>skillTotal</c>, <c>sharedWith</c> and the whole description as <c>value</c>.
+    /// </summary>
+    private static IEnumerable<StepWait?> TroopBase(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        yield return ctx.Settled(() => DescribeBase(troop.Base), $"{troop.StringId}'s game object");
+        var text = DescribeBase(troop.Base);
+        ctx.Dump("troop-base", text);
+        var c = troop.Base;
+        var skillTotal = AllSkills().Sum(s => c.GetSkillValue(s));
+        var shared = SharedSkillsWith(c);
+        ctx.Report("female", c.IsFemale ? "true" : "false");
+        ctx.Report("formation", c.DefaultFormationClass.ToString());
+        ctx.Report("skillTotal", skillTotal);
+        ctx.Report("sharedWith", string.Join(",", shared));
+        ctx.Report("value", text);
+        if (ctx.HasArg("absent"))
+            foreach (var marker in ctx.Arg("absent").Split(',').Select(m => m.Trim()).Where(m => m.Length > 0))
+                ctx.Assert(!text.Contains(marker), $"{troop.StringId} still has '{marker}' (the removed troop's): {text}");
+        if (ctx.Arg("notShared", "false") == "true")
+            ctx.Assert(shared.Count == 0, $"{troop.StringId}'s skill container is shared with {string.Join(", ", shared)}");
+        if (ctx.HasArg("sameGenderAs"))
+        {
+            var other = WCharacter.Get(ctx.Arg("sameGenderAs")) ?? throw new StepFailedException($"no troop '{ctx.Arg("sameGenderAs")}'");
+            ctx.Assert(c.IsFemale == other.Base.IsFemale, $"{troop.StringId} is {(c.IsFemale ? "female" : "male")}, unlike its source {other.StringId}");
+        }
+        if (ctx.HasArg("skillTotalBelow"))
+            ctx.Assert(skillTotal < ctx.ArgInt("skillTotalBelow"), $"{troop.StringId}'s skills add up to {skillTotal}, not below {ctx.Arg("skillTotalBelow")}");
+        if (ctx.HasArg("notFormation") && ctx.Arg("notFormation") != nameof(FormationClass.Infantry))
+            ctx.Assert(c.DefaultFormationClass.ToString() != ctx.Arg("notFormation"), $"{troop.StringId} kept the removed troop's formation {ctx.Arg("notFormation")}");
+    }
+
+    private static IEnumerable<SkillObject> AllSkills() =>
+        MBObjectManager.Instance.GetObjectTypeList<SkillObject>().OrderBy(s => s.StringId, StringComparer.Ordinal);
+
+    private static readonly FieldInfo? SkillsField =
+        typeof(BasicCharacterObject).GetField("DefaultCharacterSkills", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+    /// <summary>Every other character whose skill container is this one's (one object for both), by id.</summary>
+    private static List<string> SharedSkillsWith(CharacterObject c)
+    {
+        var mine = SkillsField?.GetValue(c);
+        if (mine == null) return new List<string>();
+        return MBObjectManager.Instance.GetObjectTypeList<CharacterObject>()
+            .Where(o => !ReferenceEquals(o, c) && ReferenceEquals(SkillsField!.GetValue(o), mine))
+            .Select(o => o.StringId).OrderBy(x => x, StringComparer.Ordinal).ToList();
+    }
+
+    private static string DescribeBase(CharacterObject c)
+    {
+        var sb = new StringBuilder();
+        sb.Append(c.StringId).Append(" name:'").Append(c.Name).Append("'");
+        sb.Append(" level:").Append(c.Level).Append(" tier:").Append(c.Tier);
+        sb.Append(" formation:").Append(c.DefaultFormationClass);
+        sb.Append(c.IsFemale ? " female" : " male").Append(" culture:").Append(c.Culture?.StringId);
+        sb.Append(" hidden:").Append(c.HiddenInEncyclopedia ? "yes" : "no");
+        sb.Append(" upgradeNeeds:").Append(c.UpgradeRequiresItemFromCategory?.StringId ?? "-");
+        sb.Append(" upgrades:").Append(string.Join(",", (c.UpgradeTargets ?? Array.Empty<CharacterObject>()).Select(t => t.StringId).OrderBy(x => x, StringComparer.Ordinal)));
+        sb.Append(" skills:").Append(string.Join(",", AllSkills().Select(s => $"{s.StringId}={c.GetSkillValue(s)}")));
+        var sets = c.BattleEquipments.Concat(c.CivilianEquipments).ToList();
+        for (int i = 0; i < sets.Count; i++)
+            sb.Append(" set").Append(i).Append(sets[i].IsCivilian ? "(civilian)" : "(battle)").Append(':')
+                .Append(string.Join(",", Enumerable.Range(0, (int)EquipmentIndex.NumEquipmentSetSlots).Select(s => sets[i][(EquipmentIndex)s].Item?.StringId ?? "-")));
+        var shared = SharedSkillsWith(c);
+        sb.Append(" sharedSkills:").Append(shared.Count > 0 ? string.Join(",", shared) : "-");
+        return sb.ToString();
     }
 
     /// <summary>
@@ -717,7 +795,8 @@ public static class Steps
     /// <summary>
     /// Player: adds an upgrade target, as the editor's add-upgrade button does, to the first troop of <c>troop</c>'s
     /// tree that can take one, answering the name box (<c>name</c>) and the equipment choice with No Equipment.
-    /// Reports the new troop's id as <c>value</c> and the troop it upgrades from as <c>parent</c>.
+    /// Reports the new troop's id as <c>value</c> and the troop it upgrades from as <c>parent</c>. With
+    /// <c>expectedId</c>, the new troop must be that troop (a stub just freed).
     /// </summary>
     private static IEnumerable<StepWait?> AddUpgrade(StepContext ctx)
     {
@@ -731,6 +810,9 @@ public static class Steps
         WCharacter? added = null;
         yield return ctx.Until(() => (added = troop.UpgradeTargets.FirstOrDefault(t => t.Name == name)) != null, $"{troop.StringId} to have an upgrade named '{name}'", Sync);
         ctx.Report("value", added!.StringId);
+        // A troop added right after a remove takes the stub that remove freed (COOP-PORT.md gap 6).
+        if (ctx.HasArg("expectedId"))
+            ctx.Assert(added.StringId == ctx.Arg("expectedId"), $"the new troop is {added.StringId}, not the freed stub {ctx.Arg("expectedId")}");
     }
 
     /// <summary>
