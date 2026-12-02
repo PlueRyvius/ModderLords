@@ -163,6 +163,12 @@ public sealed class SyncSubModule : MBSubModuleBase
             // Before any campaign loads: a stored menu is reopened the moment a save finishes loading.
             try { if (bridge?.GetMethod("InstallLoadGuards", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, null) is string guards) Log.Info(guards); }
             catch (Exception ex) { Log.Warn("load guards failed to install: " + ex.GetBaseException().Message); }
+            // Test runs only: a second player's game on this PC joins as a player of its own, before Coop sets its id.
+            if (ModderLords.Testing.TestHost.ClientSlot >= 2)
+            {
+                try { if (bridge?.GetMethod("InstallTestPlayerId", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, new object[] { ModderLords.Testing.TestHost.ClientSlot }) is string id) Log.Info(id); }
+                catch (Exception ex) { Log.Warn("TEST MODE: the test player id failed to install: " + ex.GetBaseException().Message); }
+            }
             var typeCount = asm.GetTypes().Length;   // forces the type load now, inside our try, not in some other mod's scan
             Log.Info($"coop adapter loaded ({typeCount} types); handlers will arm when a session starts");
         }
@@ -198,7 +204,24 @@ public static class Log
         catch { return null; }
     }
 
-    private static string Side => Directory.GetCurrentDirectory().EndsWith("Win64_Shipping_Server", StringComparison.OrdinalIgnoreCase) ? "server" : "client";
+    private static string? _side;
+
+    /// <summary>
+    /// "server" or "client"; in a test run with more than one player's game on this PC, client:N (N ≥ 2) is "client-N",
+    /// so each game writes its own log instead of emptying the first one's.
+    /// </summary>
+    private static string Side => _side ??= ResolveSide();
+
+    private static string ResolveSide()
+    {
+        if (Directory.GetCurrentDirectory().EndsWith("Win64_Shipping_Server", StringComparison.OrdinalIgnoreCase)) return "server";
+        try
+        {
+            var slot = ModderLords.Testing.TestRunSwitch.From(Environment.GetCommandLineArgs(), null, isServer: false)?.ClientSlot ?? 0;
+            return slot >= 2 ? "client-" + slot : "client";
+        }
+        catch { return "client"; }
+    }
 
     private static void Write(string line)
     {

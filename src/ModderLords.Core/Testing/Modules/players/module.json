@@ -1,0 +1,5 @@
+{
+  "id": "players",
+  "title": "Two players",
+  "description": "Coop with two players' games on this PC: both join the same server as players of their own, each with a hero of its own that the server knows. Starts a second game, so a run picks it only when asked (--modules players)."
+}

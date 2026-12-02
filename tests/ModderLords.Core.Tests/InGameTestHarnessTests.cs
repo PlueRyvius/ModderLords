@@ -46,7 +46,7 @@ public class TestPlanTests
     {
         var modules = TestSuites.Modules();
         Assert.Equal("core", modules[0].Id);
-        Assert.Equal(["core", "bellum", "parity", "perks", "retinues", "session", "smithing", "stash", "sync", "taom", "world"], modules.Select(m => m.Id));
+        Assert.Equal(["core", "bellum", "parity", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "world"], modules.Select(m => m.Id));
         // The smithing module (Modular Smithing 2): a new world (armor), an ongoing one (upgrade), and the manual
         // suite that keeps the upgrade world.
         var smithing = TestSuites.Module("smithing")!;
@@ -210,6 +210,39 @@ public class TestPlanTests
             (shared ? ", \"world\": \"shared\"" : "") + ", \"steps\": [ { \"id\": \"a\", \"side\": \"server\" } ] }");
         var launches = SuiteSelection.CoopLaunches([Suite("core", false), Suite("a", false), Suite("b", true), Suite("c", true)]);
         Assert.Equal([["core"], ["a", "b", "c"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
+    }
+
+    [Fact]
+    public void A_two_player_suite_runs_only_when_its_module_is_picked_in_a_launch_of_its_own()
+    {
+        var mods = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var notes = new List<string>();
+        // Unpicked: left out, saying how to run it.
+        Assert.DoesNotContain(SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, notes), p => p.Module == "players");
+        Assert.Contains(notes, n => n == "players/two: starts 2 players' games; runs only when its module is picked (--modules players)");
+
+        var picked = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, [], modules: ["players"]);
+        var launches = SuiteSelection.CoopLaunches(picked);
+        Assert.Equal([["core"], ["two"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
+        Assert.Equal(2, launches[1][0].Clients);
+
+        // Its setup waits for both players' games to be on the map and joined.
+        var plan = SuiteSelection.Compose("selected-2", launches[1], SuiteSelection.CoopSetup);
+        Assert.Equal(["server", "client:1", "client:2"], plan.Sides);
+        Assert.Contains(plan.Steps, s => s.Id == "game.joined" && s.Side == "client:2");
+        Assert.Contains(plan.Steps, s => s.Id == "game.onMap" && s.Side == "client:2");
+        // A one-player launch keeps the setup it had.
+        var one = SuiteSelection.Compose("selected-1", launches[0], SuiteSelection.CoopSetup);
+        Assert.DoesNotContain(one.Steps, s => s.Side == "client:2");
+    }
+
+    [Fact]
+    public void A_two_player_suite_starts_a_launch_even_on_a_shared_world()
+    {
+        TestPlan Suite(string name, string side) => TestPlan.Parse("{ \"api\": 2, \"name\": \"" + name + "\", \"mode\": \"coop\", \"world\": \"shared\"" +
+            ", \"steps\": [ { \"id\": \"a\", \"side\": \"" + side + "\" } ] }");
+        var launches = SuiteSelection.CoopLaunches([Suite("core", "server"), Suite("two", "client:2"), Suite("after", "client:1")]);
+        Assert.Equal([["core"], ["two", "after"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
     }
 
     [Fact]

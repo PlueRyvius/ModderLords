@@ -23,6 +23,9 @@ internal sealed class TestRunSwitch
     public string Side { get; }
     public string Token { get; }
 
+    /// <summary>N for side "client:N", else 0.</summary>
+    public int ClientSlot => Side.StartsWith("client:", StringComparison.Ordinal) && int.TryParse(Side.Substring(7), out var n) ? n : 0;
+
     /// <summary>The switch from this process's arguments or (server only) environment, or null when this is not a test run.</summary>
     public static TestRunSwitch? From(string[] args, string? environmentValue, bool isServer)
     {

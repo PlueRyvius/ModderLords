@@ -44,6 +44,8 @@ public static class SuiteSelection
             // picked by name runs its v1 suites too, in the mode their sides say.
             if (plan.Api < 2 && modules is null) continue;
             if (plan.Manual) { notes.Add($"{label}: runs only when named (--suite {label})"); continue; }
+            // Each player's game is a whole game on this PC: a run picks such a suite only when asked for its module.
+            if (plan.Clients > 1 && modules is null) { notes.Add($"{label}: starts {plan.Clients} players' games; runs only when its module is picked (--modules {plan.Module})"); continue; }
             if (!plan.RunsIn(singlePlayer)) { notes.Add($"{label}: {(singlePlayer ? "Coop" : "single-player")} only"); continue; }
             var unmet = Unmet(plan.Requires, mods);
             if (unmet.Count > 0) { notes.Add($"{label}: needs {string.Join(", ", unmet.Select(r => Describe(r, mods)))}"); continue; }
@@ -181,7 +183,9 @@ public static class SuiteSelection
         var launches = new List<List<TestPlan>>();
         foreach (var suite in suites)
         {
-            if (launches.Count == 0 || !suite.SharesWorld) launches.Add([]);
+            // A suite with more than one player's game starts a launch of its own, even on a shared world: every game
+            // starts and joins with the launch. Suites sharing its world after it run in that launch.
+            if (launches.Count == 0 || !suite.SharesWorld || suite.Clients > 1) launches.Add([]);
             launches[^1].Add(suite);
         }
         return launches;
@@ -213,13 +217,20 @@ public static class SuiteSelection
     }
 
     /// <summary>Coop: before the first suite of a launch, wait for the join and stop campaign time, as v1 suites do.</summary>
-    public static IReadOnlyList<PlanStep> CoopSetup(TestPlan suite, int index) => index > 0 ? [] :
-    [
-        new PlanStep { Id = "game.onMap", Side = "server", As = "server.onMap" },
-        new PlanStep { Id = "game.onMap", Side = "client:1", As = "client.onMap" },
-        new PlanStep { Id = "game.joined", Side = "client:1", As = "joined" },
-        new PlanStep { Id = "game.pause", Side = "server", As = "pause" },
-    ];
+    /// <remarks>A suite with more players' games (client:2 and up) waits for each of them to join too.</remarks>
+    public static IReadOnlyList<PlanStep> CoopSetup(TestPlan suite, int index)
+    {
+        if (index > 0) return [];
+        var steps = new List<PlanStep> { new() { Id = "game.onMap", Side = "server", As = "server.onMap" } };
+        for (var n = 1; n <= Math.Max(1, suite.Clients); n++)
+        {
+            var tag = n == 1 ? "" : n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            steps.Add(new PlanStep { Id = "game.onMap", Side = "client:" + n, As = $"client{tag}.onMap" });
+            steps.Add(new PlanStep { Id = "game.joined", Side = "client:" + n, As = "joined" + tag });
+        }
+        steps.Add(new PlanStep { Id = "game.pause", Side = "server", As = "pause" });
+        return steps;
+    }
 
     /// <summary>The closing check's suite name: on-screen errors after the core suite's check, on every side.</summary>
     public const string EndSuite = "end";

@@ -14,6 +14,9 @@ internal static class TestHost
 {
     private static TestAgent? _agent;
 
+    /// <summary>N when this game runs a test run as client:N, else 0 (not a test run, the server, or single player).</summary>
+    internal static int ClientSlot { get; private set; }
+
     private static bool _modulesLoaded;
     private static bool _isServer;
     private static DateTime _nextJoinArm;
@@ -58,6 +61,7 @@ internal static class TestHost
             return;
         }
         BuiltInSteps.Register();
+        ClientSlot = runSwitch.ClientSlot;
         _agent = new TestAgent(runSwitch, Log.Info, TakeScreenshot, Versions,
             id => TaleWorlds.ModuleManager.ModuleHelper.GetActiveModules().Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase)));
         // Info, not a warning: the smoke test counts warnings while joining as failures.

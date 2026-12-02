@@ -1,0 +1,21 @@
+{
+  // Two players' games on one PC (the harness's client:2): each joins as a player of its own (in a test run, client:2
+  // reports its own Coop player id), plays its own hero, and the server knows both heroes. Gold given to one reaches
+  // only that player.
+  "api": 2,
+  "name": "two",
+  "mode": "coop",
+  "description": "Two players' games join the same server as two players: each plays a hero of its own, the server knows both, and gold given to one player reaches only that player.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "compare": "hero.gold", "sides": ["server", "client:1"], "as": "oneBefore", "args": { "heroName": "$one.heroName" } },
+    { "compare": "hero.gold", "sides": ["server", "client:2"], "as": "twoBefore", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.addGold", "side": "server", "as": "give", "args": { "heroName": "$two.heroName", "amount": 555 } },
+    { "id": "hero.gold", "side": "client:2", "args": { "expected": "$give.gold" } },
+    { "id": "hero.gold", "side": "client:1", "args": { "expected": "$oneBefore.value" } },
+    { "compare": "hero.gold", "sides": ["server", "client:2"], "args": { "heroName": "$two.heroName" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}
