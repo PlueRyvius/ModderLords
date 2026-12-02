@@ -46,7 +46,7 @@ public class TestPlanTests
     {
         var modules = TestSuites.Modules();
         Assert.Equal("core", modules[0].Id);
-        Assert.Equal(["core", "bellum", "parity", "perks", "retinues", "session", "smithing", "stash", "sync", "taom", "world"], modules.Select(m => m.Id));
+        Assert.Equal(["core", "bellum", "parity", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "world"], modules.Select(m => m.Id));
         // The smithing module (Modular Smithing 2): a new world (armor), an ongoing one (upgrade), and the manual
         // suite that keeps the upgrade world.
         var smithing = TestSuites.Module("smithing")!;
@@ -210,6 +210,41 @@ public class TestPlanTests
             (shared ? ", \"world\": \"shared\"" : "") + ", \"steps\": [ { \"id\": \"a\", \"side\": \"server\" } ] }");
         var launches = SuiteSelection.CoopLaunches([Suite("core", false), Suite("a", false), Suite("b", true), Suite("c", true)]);
         Assert.Equal([["core"], ["a", "b", "c"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
+    }
+
+    [Fact]
+    public void A_two_player_suite_runs_only_when_its_module_is_picked_in_a_launch_of_its_own()
+    {
+        var mods = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var notes = new List<string>();
+        // Unpicked: left out, saying how to run it.
+        Assert.DoesNotContain(SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, notes), p => p.Module == "players");
+        Assert.Contains(notes, n => n == "players/two: starts 2 players' games; runs only when its module is picked (--modules players)");
+
+        var picked = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, [], modules: ["players"]);
+        var launches = SuiteSelection.CoopLaunches(picked);
+        Assert.Equal([["core"], ["two"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
+        Assert.Equal(2, launches[1][0].Clients);
+
+        // Its setup waits for both players' games to be on the map and joined.
+        var plan = SuiteSelection.Compose("selected-2", launches[1], SuiteSelection.CoopSetup);
+        Assert.Equal(["server", "client:1", "client:2"], plan.Sides);
+        // client:2 makes its character before its join finishes, so its setup waits longer than client:1's.
+        Assert.Equal(TimeSpan.FromMinutes(10), plan.Steps.Single(s => s.Id == "game.joined" && s.Side == "client:2").Timeout);
+        Assert.Equal(TimeSpan.FromSeconds(60), plan.Steps.Single(s => s.Id == "game.joined" && s.Side == "client:1").Timeout);
+        Assert.Contains(plan.Steps, s => s.Id == "game.onMap" && s.Side == "client:2");
+        // A one-player launch keeps the setup it had.
+        var one = SuiteSelection.Compose("selected-1", launches[0], SuiteSelection.CoopSetup);
+        Assert.DoesNotContain(one.Steps, s => s.Side == "client:2");
+    }
+
+    [Fact]
+    public void A_two_player_suite_starts_a_launch_even_on_a_shared_world()
+    {
+        TestPlan Suite(string name, string side) => TestPlan.Parse("{ \"api\": 2, \"name\": \"" + name + "\", \"mode\": \"coop\", \"world\": \"shared\"" +
+            ", \"steps\": [ { \"id\": \"a\", \"side\": \"" + side + "\" } ] }");
+        var launches = SuiteSelection.CoopLaunches([Suite("core", "server"), Suite("two", "client:2"), Suite("after", "client:1")]);
+        Assert.Equal([["core"], ["two", "after"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
     }
 
     [Fact]
@@ -891,6 +926,24 @@ public sealed class TestSequencerTests : IDisposable
     public void The_switch_is_read_from_the_right_place(string[] args, string? env, bool isServer, string? side)
     {
         Assert.Equal(side, TestRunSwitch.From(args, env, isServer)?.Side);
+    }
+
+    /// <summary>
+    /// TestPlayerId (a Harmony patch on Coop's player id, shipped in ModderLords.CompatSync.Coop) is installed only for
+    /// a test switch naming client:2 or higher: never without the switch, nor for client:1, the server or single player.
+    /// </summary>
+    [Theory]
+    [InlineData(new string[0], null, false, 0)]                                                                  // a normal launch
+    [InlineData(new[] { "/autoconnect", "127.0.0.1:4200" }, null, false, 0)]                                     // a normal Coop join
+    [InlineData(new string[0], null, true, 0)]                                                                   // a hosted server
+    [InlineData(new[] { "/modderlords-test", "C:\\runs\\r1|client:1|abc" }, null, false, 0)]
+    [InlineData(new string[0], "C:\\runs\\r1|server|abc", true, 0)]
+    [InlineData(new[] { "/modderlords-test", "C:\\runs\\r1|game|abc" }, null, false, 0)]
+    [InlineData(new[] { "/modderlords-test", "C:\\runs\\r1|client:2|abc" }, null, false, 2)]
+    [InlineData(new[] { "/modderlords-test", "C:\\runs\\r1|client:3|abc" }, null, false, 3)]
+    public void The_test_player_id_is_installed_only_for_client_2_and_up(string[] args, string? env, bool isServer, int slot)
+    {
+        Assert.Equal(slot, TestRunSwitch.From(args, env, isServer)?.TestPlayerIdSlot ?? 0);
     }
 
     [Fact]

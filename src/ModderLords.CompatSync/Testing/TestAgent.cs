@@ -23,6 +23,16 @@ internal sealed class TestRunSwitch
     public string Side { get; }
     public string Token { get; }
 
+    /// <summary>N for side "client:N", else 0.</summary>
+    public int ClientSlot => Side.StartsWith("client:", StringComparison.Ordinal) && int.TryParse(Side.Substring(7), out var n) ? n : 0;
+
+    /// <summary>
+    /// The one gate for TestPlayerId (ModderLords.CompatSync.Coop): N when this switch names client:N with N of 2 or
+    /// more, so that game joins Coop as a player of its own; 0 otherwise (no switch at all, client:1, the server, single
+    /// player), and then nothing is patched.
+    /// </summary>
+    public int TestPlayerIdSlot => ClientSlot >= 2 ? ClientSlot : 0;
+
     /// <summary>The switch from this process's arguments or (server only) environment, or null when this is not a test run.</summary>
     public static TestRunSwitch? From(string[] args, string? environmentValue, bool isServer)
     {

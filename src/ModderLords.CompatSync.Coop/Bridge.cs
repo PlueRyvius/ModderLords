@@ -11,6 +11,8 @@ public static class Bridge
     public static void EndOperations() => Operations.OperationRuntime.EndSession();
     /// <summary>Guards that must be in place before any save loads; called once when the adapter loads. Returns log lines.</summary>
     public static string InstallLoadGuards() => LoadMenuGuard.Install();
+    /// <summary>Test runs only (the submodule calls it for client:2 and later): this game joins as a player of its own.</summary>
+    public static string InstallTestPlayerId(int slot) => TestPlayerId.Install(slot);
 
     private static readonly TickSteps Steps = new TickSteps(Log.Warn);
 

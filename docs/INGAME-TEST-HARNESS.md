@@ -34,7 +34,7 @@ Checks it must be able to express:
 | 7 | **Failures carry their evidence**: step log, state dump from both sides, both sides' log slices, a client screenshot. Every report records game, Coop and ModderLords versions, mod list and world. | A red result you can't diagnose is barely better than none; runs must be comparable across Coop versions. |
 | 8 | **Known failures**: a step can be marked known-failing with an issue link. Outcomes: pass, fail, known-fail, unexpectedly-passing (upstream fixed it). | Red must stay meaningful. |
 | 9 | **One PC.** Files are the transport (below), behind a small interface so another transport can come later. | Server and client run on the maintainer's machine. |
-| 10 | **Players are addressed by slot** (`server`, `client:1`, `client:2`...). The MVP starts one client; the format allows more. | Many Coop bugs need two players; changing the plan format later is costly. |
+| 10 | **Players are addressed by slot** (`server`, `client:1`, `client:2`...). A suite naming `client:N` starts N players' games on one PC. | Many Coop bugs need two players; changing the plan format later is costly. |
 
 ## v2: modular suites, single-player runs, test modules
 
@@ -736,7 +736,8 @@ references Coop.
 ```
 
 - `side` is `server` or `client:N` in a Coop suite, `game` in a single-player one, and `game` / `player` in a
-  both-ways one. This version starts one player's game; a suite naming `client:2` is refused.
+  both-ways one. A Coop suite naming `client:2` (or higher) starts that many players' games on this PC; see
+  "More than one player" in WRITING-TEST-MODULES.md.
 - `as` names a step for `$name.key` references (default: its id). A reference must name an earlier step.
 - `timeoutSeconds` (default 60) is enforced by the game; the launcher waits 30 s longer before reporting "no result".
 - A failure skips the rest of this suite unless `continueOnFail`; the next suite still runs. `knownFailing` turns a

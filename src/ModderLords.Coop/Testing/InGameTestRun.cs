@@ -124,7 +124,6 @@ public static class InGameTestRun
             try { testPlan = TestSuites.Load(suiteArg); }
             catch (Exception ex) { return Stop("suite: " + ex.Message); }
             if (testPlan.Mode == SuiteMode.Both) testPlan = testPlan.ForMode(options.SinglePlayer);
-            if (testPlan.Clients > 1) return Stop($"suite {testPlan.Name} needs {testPlan.Clients} players' games; this version starts one.");
             if (testPlan.After is { } first)
                 return Stop($"suite {testPlan.Name} continues the world suite {first} keeps; run its module (--modules) so {first} runs first");
             // An API v2 suite leaves the world and the wait for the map and Coop's join to the run's setup, so it
@@ -754,14 +753,19 @@ public static class InGameTestRun
         // The kept game has it loaded: its files are in use, and the first launch installed them.
         if (keptGame is null) say("[ModderLords] " + ClientModuleInstaller.Ensure(ClientLauncher.ResolveGameRoot(profile)).Message);
         if (carry is not null) carry.Config ??= new EngineConfigGuard(EngineConfigGuard.DefaultPath);
-        var handOver = carry?.NextName is not null;
+        // client:2 and up: more players' games on this PC, started with client:1 and closed with this launch. Such a
+        // launch hands no game on to the next.
+        var extraSides = Enumerable.Range(2, Math.Max(0, testPlan.Clients - 1)).Select(n => "client:" + n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var extras = new List<(string Side, System.Diagnostics.Process Game)>();
+        var handOver = carry?.NextName is not null && extraSides.Count == 0;
         ClientLaunchSession.Prepared client;
         try { client = ServerMatchedClient.Prepare(prepared, profile); }
         catch (Exception ex) { return Stop("client plan: " + ex.Message); }
         if (CheckApi(client.Plan, testPlan.Loads.Select(l => l.Dll), options, say) is { } broken) return Stop(broken);
         // The copies picked for each side, hashed now, for mods.fingerprint to check the loaded copies against.
         foreach (var line in PickedCopies.Write(channel.Folder, "server", prepared.Selections.Select(s => s.Module))
-            .Concat(PickedCopies.Write(channel.Folder, "client:1", client.Plan.SelectedModules, client.Plan.ExcludedFolders)))
+            .Concat(PickedCopies.Write(channel.Folder, "client:1", client.Plan.SelectedModules, client.Plan.ExcludedFolders))
+            .Concat(extraSides.SelectMany(side => PickedCopies.Write(channel.Folder, side, client.Plan.SelectedModules, client.Plan.ExcludedFolders))))
             say("[ModderLords] picked " + line);
         // The switch reaches the server through its own launch plan only, never this process's environment, so the
         // player's game (started from here) cannot inherit it and no ordinary Host launch can carry it.
@@ -776,8 +780,17 @@ public static class InGameTestRun
         // The server and the player's game write crash reports to the same folder; either one crashing ends the run.
         var crash = new CrashWatch(ServerPaths.CrashesDir)
         {
-            WhoIs = pid => engine?.ProcessId?.ToString(System.Globalization.CultureInfo.InvariantCulture) == pid ? "the server" : "the game",
+            WhoIs = pid => engine?.ProcessId?.ToString(System.Globalization.CultureInfo.InvariantCulture) == pid ? "the server"
+                : extras.FirstOrDefault(e => e.Game.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) == pid).Side is { } extraSide ? extraSide + "'s game"
+                : "the game",
         };
+        // An extra player's game that exits ends the run as the first one's would.
+        string? ExtraGone()
+        {
+            foreach (var (side, game) in extras)
+                if (game.HasExited) return $"{side}'s game exited (code {game.ExitCode})";
+            return null;
+        }
         // The server's own exit names its cause (an access violation, say); its watchdog log may say nothing yet.
         string? ServerGone() => engine is { Exited.IsCompleted: true } e
             ? $"the server exited during the step: {ExitCodeExplainer.Explain(e.Exited.Result)}"
@@ -785,7 +798,10 @@ public static class InGameTestRun
         // A crashed server is kept alive while it writes its dump, so it has not exited yet: say so at once rather than
         // waiting out the step as a game that "may have crashed or hung".
         string? ServerDumping() => serverDump.Writing ? $"the server crashed (its dump is being written to {serverDump.Folder})" : null;
-        var sequencer = new TestSequencer(channel) { Abort = () => gameGone ?? ServerGone() ?? ServerDumping() ?? crash.Check() };
+        // Every game starts and joins at once, so a later player's game may still be making its character when client:1
+        // is on the map: their hellos get longer.
+        var sequencerOptions = extraSides.Count == 0 ? new TestSequencerOptions() : new TestSequencerOptions { HelloTimeout = TimeSpan.FromMinutes(6) };
+        var sequencer = new TestSequencer(channel, sequencerOptions) { Abort = () => gameGone ?? ServerGone() ?? ServerDumping() ?? ExtraGone() ?? crash.Check() };
         sequencer.Progress += line => say("[test] " + line);
         Task<TestReport>? testRun = null;
         var runner = new Core.Smoke.SmokeRunner(new Core.Smoke.SmokeOptions
@@ -825,6 +841,15 @@ public static class InGameTestRun
         if (carry is not null) { carry.Game = null; carry.Next = null; }
         var smokeReport = await runner.RunAsync(args =>
         {
+            // The other players' games start beside client:1 with the same join, each with its own side in the switch.
+            foreach (var side in extraSides)
+            {
+                var own = args.Select(a => a == channel.SwitchValue("client:1") ? channel.SwitchValue(side) : a).ToList();
+                var extra = ClientLaunchSession.Start(client.Plan with { ExtraArguments = own }, note => say($"[ModderLords] {side}: {note}"), TestGameWindow.StartFor(options.Minimized));
+                extras.Add((side, extra));
+                say($"[ModderLords] {side}'s game started (pid {extra.Id})");
+                _ = TestGameWindow.Watch(extra, options.Minimized, note => say($"[ModderLords] {side}: {note}"), windowWatch.Token);
+            }
             if (keptGame is not null)
             {
                 // The server is serving: the kept game joins it as Coop's own automatic join would at start.
@@ -879,6 +904,13 @@ public static class InGameTestRun
                 await CloseAndRestore(game);
             }
         }
+        // The other players' games close with the launch (kept only when asked), and each one's ModderLords log is kept.
+        foreach (var (side, extra) in extras)
+        {
+            if (options.KeepClient && !extra.HasExited) say($"[ModderLords] {side}'s game was left running, as asked");
+            else if (!extra.HasExited) await CloseGame(extra);
+            if (KeepExtraLog(side, channel.Folder) is { } keptLog) say($"[ModderLords] {side}'s log kept: {keptLog}");
+        }
         say("");
         say(smokeReport.ToText());
         if (testReport is null) say("[ModderLords] the game never reached the campaign map, so no step ran; see the smoke report above.");
@@ -913,6 +945,19 @@ public static class InGameTestRun
         // Both reports count: steps that pass in a game that then crashed, or where Coop logged a fatal error, still fail.
         var passed = testReport?.Passed == true && smokeReport.Overall != Core.Smoke.SmokeVerdict.Fail;
         return (passed ? 0 : 1, testReport, channel.Folder, testReport is null ? "the game never reached the campaign map" : null);
+    }
+
+    /// <summary>
+    /// Copies client:N's own ModderLords log (ModLogs\ModderLords.Compat-client-N.log, named so by the game itself in a
+    /// test run) into the run folder; null when there is none.
+    /// </summary>
+    private static string? KeepExtraLog(string side, string folder)
+    {
+        var name = "ModderLords.Compat-" + side.Replace(':', '-') + ".log";
+        var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Mount and Blade II Bannerlord", "Configs", "ModLogs", name);
+        if (!File.Exists(log)) return null;
+        try { File.Copy(log, Path.Combine(folder, name), overwrite: true); return Path.Combine(folder, name); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>

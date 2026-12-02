@@ -85,6 +85,9 @@ internal static class BuiltInSteps
         // A suite can check it is still the same hero, e.g. after a save and reload.
         if (ctx.HasArg("heroName"))
             ctx.Assert(HeroNames.Is(Hero.MainHero, ctx.Arg("heroName")), $"this player's hero is {Hero.MainHero.Name}, expected {ctx.Arg("heroName")}");
+        // Two players' games: each must play a hero of its own, not the other player's.
+        if (ctx.HasArg("notHeroName"))
+            ctx.Assert(!HeroNames.Is(Hero.MainHero, ctx.Arg("notHeroName")), $"this player's hero is {Hero.MainHero.Name}, the other player's hero");
     }
 
     /// <summary>

@@ -14,6 +14,12 @@ internal static class TestHost
 {
     private static TestAgent? _agent;
 
+    /// <summary>
+    /// <see cref="TestRunSwitch.TestPlayerIdSlot"/> of this game's switch: N for client:N with N of 2 or more, else 0.
+    /// Only then does the submodule install TestPlayerId.
+    /// </summary>
+    internal static int TestPlayerIdSlot { get; private set; }
+
     private static bool _modulesLoaded;
     private static bool _isServer;
     private static DateTime _nextJoinArm;
@@ -58,6 +64,7 @@ internal static class TestHost
             return;
         }
         BuiltInSteps.Register();
+        TestPlayerIdSlot = runSwitch.TestPlayerIdSlot;
         _agent = new TestAgent(runSwitch, Log.Info, TakeScreenshot, Versions,
             id => TaleWorlds.ModuleManager.ModuleHelper.GetActiveModules().Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase)));
         // Info, not a warning: the smoke test counts warnings while joining as failures.

@@ -301,6 +301,19 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
 - **Leaving and joining again in Coop:** `coop.rejoin` on `client:1` leaves to the main menu (Coop ends its session
   when the game ends) and joins the same server through Coop's automatic join, waiting for Coop's join-finished
   signal. It fails if the player comes back as a different hero (`session/rejoin`).
+- **More than one player:** a Coop suite that names `client:2` (or `client:3`...) starts that many players' games on
+  this PC, all at once, each joining the server as a player of its own and making its own character (`players/two`).
+  - Such a suite runs only when its module is picked (`--modules players`) or the suite is named, never in a plain
+    run, and it starts a launch of its own (even with `"world": "shared"`). Its games close with that launch.
+  - In a test run only, client:N (N of 2 or more) reports its own Coop player id: the account's id with `-N` added,
+    set by ModderLords.CompatSync.Coop (`TestPlayerId`) after Coop sets its own. Without the test switch nothing
+    changes. Two games on one Steam account would otherwise be the same player to the server.
+  - Each game keeps its own logs in the run folder: `coop-client-N.log`, `results-client-N.jsonl` and
+    `ModderLords.Compat-client-N.log`. Another mod's own log (Retinues' `debug.log`, say) is one file for every game
+    on the PC.
+  - `game.whoAmI` with `notHeroName` checks this player's hero is not another player's. To check that one player does
+    not see another's change, read each side with an expected value: a compare asserts the sides agree.
+  - Each game is a whole Bannerlord: a server and two games fit in 64 GB of RAM, but expect a slower PC to struggle.
 - **A field battle in Coop:** `battle.placeEnemy` (server, `heroName`, optional `escort`: that many of the hero's
   culture's troops join the party first) brings the nearest map bandit party beside the player; `battle.fight`
   (player, `enemy`, optional `men` to wait for the escort to sync and `battleSeconds`, default 180) gives the engage
