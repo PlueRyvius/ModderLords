@@ -156,7 +156,14 @@ internal static class BattleSteps
         ctx.Report("kills", enemiesAtStart - standing);
         ctx.Log($"{enemiesAtStart - standing} of {enemiesAtStart} bandits down");
 
-        // Leave the battle as the player does once it is won, then the encounter's result menus.
+        // Leave the battle as the player does once it is won: after the mission itself declares the result ("Victory"),
+        // which is what sets the battle's winner. Ended before that, the mission has no result: Coop then sends the
+        // server none and its MapEvent ends with no winner (Retinues feats, run 20261201-212001).
+        yield return ctx.Until(() => standing > 0 || mission.MissionEnded, "the battle's own result", TimeSpan.FromSeconds(60));
+        ctx.Log(mission.MissionResult is { } result
+            ? $"battle result: {result.BattleState}, player victory {result.PlayerVictory}"
+            : "battle result: none");
+        // Then the encounter's result menus.
         mission.EndMission();
         yield return ctx.Until(() => Mission.Current == null, "the battle to close", TimeSpan.FromSeconds(90));
         yield return ctx.Until(() =>
