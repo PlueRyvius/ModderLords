@@ -1385,6 +1385,11 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- THANK YOU: donors, and the Claude tokens the work took (ThankYouView). Both modes. -->
+            <TabItem Header="{l:T 'Thank you'}">
+                <app:ThankYouView xmlns:app="clr-namespace:ModderLords.App" />
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

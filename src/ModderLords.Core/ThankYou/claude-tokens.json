@@ -1,0 +1,79 @@
+{
+    "asOf":  "2026-12-02",
+    "partial":  true,
+    "sessions":  45,
+    "groups":  [
+                   {
+                       "name":  "ModderLords",
+                       "sessions":  28,
+                       "input":  21442,
+                       "output":  6481504,
+                       "cacheRead":  2438844204,
+                       "cacheCreation":  35259763,
+                       "total":  2480606913
+                   },
+                   {
+                       "name":  "Retinues",
+                       "sessions":  4,
+                       "input":  7882,
+                       "output":  2308609,
+                       "cacheRead":  1020811324,
+                       "cacheCreation":  10104962,
+                       "total":  1033232777
+                   },
+                   {
+                       "name":  "Modular Smithing 2",
+                       "sessions":  4,
+                       "input":  5446,
+                       "output":  1790029,
+                       "cacheRead":  839087896,
+                       "cacheCreation":  9191476,
+                       "total":  850074847
+                   },
+                   {
+                       "name":  "Modular Warehouses +",
+                       "sessions":  1,
+                       "input":  256,
+                       "output":  105633,
+                       "cacheRead":  22582179,
+                       "cacheCreation":  579637,
+                       "total":  23267705
+                   },
+                   {
+                       "name":  "TAOM",
+                       "sessions":  1,
+                       "input":  1234,
+                       "output":  339053,
+                       "cacheRead":  171460547,
+                       "cacheCreation":  1334371,
+                       "total":  173135205
+                   },
+                   {
+                       "name":  "Bellum Civile",
+                       "sessions":  3,
+                       "input":  5058,
+                       "output":  1737505,
+                       "cacheRead":  552113720,
+                       "cacheCreation":  7481129,
+                       "total":  561337412
+                   },
+                   {
+                       "name":  "Fourberie",
+                       "sessions":  2,
+                       "input":  212,
+                       "output":  97596,
+                       "cacheRead":  14830428,
+                       "cacheCreation":  604286,
+                       "total":  15532522
+                   },
+                   {
+                       "name":  "Compat records (Coodsz era)",
+                       "sessions":  2,
+                       "input":  266,
+                       "output":  81804,
+                       "cacheRead":  18529161,
+                       "cacheCreation":  392273,
+                       "total":  19003504
+                   }
+               ]
+}
