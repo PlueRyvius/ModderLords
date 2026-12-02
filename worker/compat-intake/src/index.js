@@ -7,8 +7,12 @@
 //
 // PRIVACY. What is stored: per-hour and per-day counters under a salted hash of the sender's IP, which expire on
 // their own. The IP itself is never stored or forwarded. The issue holds only the fields the app sent.
+//
+// The same worker serves the Thank you tab's mod suggestions and votes under /suggestions (src/suggestions.js), which
+// also need the SUGGESTIONS D1 database and, for hiding spam, the ADMIN_TOKEN secret.
 
 import { validate, issueFor } from "./form.js";
+import { handleSuggestions } from "./suggestions.js";
 
 const MAX_REQUEST_BYTES = 70 * 1024;
 const PER_IP_PER_HOUR = 5;
@@ -18,6 +22,8 @@ const ALL_PER_DAY = 200;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/suggestions" || url.pathname.startsWith("/suggestions/"))
+      return handleSuggestions(request, env, url, await sender(request, env), reply);
     if (url.pathname !== "/submit") return reply(404, { error: "Not found." });
     if (request.method !== "POST") return reply(405, { error: "Use POST." }, { Allow: "POST" });
     if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json"))
@@ -61,7 +67,7 @@ async function overLimit(request, env) {
   const now = new Date();
   const hour = now.toISOString().slice(0, 13);
   const day = now.toISOString().slice(0, 10);
-  const who = await hash((request.headers.get("CF-Connecting-IP") || "unknown") + "|" + env.IP_SALT);
+  const who = await sender(request, env);
 
   const keys = [
     { key: `h:${hour}:${who}`, max: PER_IP_PER_HOUR, ttl: 3600 * 2, why: "Too many submissions from here in the last hour. Try again later." },
@@ -75,6 +81,11 @@ async function overLimit(request, env) {
   // a careful attacker; the intake's own checks and the maintainer's review are what keep bad records out.
   await Promise.all(keys.map((k, i) => env.LIMITS.put(k.key, String(counts[i] + 1), { expirationTtl: k.ttl })));
   return null;
+}
+
+/** The sender, as a salted hash of their IP. */
+function sender(request, env) {
+  return hash((request.headers.get("CF-Connecting-IP") || "unknown") + "|" + env.IP_SALT);
 }
 
 async function hash(text) {

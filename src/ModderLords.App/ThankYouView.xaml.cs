@@ -14,6 +14,10 @@ public partial class ThankYouView : UserControl
         InitializeComponent();
         DataContext = new ThankYouViewModel(ClaudeTokenCounts.Bundled());
     }
+
+    // Suggestions are fetched only once someone opens the tab.
+    private async void UserControl_Loaded(object sender, RoutedEventArgs e) =>
+        await ((ThankYouViewModel)DataContext).Suggestions.EnsureLoadedAsync();
 }
 
 public sealed class ThankYouViewModel
@@ -36,6 +40,7 @@ public sealed class ThankYouViewModel
 
     private static string Exact(long tokens) => Loc.F("{0} tokens", tokens.ToString("N0", CultureInfo.CurrentCulture));
 
+    public ModSuggestionsViewModel Suggestions { get; } = new(ModSuggestionsClient.Endpoint);
     public IReadOnlyList<string> Donors { get; }
     public IReadOnlyList<Row> Rows { get; }
     public string GrandTotal { get; }

@@ -66,6 +66,50 @@ notes lines that would read as one of the form's headings. The full validation i
 To try a change first, run the worker locally (`npx wrangler dev`) and start ModderLords with
 `MODDERLORDS_COMPAT_INTAKE=http://localhost:8787/submit`. Only https addresses, or this PC, are accepted.
 
+## Mod suggestions (Thank you tab)
+
+The same worker serves the Thank you tab's **Suggest a mod** list (`src/suggestions.js`). Players suggest a mod for
+ModderLords to make work with Coop, by its page on Nexus Mods (Bannerlord only) or the Steam Workshop, and vote on
+each other's suggestions.
+
+| Request | What it does |
+| --- | --- |
+| `GET /suggestions` | The list, most votes first (up to 100), each with `voted` for the caller |
+| `POST /suggestions` `{ "name", "url" }` | Suggests a mod and votes for it. A mod already listed (by its Nexus or Workshop id, whatever form the link took) just gets the vote. |
+| `POST /suggestions/<id>/vote` | Votes |
+| `DELETE /suggestions/<id>/vote` | Takes the vote back |
+| `POST /suggestions/<id>/hide` | Maintainer only, with `Authorization: Bearer <ADMIN_TOKEN>`. Hides spam for good; the mod can't be suggested again. |
+
+- One vote per suggestion per sender. The sender is known by the same salted IP hash the limits use; the hash is
+  stored with each vote, and the IP never is. Players behind one address share one vote.
+- 5 suggestions an hour and 20 a day per sender, 200 a day in all; 60 votes an hour per sender.
+- The app's `ModSuggestionLink.Parse` checks links by the same rules before sending.
+
+### Setting it up (maintainer, once)
+
+```bash
+npx wrangler d1 create modderlords-suggestions
+```
+
+Paste the id it prints into the commented `[[d1_databases]]` block in `wrangler.toml` and uncomment it, then:
+
+```bash
+npx wrangler d1 execute modderlords-suggestions --remote --file schema.sql
+```
+
+```bash
+npx wrangler secret put ADMIN_TOKEN
+```
+
+(any long random string), then `npx wrangler deploy`. To hide a suggestion:
+
+```bash
+curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" https://modderlords-compat-intake.andrewhemphill-ah.workers.dev/suggestions/<id>/hide
+```
+
+To try the tab against a local worker (`npx wrangler dev`), start ModderLords with
+`MODDERLORDS_SUGGESTIONS=http://localhost:8787/suggestions`.
+
 ## Tests
 
 ```bash
