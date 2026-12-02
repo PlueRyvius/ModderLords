@@ -1,0 +1,59 @@
+{
+  // Two players' games on one server (the harness's client:2, see "More than one player" in WRITING-TEST-MODULES.md).
+  // Each player's clan gets its own troops on its first fief. A player's edit changes their own troops only, the
+  // server and every player's game hold both clans' troops alike, and gold an edit costs is charged to the player who
+  // made it, never to the other.
+  "api": 2,
+  "name": "two-players",
+  "mode": "coop",
+  "description": "Two players each get their own clan troops; each renames their own, and both names hold on the server and both players' games; a helmet one player buys is charged to that player only; both clans' troops read the same on all three sides.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "Retinues.health", "side": "client:2" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$one.heroName", "amount": 20000 } },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$two.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.ready", "side": "client:2" },
+    // Default: clan troops with the first fief, gear costs gold. Each player's game keeps its own options.
+    { "id": "retinues.preset", "side": "server", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:1", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:2", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "client:2", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$one.heroName", "town": "town_EN1" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$two.heroName", "town": "town_V1" } },
+    { "id": "retinues.ensureTroops", "side": "client:1", "as": "t1" },
+    { "id": "retinues.ensureTroops", "side": "client:2", "as": "t2" },
+    // Time stands still, so no income or wage moves anyone's gold during the suite.
+    { "id": "game.pause", "side": "server" },
+
+    // Each player renames their own clan's basic troop; both names hold everywhere.
+    { "id": "retinues.rename", "side": "client:1", "args": { "troop": "$t1.basicRoot", "name": "First Player Recruit" } },
+    { "id": "retinues.rename", "side": "client:2", "args": { "troop": "$t2.basicRoot", "name": "Second Player Recruit" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1", "client:2"], "args": { "troop": "$t1.basicRoot", "expectedName": "First Player Recruit" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1", "client:2"], "args": { "troop": "$t2.basicRoot", "expectedName": "Second Player Recruit" } },
+
+    // A helmet bought by the second player is charged to them; the first player's gold stays as it was.
+    { "compare": "hero.gold", "sides": ["server", "client:1"], "as": "oneBefore", "args": { "heroName": "$one.heroName" } },
+    { "compare": "hero.gold", "sides": ["server", "client:2"], "as": "twoBefore", "args": { "heroName": "$two.heroName" } },
+    { "id": "retinues.equip", "side": "client:2", "as": "bought", "args": { "troop": "$t2.basicRoot", "slot": "Head", "unowned": "true" } },
+    { "id": "hero.gold", "side": "server", "args": { "heroName": "$two.heroName", "below": "$twoBefore.value" } },
+    { "compare": "hero.gold", "sides": ["server", "client:2"], "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.gold", "side": "server", "args": { "heroName": "$one.heroName", "expected": "$oneBefore.value" } },
+    { "id": "hero.gold", "side": "client:1", "args": { "expected": "$oneBefore.value" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1", "client:2"], "args": { "troop": "$t2.basicRoot", "expectedItem": "$bought.item" } },
+
+    // Both clans' troops, everything Retinues saves, read the same on all three sides.
+    { "compare": "retinues.clanTroops", "sides": ["server", "client:1", "client:2"], "args": { "heroName": "$one.heroName" } },
+    { "compare": "retinues.clanTroops", "sides": ["server", "client:1", "client:2"], "args": { "heroName": "$two.heroName" } },
+
+    { "id": "retinues.noErrors", "side": "server" },
+    { "id": "retinues.noErrors", "side": "client:1" },
+    { "id": "retinues.noErrors", "side": "client:2" }
+  ]
+}
