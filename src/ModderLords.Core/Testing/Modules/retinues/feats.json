@@ -34,10 +34,11 @@
     { "id": "retinues.feat", "side": "game", "args": { "heroName": "$me.heroName", "feat": "feat_ret_bounty_hunters", "expected": "some" } },
     { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_ret_bounty_hunters", "expected": "some" } },
     { "id": "retinues.feat", "side": "game", "mode": "coop", "args": { "feat": "feat_ret_bounty_hunters", "expected": 0 } },
-    // Upgrade: Iron Discipline is in progress from the start; two troops upgraded count for Forged in Battle.
-    { "id": "retinues.addTroops", "side": "game", "as": "upgradees", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 3, "xp": 100000 } },
+    // Upgrade: Iron Discipline is in progress from the start; two troops upgraded count for Forged in Battle. Some
+    // cultures' tier-2 troop is mounted, so addTroops also brings the horses that upgrade takes.
+    { "id": "retinues.addTroops", "side": "game", "as": "upgradees", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 3, "xp": 100000, "upgradeTo": "$troops.basicTier2" } },
     { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": "$upgradees.value" } },
-    { "id": "retinues.convert", "side": "player", "args": { "troop": "$troops.basicRoot", "target": "first", "count": 2 } },
+    { "id": "retinues.convert", "side": "player", "args": { "troop": "$troops.basicRoot", "target": "$troops.basicTier2", "count": 2 } },
     { "id": "retinues.feat", "side": "game", "as": "forged", "args": { "heroName": "$me.heroName", "feat": "feat_tr_forged_in_battle", "expected": 2 } },
     { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_tr_forged_in_battle", "expected": 2 } },
     { "id": "retinues.feat", "side": "game", "mode": "coop", "args": { "feat": "feat_tr_forged_in_battle", "expected": 0 } },
