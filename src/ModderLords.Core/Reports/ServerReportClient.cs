@@ -10,7 +10,7 @@ public sealed record ServerReportResult(bool Sent, string Message);
 /// <summary>Sends a <see cref="ServerReport"/> to the reports endpoint of ModderLords' worker (src/reports.js).</summary>
 public static class ServerReportClient
 {
-    public const string DefaultEndpoint = "https://modderlords-compat-intake.andrewhemphill-ah.workers.dev/reports";
+    public const string DefaultEndpoint = "https://modderlords-compat-intake.modderlords.workers.dev/reports";
 
     /// <summary>Overrides <see cref="DefaultEndpoint"/>, for a worker run locally; "off" sends nothing whatever the checkbox says.</summary>
     public const string EndpointVariable = "MODDERLORDS_SERVER_REPORTS";

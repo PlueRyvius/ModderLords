@@ -6,7 +6,7 @@ form would, from a bot token, with the `compat-record` label. From there nothing
 (`.github/workflows/compat-record.yml`) validates the record and opens a pull request, and the maintainer reviews and
 merges it by hand. See `docs/COMPAT-RECORDS.md`.
 
-It is deployed at `https://modderlords-compat-intake.andrewhemphill-ah.workers.dev/submit`, the address in
+It is deployed at `https://modderlords-compat-intake.modderlords.workers.dev/submit`, the address in
 `CompatIntakeClient.DefaultEndpoint` (`src/ModderLords.Core/Compat/CompatIntakeClient.cs`). Whenever a send fails,
 Submit… opens the GitHub form exactly as before.
 
@@ -104,7 +104,7 @@ npx wrangler secret put ADMIN_TOKEN
 (any long random string), then `npx wrangler deploy`. To hide a suggestion:
 
 ```bash
-curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" https://modderlords-compat-intake.andrewhemphill-ah.workers.dev/suggestions/<id>/hide
+curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" https://modderlords-compat-intake.modderlords.workers.dev/suggestions/<id>/hide
 ```
 
 To try the tab against a local worker (`npx wrangler dev`), start ModderLords with
@@ -138,7 +138,7 @@ npx wrangler d1 execute modderlords-suggestions --remote --file reports-schema.s
 npx wrangler deploy
 ```
 
-Check it with `curl https://modderlords-compat-intake.andrewhemphill-ah.workers.dev/reports/summary`. Until it is
+Check it with `curl https://modderlords-compat-intake.modderlords.workers.dev/reports/summary`. Until it is
 deployed, the app's reports get a 404 and the Console says the report was not sent; nothing else is affected.
 
 To try it against a local worker (`npx wrangler dev`), start ModderLords with
