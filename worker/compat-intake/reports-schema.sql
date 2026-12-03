@@ -4,7 +4,7 @@
 CREATE TABLE IF NOT EXISTS reports (
   id INTEGER PRIMARY KEY,
   received TEXT NOT NULL,          -- YYYY-MM-DD
-  kind TEXT NOT NULL,              -- crash, desync or failed-start
+  kind TEXT NOT NULL,              -- crash, desync, failed-start, game-crash or join-refused (clean is counted apart)
   reason TEXT,                     -- e.g. "exit 0xE0434352"
   sig_type TEXT,                   -- exception type
   sig_frames TEXT,                 -- JSON list of up to 5 method names
@@ -68,3 +68,15 @@ CREATE TABLE IF NOT EXISTS report_bundles (
   uploaded TEXT                    -- YYYY-MM-DD it was sent
 );
 CREATE INDEX IF NOT EXISTS report_bundles_uploaded ON report_bundles(uploaded);
+
+-- Which mods differed when a server refused a player (kind join-refused): the mod id, the server's version and the
+-- player's (NULL when that side does not run the mod, or Coop did not say). Safe to run again.
+CREATE TABLE IF NOT EXISTS report_mismatches (
+  report_id INTEGER NOT NULL REFERENCES reports(id),
+  position INTEGER NOT NULL,
+  mod_id TEXT NOT NULL,
+  server_version TEXT,
+  client_version TEXT,
+  PRIMARY KEY (report_id, position)
+);
+CREATE INDEX IF NOT EXISTS report_mismatches_mod ON report_mismatches(mod_id);

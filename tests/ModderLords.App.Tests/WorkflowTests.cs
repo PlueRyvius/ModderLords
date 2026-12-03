@@ -466,6 +466,71 @@ public class WorkflowTests
         Assert.Contains(host.Console, l => l.Text.Contains("Sent the logs for this crash (id 7k2m-q9xd-0hfa-3wvz)"));
     });
 
+    /// <summary>
+    /// The player's side: a refused join is reported once per set of differences, and the player's own game crashing
+    /// is reported from its logs and, in Host mode, asks about the logs like a server crash. Reports off sends neither.
+    /// </summary>
+    [Fact]
+    public void Refused_joins_and_game_crashes_are_reported_once_and_only_with_reports_on() => Sta(() =>
+    {
+        using var fixture = new Fixture(); fixture.Module("CrashyMod");
+        var vm = fixture.ViewModel(); vm.Rescan();
+        vm.Mods.Single(m => m.Id == "CrashyMod").Enabled = true;
+        var client = ClientLaunchSession.Prepare(vm.Profile);
+        var paths = ServerPaths.Create(vm.Profile.DedicatedServerRoot!, fixture.Root, fixture.Root);
+        var selections = client.Modules.Selections;
+        var prepared = new LaunchSession.Prepared(paths, client.Catalog, selections, client.Order,
+            OverlayPlanner.Plan(Path.Combine(fixture.Root, "overlay"), paths.ModulesRoot, selections),
+            new LaunchPlan { Paths = paths, ModuleIds = client.Order.ModuleIds }, []);
+        vm.Mode = AppMode.Host;
+        var host = vm.Host!;
+        var sent = new List<ModderLords.Core.Reports.ServerReport>();
+        host.SendServerReport = r =>
+        {
+            sent.Add(r);
+            return Task.FromResult(new ModderLords.Core.Reports.ServerReportResult(true, "sent", r.CanTakeLogs ? "7k2m-q9xd-0hfa-3wvz" : null));
+        };
+
+        var line = "[21:10:03 WRN] Join validation denied for peer 3 (203.0.113.42:51234): ModuleValidation; client build a, server build a; " +
+                   "Wrong version of module 'Crashy' (CrashyMod) detected. Server uses 'v1.0.0', client uses 'v0.9.0'.";
+        var mismatches = ModderLords.Core.Reports.JoinRefusalWatch.Observe(line)!;
+        host.ReportJoinRefused(mismatches, TimeSpan.FromMinutes(30), prepared)!.Wait();
+        Assert.Null(host.ReportJoinRefused(mismatches, TimeSpan.FromMinutes(31), prepared));   // the same player trying again
+        Pump();
+        var refused = Assert.Single(sent);
+        Assert.Equal("join-refused", refused.Kind);
+        Assert.Equal(new ModderLords.Core.Reports.ReportedMismatch("CrashyMod", "v1.0.0", "v0.9.0"), Assert.Single(refused.Mismatches!));
+        Assert.Equal(client.Order.ModuleIds, refused.Mods.Select(m => m.Id));
+        Assert.False(host.HasCrashLogsOffer);
+        Assert.Contains(host.Console, l => l.Text.Contains("could not join because their mods differ (CrashyMod)"));
+        for (var i = 0; i < 10; i++)
+            host.ReportJoinRefused([new("Other" + i, "1", "2")], TimeSpan.FromMinutes(40), prepared)?.Wait();
+        Assert.Equal(HostViewModel.MaxJoinRefusalReports, sent.Count);
+
+        var logs = Path.Combine(fixture.Root, "game-logs");
+        Directory.CreateDirectory(logs);
+        File.WriteAllText(Path.Combine(logs, "watchdog_log_4242.txt"), "Crash occurred\nExceptionCode: 0xC0000005\n");
+        File.WriteAllLines(Path.Combine(logs, "rgl_log_4242.txt"), ["[1] System.NullReferenceException: x", "[1]    at CrashyMod.Behavior.Tick()"]);
+        var mods = MainViewModel.GameReportMods(client);
+        Assert.Null(MainViewModel.GameCrashReport(4242, 0, TimeSpan.FromMinutes(5), Path.Combine(fixture.Root, "nothing"), new(null, null, null), mods));
+        var crash = MainViewModel.GameCrashReport(4242, 0, TimeSpan.FromMinutes(5), logs, new("1.14.0", null, null), mods)!;
+        Assert.Equal("game-crash", crash.Kind);
+        Assert.Equal("CrashyMod.Behavior.Tick()", Assert.Single(crash.Signature!.Frames));
+        Assert.Equal("v1.0.0", crash.Mods.Single(m => m.Id == "CrashyMod").Version);
+
+        sent.Clear();
+        vm.ReportGameCrash(crash)!.Wait();
+        Pump();
+        Assert.Equal("game-crash", Assert.Single(sent).Kind);
+        Assert.True(host.HasCrashLogsOffer);
+        Assert.Contains("game crash", host.CrashLogsOffer);
+
+        vm.SendServerReports = false;
+        Assert.Null(vm.ReportGameCrash(crash));
+        Assert.Null(host.ReportJoinRefused([new("New", "1", "2")], TimeSpan.Zero, prepared));
+        Assert.Single(sent);
+    });
+
     /// <summary>The crash-logs banner, laid out off screen; MODDERLORDS_SNAPSHOT_DIR saves a picture of it.</summary>
     [Fact]
     public void The_crash_logs_banner_asks_with_two_buttons() => Sta(() =>

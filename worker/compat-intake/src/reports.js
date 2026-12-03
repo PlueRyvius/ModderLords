@@ -9,6 +9,12 @@
 // its own, and nothing ties a stored report to who sent it. The day it arrived is stored, not the time. Anything the
 // app should never send is refused rather than trimmed.
 //
+// Two kinds come from the player's side of ModderLords: "game-crash" when the player's own game, started from
+// ModderLords, crashed (its load order and versions, the exception the engine's watchdog named, and the methods from
+// the game's log), and "join-refused" when a server hosted with ModderLords refused a player because Coop's join check
+// found their mods differ: the server's mod list plus "mismatches", which mod ids differed with the server's and the
+// player's versions. Nothing about the player: not who, not from where.
+//
 // Clean sessions (kind "clean") are what turns crash counts into crash rates. There are many more of them than
 // crashes, so each is not a row: they are counted per day, mod set and versions in clean_sessions, and a mod set's
 // list of mods is written once, the first time it is seen (mod_sets, mod_set_mods).
@@ -19,8 +25,8 @@
 // /reports/bundles. The ZIPs go to the R2 bucket bound as BUNDLES, are kept 30 days (an R2 lifecycle rule, and the
 // admin list deletes older ones it finds), and only the maintainer can list or download them (ADMIN_TOKEN).
 //
-//   POST /reports                one report (the shape below); 201 { stored, id? } when stored; id only for crash
-//                                and failed-start, the kinds that can take logs
+//   POST /reports                one report (the shape below); 201 { stored, id? } when stored; id only for crash,
+//                                failed-start and game-crash, the kinds that can take logs
 //   GET  /reports/summary        counts per mod and version, per signature and per mod set, with crash rates;
 //                                ?days=N (1-365, default 30), ?all=1 to include the game's own modules and Coop
 //   POST /reports/<id>/bundle    the logs for that report: a ZIP, at most MAX.bundleBytes, once, within ATTACH_DAYS
@@ -29,9 +35,9 @@
 //   GET  /reports/<id>/bundle    maintainer only: download one
 
 export const SCHEMA = 1;
-export const KINDS = ["crash", "desync", "failed-start", "clean"];
+export const KINDS = ["crash", "desync", "failed-start", "clean", "game-crash", "join-refused"];
 /** The kinds the app offers to send logs for; only these get an id back. */
-export const BUNDLE_KINDS = ["crash", "failed-start"];
+export const BUNDLE_KINDS = ["crash", "failed-start", "game-crash"];
 export const MAX = {
   bytes: 64 * 1024,
   mods: 400,
@@ -43,6 +49,7 @@ export const MAX = {
   frameLength: 200,
   sessionSeconds: 366 * 86400,
   peakPlayers: 1000,
+  mismatches: 50,
   bundleBytes: 10 * 1024 * 1024,
 };
 /** How long a stored ZIP is kept. The R2 lifecycle rule uses the same number (README.md). */
@@ -64,7 +71,7 @@ const BUNDLE_LIMITS = [
   { scope: "all", max: 100, why: "Uploads are busy today." },
 ];
 
-const TOP = new Set(["schema", "kind", "reason", "signature", "exitCode", "sessionSeconds", "peakPlayers", "versions", "mods"]);
+const TOP = new Set(["schema", "kind", "reason", "signature", "exitCode", "sessionSeconds", "peakPlayers", "mismatches", "versions", "mods"]);
 const VERSIONS = new Set(["modderLords", "coop", "game"]);
 const ID = /^[\p{L}\p{N}_.\-+ ()'&]+$/u;
 const VERSION = /^[A-Za-z0-9_.\-+ ]*$/;
@@ -133,8 +140,26 @@ export function validateReport(input) {
     mods.push({ id, version });
   });
 
+  // Which mods Coop's join check found different: with a join-refused report only, and never without.
+  let mismatches = null;
+  if (input.kind === "join-refused") {
+    if (!Array.isArray(input.mismatches) || input.mismatches.length === 0 || input.mismatches.length > MAX.mismatches) bad(`mismatches must be a list of 1 to ${MAX.mismatches}.`);
+    else {
+      mismatches = [];
+      input.mismatches.forEach((m, i) => {
+        if (!m || typeof m !== "object" || Array.isArray(m)) return bad(`mismatches[${i}] must be an object.`);
+        for (const key of Object.keys(m)) if (key !== "id" && key !== "server" && key !== "client") bad(`Unknown field "${short(key)}" in mismatches[${i}].`);
+        mismatches.push({
+          id: text(m.id, MAX.idLength, ID, `mismatches[${i}].id`, bad, false),
+          server: text(m.server, MAX.versionLength, VERSION, `mismatches[${i}].server`, bad, true),
+          client: text(m.client, MAX.versionLength, VERSION, `mismatches[${i}].client`, bad, true),
+        });
+      });
+    }
+  } else if (input.mismatches != null) bad("mismatches is only sent with a join-refused report.");
+
   if (problems.length) return { problems: problems.slice(0, 10) };
-  return { report: { kind: input.kind, reason, signature, exitCode: input.exitCode, sessionSeconds: input.sessionSeconds, peakPlayers, versions, mods } };
+  return { report: { kind: input.kind, reason, signature, exitCode: input.exitCode, sessionSeconds: input.sessionSeconds, peakPlayers, mismatches, versions, mods } };
 }
 
 /** Answers a /reports request. `who` is the sender's salted IP hash, used for the rate limits only. */
@@ -189,6 +214,10 @@ export async function handleReports(request, env, url, who, reply) {
     const insert = "INSERT INTO report_mods (report_id, position, mod_id, version) VALUES (?, ?, ?, ?)";
     await db.batch(r.mods.map((m, i) => db.prepare(insert).bind(row.id, i, m.id, m.version)));
   }
+  if (r.mismatches?.length) {
+    const insert = "INSERT INTO report_mismatches (report_id, position, mod_id, server_version, client_version) VALUES (?, ?, ?, ?, ?)";
+    await db.batch(r.mismatches.map((m, i) => db.prepare(insert).bind(row.id, i, m.id, m.server, m.client)));
+  }
   if (!BUNDLE_KINDS.includes(r.kind)) return reply(201, { stored: true });
   // The id the app attaches the logs with, if the host says Yes. Random, so it says nothing and cannot be guessed.
   const id = bundleId();
@@ -221,7 +250,8 @@ async function summary(db, days, all) {
   const since = new Date(Date.now() - days * 86400 * 1000).toISOString().slice(0, 10);
   const hide = all ? "" : `AND m.mod_id NOT IN (${OFFICIAL.map(() => "?").join(", ")})`;
   const hidden = all ? [] : OFFICIAL;
-  const kinds = `SUM(r.kind = 'crash') AS crash, SUM(r.kind = 'desync') AS desync, SUM(r.kind = 'failed-start') AS failedStart`;
+  const kinds = `SUM(r.kind = 'crash') AS crash, SUM(r.kind = 'desync') AS desync, SUM(r.kind = 'failed-start') AS failedStart,
+      SUM(r.kind = 'game-crash') AS gameCrash, SUM(r.kind = 'join-refused') AS joinRefused`;
 
   const totals = await db.prepare(`SELECT COUNT(*) AS reports, ${kinds} FROM reports r WHERE r.received >= ?`).bind(since).first();
   const cleanTotal = await db.prepare("SELECT SUM(sessions) AS clean FROM clean_sessions WHERE day >= ?").bind(since).first();
@@ -238,14 +268,21 @@ async function summary(db, days, all) {
       FROM reports r WHERE r.received >= ? GROUP BY r.mod_set`).bind(since).all();
   const cleanSets = await db.prepare(`SELECT c.mod_set AS modSet, s.mod_count AS mods, SUM(c.sessions) AS clean
       FROM clean_sessions c LEFT JOIN mod_sets s ON s.mod_set = c.mod_set WHERE c.day >= ? GROUP BY c.mod_set`).bind(since).all();
+  const mismatches = await db.prepare(`SELECT x.mod_id AS id, x.server_version AS server, x.client_version AS client, COUNT(*) AS reports
+      FROM report_mismatches x JOIN reports r ON r.id = x.report_id WHERE r.received >= ?
+      GROUP BY x.mod_id, x.server_version, x.client_version ORDER BY reports DESC, x.mod_id LIMIT 100`).bind(since).all();
   const versions = await db.prepare(`SELECT r.coop, r.game, COUNT(*) AS reports, ${kinds}
       FROM reports r WHERE r.received >= ? GROUP BY r.coop, r.game`).bind(since).all();
   const cleanVersions = await db.prepare(`SELECT NULLIF(coop, '') AS coop, NULLIF(game, '') AS game, SUM(sessions) AS clean
       FROM clean_sessions WHERE day >= ? GROUP BY coop, game`).bind(since).all();
 
-  const counts = (x) => ({ reports: Number(x.reports) || 0, crash: Number(x.crash) || 0, desync: Number(x.desync) || 0, failedStart: Number(x.failedStart) || 0 });
-  // Reports per clean session; null until there is a clean session to divide by.
-  const withRate = (x) => ({ ...x, rate: x.clean > 0 ? Math.round((x.reports / x.clean) * 1000) / 1000 : null });
+  const counts = (x) => ({
+    reports: Number(x.reports) || 0, crash: Number(x.crash) || 0, desync: Number(x.desync) || 0, failedStart: Number(x.failedStart) || 0,
+    gameCrash: Number(x.gameCrash) || 0, joinRefused: Number(x.joinRefused) || 0,
+  });
+  // The server's reports (crash, desync, failed start) per clean session; null until there is one to divide by.
+  // Players' game crashes and refused joins are counted beside them, not in the rate: a clean session is a server's.
+  const withRate = (x) => ({ ...x, rate: x.clean > 0 ? Math.round(((x.crash + x.desync + x.failedStart) / x.clean) * 1000) / 1000 : null });
   const order = (a, b) => b.reports - a.reports || b.clean - a.clean;
   return {
     since,
@@ -256,6 +293,7 @@ async function summary(db, days, all) {
     signatures: signatures.results.map((s) => ({ hash: s.hash, type: s.type, frames: JSON.parse(s.frames ?? "[]"), ...counts(s) })),
     modSets: merge(sets.results, cleanSets.results, (s) => s.modSet, (s) => ({ modSet: s.modSet, mods: Number(s.mods) || 0 }))
       .map(withRate).sort(order).slice(0, 20),
+    mismatches: mismatches.results.map((m) => ({ id: m.id, server: m.server ?? null, client: m.client ?? null, reports: Number(m.reports) || 0 })),
     versions: merge(versions.results, cleanVersions.results, (v) => `${v.coop ?? ""}\n${v.game ?? ""}`, (v) => ({ coop: v.coop ?? null, game: v.game ?? null }))
       .map(withRate).sort(order).slice(0, 50),
   };

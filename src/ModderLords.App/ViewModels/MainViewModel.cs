@@ -2556,6 +2556,7 @@ public partial class MainViewModel : ObservableObject
                 var process = ClientLaunchSession.Start(client.Plan, note => { Log(LogCategory.Tool, "[ModderLords] " + note); AppendClientLaunchLog(clientLog, note); });
                 Status = Loc.F("Client started for server profile '{0}' (pid {1}).", Host.ClientProfile.Name, process.Id);
                 AppendClientLaunchLog(clientLog, $"started pid={process.Id}");
+                WatchGame(process, client);
                 return;
             }
 
@@ -2575,6 +2576,7 @@ public partial class MainViewModel : ObservableObject
             Status = Loc.F("Bannerlord started with {0} modules (pid {1}).", prepared.Order.ModuleIds.Count, p.Id);
             Log(LogCategory.Tool, $"[ModderLords] Play: {prepared.Plan.Exe} (pid {p.Id})");
             AppendClientLaunchLog(clientLog, $"started pid={p.Id}");
+            WatchGame(p, prepared);
         }
         catch (Exception ex)
         {
@@ -2582,6 +2584,103 @@ public partial class MainViewModel : ObservableObject
             Log(LogCategory.Error, "[ModderLords] Play: " + ex);
             AppendClientLaunchLog(clientLog, "FAILED\n" + ex);
         }
+    }
+
+    // ---- the player's game crashing --------------------------------------------------------------------
+
+    /// <summary>
+    /// Sends a game-crash report, or null when no report server is configured. Used in Player mode; Host mode sends
+    /// through <see cref="HostViewModel.SendReport"/>, so the Console says so and the banner can ask about the logs.
+    /// Replaceable so tests never reach the network.
+    /// </summary>
+    internal Func<ModderLords.Core.Reports.ServerReport, Task<ModderLords.Core.Reports.ServerReportResult>>? SendGameReport { get; set; } =
+        ModderLords.Core.Reports.ServerReportClient.Endpoint is { } endpoint
+            ? report => ModderLords.Core.Reports.ServerReportClient.SendAsync(GameReportHttp, endpoint, report)
+            : null;
+
+    private static readonly System.Net.Http.HttpClient GameReportHttp = new();
+
+    /// <summary>Where the game writes rgl_log_&lt;pid&gt;.txt and the watchdog's log: beside the crashes folder.</summary>
+    internal static string GameLogsDir => Path.Combine(Path.GetDirectoryName(ServerPaths.CrashesDir)!, "logs");
+
+    /// <summary>
+    /// Waits, off the UI thread, for the game Play or Launch client started to exit; if it crashed, reports it
+    /// (<see cref="ModderLords.Core.Reports.GameSessionReport"/>) unless reports are off (Server tab). Never holds
+    /// anything up: the game runs detached, and closing ModderLords first simply sends nothing.
+    /// </summary>
+    private void WatchGame(System.Diagnostics.Process process, ClientLaunchSession.Prepared prepared)
+    {
+        if (!SendServerReports) return;
+        var mods = GameReportMods(prepared);
+        var versions = GameReportVersions(prepared);
+        var started = DateTimeOffset.Now;
+        var pid = process.Id;
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        _ = Task.Run(async () =>
+        {
+            int code;
+            try { await process.WaitForExitAsync(); code = process.ExitCode; }
+            catch (Exception) { return; }   // not ours to wait on, or gone without a code
+            var report = GameCrashReport(pid, code, DateTimeOffset.Now - started, GameLogsDir, versions, mods);
+            if (report is not null) await dispatcher.InvokeAsync(() => ReportGameCrash(report));
+        });
+    }
+
+    /// <summary>The report for game <paramref name="pid"/> that exited with <paramref name="code"/>, from its logs in <paramref name="logsDir"/>.</summary>
+    internal static ModderLords.Core.Reports.ServerReport? GameCrashReport(int pid, int code, TimeSpan ran, string logsDir,
+        ModderLords.Core.Reports.ReportVersions versions, IReadOnlyList<ModderLords.Core.Reports.ReportedMod> mods)
+    {
+        try
+        {
+            var watchdog = ReadShared(Path.Combine(logsDir, $"watchdog_log_{pid}.txt"));
+            var gameLog = ReadShared(Path.Combine(logsDir, $"rgl_log_{pid}.txt"))?.Split('\n');
+            return ModderLords.Core.Reports.GameSessionReport.Build(code, ran, watchdog, gameLog, versions, mods);
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>Sends a game-crash report: through the Host side when there is one (Console line, logs banner).</summary>
+    internal Task? ReportGameCrash(ModderLords.Core.Reports.ServerReport report)
+    {
+        if (!SendServerReports) return null;
+        if (Host is not null) return Host.SendReport(report);
+        if (SendGameReport is not { } send) return null;
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        return Task.Run(async () =>
+        {
+            ModderLords.Core.Reports.ServerReportResult result;
+            try { result = await send(report); }
+            catch (Exception ex) { result = new ModderLords.Core.Reports.ServerReportResult(false, ex.Message); }
+            var text = result.Sent
+                ? Loc.T("Your game crashed. Sent an anonymous game crash report: the mod list and versions, and the error's type and methods; nothing personal.")
+                : Loc.F("The {0} report was not sent: {1}", Loc.T("game crash"), result.Message);
+            _ = dispatcher.BeginInvoke(() => Log(LogCategory.Tool, "[ModderLords] " + text));
+        });
+    }
+
+    /// <summary>The game's modules in load order, with the version of the copy it loaded.</summary>
+    internal static IReadOnlyList<ModderLords.Core.Reports.ReportedMod> GameReportMods(ClientLaunchSession.Prepared prepared) =>
+        prepared.Order.ModuleIds.Select(id => new ModderLords.Core.Reports.ReportedMod(id,
+            (prepared.Mods.Concat(prepared.Officials).FirstOrDefault(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? prepared.Catalog.Find(id))?.Version)).ToList();
+
+    /// <summary>ModderLords' version, the game's Coop and the installed game.</summary>
+    private static ModderLords.Core.Reports.ReportVersions GameReportVersions(ClientLaunchSession.Prepared prepared)
+    {
+        var v = typeof(MainViewModel).Assembly.GetName().Version;
+        var coop = prepared.Order.ModuleIds.FirstOrDefault(id => ClientManifest.CoopClientModuleIds.Contains(id)) is { } coopId
+            ? (prepared.Mods.FirstOrDefault(m => m.Id.Equals(coopId, StringComparison.OrdinalIgnoreCase)) ?? prepared.Catalog.Find(coopId))?.Version
+            : null;
+        string? game = null;
+        try { game = CoopGameSupport.GameVersion(prepared.GameRoot); } catch (Exception) { }
+        return new ModderLords.Core.Reports.ReportVersions(v is null ? null : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}", coop, game);
+    }
+
+    private static string? ReadShared(string path)
+    {
+        if (!File.Exists(path)) return null;
+        // The watchdog and the engine may still hold their logs open.
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd();
     }
 
     private string BeginClientLaunchLog()

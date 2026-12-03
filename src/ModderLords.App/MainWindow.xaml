@@ -622,7 +622,7 @@
                     <!-- Per install (UiState.SendServerReports), on by default. What is sent: ServerReport, and README's
                          "Crash and desync reports". -->
                     <CheckBox Margin="0,16,0,0" Content="{l:T 'Send crash and desync reports to help make more mods work'}" IsChecked="{Binding Main.SendServerReports}"
-                              ToolTip="{l:T 'When this server crashes, fails to start or desyncs, ModderLords sends the mod list with versions and load order, the ModderLords, Coop and game versions, what happened, the error\&#x27;s type and the methods it came from, and how long the server ran. Never names, Steam ids, saves, IP addresses, paths or log files.'}" />
+                              ToolTip="{l:T 'When this server crashes, fails to start, desyncs or turns a player away over different mods, or your own game started from ModderLords crashes, ModderLords sends the mod list with versions and load order, the ModderLords, Coop and game versions, what happened (for a refused join, which mods differed), the error\&#x27;s type and the methods it came from, and how long it ran. Never names, Steam ids, saves, IP addresses, paths or log files.'}" />
                     <TextBlock Margin="20,4,0,0" Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap"
                                Text="{l:T 'Anonymous: the mod list, versions and the error\&#x27;s type, nothing personal. It tells us which mods break so we can make them work.'}" />
                     <!-- App-wide, not per profile. Off means off at launch too, not just hidden: ticks stay in the profile

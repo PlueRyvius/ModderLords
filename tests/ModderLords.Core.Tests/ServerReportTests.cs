@@ -336,7 +336,8 @@ public sealed class ServerReportTests
         Assert.Contains($"frameLength: {ServerReport.MaxFrameLength},", js);
         Assert.Contains($"peakPlayers: {ServerReport.MaxPeakPlayers},", js);
         Assert.Contains($"bundleBytes: {ServerReportClient.MaxBundleBytes / (1024 * 1024)} * 1024 * 1024,", js);
-        Assert.Contains("export const BUNDLE_KINDS = [\"crash\", \"failed-start\"];", js);
-        foreach (var kind in new[] { ServerReport.Crash, ServerReport.Desync, ServerReport.FailedStart, ServerReport.Clean }) Assert.Contains($"\"{kind}\"", js);
+        Assert.Contains("export const BUNDLE_KINDS = [\"crash\", \"failed-start\", \"game-crash\"];", js);
+        Assert.Contains($"mismatches: {ServerReport.MaxMismatches},", js);
+        foreach (var kind in new[] { ServerReport.Crash, ServerReport.Desync, ServerReport.FailedStart, ServerReport.Clean, ServerReport.GameCrash, ServerReport.JoinRefused }) Assert.Contains($"\"{kind}\"", js);
     }
 }
