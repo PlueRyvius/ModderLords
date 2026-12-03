@@ -27,3 +27,44 @@ CREATE TABLE IF NOT EXISTS report_mods (
   PRIMARY KEY (report_id, position)
 );
 CREATE INDEX IF NOT EXISTS report_mods_mod ON report_mods(mod_id, version);
+
+-- Clean sessions (kind "clean"), counted rather than stored one by one: a row per day, mod set and versions. Versions
+-- are '' when unknown, since NULLs would never match in the primary key. Added in 1.14; the statements are safe to run
+-- again on a database that has the tables above.
+CREATE TABLE IF NOT EXISTS clean_sessions (
+  day TEXT NOT NULL,               -- YYYY-MM-DD
+  mod_set TEXT NOT NULL,           -- the same hash as reports.mod_set
+  modderlords TEXT NOT NULL,
+  coop TEXT NOT NULL,
+  game TEXT NOT NULL,
+  sessions INTEGER NOT NULL,
+  seconds INTEGER NOT NULL,        -- all of them together
+  peak_players INTEGER,            -- the most players any of them had at once, when the server said
+  PRIMARY KEY (day, mod_set, modderlords, coop, game)
+);
+
+-- Each mod set's mods, written once, the first time a clean session runs it: what the per-mod crash rates count.
+CREATE TABLE IF NOT EXISTS mod_sets (
+  mod_set TEXT PRIMARY KEY,
+  mod_count INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mod_set_mods (
+  mod_set TEXT NOT NULL REFERENCES mod_sets(mod_set),
+  position INTEGER NOT NULL,       -- load order, from 0
+  mod_id TEXT NOT NULL,
+  version TEXT,
+  PRIMARY KEY (mod_set, position)
+);
+CREATE INDEX IF NOT EXISTS mod_set_mods_mod ON mod_set_mods(mod_id, version);
+
+-- Logs sent on request (the ZIPs live in the R2 bucket bound as BUNDLES, key bundles/<id>.zip). A crash or failed-start
+-- report gets a random id here when it is stored; bytes stays NULL until the host says Yes and the ZIP arrives. A ZIP
+-- sent from Report a problem on its own has no report_id. Ids that never get logs are deleted after a few days.
+CREATE TABLE IF NOT EXISTS report_bundles (
+  id TEXT PRIMARY KEY,             -- e.g. 7k2m-q9xd-0hfa-3wvz
+  report_id INTEGER REFERENCES reports(id),
+  received TEXT NOT NULL,          -- YYYY-MM-DD the id was given
+  bytes INTEGER,                   -- size of the stored ZIP, NULL until it is sent
+  uploaded TEXT                    -- YYYY-MM-DD it was sent
+);
+CREATE INDEX IF NOT EXISTS report_bundles_uploaded ON report_bundles(uploaded);

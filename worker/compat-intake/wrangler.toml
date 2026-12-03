@@ -30,3 +30,10 @@ database_id = "d318abd5-51ba-4c19-9e91-fc24125059b1"
 binding = "REPORTS"
 database_name = "modderlords-suggestions"
 database_id = "d318abd5-51ba-4c19-9e91-fc24125059b1"
+
+# Logs sent on request with a crash report, or from Report a problem's Send (src/reports.js): redacted ZIPs, kept 30
+# days by the bucket's lifecycle rule (README.md), listed and downloaded with ADMIN_TOKEN only. Create it with
+# `npx wrangler r2 bucket create modderlords-report-bundles`.
+[[r2_buckets]]
+binding = "BUNDLES"
+bucket_name = "modderlords-report-bundles"

@@ -1,18 +1,21 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using ModderLords.Core.Logs;
 
 namespace ModderLords.Core.Reports;
 
 /// <summary>
-/// An automatic report about a hosted server that crashed, failed to start or desynced, sent to ModderLords' worker
-/// (<c>worker/compat-intake</c>, src/reports.js) so we learn which mods and mod sets break without anyone submitting
+/// An automatic report about a hosted server that crashed, failed to start, desynced or ran cleanly, sent to
+/// ModderLords' worker (<c>worker/compat-intake</c>, src/reports.js) so we learn which mods and mod sets break without anyone submitting
 /// anything. On by default; the host turns it off on the Server tab (<see cref="Profiles.UiState.SendServerReports"/>).
 ///
 /// What it holds is the whole list, and the worker refuses anything else: the mod list with versions in load order,
 /// the ModderLords, Coop and game versions, the kind of event with a short reason, the exception type and up to five
-/// method names (<see cref="ServerReportScrubber"/>), the exit code and how long the server ran. Never Steam ids,
-/// player or hero names, save names, IPs, machine or user names, paths, exception messages or log text.
+/// method names (<see cref="ServerReportScrubber"/>), the exit code and how long the server ran, and for a clean
+/// session (<see cref="Clean"/>) the most players it had at once. Never Steam ids, player or hero names, save names,
+/// IPs, machine or user names, paths, exception messages or log text. Logs go only with the host's Yes for that one
+/// crash (<see cref="ServerReportClient.UploadBundleAsync"/>).
 /// </summary>
 public sealed record ServerReport(
     [property: JsonPropertyName("schema")] int Schema,
@@ -22,15 +25,27 @@ public sealed record ServerReport(
     [property: JsonPropertyName("exitCode")] int ExitCode,
     [property: JsonPropertyName("sessionSeconds")] int SessionSeconds,
     [property: JsonPropertyName("versions")] ReportVersions Versions,
-    [property: JsonPropertyName("mods")] IReadOnlyList<ReportedMod> Mods)
+    [property: JsonPropertyName("mods")] IReadOnlyList<ReportedMod> Mods,
+    [property: JsonPropertyName("peakPlayers"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PeakPlayers = null)
 {
     public const int CurrentSchema = 1;
     public const string Crash = "crash";
     public const string Desync = "desync";
     public const string FailedStart = "failed-start";
 
+    /// <summary>
+    /// A session that ended without a problem (the host's Stop, a scheduled restart, or a clean exit) after it was
+    /// serving. Counted so crashes become crash rates: no reason, no signature, and the most players it had at once
+    /// when the server said (<see cref="PeakPlayers"/>, sent with this kind only).
+    /// </summary>
+    public const string Clean = "clean";
+
+    /// <summary>The kinds the app offers to send the logs for once the report is sent (the worker's BUNDLE_KINDS).</summary>
+    [JsonIgnore]
+    public bool CanTakeLogs => Kind is Crash or FailedStart;
+
     /// <summary>The same limits as the worker's MAX.</summary>
-    public const int MaxMods = 400, MaxFrames = 5, MaxIdLength = 100, MaxVersionLength = 40, MaxTypeLength = 120, MaxFrameLength = 200;
+    public const int MaxMods = 400, MaxFrames = 5, MaxIdLength = 100, MaxVersionLength = 40, MaxTypeLength = 120, MaxFrameLength = 200, MaxPeakPlayers = 1000;
 }
 
 /// <summary>An exception's type and the methods at the top of its stack. Never its message.</summary>
@@ -116,8 +131,9 @@ public static partial class ServerReportScrubber
 /// Crash: the server exited on its own with an error after reaching SERVING. Failed start: it exited with an error
 /// before. Desync: it kept running (or the host stopped it) but logged an exception with a stack trace while serving.
 /// Coop's server prints no message of its own when players' worlds drift apart; a synced change whose handler throws
-/// on the server is how they do, so that is what counts. Exits that are setup problems rather than mod problems
-/// (terms not accepted, a modified Coop, War Sails settings, world creation) are never reported.
+/// on the server is how they do, so that is what counts. Clean: it was serving and ended without any of those, which
+/// is what turns the others into rates. Exits that are setup problems rather than mod problems (terms not accepted, a
+/// modified Coop, War Sails settings, world creation) are never reported, and neither is a run stopped before it served.
 ///
 /// <see cref="Observe"/> runs on the engine's output thread; <see cref="Finish"/> after the process has exited.
 /// </summary>
@@ -131,8 +147,12 @@ public sealed partial class ServerSessionWatch
     private ReportSignature? _last;
     private ReportSignature? _firstWhileServing;
     private int _servingExceptions;
+    private int? _peakPlayers;
 
     public bool ReachedServing { get { lock (_gate) return _serving; } }
+
+    /// <summary>The most players connected at once, from the Coop adapter's perf lines (Settings sync on); null when it never said.</summary>
+    public int? PeakPlayers { get { lock (_gate) return _peakPlayers; } }
 
     /// <summary>Exceptions with a stack trace logged after SERVING.</summary>
     public int ServingExceptions { get { lock (_gate) return _servingExceptions; } }
@@ -147,6 +167,13 @@ public sealed partial class ServerSessionWatch
         lock (_gate)
         {
             if (line.Contains("SERVING", StringComparison.Ordinal)) _serving = true;
+            if (line.Contains(PerfLineParser.Prefix, StringComparison.Ordinal))
+            {
+                var perf = PerfLineParser.TryParse(line, DateTimeOffset.MinValue);
+                var players = perf?.Kind switch { PerfKind.Players => perf.Count("count"), PerfKind.Net => perf.Count("peers"), _ => null };
+                if (players is >= 0) _peakPlayers = Math.Min(Math.Max(_peakPlayers ?? 0, players.Value), ServerReport.MaxPeakPlayers);
+                return;
+            }
             var frame = FrameRx().Match(line);
             if (frame.Success)
             {
@@ -190,8 +217,9 @@ public sealed partial class ServerSessionWatch
     public ServerReport? Finish(int exitCode, bool stopRequested, TimeSpan ran, ReportVersions versions, IEnumerable<ReportedMod> mods)
     {
         string kind;
-        string reason;
+        string? reason;
         ReportSignature? signature;
+        int? peak = null;
         lock (_gate)
         {
             Close();
@@ -209,13 +237,20 @@ public sealed partial class ServerSessionWatch
                 reason = _servingExceptions == 1 ? "1 exception while serving" : $"{Math.Min(_servingExceptions, 99999)} exceptions while serving";
                 signature = _firstWhileServing;
             }
+            else if (_serving)
+            {
+                kind = ServerReport.Clean;
+                reason = null;
+                signature = null;
+                peak = _peakPlayers;
+            }
             else return null;
         }
         var list = mods.Select(m => ServerReportScrubber.ModId(m.Id) is { } id ? new ReportedMod(id, ServerReportScrubber.Version(m.Version)) : null)
             .OfType<ReportedMod>().Take(ServerReport.MaxMods).ToList();
         var clean = new ReportVersions(ServerReportScrubber.Version(versions.ModderLords), ServerReportScrubber.Version(versions.Coop), ServerReportScrubber.Version(versions.Game));
         var seconds = (int)Math.Clamp(ran.TotalSeconds, 0, 366 * 86400);
-        return new ServerReport(ServerReport.CurrentSchema, kind, reason, signature, exitCode, seconds, clean, list);
+        return new ServerReport(ServerReport.CurrentSchema, kind, reason, signature, exitCode, seconds, clean, list, peak);
     }
 
     private static string ExitText(int code) => code is >= -1 and < 256 ? code.ToString() : "0x" + code.ToString("X8");

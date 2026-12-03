@@ -803,7 +803,8 @@ Per-profile things without a tab of their own:
 ## Crash and desync reports
 
 When a server you host crashes, fails to start or desyncs, ModderLords sends a short report so we learn which mods and
-mod sets break, without anyone having to write in. The Console says each time one is sent.
+mod sets break, without anyone having to write in. When a session ends without a problem it sends a shorter one, so
+that crashes can be counted against the sessions that ran fine. The Console says each time one is sent.
 
 **It is on by default. To turn it off, untick _Send crash and desync reports to help make more mods work_ on the
 Server tab.** The choice is remembered for this install. Setting the environment variable
@@ -814,18 +815,27 @@ A report holds exactly this, and the server refuses anything else:
 - the mods the server ran, with their versions, in load order;
 - the ModderLords, Coop and game versions;
 - what happened: `crash` (the server stopped with an error after it was serving), `failed-start` (it stopped with an
-  error before), or `desync` (it kept running but logged an error with a stack trace while serving: Coop's server
+  error before), `desync` (it kept running but logged an error with a stack trace while serving: Coop's server
   prints no message of its own when players' worlds drift apart, and a synced change that throws on the server is how
-  they do);
+  they do), or `clean` (it was serving and ended without any of those: a clean stop, your own **Stop**, or a
+  scheduled restart);
 - the exit code, the exception's type (such as `System.NullReferenceException`) and up to five method names from its
-  stack trace, with file paths and line numbers cut off;
-- how long the server ran.
+  stack trace, with file paths and line numbers cut off (a `clean` report has no exception);
+- how long the server ran;
+- for a `clean` report only, the most players connected at once, when the server said (it does with Settings sync
+  on); never who they were.
 
 It never holds Steam ids, player or hero names, save names, IP addresses, machine or user names, file paths,
 exception messages or log files. The report server keeps no IP or anything derived from one with the report, and
-stores the day it arrived, not the time. A clean stop, your own **Stop**, a scheduled restart, and exits that are a
-setup problem rather than a mod's (Coop's terms not accepted, a modified Coop, War Sails settings, world creation)
-send nothing.
+stores the day it arrived, not the time. `clean` reports are not even kept one by one: the server only adds one to a
+count for that day, mod set and versions. A server stopped before it was serving, and exits that are a setup problem
+rather than a mod's (Coop's terms not accepted, a modified Coop, War Sails settings, world creation), send nothing.
+
+**The logs, only if you say so.** After a `crash` or `failed-start` report is sent, a banner asks _Send the logs for
+this crash too?_ Only **Send the logs** uploads them: the same redacted ZIP that **Report a problem…** makes (see
+[Reporting a problem](#troubleshooting)), never with a save, at most 10 MB. It goes to the ModderLords maintainer only, is not
+public, and is deleted after 30 days. **No** sends nothing more, and the question is asked again only for the next
+crash. Logs are never sent without that Yes, whatever the checkbox says.
 
 ---
 
@@ -929,7 +939,9 @@ the game's `Modules` folder or the Workshop can be added there too, under **Extr
 creates a redacted support ZIP and opens the GitHub bug-report form with the ZIP selected in Explorer. Drag it into
 the form. Nothing is uploaded automatically. GitHub issues and attachments are public, so review the ZIP before
 posting it. Saves are never included unless you choose one, are packaged separately, and cannot be captured while
-the server is running.
+the server is running. **Send to ModderLords** instead uploads the same redacted ZIP, never a save, to the
+ModderLords maintainer only; it is not public and is deleted after 30 days. You get an id (such as
+`7k2m-q9xd-0hfa-3wvz`, also copied to the clipboard) to quote in a GitHub issue.
 
 ---
 

@@ -145,6 +145,11 @@
             </DockPanel>
         </Border>
 
+        <!-- crash-logs banner: after a hosted server's crash report was sent, asks whether to send its logs too.
+             Player mode has no Host, so the fallback keeps it hidden. -->
+        <controls:CrashLogsBanner DockPanel.Dock="Top" DataContext="{Binding Host}"
+                                  Visibility="{Binding HasCrashLogsOffer, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+
         <!-- update banner: only there when a newer release was found. Nothing downloads until "Update now". -->
         <Border DockPanel.Dock="Top" Padding="8,6" Background="{DynamicResource SuccessBackground}" BorderBrush="{DynamicResource WarningBorder}" BorderThickness="0,0,0,1"
                 Visibility="{Binding Update.HasUpdate, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">

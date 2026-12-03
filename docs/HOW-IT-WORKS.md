@@ -209,8 +209,9 @@ read, and stays that way. The highlights:
   before the game starts. [How](#your-own-game)
 - **Crash and desync reports**: when a server you host crashes, fails to start or desyncs, ModderLords sends a short
   anonymous report (the mod list with versions, the versions of ModderLords, Coop and the game, and the error's type
-  and methods; nothing personal), so we learn which mods break. Untick **Send crash and desync reports** on the Server
-  tab to stop it. [What is sent](#crash-and-desync-reports)
+  and methods; nothing personal), so we learn which mods break. A session that ends cleanly is counted too, so crashes
+  become crash rates. After a crash it asks whether to send that crash's logs as well; nothing more goes without that
+  Yes. Untick **Send crash and desync reports** on the Server tab to stop it. [What is sent](#crash-and-desync-reports)
 - **Languages**: English and Simplified Chinese.
 - **Coop version**: tested against Bannerlord Coop 0.1.8 on Bannerlord v1.5.7, and Coop 0.1.7 on v1.4.8. Each
   Coop build runs on one game version. ModderLords goes by the game installed on this PC: it hosts from a server
@@ -468,7 +469,11 @@ or is older than it. A profile with no verifications is a draft, which only deve
 **Report a problem…** gathers the launch plan, profile, module list and the recent logs that matter from the launcher,
 server, game, Coop, crash folder and mods. It redacts them: folder paths, user and PC names, passwords and keys, IP
 addresses and Steam ids. It packs a zip with a manifest of every file and its hash. A save is only added if you pick
-one, and goes in a second zip. Nothing is uploaded: you attach the zip to the GitHub form yourself.
+one, and goes in a second zip. Nothing is uploaded unless you say so: you attach the zip to the GitHub form yourself,
+or press **Send to ModderLords**, which builds the same zip without a save, held under 10 MB, and posts it to the
+worker's `POST /reports/bundles` (`SupportUpload`, `ServerReportClient.UploadBundleAsync`). The worker keeps it in R2
+for 30 days, where only the maintainer can read it, and answers with an id to quote in an issue. The crash banner's
+**Send the logs** uploads the same zip for one crash report (below).
 
 ## The in-game test harness
 
@@ -510,9 +515,19 @@ and a run that ended cleanly (or by the host's Stop) but logged an exception wit
 desync, since Coop's server prints nothing of its own when worlds drift apart. Setup exits (Coop's terms, a modified
 Coop, War Sails settings, world creation) are skipped. The report keeps the exception's type and up to five method
 names, cut down to identifier characters so no path or message survives, plus the mod list in load order and the
-versions. `HostViewModel` sends it in the background to the worker's `POST /reports` (`worker/compat-intake/src/reports.js`)
-unless the Server tab's checkbox (`UiState.SendServerReports`) is off. The worker refuses any field it does not know,
-stores no IP or sender hash, and answers `GET /reports/summary` with counts per mod and version, per error and per mod set.
+versions. A run that served and ended without any of these is a clean session, sent with how long it ran and the most
+players it had at once (from the Coop adapter's perf lines, when Settings sync is on); clean sessions are what turn
+the other counts into rates. `HostViewModel` sends it in the background to the worker's `POST /reports`
+(`worker/compat-intake/src/reports.js`) unless the Server tab's checkbox (`UiState.SendServerReports`) is off. The
+worker refuses any field it does not know, stores no IP or sender hash, counts clean sessions per day, mod set and
+versions rather than storing each, and answers `GET /reports/summary` with counts per mod and version, per error and
+per mod set, each with its reports per clean session.
+
+For a crash or failed start the worker answers with a random id, and a banner asks the host whether to send the logs
+for that crash too. Only on **Send the logs** does the app build the support zip (below) and post it to
+`POST /reports/<id>/bundle`; **No** sends nothing more. The worker takes one zip per id, within two days of the report,
+up to 10 MB, keeps it in the R2 bucket `BUNDLES` for 30 days, and lets only the maintainer list or download it
+(`ADMIN_TOKEN`).
 
 ## Releases and updates
 

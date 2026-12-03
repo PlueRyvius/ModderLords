@@ -1250,9 +1250,10 @@ public partial class HostViewModel : ObservableObject
     private static readonly System.Net.Http.HttpClient ReportHttp = new();
 
     /// <summary>
-    /// After the server's engine exits: sends a crash, failed-start or desync report when there is one and the host
-    /// has not turned reports off (Server tab). Never waits on the network and never fails the launch; the console
-    /// says what was sent, so the host sees it happen.
+    /// After the server's engine exits: sends a crash, failed-start, desync or clean-session report when there is one
+    /// and the host has not turned reports off (Server tab). Never waits on the network and never fails the launch; the
+    /// console says what was sent, so the host sees it happen. After a crash or failed start the banner asks whether to
+    /// send the logs too (<see cref="OfferCrashLogs"/>).
     /// </summary>
     internal Task? ReportSession(ServerSessionWatch watch, int exitCode, TimeSpan ran, LaunchSession.Prepared prepared)
     {
@@ -1261,17 +1262,84 @@ public partial class HostViewModel : ObservableObject
         try { report = watch.Finish(exitCode, _stopRequested, ran, ReportVersionsFor(prepared), ReportModsFor(prepared)); }
         catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] crash report skipped: " + ex.Message); return null; }
         if (report is null) return null;
-        var what = report.Kind switch { ServerReport.Crash => Loc.T("crash"), ServerReport.Desync => Loc.T("desync"), _ => Loc.T("failed start") };
+        var what = report.Kind switch
+        {
+            ServerReport.Crash => Loc.T("crash"), ServerReport.Desync => Loc.T("desync"), ServerReport.Clean => Loc.T("clean session"), _ => Loc.T("failed start"),
+        };
+        // Called on the UI thread, after the engine exited; the outcome goes back there (the Console and the banner).
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         return Task.Run(async () =>
         {
             ServerReportResult result;
             try { result = await send(report); }
             catch (Exception ex) { result = new ServerReportResult(false, ex.Message); }
-            var text = result.Sent
-                ? Loc.F("Sent an anonymous {0} report: the mod list and versions, and the error's type and methods; nothing personal. Turn reports off on the Server tab.", what)
-                : Loc.F("The {0} report was not sent: {1}", what, result.Message);
-            if (Application.Current?.Dispatcher is { } dispatcher) dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, "[ModderLords] " + text));
+            var text = !result.Sent ? Loc.F("The {0} report was not sent: {1}", what, result.Message)
+                : report.Kind == ServerReport.Clean
+                    ? Loc.T("Counted this clean session, so crashes can be counted as rates: the mod list and versions and how long it ran; nothing personal. Turn reports off on the Server tab.")
+                    : Loc.F("Sent an anonymous {0} report: the mod list and versions, and the error's type and methods; nothing personal. Turn reports off on the Server tab.", what);
+            void Show()
+            {
+                AddLine(LogCategory.Tool, "[ModderLords] " + text);
+                if (result.Sent && report.CanTakeLogs && result.Id is { } id) OfferCrashLogs(id, what);
+            }
+            dispatcher.BeginInvoke(Show);
         });
+    }
+
+    // ---- the logs for a crash, on request ----------------------------------------------------------------
+
+    /// <summary>The banner's question while it waits for an answer; empty when there is nothing to ask.</summary>
+    [ObservableProperty] private string _crashLogsOffer = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SendCrashLogsCommand))]
+    private bool _sendingCrashLogs;
+
+    /// <summary>The worker's id for the crash the banner asks about; the logs go to it and nowhere else.</summary>
+    private string? _crashLogsReportId;
+
+    /// <summary>Uploads the logs for a report id. Replaceable so tests never build a bundle or reach the network.</summary>
+    internal Func<string, Task<BundleUploadResult>>? UploadCrashLogs { get; set; }
+
+    public bool HasCrashLogsOffer => CrashLogsOffer.Length > 0;
+    partial void OnCrashLogsOfferChanged(string value) => OnPropertyChanged(nameof(HasCrashLogsOffer));
+
+    /// <summary>Asks, once per report, whether to send the logs too. Nothing is sent until the host says Yes.</summary>
+    internal void OfferCrashLogs(string reportId, string what)
+    {
+        _crashLogsReportId = reportId;
+        CrashLogsOffer = Loc.F("The {0} report was sent. Send the logs for this {0} too? They are the Report a problem ZIP, redacted the same way, without any save. Only the ModderLords maintainer can read them, and they are deleted after 30 days.", what);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSendCrashLogs))]
+    private async Task SendCrashLogs()
+    {
+        if (_crashLogsReportId is not { } id) return;
+        SendingCrashLogs = true;
+        try
+        {
+            AddLine(LogCategory.Tool, "[ModderLords] " + Loc.T("Sending the logs for this crash…"));
+            BundleUploadResult result;
+            try { result = await (UploadCrashLogs ?? (reportId => SupportUpload.SendAsync(SupportReportService.Capture(Main), reportId)))(id); }
+            catch (Exception ex) { result = new BundleUploadResult(false, ex.Message); }
+            if (result.Sent)
+            {
+                AddLine(LogCategory.Tool, "[ModderLords] " + Loc.F("Sent the logs for this crash (id {0}). Quote the id if you open an issue about it.", result.Id ?? id));
+                _crashLogsReportId = null;
+                CrashLogsOffer = "";
+            }
+            else AddLine(LogCategory.Warning, "[ModderLords] " + Loc.F("The logs were not sent: {0}", result.Message));
+        }
+        finally { SendingCrashLogs = false; }
+    }
+
+    private bool CanSendCrashLogs() => !SendingCrashLogs;
+
+    [RelayCommand]
+    private void DeclineCrashLogs()
+    {
+        _crashLogsReportId = null;
+        CrashLogsOffer = "";
     }
 
     /// <summary>ModderLords' version, and the Coop and game versions of the server package that ran.</summary>

@@ -118,8 +118,12 @@ on the Server tab (`src/reports.js`; the app side is `src/ModderLords.Core/Repor
 
 | Request | What it does |
 | --- | --- |
-| `POST /reports` | Stores one report. `201` when stored, `422 { "problems" }` for anything that is not exactly a report (an unknown field, a path, free text), `429` over the limits. |
-| `GET /reports/summary` | Counts per mod and version, per error signature, per mod set and per Coop and game version, by kind. `?days=N` (1 to 365, default 30); `?all=1` also lists the game's own modules and Coop, left out by default. |
+| `POST /reports` | Stores one report. `201 { "stored": true }` when stored, with `"id"` for a `crash` or `failed-start` (what the logs attach to), `422 { "problems" }` for anything that is not exactly a report (an unknown field, a path, free text), `429` over the limits. A `clean` report only adds one to a count per day, mod set and versions. |
+| `GET /reports/summary` | Counts per mod and version, per error signature, per mod set and per Coop and game version, by kind, with `clean` sessions and `rate` (reports per clean session, `null` until there is one). Each signature has a `hash` for the bundle list's `?sig=`. `?days=N` (1 to 365, default 30); `?all=1` also lists the game's own modules and Coop, left out by default. |
+| `POST /reports/<id>/bundle` | The logs for that report, sent only after the host said Yes: `Content-Type: application/zip`, at most 10 MB, once per id, within two days of the report. `201 { "id" }`; `404` for an id nobody was given, `409` when already sent, `410` too late, `413` too large, `429` over the limits (3 an hour and 6 a day per sender, 100 a day in all). |
+| `POST /reports/bundles` | Logs on their own, from Report a problem's **Send to ModderLords**. Same rules; `201 { "id" }`, the id the player quotes in an issue. |
+| `GET /reports/bundles` | Maintainer only (`Authorization: Bearer <ADMIN_TOKEN>`): the stored ZIPs, newest first, each with its report's kind, signature, versions and mod set. `?sig=<hash>` for one error signature. Also deletes ZIPs past 30 days and ids whose logs never came. |
+| `GET /reports/<id>/bundle` | Maintainer only: downloads one ZIP. |
 
 - Nothing about the sender is stored: not the IP, not its hash. The rate limits (10 an hour and 40 a day per sender,
   5,000 a day in all) count the salted IP hash in KV, which expires on its own. A report keeps the day it arrived.
@@ -128,10 +132,26 @@ on the Server tab (`src/reports.js`; the app side is `src/ModderLords.Core/Repor
 
 ### Setting it up (maintainer, once)
 
-The tables go in the same D1 database as the suggestions, under the `REPORTS` binding already in `wrangler.toml`:
+The tables go in the same D1 database as the suggestions, under the `REPORTS` binding already in `wrangler.toml`.
+The file is safe to run again; that is also how new tables are added to a database that has the old ones:
 
 ```bash
 npx wrangler d1 execute modderlords-suggestions --remote --file reports-schema.sql
+```
+
+The logs go in an R2 bucket (binding `BUNDLES`), which must exist before the worker is deployed with it. The
+lifecycle rule deletes each ZIP 30 days after it arrived; the admin list deletes any it finds older than that too.
+
+```bash
+npx wrangler r2 bucket create modderlords-report-bundles
+npx wrangler r2 bucket lifecycle add modderlords-report-bundles expire-bundles bundles/ --expire-days 30
+```
+
+List and download them with the `ADMIN_TOKEN` secret (the one that hides suggestions):
+
+```bash
+curl -H "Authorization: Bearer <ADMIN_TOKEN>" https://modderlords-compat-intake.modderlords.workers.dev/reports/bundles
+curl -H "Authorization: Bearer <ADMIN_TOKEN>" -o logs.zip https://modderlords-compat-intake.modderlords.workers.dev/reports/<id>/bundle
 ```
 
 ```bash
