@@ -403,6 +403,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Make sure the Bannerlord Coop Workshop item is subscribed whenever a list is imported. Remembered in UiState.</summary>
     [ObservableProperty] private bool _alwaysSubscribeCoop = true;
 
+    /// <summary>Send a short, anonymous report when a hosted server crashes, fails to start or desyncs. On by default; remembered in UiState.</summary>
+    [ObservableProperty] private bool _sendServerReports = true;
+
     /// <summary>Whether Steam has the Coop Workshop item on disk in any library.</summary>
     private static bool CoopOnWorkshop() => GamePaths.SteamLibraries().Any(lib => Directory.Exists(
         Path.Combine(lib, "steamapps", "workshop", "content", GamePaths.BannerlordAppId.ToString(), ServerPaths.CoopWorkshopItemId.ToString())));

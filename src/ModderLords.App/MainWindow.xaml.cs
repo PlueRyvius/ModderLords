@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         ViewModel.ExperimentalCompat = _ui.ExperimentalCompat;
         ViewModel.AutoSubscribeWorkshop = _ui.AutoSubscribeWorkshop;
         ViewModel.AlwaysSubscribeCoop = _ui.AlwaysSubscribeCoop;
+        ViewModel.SendServerReports = _ui.SendServerReports;
         ViewModel.Supported.GeneralExpanded = !_ui.SupportedGeneralCollapsed;
         ViewModel.Supported.PropertyChanged += (_, e) =>
         {
@@ -116,6 +117,11 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(MainViewModel.AlwaysSubscribeCoop))
         {
             _ui.AlwaysSubscribeCoop = ViewModel.AlwaysSubscribeCoop;
+            UiStateStore.Save(_ui);
+        }
+        if (e.PropertyName == nameof(MainViewModel.SendServerReports))
+        {
+            _ui.SendServerReports = ViewModel.SendServerReports;
             UiStateStore.Save(_ui);
         }
         if (e.PropertyName != nameof(MainViewModel.Mode)) return;

@@ -110,6 +110,40 @@ curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" https://modderlords-compat
 To try the tab against a local worker (`npx wrangler dev`), start ModderLords with
 `MODDERLORDS_SUGGESTIONS=http://localhost:8787/suggestions`.
 
+## Crash and desync reports
+
+Servers hosted with ModderLords send a report when they crash, fail to start or desync, unless the host turned it off
+on the Server tab (`src/reports.js`; the app side is `src/ModderLords.Core/Reports`). See the main README's
+*Crash and desync reports* for what a report holds.
+
+| Request | What it does |
+| --- | --- |
+| `POST /reports` | Stores one report. `201` when stored, `422 { "problems" }` for anything that is not exactly a report (an unknown field, a path, free text), `429` over the limits. |
+| `GET /reports/summary` | Counts per mod and version, per error signature, per mod set and per Coop and game version, by kind. `?days=N` (1 to 365, default 30); `?all=1` also lists the game's own modules and Coop, left out by default. |
+
+- Nothing about the sender is stored: not the IP, not its hash. The rate limits (10 an hour and 40 a day per sender,
+  5,000 a day in all) count the salted IP hash in KV, which expires on its own. A report keeps the day it arrived.
+- Mod sets are grouped by a hash of the mod ids and versions in load order.
+- `ServerReportTests` in the C# tests checks the app's limits match `MAX` here.
+
+### Setting it up (maintainer, once)
+
+The tables go in the same D1 database as the suggestions, under the `REPORTS` binding already in `wrangler.toml`:
+
+```bash
+npx wrangler d1 execute modderlords-suggestions --remote --file reports-schema.sql
+```
+
+```bash
+npx wrangler deploy
+```
+
+Check it with `curl https://modderlords-compat-intake.andrewhemphill-ah.workers.dev/reports/summary`. Until it is
+deployed, the app's reports get a 404 and the Console says the report was not sent; nothing else is affected.
+
+To try it against a local worker (`npx wrangler dev`), start ModderLords with
+`MODDERLORDS_SERVER_REPORTS=http://localhost:8787/reports`.
+
 ## Tests
 
 ```bash

@@ -14,6 +14,7 @@ using ModderLords.Core.Modules;
 using ModderLords.Core.Overlay;
 using ModderLords.Core.Perf;
 using ModderLords.Core.Profiles;
+using ModderLords.Core.Reports;
 using ModderLords.Core.Saves;
 using ModderLords.Core.Smoke;
 using ModderLords.Coop.Saves;
@@ -663,6 +664,7 @@ public partial class HostViewModel : ObservableObject
     private async Task<Profile?> LaunchOnce(bool eulaAccepted)
     {
         _eulaRefused = false;
+        _stopRequested = false;
         Main.CollectProfileFromRows();
         ProfileStore.Save(Profile);
         Main.IsDirty = false;
@@ -829,6 +831,7 @@ public partial class HostViewModel : ObservableObject
             await Task.Run(() => BackUpSave(backupPaths, backupSave, SaveBackups.Kind.Start, serverRunning: false));
 
             _engine = EngineProcess.Start(prepared.Plan);
+            var reportWatch = new ServerSessionWatch();
             RecordRunningSession(prepared, launchProfile);
             StartRunningBackups(backupPaths, backupSave);
             Performance.SessionStarted();
@@ -850,6 +853,7 @@ public partial class HostViewModel : ObservableObject
             _engine.LineReceived += line =>
             {
                 ServerLineObserved?.Invoke(line.Text);
+                reportWatch.Observe(line.Text);
                 if (CoopEula.IsRefusalLine(line.Text)) _eulaRefused = true;
                 if (line.Text.Contains("Applying server time control", StringComparison.Ordinal) || line.Text.Contains(SmokeSignals.ServerEventMarker, StringComparison.Ordinal))
                     Application.Current.Dispatcher.BeginInvoke(() => ObserveTime(line.Text));
@@ -921,6 +925,7 @@ public partial class HostViewModel : ObservableObject
             }
             Status = Loc.F("Engine exited with {0}: {1}", code, ExitCodeExplainer.Explain(code));
             AddLine(LogCategory.Milestone, "[ModderLords] " + Status);
+            ReportSession(reportWatch, code, DateTimeOffset.Now - _engine.StartedAt, prepared);
             _launchLog?.Dispose(); _launchLog = null;
             _engine.Dispose(); _engine = null;
         }
@@ -1224,9 +1229,64 @@ public partial class HostViewModel : ObservableObject
     {
         var process = _creationEngine ?? _engine;
         if (process is null) return;
+        _stopRequested = true;
         Status = Loc.T("Stopping…");
         await process.StopAsync(TimeSpan.FromSeconds(30));
     }
+
+    // ---- crash and desync reports ----------------------------------------------------------------------
+
+    /// <summary>The host (or a scheduled restart) pressed Stop, so the exit that follows is not a crash.</summary>
+    private volatile bool _stopRequested;
+
+    /// <summary>
+    /// Sends a report, or null when no report server is configured (<see cref="ServerReportClient.Endpoint"/>).
+    /// Replaceable so tests never reach the network.
+    /// </summary>
+    internal Func<ServerReport, Task<ServerReportResult>>? SendServerReport { get; set; } = ServerReportClient.Endpoint is { } endpoint
+        ? report => ServerReportClient.SendAsync(ReportHttp, endpoint, report)
+        : null;
+
+    private static readonly System.Net.Http.HttpClient ReportHttp = new();
+
+    /// <summary>
+    /// After the server's engine exits: sends a crash, failed-start or desync report when there is one and the host
+    /// has not turned reports off (Server tab). Never waits on the network and never fails the launch; the console
+    /// says what was sent, so the host sees it happen.
+    /// </summary>
+    internal Task? ReportSession(ServerSessionWatch watch, int exitCode, TimeSpan ran, LaunchSession.Prepared prepared)
+    {
+        if (!Main.SendServerReports || SendServerReport is not { } send) return null;
+        ServerReport? report;
+        try { report = watch.Finish(exitCode, _stopRequested, ran, ReportVersionsFor(prepared), ReportModsFor(prepared)); }
+        catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] crash report skipped: " + ex.Message); return null; }
+        if (report is null) return null;
+        var what = report.Kind switch { ServerReport.Crash => Loc.T("crash"), ServerReport.Desync => Loc.T("desync"), _ => Loc.T("failed start") };
+        return Task.Run(async () =>
+        {
+            ServerReportResult result;
+            try { result = await send(report); }
+            catch (Exception ex) { result = new ServerReportResult(false, ex.Message); }
+            var text = result.Sent
+                ? Loc.F("Sent an anonymous {0} report: the mod list and versions, and the error's type and methods; nothing personal. Turn reports off on the Server tab.", what)
+                : Loc.F("The {0} report was not sent: {1}", what, result.Message);
+            if (Application.Current?.Dispatcher is { } dispatcher) dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, "[ModderLords] " + text));
+        });
+    }
+
+    /// <summary>ModderLords' version, and the Coop and game versions of the server package that ran.</summary>
+    private static ReportVersions ReportVersionsFor(LaunchSession.Prepared prepared)
+    {
+        var v = typeof(HostViewModel).Assembly.GetName().Version;
+        var root = prepared.Paths.DedicatedServerRoot;
+        return new ReportVersions(v is null ? null : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}",
+            ModderLords.Core.CoopDownload.CoopInstaller.ServerCoopVersion(root), CoopGameSupport.ServerGameVersion(root));
+    }
+
+    /// <summary>The modules the server ran, in load order, with the version of the copy that was chosen.</summary>
+    internal static IEnumerable<ReportedMod> ReportModsFor(LaunchSession.Prepared prepared) =>
+        prepared.Order.ModuleIds.Select(id => new ReportedMod(id,
+            (prepared.Selections.FirstOrDefault(s => s.Module.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Module ?? prepared.Catalog.Find(id))?.Version));
 
     /// <summary>Sends one command to the running server, echoed in the Console like a typed one (the smoke test uses it).</summary>
     internal async Task SendServerCommandAsync(string command)

@@ -63,6 +63,12 @@ public sealed class UiState
     /// <summary>On import, make sure the Bannerlord Coop Workshop item is subscribed, whatever the list says. On by default: nobody joins without it.</summary>
     public bool AlwaysSubscribeCoop { get; set; } = true;
 
+    /// <summary>
+    /// Send a short report when a hosted server crashes, fails to start or desyncs (Server tab). On by default; nothing
+    /// personal is in it (see ModderLords.Core.Reports.ServerReport). Per install, not per profile.
+    /// </summary>
+    public bool SendServerReports { get; set; } = true;
+
     /// <summary>The Supported mods tab's "For every mod" box was folded away. Open until someone closes it.</summary>
     public bool SupportedGeneralCollapsed { get; set; }
 
