@@ -169,4 +169,56 @@ public sealed class LiveSettingsTests : IDisposable
     [InlineData("[ModderLords.Compat] WARNING settings sync disabled", LogCategory.Tool)]
     public void Classifier_TreatsCompatModuleLinesAsTool(string line, LogCategory expected)
         => Assert.Equal(expected, LogClassifier.Classify(line).Category);
+
+    [Fact]
+    public void PresetRequest_WrittenByLauncher_ReadByModule()
+    {
+        var token = LiveProtocol.WriteRequest(_dir, new LiveApplyRequest
+        {
+            SettingsId = "Retinues:Retinues.Settings.HostPresets",
+            Preset = new LivePresetRequest { Id = "Retinues:Retinues.Settings.HostPresets", Name = "Freeform" },
+        });
+
+        // What LiveSettings.ProcessRequests reads before it calls HostPresets.Apply.
+        var req = MiniJson.ParseObject(File.ReadAllText(Path.Combine(_dir, LiveProtocol.RequestFileName(token))));
+        var preset = MiniJson.GetObject(req, "Preset")!;
+        Assert.Equal("Retinues:Retinues.Settings.HostPresets", MiniJson.GetString(preset, "Id"));
+        Assert.Equal("Freeform", MiniJson.GetString(preset, "Name"));
+    }
+
+    [Fact]
+    public void ValuesRequest_HasNoPreset()
+    {
+        var token = LiveProtocol.WriteRequest(_dir, new LiveApplyRequest { SettingsId = "IG", Values = { ["A"] = "1" } });
+        var req = MiniJson.ParseObject(File.ReadAllText(Path.Combine(_dir, LiveProtocol.RequestFileName(token))));
+        Assert.Null(MiniJson.GetObject(req, "Preset"));
+    }
+
+    [Fact]
+    public void SettingsDocument_Presets_ReadByLauncher()
+    {
+        // Shape produced by HostPresets.Describe + LiveSettings.WriteDescriptionIfChanged.
+        var doc = new Dictionary<string, object?>
+        {
+            ["SchemaVersion"] = 1,
+            ["WrittenAt"] = DateTime.UtcNow.ToString("o"),
+            ["Objects"] = new List<object?>(),
+            ["Presets"] = new List<object?>
+            {
+                new Dictionary<string, object?>
+                {
+                    ["Id"] = "Retinues:Retinues.Settings.HostPresets",
+                    ["DisplayName"] = "Retinues",
+                    ["Names"] = new List<object?> { "Default", "Freeform", "Realistic" },
+                },
+            },
+        };
+        File.WriteAllText(Path.Combine(_dir, LiveProtocol.SettingsFileName), MiniJson.Serialize(doc));
+
+        var read = LiveProtocol.ReadSettings(_dir)!;
+        var set = Assert.Single(read.Presets);
+        Assert.Equal("Retinues", set.DisplayName);
+        Assert.Equal(new[] { "Default", "Freeform", "Realistic" }, set.Names);
+    }
+
 }

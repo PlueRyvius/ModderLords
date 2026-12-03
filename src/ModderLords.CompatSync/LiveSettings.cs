@@ -49,6 +49,8 @@ public static class LiveSettings
         if (!Enabled) return;
         try { Overrides.Load(_dir!); Overrides.Poll(); }
         catch (Exception ex) { Log.Warn("live settings: overrides failed: " + ex.GetBaseException().Message); }
+        try { HostPresets.Refresh(); }
+        catch (Exception ex) { Log.Warn("live settings: host presets failed: " + ex.GetBaseException().Message); }
         try { ProcessRequests(); }
         catch (Exception ex) { Log.Warn("live settings: request pass failed: " + ex.GetBaseException().Message); }
         try { WriteDescriptionIfChanged(); }
@@ -72,6 +74,22 @@ public static class LiveSettings
             try
             {
                 var req = MiniJson.ParseObject(File.ReadAllText(file));
+                var preset = MiniJson.GetObject(req, "Preset");
+                if (preset != null)
+                {
+                    var presetsId = MiniJson.GetString(preset, "Id") ?? "";
+                    var presetName = MiniJson.GetString(preset, "Name") ?? "";
+                    var ok = HostPresets.Apply(presetsId, presetName, out var presetReport);
+                    ack["Ok"] = ok;
+                    ack["SettingsId"] = presetsId;
+                    ack["Changed"] = 0;
+                    ack["Report"] = presetReport;
+                    Log.Info($"live preset {presetsId} '{presetName}': {presetReport}");
+                    WriteAtomic(Path.Combine(_dir!, AckPrefix + token + ".json"), MiniJson.Serialize(ack));
+                    try { File.Delete(file); } catch { }
+                    _lastBody = null;
+                    continue;
+                }
                 var settingsId = MiniJson.GetString(req, "SettingsId") ?? "";
                 var values = new Dictionary<string, string>(StringComparer.Ordinal);
                 var obj = MiniJson.GetObject(req, "Values");
@@ -103,15 +121,18 @@ public static class LiveSettings
 
     private static void WriteDescriptionIfChanged()
     {
-        if (!SettingsSources.AnyPresent) return;
-        var objects = SettingsSources.Describe();
-        var body = MiniJson.Serialize(objects);
+        var anySettings = SettingsSources.AnyPresent;
+        if (!anySettings && !HostPresets.Any) return;
+        var objects = anySettings ? SettingsSources.Describe() : new List<object?>();
+        var presets = HostPresets.Describe();
+        var body = MiniJson.Serialize(objects) + MiniJson.Serialize(presets);
         if (body == _lastBody) return;
         var doc = new Dictionary<string, object?>
         {
             ["SchemaVersion"] = SchemaVersion,
             ["WrittenAt"] = DateTime.UtcNow.ToString("o"),
             ["Objects"] = objects,
+            ["Presets"] = presets,
         };
         WriteAtomic(Path.Combine(_dir!, SettingsFileName), MiniJson.Serialize(doc));
         if (_lastBody == null) Log.Info($"live settings: described {objects.Count} settings object(s)");

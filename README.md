@@ -628,6 +628,11 @@ How the server runs once it is up. Everything here is saved with the profile.
   moment a player connects until they reach the map.
 - **Gameplay rules** (need Settings sync): freeze offline players' gold and XP; protect player kingdoms from AI wars,
   and optionally from rebellions; heroes get both perks of a pair. **Apply** sends them to a running server at once.
+- **Mod presets** (need Settings sync and a running server): mods that offer their host settings presets list them
+  here, one button each. Retinues 2.0 offers Default, Freeform and Realistic; in Coop its players' own preset buttons
+  are off, because a preset rewrites every Retinues setting and the server's settings are every player's rules. The
+  server applies the preset and the mod saves it; the settings sync sends it to players within a few seconds. A mod
+  offers presets with a public static class `HostPresets` (`string[] Names`, `string Apply(string name)`).
 - **Coop's terms**: when Coop's server stops because its EULA has not been accepted (exit code 6), this tab shows the
   EULA and licence in full. Read to the end of each and agree, and the server starts. Coop records the acceptance
   itself; ModderLords never accepts for anyone.

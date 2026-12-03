@@ -27,6 +27,21 @@ public sealed class LiveSettingsDocument
     public int SchemaVersion { get; set; } = 1;
     public DateTime WrittenAt { get; set; }
     public List<LiveSettingsObject> Objects { get; set; } = new();
+    /// <summary>Settings presets mods offer the host (Retinues 2.0), applied by the mod on the server.</summary>
+    public List<LivePresetSet> Presets { get; set; } = new();
+}
+
+public sealed class LivePresetSet
+{
+    public string Id { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public List<string> Names { get; set; } = new();
+}
+
+public sealed class LivePresetRequest
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
 }
 
 public sealed class LiveSettingsObject
@@ -63,6 +78,8 @@ public sealed class LiveApplyRequest
 {
     public string SettingsId { get; set; } = "";
     public Dictionary<string, string> Values { get; set; } = new();
+    /// <summary>Set to apply a mod's preset instead of values.</summary>
+    public LivePresetRequest? Preset { get; set; }
 }
 
 public sealed class LiveApplyAck
@@ -195,9 +212,16 @@ public sealed class LiveSettingsClient : IDisposable
     }
 
     /// <summary>Drops the request and waits for the module's ack (it polls every 3 s). Null on timeout.</summary>
-    public async Task<LiveApplyAck?> ApplyAsync(string settingsId, IReadOnlyDictionary<string, string> values, TimeSpan timeout, CancellationToken ct = default)
+    public Task<LiveApplyAck?> ApplyAsync(string settingsId, IReadOnlyDictionary<string, string> values, TimeSpan timeout, CancellationToken ct = default) =>
+        SendAsync(new LiveApplyRequest { SettingsId = settingsId, Values = new Dictionary<string, string>(values) }, timeout, ct);
+
+    /// <summary>Asks the server to apply a mod's preset (the mod applies and saves it) and waits for the ack.</summary>
+    public Task<LiveApplyAck?> ApplyPresetAsync(string presetsId, string name, TimeSpan timeout, CancellationToken ct = default) =>
+        SendAsync(new LiveApplyRequest { SettingsId = presetsId, Preset = new LivePresetRequest { Id = presetsId, Name = name } }, timeout, ct);
+
+    private async Task<LiveApplyAck?> SendAsync(LiveApplyRequest request, TimeSpan timeout, CancellationToken ct)
     {
-        var token = LiveProtocol.WriteRequest(Dir, new LiveApplyRequest { SettingsId = settingsId, Values = new Dictionary<string, string>(values) });
+        var token = LiveProtocol.WriteRequest(Dir, request);
         var deadline = DateTime.UtcNow + timeout;
         while (DateTime.UtcNow < deadline)
         {
