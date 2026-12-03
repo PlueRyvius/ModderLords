@@ -1,0 +1,18 @@
+# ModderLords' private report dashboard. See README.md for setting it up.
+name = "modderlords-report-dashboard"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+[vars]
+INTAKE_URL = "https://modderlords-compat-intake.modderlords.workers.dev"
+
+# The compat-intake worker's reports database (worker/compat-intake/wrangler.toml, binding REPORTS). This worker only
+# reads it.
+[[d1_databases]]
+binding = "REPORTS"
+database_name = "modderlords-suggestions"
+database_id = "d318abd5-51ba-4c19-9e91-fc24125059b1"
+
+# Secrets, set with `npx wrangler secret put <NAME>`; never written in this file:
+#   DASHBOARD_TOKEN  what you type to sign in: a long random string, at least 24 characters
+#   ADMIN_TOKEN      optional: the compat-intake worker's ADMIN_TOKEN, for the log-bundle links

@@ -1,0 +1,91 @@
+# Report dashboard
+
+A private page over the anonymous crash, failed-start and desync reports that hosted servers send
+(`worker/compat-intake`, *Crash and desync reports*). For the maintainer only. It shows, for the last 7, 30, 90 or 365
+days:
+
+- counts per kind, per day, and crash rates once servers send clean-session counts;
+- the top error signatures (the same exception type and method names), grouped by exception type, with the mods their
+  reports most often had and a link to their log bundles;
+- the most common mods, each mod version with its trend, and the most common mod sets with their load order;
+- the ModderLords, Coop and game version spread.
+
+Click a mod to see only the reports that had it; *Only this signature* does the same for a signature.
+
+It is a separate Cloudflare Worker that reads the intake's D1 database directly, so it can show what the public
+`/reports/summary` leaves out (days, ModderLords versions, signature ids). It only runs `SELECT`s; a test checks that.
+It never stores anything and adds nothing to what reports hold.
+
+## Sign-in
+
+One secret, `DASHBOARD_TOKEN`, typed once per device. The cookie it sets lasts 30 days and holds an HMAC, not the
+token. Changing the token signs every device out. The page refuses to run with a token shorter than 24 characters.
+There is no lockout, so use a long random token (the command below makes one).
+
+The page has no script at all, and its Content-Security-Policy forbids any.
+
+### Optional: Cloudflare Access in front
+
+For a second lock (a one-time PIN by email, or GitHub sign-in), put Cloudflare Access in front of the worker: in the
+Cloudflare dashboard, *Workers & Pages > modderlords-report-dashboard > Settings > Domains & Routes*, enable
+*Cloudflare Access* on the `workers.dev` route and allow your own email. The token stays as well.
+
+## Log bundles
+
+With the intake's `ADMIN_TOKEN` set here too, each signature links to its log bundles, listed from
+`GET /reports/bundles?sig=<id>` and downloaded from `GET /reports/<id>/bundle` on the intake. The worker makes those
+calls; the browser never sees the admin token. Bundles always download, never open in the page. They are redacted
+host logs: keep them private, and never paste them into an issue.
+
+Until the intake serves bundles (1.14.0), the bundle page says it found none.
+
+## Crash rates
+
+Crash rates appear when the database holds reports of kind `clean` (`CLEAN` in `src/data.js`): a mod version's rate is
+its crashes over its crashes plus clean sessions. Any other new kind (a player-side crash, a join failure) shows up as
+its own column and colour with no change here.
+
+## Setting it up (maintainer, once)
+
+From this folder, signed in to Cloudflare (`npx wrangler login`). The D1 binding in `wrangler.toml` is the intake's
+own database.
+
+Make a token and keep it in your password manager:
+
+```powershell
+-join ((48..57 + 65..90 + 97..122) | Get-Random -Count 40 | % { [char]$_ })
+```
+
+```bash
+npx wrangler secret put DASHBOARD_TOKEN
+```
+
+For bundle links, the intake's admin token (the same value as the intake worker's `ADMIN_TOKEN`):
+
+```bash
+npx wrangler secret put ADMIN_TOKEN
+```
+
+```bash
+npx wrangler deploy
+```
+
+It is then at `https://modderlords-report-dashboard.<account>.workers.dev`
+(`https://modderlords-report-dashboard.modderlords.workers.dev` on the ModderLords account).
+
+## Trying it locally
+
+```bash
+npx wrangler dev --remote
+```
+
+reads the real database; put `DASHBOARD_TOKEN=...` in a `.dev.vars` file here first (never commit it).
+
+## Tests
+
+```bash
+npm test
+```
+
+They run the dashboard's SQL on Node's own SQLite with the intake's `reports-schema.sql`, so a schema change there
+that breaks the dashboard fails here.
