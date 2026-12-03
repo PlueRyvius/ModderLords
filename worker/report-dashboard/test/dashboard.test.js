@@ -1,0 +1,199 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import worker from "../src/index.js";
+import { load, filterFrom, pivot } from "../src/data.js";
+import { sessionCookie, signedIn, same } from "../src/auth.js";
+import { esc } from "../src/page.js";
+
+// A D1 database over Node's own SQLite with the intake's own schema, so the dashboard's SQL runs against the tables
+// the intake really writes. Every statement is recorded, to prove the dashboard only reads.
+function d1(sqls = []) {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../../compat-intake/reports-schema.sql", import.meta.url), "utf8"));
+  const prepare = (sql) => {
+    sqls.push(sql);
+    let params = [];
+    const stmt = {
+      bind: (...p) => { params = p; return stmt; },
+      first: async () => db.prepare(sql).get(...params) ?? null,
+      all: async () => ({ results: db.prepare(sql).all(...params) }),
+    };
+    return stmt;
+  };
+  return { prepare, raw: db };
+}
+
+const NOW = Date.parse("2026-12-02T12:00:00Z");
+const day = (ago) => new Date(NOW - ago * 86400 * 1000).toISOString().slice(0, 10);
+
+let nextId = 1;
+function add(db, { ago = 0, kind = "crash", sig = "aaaaaaaaaaaaaaaa", type = "System.NullReferenceException", mods, ml = "1.13.0", coop = "0.1.8", game = "1.3.4", set }) {
+  const id = nextId++;
+  const list = mods ?? [["Native", "v1.3.4"], ["Bannerlord.Harmony", "v2.3.3"], ["Diplomacy", "v1.2.13"]];
+  db.raw.prepare(`INSERT INTO reports (id, received, kind, reason, sig_type, sig_frames, sig_hash, exit_code, session_seconds,
+    modderlords, coop, game, mod_set, mod_count) VALUES (?, ?, ?, NULL, ?, ?, ?, 0, 60, ?, ?, ?, ?, ?)`)
+    .run(id, day(ago), kind, kind === "clean" ? null : type, kind === "clean" ? null : JSON.stringify(["Diplomacy.War.Tick()"]),
+      kind === "clean" ? null : sig, ml, coop, game, set ?? list.map((m) => m.join("@")).join("|").slice(0, 16), list.length);
+  list.forEach(([mod, v], i) => db.raw.prepare("INSERT INTO report_mods VALUES (?, ?, ?, ?)").run(id, i, mod, v));
+}
+
+const TOKEN = "a-test-token-that-is-long-enough";
+const env = (db, extra = {}) => ({ DASHBOARD_TOKEN: TOKEN, REPORTS: db, ...extra });
+const get = async (e, path, headers = {}) => worker.fetch(new Request(`https://dash.example${path}`, { headers }), e);
+const cookie = async () => (await sessionCookie(TOKEN)).split(";")[0];
+
+test("the summary counts kinds, days, mods, signatures and versions, and leaves the game's own modules out", async () => {
+  const db = d1();
+  add(db, { ago: 0 });
+  add(db, { ago: 0, kind: "desync" });
+  add(db, { ago: 3, kind: "failed-start", sig: "bbbbbbbbbbbbbbbb", type: "System.IO.FileNotFoundException", mods: [["Native", "v1.3.4"], ["TAOM", "v3.0"]], ml: "1.12.0" });
+  add(db, { ago: 40 }); // outside the 30 days
+
+  const d = await load(db, { days: 30, mod: null, sig: null }, NOW);
+  assert.deepEqual(d.totals.kinds, { crash: 1, desync: 1, "failed-start": 1 });
+  assert.equal(d.hasClean, false);
+  assert.deepEqual(d.kinds, ["crash", "failed-start", "desync"]);
+  assert.equal(d.daily.length, 30);
+  assert.equal(d.daily.at(-1).key, day(0));
+  assert.equal(d.daily.at(-1).events, 2);
+  assert.equal(d.daily.at(-4).kinds["failed-start"], 1);
+  assert.ok(!d.mods.some((m) => m.id === "Native"));
+  assert.deepEqual(d.mods.map((m) => m.id), ["Bannerlord.Harmony", "Diplomacy", "TAOM"]);
+  assert.equal(d.signatures[0].sig, "aaaaaaaaaaaaaaaa");
+  assert.equal(d.signatures[0].events, 2);
+  assert.deepEqual(d.signatures[0].frames, ["Diplomacy.War.Tick()"]);
+  assert.deepEqual(d.signatures[0].mods.map((m) => m.id), ["Bannerlord.Harmony", "Diplomacy"]);
+  assert.deepEqual(d.versions.modderLords.map((v) => v.version), ["1.13.0", "1.12.0"]);
+  assert.deepEqual(d.modSets[0].list.map((m) => m.id), ["Native", "Bannerlord.Harmony", "Diplomacy"], "load order");
+  assert.equal(d.modVersions.find((m) => m.id === "Diplomacy").trend.reduce((a, b) => a + b), 2);
+});
+
+test("crash rates appear once clean sessions arrive", async () => {
+  const db = d1();
+  add(db, {});
+  for (let i = 0; i < 3; i++) add(db, { kind: "clean" });
+  add(db, { kind: "clean", mods: [["Native", "v1.3.4"], ["Diplomacy", "v1.2.14"]] });
+  const d = await load(db, { days: 7, mod: null, sig: null }, NOW);
+  assert.equal(d.hasClean, true);
+  assert.equal(d.totals.rate, 1 / 5);
+  assert.equal(d.modVersions.find((m) => m.version === "v1.2.13").rate, 1 / 4);
+  assert.equal(d.modVersions.find((m) => m.version === "v1.2.14").rate, 0);
+  assert.equal(d.mods.find((m) => m.id === "Diplomacy").rate, 1 / 5);
+  assert.ok(!d.kinds.includes("clean"));
+});
+
+test("a new kind shows up without a change, and filters narrow every number", async () => {
+  const db = d1();
+  add(db, {});
+  add(db, { kind: "join-failed", sig: "cccccccccccccccc", mods: [["Native", "v1"], ["TAOM", "v3.0"]] });
+  const all = await load(db, filterFrom(new URL("https://x/?days=7")), NOW);
+  assert.deepEqual(all.kinds, ["crash", "join-failed"]);
+  const taom = await load(db, filterFrom(new URL("https://x/?days=7&mod=TAOM")), NOW);
+  assert.deepEqual(taom.totals.kinds, { "join-failed": 1 });
+  const sig = await load(db, filterFrom(new URL("https://x/?sig=aaaaaaaaaaaaaaaa")), NOW);
+  assert.deepEqual(sig.totals.kinds, { crash: 1 });
+});
+
+test("the filter takes only known windows and well-formed signatures", () => {
+  assert.deepEqual(filterFrom(new URL("https://x/?days=9999&sig=nope")), { days: 30, mod: null, sig: null });
+  assert.equal(filterFrom(new URL("https://x/?days=90")).days, 90);
+});
+
+test("the dashboard only reads", async () => {
+  const sqls = [];
+  const db = d1(sqls);
+  add(db, {});
+  await load(db, { days: 365, mod: "Diplomacy", sig: "aaaaaaaaaaaaaaaa" }, NOW);
+  assert.ok(sqls.length > 5);
+  for (const sql of sqls) assert.match(sql.trim(), /^SELECT\b/i, sql);
+});
+
+test("without a session cookie the page asks for the token, and a wrong token gets nothing", async () => {
+  const db = d1();
+  add(db, { mods: [["Native", "v1"], ["SecretMod", "v1"]] });
+  const page = await get(env(db), "/");
+  assert.equal(page.status, 200);
+  const text = await page.text();
+  assert.match(text, /Enter the dashboard token/);
+  assert.doesNotMatch(text, /SecretMod/);
+
+  const wrong = await worker.fetch(new Request("https://dash.example/login", { method: "POST", body: new URLSearchParams({ token: "guess" }) }), env(db));
+  assert.equal(wrong.status, 401);
+  assert.equal(wrong.headers.get("Set-Cookie"), null);
+
+  const right = await worker.fetch(new Request("https://dash.example/login", { method: "POST", body: new URLSearchParams({ token: TOKEN }) }), env(db));
+  assert.equal(right.status, 303);
+  const set = right.headers.get("Set-Cookie");
+  assert.match(set, /HttpOnly; Secure; SameSite=Strict/);
+  assert.ok(!set.includes(TOKEN), "the cookie never holds the token");
+
+  const signed = await get(env(db), "/", { Cookie: set.split(";")[0] });
+  assert.equal(signed.status, 200);
+  assert.match(await signed.text(), /SecretMod/);
+  assert.equal((await get(env(db), "/bundles?sig=aaaaaaaaaaaaaaaa")).status, 401);
+});
+
+test("cookies expire, and a changed token signs everyone out", async () => {
+  const old = (await sessionCookie(TOKEN, NOW - 31 * 86400 * 1000)).split(";")[0];
+  const req = (c) => new Request("https://x/", { headers: { Cookie: c } });
+  assert.equal(await signedIn(req(old), TOKEN), false);
+  const fresh = (await sessionCookie(TOKEN)).split(";")[0];
+  assert.equal(await signedIn(req(fresh), TOKEN), true);
+  assert.equal(await signedIn(req(fresh), TOKEN + "-changed"), false);
+  assert.equal(await signedIn(req(fresh.replace(/.$/, (c) => (c === "0" ? "1" : "0"))), TOKEN), false);
+});
+
+test("a short or missing token keeps the dashboard shut", async () => {
+  const page = await get({ DASHBOARD_TOKEN: "short", REPORTS: d1() }, "/");
+  assert.equal(page.status, 503);
+  assert.equal(same("abc", "abd"), false);
+  assert.equal(same("abc", "abc"), true);
+});
+
+test("the page escapes what reports hold and allows no script", async () => {
+  const db = d1();
+  add(db, { mods: [["Native", "v1"], ["Tom's <b>Mod</b> & Co", "v1"]] });
+  const page = await get(env(db), "/", { Cookie: await cookie() });
+  const text = await page.text();
+  assert.ok(!text.includes("<b>Mod</b>"));
+  assert.ok(text.includes(esc("Tom's <b>Mod</b> & Co")));
+  assert.doesNotMatch(text, /<script/i);
+  assert.match(page.headers.get("Content-Security-Policy"), /default-src 'none'/);
+  assert.equal(page.headers.get("Cache-Control"), "no-store");
+});
+
+test("bundles go through the worker with the admin token, which the browser never sees", async () => {
+  const db = d1();
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), auth: init.headers.Authorization });
+    if (String(url).includes("/reports/bundles")) return Response.json({ bundles: [{ id: "17", received: "2026-12-01", bytes: 1234 }, { id: "../x" }] });
+    return new Response("log", { headers: { "Content-Type": "application/zip" } });
+  };
+  try {
+    const e = env(db, { ADMIN_TOKEN: "admin-secret", INTAKE_URL: "https://intake.example" });
+    const list = await get(e, "/bundles?sig=aaaaaaaaaaaaaaaa", { Cookie: await cookie() });
+    const text = await list.text();
+    assert.match(text, /href="\/bundle\/17"/);
+    assert.doesNotMatch(text, /\.\.\/x/, "ids that are not plain are dropped");
+    assert.doesNotMatch(text, /admin-secret/);
+    assert.deepEqual(calls[0], { url: "https://intake.example/reports/bundles?sig=aaaaaaaaaaaaaaaa", auth: "Bearer admin-secret" });
+
+    const file = await get(e, "/bundle/17", { Cookie: await cookie() });
+    assert.equal(file.headers.get("Content-Disposition"), 'attachment; filename="report-17-bundle.zip"');
+    assert.equal(calls[1].url, "https://intake.example/reports/17/bundle");
+    assert.equal((await get(e, "/bundle/..%2Fx", { Cookie: await cookie() })).status, 404);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("pivot keeps clean sessions apart from events", () => {
+  const [row] = pivot([{ kind: "crash", n: 2 }, { kind: "clean", n: 6 }, { kind: "desync", n: 1 }], () => "k");
+  assert.equal(row.events, 3);
+  assert.equal(row.clean, 6);
+  assert.equal(row.rate, 2 / 8);
+});

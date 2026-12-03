@@ -59,6 +59,9 @@ jobs:
       - name: Test the compat intake worker
         working-directory: worker/compat-intake
         run: npm test
+      - name: Test the report dashboard worker
+        working-directory: worker/report-dashboard
+        run: npm test
 
       - name: Test desktop workflows
         run: dotnet test tests/ModderLords.App.Tests/ModderLords.App.Tests.csproj -c Release --nologo
