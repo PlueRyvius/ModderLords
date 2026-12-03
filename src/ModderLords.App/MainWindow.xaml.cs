@@ -75,6 +75,9 @@ public partial class MainWindow : Window
             // Last, and on its own: nothing waits on it, and a failure here must not cost the update check above.
             try { await ViewModel.DownloadCompatDbAtStartupAsync(); }
             catch (Exception) { }
+            // The week's public crash counts for the Mods tab's advisory notes; quiet whatever happens.
+            try { await ViewModel.RefreshCrashStatsAsync(); }
+            catch (Exception) { }
         };
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         AttachHost();

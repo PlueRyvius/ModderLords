@@ -845,6 +845,20 @@ the logs for this crash too?_ Only **Send the logs** uploads them: the same reda
 public, and is deleted after 30 days. **No** sends nothing more, and the question is asked again only for the next
 crash. Logs are never sent without that Yes, whatever the checkbox says.
 
+**Crash notes on the Mods tab (Host mode).** Every few hours ModderLords downloads the past week's crash counts from
+the same report server: per mod version, in how many different mod sets it crashed, how many crashes that was, the
+clean sessions beside them and the method of the error seen most; and per mod set, its crash count, by the mod set's
+hash only. Only server crashes and failed starts are counted, not desyncs, players' game crashes or refused joins.
+A mod that crashed in 3 or more mod sets this week gets a note in its **Notes** cell, such as _crashed in 9 mod sets
+this week_, with the method it was mostly in on its tooltip. When the mod set the next launch would run, exactly and in
+that order, crashed twice or more this week, a note above the list says so. A mod or mod set whose crash rate is no
+worse than everyone's (with at least 10 clean sessions to tell) gets no note, so mods that every server runs, such as
+Harmony, are not named for being in every crashed set. The notes are advisory only: they block nothing, and a mod
+named may only have been beside the one that crashed. The download sends nothing about you or your mods: it is the
+same request from every copy, and the counts are kept in `%LOCALAPPDATA%\ModderLords\crash-stats.json` (not used once
+they are a week old). It follows `MODDERLORDS_SERVER_REPORTS`: `off` stops the download too; the checkbox only stops
+what is sent.
+
 ---
 
 ## Where things live
@@ -858,6 +872,7 @@ crash. Logs are never sent without that Yes, whatever the checkbox says.
 | Mods downloaded for a verified profile (the maintainer's GitHub releases) | `%LOCALAPPDATA%\ModderLords\mods\<Id>\<version>\<Id>\` |
 | Mode, theme, window size | `%LOCALAPPDATA%\ModderLords\ui-state.json` |
 | Compatibility database | `compat-db.json` next to the launcher (bundled); the newer copy downloaded between releases in `%LOCALAPPDATA%\ModderLords\compat-db.remote.json` (with `compat-db.remote.meta.json`); your records in `%LOCALAPPDATA%\ModderLords\compat-db.local.json` |
+| Public crash counts (the Mods tab's crash notes) | `%LOCALAPPDATA%\ModderLords\crash-stats.json` |
 | Mod settings overrides / cache | `%LOCALAPPDATA%\ModderLords\profiles\<profile>.settings.json`, `%LOCALAPPDATA%\ModderLords\cache\<profile>.settings-cache.json` |
 | Shadow mod folders (rewritten manifests + links) | `%LOCALAPPDATA%\ModderLords\overlay\<profile>\` |
 | Launcher logs | `%LOCALAPPDATA%\ModderLords\logs\launch-*.log`, `app-errors.log` |

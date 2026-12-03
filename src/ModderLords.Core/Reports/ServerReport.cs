@@ -115,6 +115,14 @@ public static partial class ServerReportScrubber
     /// <summary>A module id; characters the worker would refuse become '_'. Null when nothing is left.</summary>
     public static string? ModId(string? id) => Keep(id, IdChar, ServerReport.MaxIdLength, '_');
 
+    /// <summary>
+    /// The mod list as a server report sends it: each id and version scrubbed, ids with nothing left dropped, at most
+    /// <see cref="ServerReport.MaxMods"/>. <see cref="CrashStats.ModSetHash"/> hashes the same list, so it matches the worker.
+    /// </summary>
+    public static List<ReportedMod> Mods(IEnumerable<ReportedMod> mods) =>
+        mods.Select(m => ModId(m.Id) is { } id ? new ReportedMod(id, Version(m.Version)) : null)
+            .OfType<ReportedMod>().Take(ServerReport.MaxMods).ToList();
+
     /// <summary>A version; anything but letters, digits and ._-+ becomes '_'. Null when empty.</summary>
     public static string? Version(string? version) => Keep(version, VersionChar, ServerReport.MaxVersionLength, '_');
 
@@ -274,8 +282,7 @@ public sealed partial class ServerSessionWatch
             }
             else return null;
         }
-        var list = mods.Select(m => ServerReportScrubber.ModId(m.Id) is { } id ? new ReportedMod(id, ServerReportScrubber.Version(m.Version)) : null)
-            .OfType<ReportedMod>().Take(ServerReport.MaxMods).ToList();
+        var list = ServerReportScrubber.Mods(mods);
         var clean = new ReportVersions(ServerReportScrubber.Version(versions.ModderLords), ServerReportScrubber.Version(versions.Coop), ServerReportScrubber.Version(versions.Game));
         var seconds = (int)Math.Clamp(ran.TotalSeconds, 0, 366 * 86400);
         return new ServerReport(ServerReport.CurrentSchema, kind, reason, signature, exitCode, seconds, clean, list, peak);

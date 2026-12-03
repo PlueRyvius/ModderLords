@@ -340,3 +340,62 @@ test("mismatches come only with a refused join, and only as ids and versions", (
   assert.equal(validateReport(report({ kind: "game-crash" })).problems, undefined);
   assert.ok(validateReport(report({ kind: "game-crash", peakPlayers: 2 })).problems);
 });
+
+const publicStats = async (e) => worker.fetch(new Request("https://w.example/reports/public"), e);
+const setOf = (...extra) => [{ id: "Native", version: "v1.3.4" }, { id: "Bannerlord.Harmony", version: "v2.3.3" }, ...extra];
+
+test("the public counts say in how many mod sets a mod crashed this week, with its error seen most", async () => {
+  const e = env();
+  const diplomacy = { id: "Diplomacy", version: "v1.2.13" };
+  const ip = (i) => `10.0.0.${i}`;
+  // Diplomacy crashes in three different mod sets, twice in one of them; one of them is also a failed start.
+  await post(e, report({ mods: setOf(diplomacy) }), ip(1));
+  await post(e, report({ mods: setOf(diplomacy) }), ip(2));
+  await post(e, report({ mods: setOf(diplomacy, { id: "TAOM", version: "v3.0" }) }), ip(3));
+  await post(e, report({ kind: "failed-start", signature: { type: "System.TypeLoadException", frames: ["Other.Start()"] }, mods: setOf(diplomacy, { id: "Retinues", version: "v2.0" }) }), ip(4));
+  // Not crashes: a desync, a player's game crash, a refused join.
+  await post(e, report({ kind: "desync", reason: "1 exception while serving", exitCode: 0, mods: setOf({ id: "Calm", version: "v1" }) }), ip(5));
+  await post(e, report({ kind: "game-crash", mods: setOf({ id: "Calm", version: "v1" }) }), ip(6));
+  await post(e, clean({ mods: setOf(diplomacy) }), ip(7));
+  await post(e, clean({ mods: setOf(diplomacy) }), ip(8));
+
+  const response = await publicStats(e);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("Cache-Control"), /public, max-age=\d+/);
+  const s = await response.json();
+  assert.equal(s.days, 7);
+  assert.deepEqual(s.totals, { crashes: 4, clean: 2, rate: 2 });
+  const d = s.mods.find((m) => m.id === "Diplomacy");
+  assert.deepEqual(d, { id: "Diplomacy", version: "v1.2.13", modSets: 3, crashes: 4, clean: 2, rate: 2,
+    top: { type: "System.NullReferenceException", frame: "Diplomacy.Behaviors.WarBehavior.Tick()" } });
+  assert.deepEqual(s.mods.slice(0, 2).map((m) => m.id).sort(), ["Bannerlord.Harmony", "Diplomacy"], "the most mod sets first");
+  assert.ok(!s.mods.some((m) => m.id === "Native"), "not the game's own modules");
+  assert.ok(!s.mods.some((m) => m.id === "Calm"), "desyncs, game crashes and refused joins are not crashes here");
+  assert.equal(s.modSets.length, 3);
+  assert.deepEqual(Object.keys(s.modSets[0]).sort(), ["clean", "crashes", "modSet", "rate"]);
+  assert.deepEqual(s.modSets[0], { ...s.modSets[0], crashes: 2, clean: 2, rate: 1 });
+  assert.match(s.modSets[0].modSet, /^[0-9a-f]{16}$/);
+  assert.ok(!JSON.stringify(s).includes("10.0.0."), "nothing about who sent them");
+});
+
+test("the public counts leave out reports older than a week, and are GET only", async () => {
+  const e = env();
+  await post(e, report({ mods: setOf({ id: "Old", version: "v1" }) }));
+  e.REPORTS.raw.exec("UPDATE reports SET received = '2000-01-01'");
+  const s = await (await publicStats(e)).json();
+  assert.deepEqual(s.mods, []);
+  assert.deepEqual(s.totals, { crashes: 0, clean: 0, rate: null });
+  assert.equal((await worker.fetch(new Request("https://w.example/reports/public", { method: "POST" }), e)).status, 405);
+});
+
+test("the public counts are served from the edge cache when there is one", async () => {
+  const e = env();
+  const stored = new Map();
+  globalThis.caches = { default: { match: async (r) => stored.get(r.url)?.clone() ?? null, put: async (r, res) => { stored.set(r.url, res); } } };
+  try {
+    await post(e, report({ mods: setOf({ id: "First", version: "v1" }) }), "10.1.0.1");
+    assert.ok((await (await publicStats(e)).json()).mods.some((m) => m.id === "First"));
+    await post(e, report({ mods: setOf({ id: "Second", version: "v1" }) }), "10.1.0.2");
+    assert.ok(!(await (await publicStats(e)).json()).mods.some((m) => m.id === "Second"), "the cached copy, until it expires");
+  } finally { delete globalThis.caches; }
+});

@@ -29,6 +29,8 @@
 //                                failed-start and game-crash, the kinds that can take logs
 //   GET  /reports/summary        counts per mod and version, per signature and per mod set, with crash rates;
 //                                ?days=N (1-365, default 30), ?all=1 to include the game's own modules and Coop
+//   GET  /reports/public         the last PUBLIC_DAYS of server crashes, per mod and version and per mod set, for the
+//                                app's advisory notes on the Mods tab; counts only, cached for PUBLIC_CACHE_SECONDS
 //   POST /reports/<id>/bundle    the logs for that report: a ZIP, at most MAX.bundleBytes, once, within ATTACH_DAYS
 //   POST /reports/bundles        logs without a report (Report a problem's Send); 201 { id }
 //   GET  /reports/bundles        maintainer only: the stored ZIPs, newest first; ?sig=<hash> for one error signature
@@ -56,6 +58,11 @@ export const MAX = {
 export const BUNDLE_DAYS = 30;
 /** How long after its report the logs may still be attached. */
 export const ATTACH_DAYS = 2;
+/** The window of GET /reports/public, and how long a copy of it may be served from cache. */
+export const PUBLIC_DAYS = 7;
+export const PUBLIC_CACHE_SECONDS = 3600;
+/** At most this many rows in each list of GET /reports/public, the most crashes first, so the app's download stays small. */
+export const PUBLIC_MAX = { mods: 500, modSets: 1000 };
 /** Modules every server runs; left out of the summary unless ?all=1, since they would top every list. */
 export const OFFICIAL = ["Native", "SandBoxCore", "Sandbox", "StoryMode", "CustomBattle", "BirthAndDeath", "NavalDLC", "Multiplayer", "Coop", "DedicatedCustomServerHelper"];
 
@@ -171,6 +178,10 @@ export async function handleReports(request, env, url, who, reply) {
     if (request.method !== "GET") return reply(405, { error: "Use GET." }, { Allow: "GET" });
     const days = Math.min(365, Math.max(1, Number.parseInt(url.searchParams.get("days") ?? "30", 10) || 30));
     return reply(200, await summary(db, days, url.searchParams.get("all") === "1"));
+  }
+  if (url.pathname === "/reports/public") {
+    if (request.method !== "GET") return reply(405, { error: "Use GET." }, { Allow: "GET" });
+    return publicStats(request, db, reply);
   }
   if (url.pathname === "/reports/bundles") {
     if (request.method === "GET") return listBundles(request, env, url, reply);
@@ -310,6 +321,76 @@ async function summary(db, days, all) {
     }
     return [...byKey.values()];
   }
+}
+
+// ---- public crash counts ------------------------------------------------------------------------------
+
+/**
+ * What any copy of ModderLords may read: the last PUBLIC_DAYS of servers' crashes and failed starts (not desyncs, not
+ * players' game crashes or refused joins), counted per mod and version and per mod set. A mod row says in how many
+ * distinct mod sets it crashed (the nearest thing to "how many servers" that stores nothing about servers), how many
+ * crashes that was, the clean sessions beside them and the first method of the error seen most. A mod set is its hash
+ * only. Nothing here is more than the summary already shows; it is just smaller and cached.
+ */
+async function publicStats(request, db, reply) {
+  const cache = globalThis.caches?.default;
+  const key = new Request(new URL("/reports/public", request.url).toString(), { method: "GET" });
+  const hit = cache ? await cache.match(key) : null;
+  if (hit) return hit;
+
+  const since = new Date(Date.now() - PUBLIC_DAYS * 86400 * 1000).toISOString().slice(0, 10);
+  const hide = `AND m.mod_id NOT IN (${OFFICIAL.map(() => "?").join(", ")})`;
+  const crashed = "r.kind IN ('crash', 'failed-start')";
+  const mods = await db.prepare(`SELECT m.mod_id AS id, m.version, COUNT(DISTINCT r.mod_set) AS modSets, COUNT(*) AS crashes
+      FROM report_mods m JOIN reports r ON r.id = m.report_id WHERE r.received >= ? AND ${crashed} ${hide}
+      GROUP BY m.mod_id, m.version`).bind(since, ...OFFICIAL).all();
+  const cleanMods = await db.prepare(`SELECT m.mod_id AS id, m.version, SUM(c.sessions) AS clean
+      FROM clean_sessions c JOIN mod_set_mods m ON m.mod_set = c.mod_set WHERE c.day >= ? ${hide}
+      GROUP BY m.mod_id, m.version`).bind(since, ...OFFICIAL).all();
+  const sigs = await db.prepare(`SELECT m.mod_id AS id, m.version, r.sig_type AS type, r.sig_frames AS frames, COUNT(*) AS n
+      FROM report_mods m JOIN reports r ON r.id = m.report_id WHERE r.received >= ? AND ${crashed} AND r.sig_hash IS NOT NULL ${hide}
+      GROUP BY m.mod_id, m.version, r.sig_hash`).bind(since, ...OFFICIAL).all();
+  const sets = await db.prepare(`SELECT r.mod_set AS modSet, COUNT(*) AS crashes FROM reports r WHERE r.received >= ? AND ${crashed}
+      GROUP BY r.mod_set`).bind(since).all();
+  const cleanSets = await db.prepare("SELECT mod_set AS modSet, SUM(sessions) AS clean FROM clean_sessions WHERE day >= ? GROUP BY mod_set").bind(since).all();
+  const totals = await db.prepare(`SELECT COUNT(*) AS crashes FROM reports r WHERE r.received >= ? AND ${crashed}`).bind(since).first();
+  const cleanTotal = await db.prepare("SELECT SUM(sessions) AS clean FROM clean_sessions WHERE day >= ?").bind(since).first();
+
+  const modKey = (x) => `${x.id}\n${x.version ?? ""}`;
+  const cleanByMod = new Map(cleanMods.results.map((x) => [modKey(x), Number(x.clean) || 0]));
+  const top = new Map();
+  for (const s of sigs.results) {
+    const k = modKey(s);
+    const best = top.get(k);
+    if (!best || s.n > best.n || (s.n === best.n && (s.type ?? "") < (best.type ?? ""))) top.set(k, s);
+  }
+  const rate = (crashes, clean) => (clean > 0 ? Math.round((crashes / clean) * 1000) / 1000 : null);
+  const cleanBySet = new Map(cleanSets.results.map((x) => [x.modSet, Number(x.clean) || 0]));
+  const crashes = Number(totals?.crashes) || 0;
+  const clean = Number(cleanTotal?.clean) || 0;
+  const body = {
+    since,
+    days: PUBLIC_DAYS,
+    totals: { crashes, clean, rate: rate(crashes, clean) },
+    mods: mods.results.map((m) => {
+      const k = modKey(m);
+      const c = Number(m.crashes) || 0;
+      const s = top.get(k);
+      const frames = s ? JSON.parse(s.frames ?? "[]") : [];
+      return {
+        id: m.id, version: m.version ?? null, modSets: Number(m.modSets) || 0, crashes: c, clean: cleanByMod.get(k) ?? 0,
+        rate: rate(c, cleanByMod.get(k) ?? 0), top: s ? { type: s.type ?? null, frame: frames[0] ?? null } : null,
+      };
+    }).sort((a, b) => b.modSets - a.modSets || b.crashes - a.crashes || a.id.localeCompare(b.id)).slice(0, PUBLIC_MAX.mods),
+    modSets: sets.results.map((s) => {
+      const c = Number(s.crashes) || 0;
+      const n = cleanBySet.get(s.modSet) ?? 0;
+      return { modSet: s.modSet, crashes: c, clean: n, rate: rate(c, n) };
+    }).sort((a, b) => b.crashes - a.crashes || a.modSet.localeCompare(b.modSet)).slice(0, PUBLIC_MAX.modSets),
+  };
+  const response = reply(200, body, { "Cache-Control": `public, max-age=${PUBLIC_CACHE_SECONDS}` });
+  if (cache) await cache.put(key, response.clone());
+  return response;
 }
 
 // ---- logs on request ----------------------------------------------------------------------------------

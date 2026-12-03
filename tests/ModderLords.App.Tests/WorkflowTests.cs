@@ -174,6 +174,8 @@ public class WorkflowTests
         {
             Profile = new Profile { Name = "ui-test-" + Guid.NewGuid().ToString("N"), GameRoot = Root,
                 DedicatedServerRoot = Path.Combine(Root, "no-server"), ClientOfficialModules = ["Native", "SandBoxCore", "Sandbox"] },
+            // Never this PC's own cached crash counts: a test gets the ones it sets.
+            CrashStatsCacheFactory = () => new ModderLords.Core.Reports.CrashStatsCache(Path.Combine(Path.GetTempPath(), "ModderLords-ui-tests", "no-crash-stats"), null),
         };
         public void Dispose()
         {
@@ -550,6 +552,68 @@ public class WorkflowTests
         Assert.Contains(Descendants<TextBlock>(banner), t => t.Text.Contains("Send the logs for this crash too?"));
         if (Environment.GetEnvironmentVariable("MODDERLORDS_SNAPSHOT_DIR") is { Length: > 0 } dir)
             Snapshot(banner, width, height, Path.Combine(dir, "crash-logs-banner.png"));
+    });
+
+    private static ModderLords.Core.Reports.CrashStats WeekOfCrashes(params ModderLords.Core.Reports.CrashStatsModSet[] sets) =>
+        new(new ModderLords.Core.Reports.CrashStatsFile("2026-11-25", 7, new(12, 40, 0.3),
+            [new("Diplomacy", "v1.0.0", 9, 12, 0, null, new("System.NullReferenceException", "Diplomacy.Behaviors.WarBehavior.Tick()")),
+             new("Native", "v1.0.0", 9, 12, 0, null, null)], sets), DateTime.UtcNow);
+
+    /// <summary>The public crash counts put an advisory note on a mod's row in Host mode, and never in Player mode.</summary>
+    [Fact]
+    public void A_mod_that_crashed_in_several_mod_sets_gets_an_advisory_note_in_Host_mode() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        fixture.Module("Diplomacy");
+        fixture.Module("Calm");
+        var vm = fixture.ViewModel();
+        vm.Rescan();
+        vm.CrashStats = WeekOfCrashes();
+        Assert.All(vm.Mods, r => Assert.Null(r.CrashNote)); // Player mode: the counts are servers'
+
+        vm.Mode = AppMode.Host;
+        var diplomacy = vm.Mods.Single(r => r.Id == "Diplomacy");
+        Assert.Equal(new ModderLords.Core.Reports.CrashModNote(9, 12, "Diplomacy.Behaviors.WarBehavior.Tick"), diplomacy.CrashNote);
+        Assert.StartsWith("crashed in 9 mod sets this week", diplomacy.Notes);
+        Assert.Contains("Crashed in 9 mod sets this week, mostly in Diplomacy.Behaviors.WarBehavior.Tick.", diplomacy.NotesTip);
+        Assert.Contains("Advisory only", diplomacy.NotesTip);
+        Assert.DoesNotContain("server", diplomacy.NotesTip, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(vm.Mods.Single(r => r.Id == "Calm").CrashNote);
+        Assert.Null(vm.Mods.Single(r => r.Id == "Native").CrashNote); // the game's own modules are in every set
+        Assert.Null(vm.Mods.Single(r => r.Id == "Calm").NotesTip);
+        Assert.False(vm.IsDirty, "a note is not an edit");
+    });
+
+    /// <summary>The mod-set note: only for this exact list, in load order; shown above the Mods list off screen.</summary>
+    [Fact]
+    public void A_mod_set_that_crashed_this_week_gets_an_advisory_banner() => Sta(() =>
+    {
+        ModderLords.Core.Reports.ReportedMod[] mods = [new("Native", "v1.0.0"), new("Diplomacy", "v1.0.0"), new("Coop", "v0.1.8")];
+        var hash = ModderLords.Core.Reports.CrashStats.ModSetHash(mods);
+        var stats = WeekOfCrashes(new ModderLords.Core.Reports.CrashStatsModSet(hash, 4, 0, null));
+        var text = MainViewModel.CrashSetNoteFor(stats, mods);
+        Assert.StartsWith("This exact mod set crashed 4 times this week.", text);
+        Assert.Contains("Advisory only", text);
+        Assert.DoesNotContain("server", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("", MainViewModel.CrashSetNoteFor(stats, mods.Reverse()));
+        Assert.Contains("against 30 sessions that ended cleanly", MainViewModel.CrashSetNoteFor(WeekOfCrashes(new ModderLords.Core.Reports.CrashStatsModSet(hash, 40, 30, 1.33)), mods));
+
+        using var fixture = new Fixture();
+        var vm = fixture.ViewModel();
+        var note = new ModderLords.App.Controls.CrashSetNote { DataContext = vm };
+        const int width = 900, height = 60;
+        note.Measure(new System.Windows.Size(width, height));
+        Pump();
+        Assert.Equal(System.Windows.Visibility.Collapsed, note.Visibility);
+        vm.CrashSetNoteText = text;
+        note.Measure(new System.Windows.Size(width, height));
+        note.Arrange(new System.Windows.Rect(0, 0, width, height));
+        note.UpdateLayout();
+        Pump();
+        Assert.Equal(System.Windows.Visibility.Visible, note.Visibility);
+        Assert.Contains(Descendants<TextBlock>(note), t => t.Text == text);
+        if (Environment.GetEnvironmentVariable("MODDERLORDS_SNAPSHOT_DIR") is { Length: > 0 } dir)
+            Snapshot(note, width, height, Path.Combine(dir, "crash-set-note.png"));
     });
 
     private static IEnumerable<T> Descendants<T>(System.Windows.DependencyObject root) where T : System.Windows.DependencyObject
