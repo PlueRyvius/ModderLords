@@ -34,9 +34,20 @@ function add(db, { ago = 0, kind = "crash", sig = "aaaaaaaaaaaaaaaa", type = "Sy
   const list = mods ?? [["Native", "v1.3.4"], ["Bannerlord.Harmony", "v2.3.3"], ["Diplomacy", "v1.2.13"]];
   db.raw.prepare(`INSERT INTO reports (id, received, kind, reason, sig_type, sig_frames, sig_hash, exit_code, session_seconds,
     modderlords, coop, game, mod_set, mod_count) VALUES (?, ?, ?, NULL, ?, ?, ?, 0, 60, ?, ?, ?, ?, ?)`)
-    .run(id, day(ago), kind, kind === "clean" ? null : type, kind === "clean" ? null : JSON.stringify(["Diplomacy.War.Tick()"]),
-      kind === "clean" ? null : sig, ml, coop, game, set ?? list.map((m) => m.join("@")).join("|").slice(0, 16), list.length);
+    .run(id, day(ago), kind, sig ? type : null, sig ? JSON.stringify(["Diplomacy.War.Tick()"]) : null,
+      sig, ml, coop, game, set ?? list.map((m) => m.join("@")).join("|").slice(0, 16), list.length);
   list.forEach(([mod, v], i) => db.raw.prepare("INSERT INTO report_mods VALUES (?, ?, ?, ?)").run(id, i, mod, v));
+  return id;
+}
+
+/** Clean sessions as the intake counts them: per day, mod set and versions, with the set's mods written once. */
+function addClean(db, { ago = 0, sessions = 1, mods, set, ml = "1.14.0", coop = "0.1.8", game = "1.3.4" }) {
+  const list = mods ?? [["Native", "v1.3.4"], ["Bannerlord.Harmony", "v2.3.3"], ["Diplomacy", "v1.2.13"]];
+  const key = set ?? list.map((m) => m.join("@")).join("|").slice(0, 16);
+  db.raw.prepare("INSERT OR IGNORE INTO mod_sets VALUES (?, ?)").run(key, list.length);
+  list.forEach(([mod, v], i) => db.raw.prepare("INSERT OR IGNORE INTO mod_set_mods VALUES (?, ?, ?, ?)").run(key, i, mod, v));
+  db.raw.prepare(`INSERT INTO clean_sessions VALUES (?, ?, ?, ?, ?, ?, 0, NULL)
+    ON CONFLICT DO UPDATE SET sessions = sessions + excluded.sessions`).run(day(ago), key, ml, coop, game, sessions);
 }
 
 const TOKEN = "a-test-token-that-is-long-enough";
@@ -70,28 +81,59 @@ test("the summary counts kinds, days, mods, signatures and versions, and leaves 
   assert.equal(d.modVersions.find((m) => m.id === "Diplomacy").trend.reduce((a, b) => a + b), 2);
 });
 
-test("crash rates appear once clean sessions arrive", async () => {
+test("crash rates come from clean_sessions: crashes and failed starts per clean session, as /reports/public counts", async () => {
   const db = d1();
   add(db, {});
-  for (let i = 0; i < 3; i++) add(db, { kind: "clean" });
-  add(db, { kind: "clean", mods: [["Native", "v1.3.4"], ["Diplomacy", "v1.2.14"]] });
+  add(db, { kind: "failed-start" });
+  add(db, { kind: "desync" });
+  addClean(db, { sessions: 3 });
+  addClean(db, { ago: 1, sessions: 1 });
+  addClean(db, { sessions: 4, mods: [["Native", "v1.3.4"], ["Diplomacy", "v1.2.14"]], ml: "1.13.0", coop: "" });
+  addClean(db, { ago: 20, sessions: 50 }); // outside 7 days
   const d = await load(db, { days: 7, mod: null, sig: null }, NOW);
   assert.equal(d.hasClean, true);
-  assert.equal(d.totals.rate, 1 / 5);
-  assert.equal(d.modVersions.find((m) => m.version === "v1.2.13").rate, 1 / 4);
-  assert.equal(d.modVersions.find((m) => m.version === "v1.2.14").rate, 0);
-  assert.equal(d.mods.find((m) => m.id === "Diplomacy").rate, 1 / 5);
-  assert.ok(!d.kinds.includes("clean"));
+  assert.equal(d.totals.clean, 8);
+  assert.equal(d.totals.rate, 2 / 8);
+  assert.equal(d.daily.at(-1).clean, 7);
+  assert.equal(d.daily.at(-2).clean, 1);
+  assert.equal(d.modVersions.find((m) => m.version === "v1.2.13").rate, 2 / 4);
+  const only = d.modVersions.find((m) => m.version === "v1.2.14");
+  assert.deepEqual([only.events, only.clean, only.rate], [0, 4, 0], "a version with clean sessions only is listed, at 0%");
+  assert.equal(d.mods.find((m) => m.id === "Diplomacy").clean, 8);
+  assert.equal(d.modSets[0].clean, 4);
+  assert.equal(d.versions.modderLords.find((v) => v.version === "1.13.0").clean, 4);
+  assert.equal(d.versions.coop.find((v) => v.version === null).clean, 4, "'' and NULL are both unknown");
+
+  const narrowed = await load(db, { days: 7, mod: "Bannerlord.Harmony", sig: null }, NOW);
+  assert.equal(narrowed.totals.clean, 4, "only the sets that have the mod");
+  const sig = await load(db, { days: 7, mod: null, sig: "aaaaaaaaaaaaaaaa" }, NOW);
+  assert.equal(sig.hasClean, false, "a signature has no clean sessions");
+  const text = await (await get(env(db), "/?days=7", { Cookie: await cookie() })).text();
+  assert.match(text, /Clean sessions<\/span><b>8<\/b>/);
+  assert.match(text, /Crash rate<\/span><b>25%<\/b>/);
+});
+
+test("refused joins list the mods that differed", async () => {
+  const db = d1();
+  const id = add(db, { kind: "join-refused", sig: null });
+  db.raw.prepare("INSERT INTO report_mismatches VALUES (?, 0, 'Diplomacy', 'v1.2.13', 'v1.2.12'), (?, 1, 'TAOM', NULL, 'v3.0')").run(id, id);
+  const d = await load(db, { days: 7, mod: null, sig: null }, NOW);
+  assert.deepEqual(d.mismatches.map((x) => [x.id, x.server, x.client, x.n]), [["Diplomacy", "v1.2.13", "v1.2.12", 1], ["TAOM", null, "v3.0", 1]]);
+  const page = await get(env(db), "/", { Cookie: await cookie() });
+  const text = await page.text();
+  assert.match(text, /Refused joins: mods that differed/);
+  assert.match(text, /not running/);
 });
 
 test("a new kind shows up without a change, and filters narrow every number", async () => {
   const db = d1();
   add(db, {});
-  add(db, { kind: "join-failed", sig: "cccccccccccccccc", mods: [["Native", "v1"], ["TAOM", "v3.0"]] });
+  add(db, { kind: "some-future-kind", sig: "cccccccccccccccc", mods: [["Native", "v1"], ["TAOM", "v3.0"]] });
+  add(db, { kind: "game-crash", sig: "dddddddddddddddd" });
   const all = await load(db, filterFrom(new URL("https://x/?days=7")), NOW);
-  assert.deepEqual(all.kinds, ["crash", "join-failed"]);
+  assert.deepEqual(all.kinds, ["crash", "game-crash", "some-future-kind"]);
   const taom = await load(db, filterFrom(new URL("https://x/?days=7&mod=TAOM")), NOW);
-  assert.deepEqual(taom.totals.kinds, { "join-failed": 1 });
+  assert.deepEqual(taom.totals.kinds, { "some-future-kind": 1 });
   const sig = await load(db, filterFrom(new URL("https://x/?sig=aaaaaaaaaaaaaaaa")), NOW);
   assert.deepEqual(sig.totals.kinds, { crash: 1 });
 });
@@ -170,7 +212,8 @@ test("bundles go through the worker with the admin token, which the browser neve
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     calls.push({ url: String(url), auth: init.headers.Authorization });
-    if (String(url).includes("/reports/bundles")) return Response.json({ bundles: [{ id: "17", received: "2026-12-01", bytes: 1234 }, { id: "../x" }] });
+    if (String(url).includes("/reports/bundles")) return Response.json({ keptDays: 30, bundles: [{ id: "17", uploaded: "2026-12-01", bytes: 4096,
+      report: { kind: "crash", signature: { hash: "aaaaaaaaaaaaaaaa", type: "System.<b>Bad</b>", frames: [] }, versions: { modderLords: "1.14.0" }, mods: 12 } }, { id: "../x" }] });
     return new Response("log", { headers: { "Content-Type": "application/zip" } });
   };
   try {
@@ -179,6 +222,7 @@ test("bundles go through the worker with the admin token, which the browser neve
     const text = await list.text();
     assert.match(text, /href="\/bundle\/17"/);
     assert.doesNotMatch(text, /\.\.\/x/, "ids that are not plain are dropped");
+    assert.match(text, /2026-12-01 · 4 KB · crash · System\.&lt;b&gt;Bad&lt;\/b&gt; · ModderLords 1\.14\.0 · 12 mods/);
     assert.doesNotMatch(text, /admin-secret/);
     assert.deepEqual(calls[0], { url: "https://intake.example/reports/bundles?sig=aaaaaaaaaaaaaaaa", auth: "Bearer admin-secret" });
 
@@ -191,9 +235,8 @@ test("bundles go through the worker with the admin token, which the browser neve
   }
 });
 
-test("pivot keeps clean sessions apart from events", () => {
-  const [row] = pivot([{ kind: "crash", n: 2 }, { kind: "clean", n: 6 }, { kind: "desync", n: 1 }], () => "k");
-  assert.equal(row.events, 3);
-  assert.equal(row.clean, 6);
-  assert.equal(row.rate, 2 / 8);
+test("pivot counts each kind", () => {
+  const [row] = pivot([{ kind: "crash", n: 2 }, { kind: "game-crash", n: 6 }, { kind: "desync", n: 1 }], () => "k");
+  assert.equal(row.events, 9);
+  assert.deepEqual(row.kinds, { crash: 2, "game-crash": 6, desync: 1 });
 });

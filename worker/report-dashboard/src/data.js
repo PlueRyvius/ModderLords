@@ -4,12 +4,15 @@
 // Each query groups by its own key and by kind, and pivot() folds the kinds into one row, so a kind that 1.14.0 adds
 // (a player-side crash, a join failure) shows up without a change here.
 //
-// Crash rates need clean sessions. They are counted when reports of kind CLEAN exist: a mod version's rate is its
-// crashes over its crashes plus clean sessions. Until then the page shows counts only.
+// Crash rates come from clean sessions, which the intake counts per day, mod set and versions in clean_sessions (with
+// each mod set's mods in mod_set_mods) rather than as reports. A rate is crashes and failed starts per clean session,
+// as the intake's /reports/public works it out for the app's crash notes, so the two agree. Until there are clean
+// sessions the page shows counts only.
 
-export const CLEAN = "clean";
 /** Kinds in the order the page shows them; any other kind follows, by name. */
-export const KIND_ORDER = ["crash", "failed-start", "desync"];
+export const KIND_ORDER = ["crash", "failed-start", "desync", "game-crash", "join-refused"];
+/** The kinds a rate counts: the server's own crashes, the same as /reports/public. */
+export const RATED = ["crash", "failed-start"];
 /** Modules every server runs; left out of the mod lists, as the intake's summary does, since they would top them. */
 export const OFFICIAL = ["Native", "SandBoxCore", "Sandbox", "StoryMode", "CustomBattle", "BirthAndDeath", "NavalDLC", "Multiplayer", "Coop", "DedicatedCustomServerHelper"];
 
@@ -36,22 +39,36 @@ export function pivot(rows, keyOf) {
     const key = keyOf(row);
     let item = out.get(key);
     if (!item) {
-      item = { key, row, kinds: {}, events: 0, clean: 0 };
+      item = { key, row, kinds: {}, events: 0, clean: 0, rate: null };
       out.set(key, item);
     }
     const n = Number(row.n) || 0;
-    if (row.kind === CLEAN) item.clean += n;
-    else {
-      item.kinds[row.kind] = (item.kinds[row.kind] ?? 0) + n;
-      item.events += n;
-    }
-  }
-  for (const item of out.values()) {
-    const crash = item.kinds.crash ?? 0;
-    item.rate = item.clean + crash > 0 ? crash / (item.clean + crash) : null;
+    item.kinds[row.kind] = (item.kinds[row.kind] ?? 0) + n;
+    item.events += n;
   }
   return [...out.values()];
 }
+
+/** Crashes and failed starts per clean session; null with no clean session to divide by. */
+export const rateOf = (item) => (item.clean > 0 ? RATED.reduce((a, k) => a + (item.kinds[k] ?? 0), 0) / item.clean : null);
+
+/** Gives each item its clean sessions from `clean` (key to count), and its rate; adds items that only had clean ones. */
+function withClean(items, clean, make) {
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  for (const [key, n] of clean) {
+    let item = byKey.get(key);
+    if (!item && make) { item = make(key); items.push(item); byKey.set(key, item); }
+    if (item) item.clean += n;
+  }
+  for (const item of items) item.rate = rateOf(item);
+  return items;
+}
+const cleanMap = (rows, keyOf) => {
+  const m = new Map();
+  for (const r of rows) m.set(keyOf(r), (m.get(keyOf(r)) ?? 0) + (Number(r.n) || 0));
+  return m;
+};
+const empty = (key, extra = {}) => ({ key, row: {}, kinds: {}, events: 0, clean: 0, rate: null, ...extra });
 
 const byEvents = (a, b) => b.events - a.events || b.clean - a.clean || String(a.key).localeCompare(String(b.key));
 
@@ -74,8 +91,13 @@ export async function load(db, filter, now = Date.now()) {
   if (filter.sig) { where += " AND r.sig_hash = ?"; args.push(filter.sig); }
   const all = (sql, ...extra) => db.prepare(sql).bind(...args, ...extra).all().then((r) => r.results);
   const notOfficial = `m.mod_id NOT IN (${ph(OFFICIAL)})`;
+  // Clean sessions in the same window, narrowed to mod sets with the mod. A signature has none: they are not errors.
+  let cwhere = "c.day >= ?";
+  const cargs = [since];
+  if (filter.mod) { cwhere += " AND c.mod_set IN (SELECT mod_set FROM mod_set_mods WHERE mod_id = ?)"; cargs.push(filter.mod); }
+  const cleanQ = (sql, ...extra) => (filter.sig ? Promise.resolve([]) : db.prepare(sql).bind(...cargs, ...extra).all().then((r) => r.results));
 
-  const [totalRows, dayRows, modRows, sigRows, setRows, mlRows, coopRows, gameRows] = await Promise.all([
+  const [totalRows, dayRows, modRows, sigRows, setRows, mlRows, coopRows, gameRows, mismatchRows] = await Promise.all([
     all(`SELECT r.kind, COUNT(*) AS n FROM reports r WHERE ${where} GROUP BY r.kind`),
     all(`SELECT r.received AS day, r.kind, COUNT(*) AS n FROM reports r WHERE ${where} GROUP BY r.received, r.kind`),
     all(`SELECT m.mod_id AS id, m.version, r.kind, COUNT(*) AS n FROM report_mods m JOIN reports r ON r.id = m.report_id
@@ -88,19 +110,33 @@ export async function load(db, filter, now = Date.now()) {
     all(`SELECT r.modderlords AS v, r.kind, COUNT(*) AS n FROM reports r WHERE ${where} GROUP BY r.modderlords, r.kind`),
     all(`SELECT r.coop AS v, r.kind, COUNT(*) AS n FROM reports r WHERE ${where} GROUP BY r.coop, r.kind`),
     all(`SELECT r.game AS v, r.kind, COUNT(*) AS n FROM reports r WHERE ${where} GROUP BY r.game, r.kind`),
+    all(`SELECT x.mod_id AS id, x.server_version AS server, x.client_version AS client, COUNT(*) AS n
+         FROM report_mismatches x JOIN reports r ON r.id = x.report_id WHERE ${where}
+         GROUP BY x.mod_id, x.server_version, x.client_version ORDER BY n DESC, x.mod_id LIMIT 50`),
+  ]);
+  const [cleanTotal, cleanDays, cleanMods, cleanSets, cleanMl, cleanCoop, cleanGame] = await Promise.all([
+    cleanQ(`SELECT SUM(c.sessions) AS n FROM clean_sessions c WHERE ${cwhere}`),
+    cleanQ(`SELECT c.day, SUM(c.sessions) AS n FROM clean_sessions c WHERE ${cwhere} GROUP BY c.day`),
+    cleanQ(`SELECT m.mod_id AS id, m.version, SUM(c.sessions) AS n FROM clean_sessions c JOIN mod_set_mods m ON m.mod_set = c.mod_set
+         WHERE ${cwhere} AND ${notOfficial} GROUP BY m.mod_id, m.version`, ...OFFICIAL),
+    cleanQ(`SELECT c.mod_set AS modSet, SUM(c.sessions) AS n FROM clean_sessions c WHERE ${cwhere} GROUP BY c.mod_set`),
+    cleanQ(`SELECT c.modderlords AS v, SUM(c.sessions) AS n FROM clean_sessions c WHERE ${cwhere} GROUP BY c.modderlords`),
+    cleanQ(`SELECT c.coop AS v, SUM(c.sessions) AS n FROM clean_sessions c WHERE ${cwhere} GROUP BY c.coop`),
+    cleanQ(`SELECT c.game AS v, SUM(c.sessions) AS n FROM clean_sessions c WHERE ${cwhere} GROUP BY c.game`),
   ]);
 
-  const totals = pivot(totalRows, () => "all")[0] ?? { kinds: {}, events: 0, clean: 0, rate: null };
+  const totals = withClean([pivot(totalRows, () => "all")[0] ?? empty("all")], [["all", Number(cleanTotal[0]?.n) || 0]])[0];
   const hasClean = totals.clean > 0;
 
   // One bar per day, empty days included.
   const days = [];
   for (let i = filter.days - 1; i >= 0; i--) days.push(new Date(now - i * 86400 * 1000).toISOString().slice(0, 10));
-  const perDay = new Map(pivot(dayRows, (r) => r.day).map((d) => [d.key, d]));
-  const daily = days.map((day) => perDay.get(day) ?? { key: day, kinds: {}, events: 0, clean: 0, rate: null });
+  const perDay = new Map(withClean(pivot(dayRows, (r) => r.day), cleanMap(cleanDays, (r) => r.day), (k) => empty(k)).map((d) => [d.key, d]));
+  const daily = days.map((day) => perDay.get(day) ?? empty(day));
 
-  const modVersions = pivot(modRows, (r) => `${r.id}\n${r.version ?? ""}`)
-    .map((m) => ({ ...m, id: m.row.id, version: m.row.version }))
+  const modKey = (r) => `${r.id}\n${r.version ?? ""}`;
+  const modVersions = withClean(pivot(modRows, modKey).map((m) => ({ ...m, id: m.row.id, version: m.row.version })),
+    cleanMap(cleanMods, modKey), (k) => { const [id, version] = k.split("\n"); return empty(k, { id, version: version || null }); })
     .sort(byEvents);
   // The most common mods, any version: how many reports each was in.
   const modIds = new Map();
@@ -112,7 +148,7 @@ export async function load(db, filter, now = Date.now()) {
     t.versions += 1;
     modIds.set(m.id, t);
   }
-  const mods = [...modIds.values()].map((m) => ({ ...m, rate: m.clean + (m.kinds.crash ?? 0) > 0 ? (m.kinds.crash ?? 0) / (m.clean + (m.kinds.crash ?? 0)) : null }))
+  const mods = [...modIds.values()].map((m) => ({ ...m, rate: rateOf(m) }))
     .sort((a, b) => b.events + b.clean - (a.events + a.clean) || a.id.localeCompare(b.id));
 
   // A trend per mod version, for the top 30: reports per day, bucketed to at most 30 bars.
@@ -121,8 +157,8 @@ export async function load(db, filter, now = Date.now()) {
   if (topVersions.length) {
     const ids = [...new Set(topVersions.map((m) => m.id))];
     const trendRows = await all(`SELECT m.mod_id AS id, m.version, r.received AS day, COUNT(*) AS n FROM report_mods m
-        JOIN reports r ON r.id = m.report_id WHERE ${where} AND r.kind <> ? AND m.mod_id IN (${ph(ids)})
-        GROUP BY m.mod_id, m.version, r.received`, CLEAN, ...ids);
+        JOIN reports r ON r.id = m.report_id WHERE ${where} AND m.mod_id IN (${ph(ids)})
+        GROUP BY m.mod_id, m.version, r.received`, ...ids);
     const index = new Map(days.map((d, i) => [d, i]));
     const width = Math.ceil(days.length / 30);
     for (const row of trendRows) {
@@ -158,10 +194,10 @@ export async function load(db, filter, now = Date.now()) {
   const types = pivot(sigRows, (r) => r.type ?? "(none)").sort(byEvents);
 
   // Mod sets: the top 15, each with its mods in load order, from one of its reports.
-  const modSets = pivot(setRows, (r) => r.modSet).map((s) => ({
+  const modSets = withClean(pivot(setRows, (r) => r.modSet).map((s) => ({
     ...s, modSet: s.key, mods: Number(s.row.mods) || 0,
     sample: Math.min(...setRows.filter((r) => r.modSet === s.key).map((r) => Number(r.sample))),
-  })).sort(byEvents).slice(0, 15);
+  })), cleanMap(cleanSets, (r) => r.modSet)).sort(byEvents).slice(0, 15);
   if (modSets.length) {
     const samples = modSets.map((s) => s.sample);
     const listed = await db.prepare(`SELECT report_id AS id, mod_id, version FROM report_mods WHERE report_id IN (${ph(samples)})
@@ -169,14 +205,17 @@ export async function load(db, filter, now = Date.now()) {
     for (const s of modSets) s.list = listed.results.filter((r) => r.id === s.sample).map((r) => ({ id: r.mod_id, version: r.version }));
   }
 
-  const versions = (rows) => pivot(rows, (r) => r.v ?? "").map((v) => ({ ...v, version: v.row.v })).sort(byEvents);
+  // Clean sessions store an unknown version as '', reports as NULL: both are the same key here.
+  const versions = (rows, clean) => withClean(pivot(rows, (r) => r.v ?? "").map((v) => ({ ...v, version: v.row.v || null })),
+    cleanMap(clean, (r) => r.v ?? ""), (k) => empty(k, { version: k || null })).sort(byEvents);
   const allItems = [totals, ...modVersions];
   return {
     filter, since, hasClean, totals, daily,
     kinds: kindsOf(allItems.concat(daily, signatures)),
     modVersions: modVersions.slice(0, 100), mods: mods.slice(0, 40),
     signatures, types, modSets,
-    versions: { modderLords: versions(mlRows), coop: versions(coopRows), game: versions(gameRows) },
+    versions: { modderLords: versions(mlRows, cleanMl), coop: versions(coopRows, cleanCoop), game: versions(gameRows, cleanGame) },
+    mismatches: mismatchRows.map((x) => ({ id: x.id, server: x.server, client: x.client, n: Number(x.n) || 0 })),
   };
 }
 

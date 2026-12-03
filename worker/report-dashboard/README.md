@@ -37,13 +37,14 @@ With the intake's `ADMIN_TOKEN` set here too, each signature links to its log bu
 calls; the browser never sees the admin token. Bundles always download, never open in the page. They are redacted
 host logs: keep them private, and never paste them into an issue.
 
-Until the intake serves bundles (1.14.0), the bundle page says it found none.
+Until the intake is deployed with its R2 bucket, the bundle page says it found none.
 
 ## Crash rates
 
-Crash rates appear when the database holds reports of kind `clean` (`CLEAN` in `src/data.js`): a mod version's rate is
-its crashes over its crashes plus clean sessions. Any other new kind (a player-side crash, a join failure) shows up as
-its own column and colour with no change here.
+Crash rates come from the intake's `clean_sessions` table (with each mod set's mods in `mod_set_mods`): a rate is the
+server's crashes and failed starts per clean session, the same as `/reports/public` and the app's crash notes. A kind
+the page does not know yet shows up as its own column and colour with no change here. Refused joins list which mods
+differed.
 
 ## Setting it up (maintainer, once)
 
