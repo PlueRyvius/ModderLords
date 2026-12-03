@@ -399,6 +399,158 @@ public class WorkflowTests
         Assert.Single(sent);
     });
 
+    private static void Pump() =>
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+
+    /// <summary>
+    /// A clean stop after serving is counted, with no question asked. A crash whose report the worker gave an id asks
+    /// whether to send the logs too, and nothing is uploaded until the host says Yes; No sends nothing.
+    /// </summary>
+    [Fact]
+    public void A_clean_session_is_counted_and_a_crash_asks_before_sending_its_logs() => Sta(() =>
+    {
+        using var fixture = new Fixture(); fixture.Module("CrashyMod");
+        var vm = fixture.ViewModel(); vm.Rescan();
+        vm.Mods.Single(m => m.Id == "CrashyMod").Enabled = true;
+        var client = ClientLaunchSession.Prepare(vm.Profile);
+        var paths = ServerPaths.Create(vm.Profile.DedicatedServerRoot!, fixture.Root, fixture.Root);
+        var selections = client.Modules.Selections;
+        var prepared = new LaunchSession.Prepared(paths, client.Catalog, selections, client.Order,
+            OverlayPlanner.Plan(Path.Combine(fixture.Root, "overlay"), paths.ModulesRoot, selections),
+            new LaunchPlan { Paths = paths, ModuleIds = client.Order.ModuleIds }, []);
+        vm.Mode = AppMode.Host;
+        var host = vm.Host!;
+        var sent = new List<ModderLords.Core.Reports.ServerReport>();
+        host.SendServerReport = r =>
+        {
+            sent.Add(r);
+            return Task.FromResult(new ModderLords.Core.Reports.ServerReportResult(true, "sent", r.CanTakeLogs ? "7k2m-q9xd-0hfa-3wvz" : null));
+        };
+        var uploads = new List<string>();
+        host.UploadCrashLogs = id => { uploads.Add(id); return Task.FromResult(new ModderLords.Core.Reports.BundleUploadResult(true, "sent", id)); };
+
+        var quiet = new ModderLords.Core.Reports.ServerSessionWatch();
+        quiet.Observe("[DedicatedServer] SERVING");
+        quiet.Observe("[ModderLords] perf players count=3");
+        host.ReportSession(quiet, 0, TimeSpan.FromHours(2), prepared)!.Wait();
+        Pump();
+        Assert.Equal("clean", Assert.Single(sent).Kind);
+        Assert.Equal(3, sent[0].PeakPlayers);
+        Assert.False(host.HasCrashLogsOffer);
+        Assert.Contains(host.Console, l => l.Text.Contains("Counted this clean session"));
+
+        ModderLords.Core.Reports.ServerSessionWatch Crashed()
+        {
+            var w = new ModderLords.Core.Reports.ServerSessionWatch();
+            w.Observe("[DedicatedServer] SERVING");
+            w.Observe("System.NullReferenceException: Object reference not set");
+            w.Observe("   at CrashyMod.Behavior.Tick()");
+            return w;
+        }
+        host.ReportSession(Crashed(), 3, TimeSpan.FromMinutes(5), prepared)!.Wait();
+        Pump();
+        Assert.True(host.HasCrashLogsOffer);
+        Assert.Contains("Send the logs for this crash too?", host.CrashLogsOffer);
+        Assert.Empty(uploads);
+
+        host.DeclineCrashLogsCommand.Execute(null);
+        Assert.False(host.HasCrashLogsOffer);
+        host.SendCrashLogsCommand.ExecuteAsync(null).Wait();
+        Assert.Empty(uploads);   // No means no, even if the command runs afterwards
+
+        host.ReportSession(Crashed(), 3, TimeSpan.FromMinutes(5), prepared)!.Wait();
+        Pump();
+        host.SendCrashLogsCommand.ExecuteAsync(null).Wait();
+        Assert.Equal(["7k2m-q9xd-0hfa-3wvz"], uploads);
+        Assert.False(host.HasCrashLogsOffer);
+        Assert.Contains(host.Console, l => l.Text.Contains("Sent the logs for this crash (id 7k2m-q9xd-0hfa-3wvz)"));
+    });
+
+    /// <summary>The crash-logs banner, laid out off screen; MODDERLORDS_SNAPSHOT_DIR saves a picture of it.</summary>
+    [Fact]
+    public void The_crash_logs_banner_asks_with_two_buttons() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        var vm = fixture.ViewModel();
+        vm.Mode = AppMode.Host;
+        vm.Host!.OfferCrashLogs("7k2m-q9xd-0hfa-3wvz", "crash");
+        var banner = new ModderLords.App.Controls.CrashLogsBanner { DataContext = vm.Host };
+        const int width = 900, height = 70;
+        banner.Measure(new System.Windows.Size(width, height));
+        banner.Arrange(new System.Windows.Rect(0, 0, width, height));
+        banner.UpdateLayout();
+        Pump();
+        var buttons = Descendants<Button>(banner).Select(b => b.Content as string).ToList();
+        Assert.Equal(["Send the logs", "No"], buttons);
+        Assert.Contains(Descendants<TextBlock>(banner), t => t.Text.Contains("Send the logs for this crash too?"));
+        if (Environment.GetEnvironmentVariable("MODDERLORDS_SNAPSHOT_DIR") is { Length: > 0 } dir)
+            Snapshot(banner, width, height, Path.Combine(dir, "crash-logs-banner.png"));
+    });
+
+    private static IEnumerable<T> Descendants<T>(System.Windows.DependencyObject root) where T : System.Windows.DependencyObject
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is T t) yield return t;
+            foreach (var d in Descendants<T>(child)) yield return d;
+        }
+    }
+
+    /// <summary>Send uploads the same bundle as Create, but never a save and within the worker's cap.</summary>
+    [Fact]
+    public void Report_a_problems_upload_never_carries_a_save_and_fits_the_workers_cap() => Sta(() =>
+    {
+        var save = new SupportSaveInfo(@"C:\Saves\campaign.sav", "campaign", "v1", ["Native"],
+            new Dictionary<string, string>(), 1, DateTime.UtcNow, 10);
+        var context = new SupportReportContext
+        {
+            Profile = new Profile(),
+            Environment = new SupportEnvironment("Host", "1", "1", "1", "Windows", "X64", ".NET"),
+            CatalogModules = [],
+            ModuleStates = new Dictionary<string, (bool, bool, string?)>(),
+            LoadOrder = [], Sources = [], Generated = [], Warnings = [],
+            PathTokens = new Dictionary<string, string>(), KnownSecrets = [],
+            SaveChoices = [new SupportSaveChoice("None (recommended)", null), new SupportSaveChoice("campaign", save)],
+            DefaultSaveMetadata = save,
+            Categories = [new SupportCategoryEstimate("Configuration", "Sanitized", 1)],
+            ServerRunning = false,
+        };
+        var request = SupportUpload.RequestFor(context);
+        Assert.False(request.IncludeSave);
+        Assert.Equal(ModderLords.Core.Reports.ServerReportClient.MaxBundleBytes, request.DiagnosticMaxBytes);
+
+        var window = new SupportReportWindow(context);
+        Assert.True(window.SendButton.IsEnabled);
+        Assert.False(window.SendChosen);
+        var off = new SupportReportWindow(context, canSend: false);
+        Assert.False(off.SendButton.IsEnabled);
+        Assert.Equal(System.Windows.Visibility.Collapsed, off.SendNote.Visibility);
+
+        if (Environment.GetEnvironmentVariable("MODDERLORDS_SNAPSHOT_DIR") is { Length: > 0 } dir)
+            Snapshot((System.Windows.FrameworkElement)window.Content, 720, 620, Path.Combine(dir, "support-report-window.png"));
+        window.Close();
+        off.Close();
+    });
+
+    /// <summary>Lays out and renders an element off screen, never shown, so the test does not take the desktop.</summary>
+    private static void Snapshot(System.Windows.FrameworkElement root, int width, int height, string path)
+    {
+        root.Measure(new System.Windows.Size(width, height));
+        root.Arrange(new System.Windows.Rect(0, 0, width, height));
+        root.UpdateLayout();
+        Pump();
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        var background = new System.Windows.Media.DrawingVisual();
+        using (var dc = background.RenderOpen()) dc.DrawRectangle(System.Windows.Media.Brushes.White, null, new System.Windows.Rect(0, 0, width, height));
+        bitmap.Render(background);
+        bitmap.Render(root);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using var file = File.Create(path);
+        encoder.Save(file);
+    }
+
     [Fact]
     public void SwitchingProfileIsRefusedWhileTheServerRuns() => Sta(() =>
     {

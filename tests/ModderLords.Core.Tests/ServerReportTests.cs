@@ -130,7 +130,7 @@ public sealed class ServerReportTests
     }
 
     [Fact]
-    public void Clean_stops_and_setup_problems_are_not_reported()
+    public void Clean_stops_after_serving_are_clean_sessions_and_setup_problems_are_not_reported()
     {
         ServerReport? Run(int code, bool stop, bool serving = true)
         {
@@ -138,12 +138,70 @@ public sealed class ServerReportTests
             if (serving) w.Observe("SERVING");
             return w.Finish(code, stop, TimeSpan.FromMinutes(1), Versions, Mods);
         }
-        Assert.Null(Run(0, false));
-        Assert.Null(Run(-1, true));                              // the host pressed Stop and the engine was killed
-        Assert.Null(Run(unchecked((int)0xC000013A), false));     // Ctrl+C
-        foreach (var setup in new[] { 4, 6, 9, 10, 11, 12 }) Assert.Null(Run(setup, false, serving: false));
+        Assert.Equal(ServerReport.Clean, Run(0, false)!.Kind);
+        Assert.Equal(ServerReport.Clean, Run(-1, true)!.Kind);                          // the host pressed Stop and the engine was killed
+        Assert.Equal(ServerReport.Clean, Run(unchecked((int)0xC000013A), false)!.Kind);  // Ctrl+C
+        Assert.Null(Run(0, true, serving: false));                                      // stopped before it ever served: nothing to count
+        Assert.Null(Run(-1, true, serving: false));
+        foreach (var setup in new[] { 4, 6, 9, 10, 11, 12 })
+        {
+            Assert.Null(Run(setup, false, serving: false));
+            Assert.Null(Run(setup, false));
+        }
         Assert.Equal(ServerReport.FailedStart, Run(-1, false, serving: false)!.Kind);
         Assert.Null(Run(-1, false, serving: false)!.Signature);
+    }
+
+    [Fact]
+    public void A_clean_session_carries_no_reason_or_error_and_the_most_players_it_had()
+    {
+        var watch = new ServerSessionWatch();
+        foreach (var line in PersonalConsole.Where(l => !l.StartsWith("System.") && !l.TrimStart().StartsWith("at "))) watch.Observe(line);
+        Assert.Null(watch.PeakPlayers);
+        watch.Observe("[ModderLords] perf players count=2");
+        watch.Observe("[ModderLords] perf net peers=5 upKbps=12.5 downKbps=3.0");
+        watch.Observe("[ModderLords] perf players count=1");
+        watch.Observe("[ModderLords] perf players count=junk");
+        Assert.Equal(5, watch.PeakPlayers);
+        var report = watch.Finish(0, stopRequested: true, TimeSpan.FromHours(3), Versions, Mods)!;
+
+        Assert.Equal(ServerReport.Clean, report.Kind);
+        Assert.False(report.CanTakeLogs);
+        Assert.Null(report.Reason);
+        Assert.Null(report.Signature);
+        Assert.Equal(5, report.PeakPlayers);
+        Assert.Equal(3 * 3600, report.SessionSeconds);
+        using var doc = JsonDocument.Parse(Json(report));
+        Assert.Equal(["exitCode", "kind", "mods", "peakPlayers", "reason", "schema", "sessionSeconds", "signature", "versions"],
+            doc.RootElement.EnumerateObject().Select(p => p.Name).Order());
+        var json = Readable(report);
+        foreach (var personal in new[] { "Andy", "andy", "Users", "76561198012345678", "203.0.113.42", "DESKTOP", "Vlandia", "Kingdom", "C:", "\\" })
+            Assert.DoesNotContain(personal, json);
+    }
+
+    [Fact]
+    public void The_player_peak_is_sent_with_clean_sessions_only_and_stays_in_range()
+    {
+        var crashed = new ServerSessionWatch();
+        crashed.Observe("SERVING");
+        crashed.Observe("[ModderLords] perf players count=4");
+        var crash = crashed.Finish(3, false, TimeSpan.FromMinutes(1), Versions, Mods)!;
+        Assert.Equal(ServerReport.Crash, crash.Kind);
+        Assert.True(crash.CanTakeLogs);
+        Assert.Null(crash.PeakPlayers);
+        Assert.DoesNotContain("peakPlayers", Json(crash));
+
+        var busy = new ServerSessionWatch();
+        busy.Observe("SERVING");
+        busy.Observe("[ModderLords] perf players count=99999");
+        busy.Observe("[ModderLords] perf players count=-3");
+        Assert.Equal(ServerReport.MaxPeakPlayers, busy.Finish(0, true, TimeSpan.FromMinutes(1), Versions, Mods)!.PeakPlayers);
+
+        var quiet = new ServerSessionWatch();
+        quiet.Observe("SERVING");
+        var noPeak = quiet.Finish(0, true, TimeSpan.FromMinutes(1), Versions, Mods)!;
+        Assert.Null(noPeak.PeakPlayers);
+        Assert.DoesNotContain("peakPlayers", Json(noPeak));
     }
 
     [Fact]
@@ -156,7 +214,7 @@ public sealed class ServerReportTests
         w.Observe("Warning: TaleWorlds.Library.SomeError");
         w.Observe("done");
         Assert.Equal(0, w.ServingExceptions);
-        Assert.Null(w.Finish(0, true, TimeSpan.FromHours(1), Versions, Mods));
+        Assert.Equal(ServerReport.Clean, w.Finish(0, true, TimeSpan.FromHours(1), Versions, Mods)!.Kind);
     }
 
     [Fact]
@@ -186,14 +244,68 @@ public sealed class ServerReportTests
     public void The_endpoint_is_https_or_this_PC_and_can_be_switched_off(string? variable, bool sends) =>
         Assert.Equal(sends, ServerReportClient.EndpointFor(variable) is not null);
 
-    private sealed class Handler(HttpStatusCode status) : HttpMessageHandler
+    private sealed class Handler(HttpStatusCode status, string answer = "{}") : HttpMessageHandler
     {
         public List<string> Sent { get; } = new();
+        public List<HttpRequestMessage> Requests { get; } = new();
+        public List<byte[]> Bodies { get; } = new();
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Sent.Add(await request.Content!.ReadAsStringAsync(ct));
-            return new HttpResponseMessage(status) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            Requests.Add(request);
+            var body = await request.Content!.ReadAsByteArrayAsync(ct);
+            Bodies.Add(body);
+            Sent.Add(Encoding.UTF8.GetString(body));
+            return new HttpResponseMessage(status) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
         }
+    }
+
+    [Theory]
+    [InlineData("{\"stored\":true,\"id\":\"7k2m-q9xd-0hfa-3wvz\"}", "7k2m-q9xd-0hfa-3wvz")]
+    [InlineData("{\"stored\":true}", null)]
+    [InlineData("{\"stored\":true,\"id\":\"../../summary\"}", null)]
+    [InlineData("{\"stored\":true,\"id\":42}", null)]
+    [InlineData("not json", null)]
+    public async Task The_id_to_attach_logs_to_is_taken_only_in_the_workers_own_form(string answer, string? id)
+    {
+        var report = new ServerReport(1, ServerReport.Crash, "exit 3", null, 3, 10, Versions, Mods);
+        var result = await ServerReportClient.SendAsync(new HttpClient(new Handler(HttpStatusCode.Created, answer)), new Uri("http://localhost/reports"), report);
+        Assert.True(result.Sent);
+        Assert.Equal(id, result.Id);
+    }
+
+    [Fact]
+    public async Task Logs_are_posted_as_a_zip_to_their_report_or_on_their_own()
+    {
+        var zip = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(zip, [0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
+            var endpoint = new Uri("http://localhost:8787/reports");
+            var handler = new Handler(HttpStatusCode.Created, "{\"id\":\"7k2m-q9xd-0hfa-3wvz\",\"report\":true}");
+            var linked = await ServerReportClient.UploadBundleAsync(new HttpClient(handler), endpoint, "7k2m-q9xd-0hfa-3wvz", zip);
+            Assert.True(linked.Sent);
+            Assert.Equal("7k2m-q9xd-0hfa-3wvz", linked.Id);
+            Assert.Equal("http://localhost:8787/reports/7k2m-q9xd-0hfa-3wvz/bundle", handler.Requests[0].RequestUri!.AbsoluteUri);
+            Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+            Assert.Equal("application/zip", handler.Requests[0].Content!.Headers.ContentType!.MediaType);
+            Assert.Equal(File.ReadAllBytes(zip), handler.Bodies[0]);
+
+            var alone = await ServerReportClient.UploadBundleAsync(new HttpClient(handler), endpoint, null, zip);
+            Assert.True(alone.Sent);
+            Assert.Equal("http://localhost:8787/reports/bundles", handler.Requests[1].RequestUri!.AbsoluteUri);
+
+            var refused = await ServerReportClient.UploadBundleAsync(new HttpClient(new Handler(HttpStatusCode.Conflict, "{\"error\":\"The logs for this report were already sent.\"}")),
+                endpoint, "7k2m-q9xd-0hfa-3wvz", zip);
+            Assert.False(refused.Sent);
+            Assert.Contains("already sent", refused.Message);
+
+            var unused = new Handler(HttpStatusCode.Created);
+            Assert.False((await ServerReportClient.UploadBundleAsync(new HttpClient(unused), endpoint, "../summary", zip)).Sent);
+            using (var big = File.OpenWrite(zip)) big.SetLength(ServerReportClient.MaxBundleBytes + 1);
+            Assert.False((await ServerReportClient.UploadBundleAsync(new HttpClient(unused), endpoint, null, zip)).Sent);
+            Assert.Empty(unused.Requests);
+        }
+        finally { File.Delete(zip); }
     }
 
     [Theory]
@@ -222,6 +334,9 @@ public sealed class ServerReportTests
         Assert.Contains($"typeLength: {ServerReport.MaxTypeLength},", js);
         Assert.Contains($"frames: {ServerReport.MaxFrames},", js);
         Assert.Contains($"frameLength: {ServerReport.MaxFrameLength},", js);
-        foreach (var kind in new[] { ServerReport.Crash, ServerReport.Desync, ServerReport.FailedStart }) Assert.Contains($"\"{kind}\"", js);
+        Assert.Contains($"peakPlayers: {ServerReport.MaxPeakPlayers},", js);
+        Assert.Contains($"bundleBytes: {ServerReportClient.MaxBundleBytes / (1024 * 1024)} * 1024 * 1024,", js);
+        Assert.Contains("export const BUNDLE_KINDS = [\"crash\", \"failed-start\"];", js);
+        foreach (var kind in new[] { ServerReport.Crash, ServerReport.Desync, ServerReport.FailedStart, ServerReport.Clean }) Assert.Contains($"\"{kind}\"", js);
     }
 }

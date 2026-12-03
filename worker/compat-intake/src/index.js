@@ -10,7 +10,8 @@
 //
 // The same worker serves the Thank you tab's mod suggestions and votes under /suggestions (src/suggestions.js), which
 // also need the SUGGESTIONS D1 database and, for hiding spam, the ADMIN_TOKEN secret, and the automatic crash and
-// desync reports from hosted servers under /reports (src/reports.js), stored in the REPORTS D1 database.
+// desync reports from hosted servers under /reports (src/reports.js), stored in the REPORTS D1 database, with the
+// logs a host or player chose to send in the BUNDLES R2 bucket (listed and downloaded with ADMIN_TOKEN).
 
 import { validate, issueFor } from "./form.js";
 import { handleSuggestions } from "./suggestions.js";

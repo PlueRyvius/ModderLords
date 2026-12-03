@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using ModderLords.App.ViewModels;
 using ModderLords.Core.Profiles;
+using ModderLords.Core.Reports;
 using ModderLords.Core.Support;
 using ModderLords.App.Localization;
 
@@ -468,8 +469,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        var review = new SupportReportWindow(context) { Owner = this };
+        var review = new SupportReportWindow(context, SupportUpload.Available) { Owner = this };
         if (review.ShowDialog() != true) return;
+        if (review.SendChosen)
+        {
+            await SendSupportReportAsync(context);
+            return;
+        }
         // SaveBox is a WPF control and must only be read on the dispatcher thread. Capture its plain-data value
         // before moving the expensive module fingerprinting and request construction to the worker thread.
         var selectedSave = review.SelectedSave.Save;
@@ -509,6 +515,52 @@ public partial class MainWindow : Window
                 result.DiagnosticPath + "\n\n" + ex.Message, Loc.T("Support bundle created"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>
+    /// Report a problem's Send: the same redacted bundle, without a save, uploaded on its own. The player gets the id
+    /// to quote in a GitHub issue, on the clipboard too, and can open the issue form from here.
+    /// </summary>
+    private async Task SendSupportReportAsync(SupportReportContext context)
+    {
+        var previousCursor = Cursor;
+        BundleUploadResult upload;
+        SupportBundleResult? bundle;
+        try
+        {
+            Cursor = Cursors.Wait;
+            IsEnabled = false;
+            ViewModel.Status = Loc.T("Sending the redacted support bundle…");
+            (upload, bundle) = await SupportUpload.BuildAndSendAsync(context, null);
+        }
+        catch (Exception ex)
+        {
+            ViewModel.Status = "Support bundle: " + ex.Message;
+            MessageBox.Show(this, ex.Message, Loc.T("Could not send the support bundle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        finally
+        {
+            IsEnabled = true;
+            Cursor = previousCursor;
+        }
+
+        if (!upload.Sent || upload.Id is not { } id)
+        {
+            ViewModel.Status = Loc.F("The support bundle was not sent: {0}", upload.Message);
+            MessageBox.Show(this, Loc.F("The support bundle was not sent: {0}", upload.Message) +
+                (bundle is null ? "" : Loc.T("\n\nIt was saved on this PC; you can attach it to a GitHub issue instead:\n") + bundle.DiagnosticPath),
+                Loc.T("Could not send the support bundle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        ViewModel.Status = Loc.F("Support bundle sent, id {0}", id);
+        try { Clipboard.SetText(id); } catch (System.Runtime.InteropServices.COMException) { }
+        var open = MessageBox.Show(this,
+            Loc.F("Sent. Its id is {0} (copied to the clipboard). Quote it in a GitHub issue so the maintainer can find it; only the maintainer can read it, and it is deleted after 30 days.\n\nOpen the GitHub report form now?", id),
+            Loc.T("Support bundle sent"), MessageBoxButton.YesNo, MessageBoxImage.Information);
+        if (open != MessageBoxResult.Yes) return;
+        try { new WindowsSupportDestinationLauncher().OpenIssueForm(SupportReportService.IssueUrl); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, Loc.T("Could not open the link"), MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     // ---- the rest --------------------------------------------------------------------------------------

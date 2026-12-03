@@ -8,6 +8,8 @@
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="{l:T 'Cancel'}" IsCancel="True" MinWidth="90" Margin="4,0" />
+            <Button x:Name="SendButton" Content="{l:T 'Send to ModderLords'}" MinWidth="150" Margin="4,0" Click="Send_Click"
+                    ToolTip="{l:T 'Upload the same redacted ZIP, without any save, to the ModderLords maintainer. You get an id to quote in a GitHub issue. Only the maintainer can read it, and it is deleted after 30 days.'}" />
             <Button Content="{l:T 'Create bundle and open report'}" IsDefault="True" MinWidth="210" Margin="4,0"
                     Click="Create_Click" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" />
         </StackPanel>
@@ -16,6 +18,8 @@
             <TextBlock Text="{l:T 'Create a support bundle'}" FontSize="20" FontWeight="Bold" />
             <TextBlock Margin="0,6,0,12" TextWrapping="Wrap"
                        Text="{l:T 'ModderLords will make a redacted ZIP on this computer, open the GitHub report form, and select the ZIP in Explorer so you can drag it into the form. Nothing is uploaded automatically.'}" />
+            <TextBlock x:Name="SendNote" Margin="0,0,0,12" TextWrapping="Wrap"
+                       Text="{l:T 'Or press Send to ModderLords: the same ZIP, never a save, goes to the ModderLords maintainer only (not public), is deleted after 30 days, and you get an id to quote in a GitHub issue.'}" />
 
             <Border Padding="10" Margin="0,0,0,12" Background="{DynamicResource WarningBackground}"
                     BorderBrush="{DynamicResource WarningBorder}" BorderThickness="1" CornerRadius="3">

@@ -23,7 +23,18 @@ function d1(seen = []) {
   return { prepare, batch: async (stmts) => { for (const s of stmts) await s.run(); }, raw: db };
 }
 const kv = () => { const m = new Map(); return { get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); } }; };
-const env = (seen) => ({ IP_SALT: "s", LIMITS: kv(), REPORTS: d1(seen) });
+// R2 as far as the worker uses it: put, get with a body, delete of a list of keys.
+function r2() {
+  const m = new Map();
+  return {
+    put: async (k, v, opts) => { m.set(k, { bytes: new Uint8Array(v), opts }); },
+    get: async (k) => (m.has(k) ? { body: m.get(k).bytes, size: m.get(k).bytes.length } : null),
+    delete: async (keys) => { for (const k of [].concat(keys)) m.delete(k); },
+    raw: m,
+  };
+}
+const ADMIN = "admin-secret";
+const env = (seen) => ({ IP_SALT: "s", LIMITS: kv(), REPORTS: d1(seen), BUNDLES: r2(), ADMIN_TOKEN: ADMIN });
 
 const report = (over = {}) => ({
   schema: 1,
@@ -52,8 +63,8 @@ test("a report is stored with its mods in load order, and the summary counts it 
   assert.deepEqual(order, ["Native", "Bannerlord.Harmony", "Diplomacy"]);
 
   const s = await summary(e);
-  assert.deepEqual(s.totals, { reports: 3, crash: 1, desync: 1, failedStart: 1 });
-  assert.deepEqual(s.mods.find((m) => m.id === "Diplomacy"), { id: "Diplomacy", version: "v1.2.13", reports: 2, crash: 1, desync: 1, failedStart: 0 });
+  assert.deepEqual(s.totals, { reports: 3, crash: 1, desync: 1, failedStart: 1, clean: 0, rate: null });
+  assert.deepEqual(s.mods.find((m) => m.id === "Diplomacy"), { id: "Diplomacy", version: "v1.2.13", reports: 2, crash: 1, desync: 1, failedStart: 0, clean: 0, rate: null });
   assert.ok(!s.mods.some((m) => m.id === "Native"), "the game's own modules are left out by default");
   assert.ok((await summary(e, "?all=1")).mods.some((m) => m.id === "Native"));
   assert.equal(s.signatures.length, 1, "the same type and frames are one signature");
@@ -61,7 +72,7 @@ test("a report is stored with its mods in load order, and the summary counts it 
   assert.deepEqual(s.signatures[0].frames, report().signature.frames);
   assert.equal(s.modSets.length, 2, "two distinct mod sets");
   assert.deepEqual(s.modSets.map((m) => m.reports), [2, 1]);
-  assert.deepEqual(s.versions, [{ coop: "0.1.8", game: "1.3.4", reports: 3, crash: 1, desync: 1, failedStart: 1 }]);
+  assert.deepEqual(s.versions, [{ coop: "0.1.8", game: "1.3.4", reports: 3, crash: 1, desync: 1, failedStart: 1, clean: 0, rate: null }]);
 });
 
 test("nothing about the sender is stored: no IP, no hash of it, and only the day it arrived", async () => {
@@ -130,4 +141,157 @@ test("only POST to /reports and GET of the summary; without the database it says
   assert.equal((await worker.fetch(new Request("https://w.example/reports", { method: "POST", body: "{}" }), e)).status, 415);
   delete e.REPORTS;
   assert.equal((await post(e, report())).status, 503);
+});
+
+// ---- clean sessions and crash rates --------------------------------------------------------------------------
+
+const clean = (over = {}) => report({ kind: "clean", reason: null, signature: null, exitCode: 0, peakPlayers: 3, ...over });
+
+test("clean sessions are counted, not stored one by one, and turn report counts into rates", async () => {
+  const e = env();
+  for (let i = 0; i < 4; i++) assert.equal((await post(e, clean({ sessionSeconds: 3600, peakPlayers: i }))).status, 201);
+  assert.equal((await post(e, clean({ mods: [{ id: "Native", version: "v1.3.4" }, { id: "TAOM", version: "v3.0" }] }))).status, 201);
+  assert.equal((await post(e, report())).status, 201);
+  assert.equal((await post(e, report({ kind: "desync", reason: "1 exception while serving", exitCode: 0 }))).status, 201);
+
+  const raw = e.REPORTS.raw;
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM clean_sessions").get().n, 2, "one row per day and mod set, not per session");
+  const row = raw.prepare("SELECT * FROM clean_sessions WHERE sessions = 4").get();
+  assert.equal(row.seconds, 4 * 3600);
+  assert.equal(row.peak_players, 3);
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM mod_set_mods").get().n, 5, "each mod set's list is written once");
+  assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM reports WHERE kind = 'clean'").get().n, 0);
+
+  const s = await summary(e);
+  assert.deepEqual(s.totals, { reports: 2, crash: 1, desync: 1, failedStart: 0, clean: 5, rate: 0.4 });
+  assert.deepEqual(s.mods.find((m) => m.id === "Diplomacy"), { id: "Diplomacy", version: "v1.2.13", reports: 2, crash: 1, desync: 1, failedStart: 0, clean: 4, rate: 0.5 });
+  assert.deepEqual(s.mods.find((m) => m.id === "TAOM"), { id: "TAOM", version: "v3.0", reports: 0, crash: 0, desync: 0, failedStart: 0, clean: 1, rate: 0 });
+  assert.ok(!s.mods.some((m) => m.id === "Native"));
+  const crashed = s.modSets[0];
+  assert.equal(crashed.reports, 2);
+  assert.equal(crashed.clean, 4);
+  assert.equal(crashed.rate, 0.5);
+  assert.equal(crashed.mods, 3);
+  assert.deepEqual(s.modSets[1], { modSet: s.modSets[1].modSet, mods: 2, reports: 0, crash: 0, desync: 0, failedStart: 0, clean: 1, rate: 0 });
+  assert.deepEqual(s.versions, [{ coop: "0.1.8", game: "1.3.4", reports: 2, crash: 1, desync: 1, failedStart: 0, clean: 5, rate: 0.4 }]);
+});
+
+test("a clean session has no reason or error, and the player peak comes only with one", () => {
+  assert.equal(validateReport(clean()).problems, undefined);
+  assert.equal(validateReport(clean({ peakPlayers: undefined })).problems, undefined, "the peak is optional");
+  assert.equal(validateReport(clean({ peakPlayers: null })).problems, undefined);
+  assert.ok(validateReport(clean({ reason: "exit 0" })).problems);
+  assert.ok(validateReport(clean({ signature: report().signature })).problems);
+  assert.ok(validateReport(clean({ peakPlayers: -1 })).problems);
+  assert.ok(validateReport(clean({ peakPlayers: 1001 })).problems);
+  assert.ok(validateReport(clean({ peakPlayers: 2.5 })).problems);
+  assert.ok(validateReport(clean({ peakPlayers: "4" })).problems);
+  assert.ok(validateReport(report({ peakPlayers: 3 })).problems, "not with a crash");
+});
+
+test("only a crash or failed start gets an id to attach logs to", async () => {
+  const e = env();
+  const crash = await (await post(e, report())).json();
+  assert.match(crash.id, /^[0-9a-z]{4}(-[0-9a-z]{4}){3}$/);
+  const failed = await (await post(e, report({ kind: "failed-start" }))).json();
+  assert.ok(failed.id && failed.id !== crash.id);
+  assert.deepEqual(await (await post(e, report({ kind: "desync" }))).json(), { stored: true });
+  assert.deepEqual(await (await post(e, clean())).json(), { stored: true });
+});
+
+// ---- logs on request ----------------------------------------------------------------------------------------
+
+const only = (list) => { assert.equal(list.length, 1); return list[0]; };
+const zip = (size = 100) => { const b = new Uint8Array(size); b.set([0x50, 0x4b, 0x03, 0x04]); return b; };
+const upload = (e, path, body, { ip = "1.2.3.4", type = "application/zip" } = {}) => worker.fetch(new Request(`https://w.example${path}`, {
+  method: "POST", body, headers: { "Content-Type": type, "CF-Connecting-IP": ip },
+}), e);
+const admin = (e, path, token = ADMIN) => worker.fetch(new Request(`https://w.example${path}`, token ? { headers: { Authorization: `Bearer ${token}` } } : {}), e);
+
+test("the logs for a crash are stored once under its id, and only the maintainer can list or download them", async () => {
+  const e = env();
+  const { id } = await (await post(e, report())).json();
+  const res = await upload(e, `/reports/${id}/bundle`, zip(2048));
+  assert.equal(res.status, 201);
+  assert.deepEqual(await res.json(), { id, report: true });
+  assert.ok(e.BUNDLES.raw.has(`bundles/${id}.zip`));
+  assert.equal((await upload(e, `/reports/${id}/bundle`, zip())).status, 409, "once only");
+
+  for (const token of [null, "wrong"]) {
+    assert.equal((await admin(e, "/reports/bundles", token)).status, 403);
+    assert.equal((await admin(e, `/reports/${id}/bundle`, token)).status, 403);
+  }
+  const list = await (await admin(e, "/reports/bundles")).json();
+  const b = only(list.bundles);
+  assert.equal(b.id, id);
+  assert.equal(b.bytes, 2048);
+  assert.equal(b.report.kind, "crash");
+  assert.equal(b.report.signature.type, "System.NullReferenceException");
+  const sigHash = b.report.signature.hash;
+  assert.equal((await summary(e)).signatures[0].hash, sigHash, "the summary's signature hash filters the list");
+  assert.equal((await (await admin(e, `/reports/bundles?sig=${sigHash}`)).json()).bundles.length, 1);
+  assert.equal((await (await admin(e, "/reports/bundles?sig=0000000000000000")).json()).bundles.length, 0);
+
+  const download = await admin(e, `/reports/${id}/bundle`);
+  assert.equal(download.status, 200);
+  assert.equal(download.headers.get("Content-Type"), "application/zip");
+  assert.equal(new Uint8Array(await download.arrayBuffer()).length, 2048);
+
+  const none = { ...e };
+  delete none.ADMIN_TOKEN;
+  assert.equal((await admin(none, "/reports/bundles")).status, 403, "no token set means nobody");
+});
+
+test("logs without a report get an id of their own", async () => {
+  const e = env();
+  const res = await upload(e, "/reports/bundles", zip());
+  assert.equal(res.status, 201);
+  const { id, report: linked } = await res.json();
+  assert.match(id, /^[0-9a-z]{4}(-[0-9a-z]{4}){3}$/);
+  assert.equal(linked, false);
+  const b = only((await (await admin(e, "/reports/bundles")).json()).bundles);
+  assert.equal(b.id, id);
+  assert.equal(b.report, null);
+});
+
+test("logs are refused when too large, not a ZIP, for no report, too late, or too often", async () => {
+  const e = env();
+  const { id } = await (await post(e, report())).json();
+  assert.equal((await upload(e, `/reports/${id}/bundle`, zip(10 * 1024 * 1024 + 1))).status, 413);
+  assert.equal((await upload(e, "/reports/bundles", zip(10 * 1024 * 1024 + 1))).status, 413);
+  assert.equal((await upload(e, `/reports/${id}/bundle`, new Uint8Array(100))).status, 400, "no ZIP signature");
+  assert.equal((await upload(e, `/reports/${id}/bundle`, zip(), { type: "application/octet-stream" })).status, 415);
+  assert.equal((await upload(e, "/reports/aaaa-bbbb-cccc-dddd/bundle", zip())).status, 404, "an id nobody was given");
+  assert.equal((await upload(e, "/reports/../bundle", zip())).status, 404);
+  assert.equal((await upload(e, "/reports/1/bundle", zip())).status, 404, "a report's row number is not its id");
+  assert.equal(e.BUNDLES.raw.size, 0);
+
+  e.REPORTS.raw.prepare("UPDATE report_bundles SET received = '2020-01-01' WHERE id = ?").run(id);
+  assert.equal((await upload(e, `/reports/${id}/bundle`, zip())).status, 410);
+
+  const f = env();
+  for (let i = 0; i < 3; i++) assert.equal((await upload(f, "/reports/bundles", zip())).status, 201);
+  assert.equal((await upload(f, "/reports/bundles", zip())).status, 429);
+  assert.equal((await upload(f, "/reports/bundles", zip(), { ip: "8.8.8.8" })).status, 201);
+  delete f.BUNDLES;
+  assert.equal((await upload(f, "/reports/bundles", zip(), { ip: "9.9.9.9" })).status, 503);
+});
+
+test("the list deletes logs past 30 days, and ids whose logs never came", async () => {
+  const e = env();
+  const { id: old } = await (await post(e, report())).json();
+  const { id: unused } = await (await post(e, report())).json();
+  const { id: fresh } = await (await post(e, report())).json();
+  assert.equal((await upload(e, `/reports/${old}/bundle`, zip())).status, 201);
+  assert.equal((await upload(e, `/reports/${fresh}/bundle`, zip())).status, 201);
+  const raw = e.REPORTS.raw;
+  raw.prepare("UPDATE report_bundles SET uploaded = '2020-01-01' WHERE id = ?").run(old);
+  raw.prepare("UPDATE report_bundles SET received = '2020-01-01' WHERE id = ?").run(unused);
+  assert.equal((await admin(e, `/reports/${old}/bundle`)).status, 404, "past 30 days even before the list prunes it");
+
+  const list = await (await admin(e, "/reports/bundles")).json();
+  assert.deepEqual(list.bundles.map((b) => b.id), [fresh]);
+  assert.ok(!e.BUNDLES.raw.has(`bundles/${old}.zip`));
+  assert.ok(e.BUNDLES.raw.has(`bundles/${fresh}.zip`));
+  assert.deepEqual(raw.prepare("SELECT id FROM report_bundles ORDER BY id").all().map((r) => r.id), [fresh]);
 });
