@@ -30,7 +30,8 @@ class GitHub:
     def find_by_marker(self, marker, label):
         """The issue whose body holds `marker`, if the search index has it: how the bot finds its issues again if its
         database is lost."""
-        q = f'repo:{self.repo} is:issue label:"{label}" "{marker}" in:body'
+        # Search by the bare hash, which the body also shows in its links: an HTML comment may not be indexed.
+        q = f'repo:{self.repo} is:issue label:"{label}" {marker.split(":")[-1]} in:body'
         found = self._call("GET", f"/search/issues?q={urllib.parse.quote(q)}&per_page=5")
         for item in (found or {}).get("items", []):
             if marker in (item.get("body") or ""):
