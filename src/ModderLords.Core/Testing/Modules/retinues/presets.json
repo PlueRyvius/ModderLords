@@ -1,0 +1,37 @@
+{
+  // Settings presets in Coop are the host's (fork PR #32, ModderLords #402). A dedicated server has nobody to answer
+  // Retinues' "Welcome to Retinues" prompt, so it keeps the host's settings itself: no step here picks a preset on the
+  // server, and its clan troops must still come with the player's first fief. The host applies a preset through the
+  // live directory, as the Host tab's buttons do; the player's game then holds the preset's values through the
+  // settings sync. A player's own preset button is refused and changes nothing.
+  "api": 2,
+  "name": "presets",
+  "mode": "coop",
+  "description": "The dedicated server picks its settings without anyone answering the welcome prompt; the host applies Freeform and then Default from the live directory and the player's game follows; the player's own Freeform button is refused.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "retinues.ready", "side": "client:1" },
+    // Nobody answers the prompt on the server: Retinues keeps the host's settings itself.
+    { "id": "retinues.presetSelected", "side": "server", "args": { "expected": "true" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "client:1", "as": "troops" },
+    // The host's preset buttons: Freeform, then Default again.
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "EquipmentCostsMoney", "expected": "True" } },
+    { "id": "live.preset", "side": "server", "as": "freeform", "args": { "mod": "Retinues", "name": "Freeform" } },
+    { "id": "retinues.option", "side": "server", "args": { "option": "EquipmentCostsMoney", "expected": "False" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "EquipmentCostsMoney", "expected": "False" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "DoctrinesCostMoney", "expected": "False" } },
+    { "id": "live.preset", "side": "server", "as": "default", "args": { "mod": "Retinues", "name": "Default" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "EquipmentCostsMoney", "expected": "True" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "DoctrinesCostMoney", "expected": "True" } },
+    // The player's own preset button is the host's to press.
+    { "id": "retinues.applyPreset", "side": "client:1", "args": { "troop": "$troops.basicRoot", "preset": "Freeform", "option": "EquipmentCostsMoney", "expect": "refused" } },
+    { "id": "retinues.option", "side": "server", "args": { "option": "EquipmentCostsMoney", "expected": "True" } },
+    { "id": "retinues.noErrors", "side": "server" },
+    { "id": "retinues.noErrors", "side": "client:1" }
+  ]
+}

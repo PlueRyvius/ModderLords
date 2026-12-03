@@ -56,6 +56,7 @@ internal static class BuiltInSteps
         ErrorSteps.Register();
         SessionSteps.Register();
         BattleSteps.Register();
+        LiveSteps.Register();
     }
 
     // ---- game ------------------------------------------------------------------------------------------------

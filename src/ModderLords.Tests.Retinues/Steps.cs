@@ -61,6 +61,9 @@ public static class Steps
         InGameTests.Register("retinues.ready", StepSide.Client, Ready);
         InGameTests.Register("retinues.preset", StepSide.Any, Preset);
         InGameTests.Register("retinues.setOption", StepSide.Any, SetOption);
+        InGameTests.Register("retinues.option", StepSide.Any, OptionStep);
+        InGameTests.Register("retinues.presetSelected", StepSide.Any, PresetSelected);
+        InGameTests.Register("retinues.applyPreset", StepSide.Client, ApplyPreset);
         InGameTests.Register("retinues.giveFief", StepSide.Server, GiveFief);
         InGameTests.Register("retinues.ensureTroops", StepSide.Client, EnsureTroops);
         InGameTests.Register("retinues.troop", StepSide.Any, Troop);
@@ -146,11 +149,23 @@ public static class Steps
     /// Picks a settings preset for the campaign (<c>preset</c>: Default, Freeform or Realistic; Default if left out),
     /// as the "Welcome to Retinues" prompt does on a new game. Retinues makes no troops until a preset is picked. With
     /// the prompt on screen, the step answers it as the player's button does; without one (a co-op server or a co-op
-    /// player's game, which show none), it applies the preset the same way and says so in <c>how</c>.
+    /// player's game, which show none), it applies the preset the same way and says so in <c>how</c>. On a co-op server whose Retinues has host
+    /// presets (fork PR #32) it picks nothing: that server keeps the host's settings itself, and the step waits for it
+    /// (<c>how</c> "kept").
     /// </summary>
     private static IEnumerable<StepWait?> Preset(StepContext ctx)
     {
         yield return ctx.Until(() => Campaign.Current != null, "the campaign");
+        // A co-op server whose Retinues has host presets (fork PR #32) answers the welcome prompt itself, keeping the
+        // host's settings: the step leaves that to it and only waits for it, so every suite runs as a host's server does.
+        if (Coop.InSession && !Coop.IsClient && typeof(Configuration).Assembly.GetType("Retinues.Settings.HostPresets", false) != null)
+        {
+            yield return ctx.Until(() => PresetSelectionBehavior.IsPresetSelected, "the co-op server to keep the host's settings by itself (no preset picked)", TimeSpan.FromSeconds(30));
+            ctx.Log("the co-op server picked its settings itself (host presets): the step applies nothing");
+            ctx.Report("how", "kept");
+            ctx.Report("value", "kept");
+            yield break;
+        }
         var name = ctx.Arg("preset", "Default");
         var preset = (SettingsPreset)Enum.Parse(typeof(SettingsPreset), name);
         // A new game shows the prompt once on the world map; give it a moment to show.
@@ -198,6 +213,102 @@ public static class Steps
         ctx.Report("before", before?.ToString());
         ctx.Report("value", now?.ToString());
         yield break;
+    }
+
+    /// <summary>One of Retinues' options (its field name in Retinues.Settings.Configuration) and the property holding its value.</summary>
+    private static (object Option, PropertyInfo Value) OptionArg(StepContext ctx)
+    {
+        var name = ctx.Arg("option");
+        var option = typeof(Configuration).GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetValue(null)
+            ?? throw new StepFailedException($"Retinues has no option '{name}'");
+        return (option, option.GetType().GetProperty("Value") ?? throw new StepFailedException($"{name} has no Value"));
+    }
+
+    private static string OptionText(object? value) => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
+
+    /// <summary>
+    /// Any: one of Retinues' options (<c>option</c>) as this game holds it. With <c>expected</c> it waits for that value
+    /// (in Coop a player's game gets the server's settings through the settings sync, a few seconds later).
+    /// </summary>
+    private static IEnumerable<StepWait?> OptionStep(StepContext ctx)
+    {
+        var (option, value) = OptionArg(ctx);
+        string Read() => OptionText(value.GetValue(option));
+        if (ctx.HasArg("expected"))
+        {
+            var expected = ctx.Arg("expected");
+            yield return ctx.Until(() => string.Equals(Read(), expected, StringComparison.OrdinalIgnoreCase),
+                $"{ctx.Arg("option")} to read {expected} (reads {Read()})", TimeSpan.FromSeconds(30));
+        }
+        ctx.Report("value", Read());
+    }
+
+    /// <summary>
+    /// Any: whether this campaign has its settings preset picked (Retinues' PresetSelectionBehavior.IsPresetSelected),
+    /// without picking one. Retinues makes no troops and runs its bootstrap unlocks only once it is. With
+    /// <c>expected</c> ("true" by default) it waits for that.
+    /// </summary>
+    private static IEnumerable<StepWait?> PresetSelected(StepContext ctx)
+    {
+        yield return ctx.Until(() => Campaign.Current != null, "the campaign");
+        var expected = ctx.Arg("expected", "true") == "true";
+        yield return ctx.Until(() => PresetSelectionBehavior.IsPresetSelected == expected,
+            $"the campaign's preset to be {(expected ? "picked" : "unpicked")}", TimeSpan.FromSeconds(ctx.ArgInt("seconds", 30)));
+        ctx.Report("value", PresetSelectionBehavior.IsPresetSelected ? "true" : "false");
+    }
+
+    /// <summary>
+    /// Player: presses a preset button on the editor's Settings page (<c>preset</c>: Default, Freeform or Realistic),
+    /// with a troop of the player's selected (<c>troop</c>), and confirms. <c>expect</c> "applied" (the default) waits
+    /// for <c>option</c> to change from what it was; "refused" (a Coop player's game, where presets are the host's)
+    /// checks the button did not run or asked nothing, and that <c>option</c> stays as it was.
+    /// </summary>
+    private static IEnumerable<StepWait?> ApplyPreset(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var name = "Apply" + ctx.Arg("preset") + "Preset";
+        var action = Action(name);
+        var (option, value) = OptionArg(ctx);
+        var before = OptionText(value.GetValue(option));
+        var refused = ctx.Arg("expect", "applied") == "refused";
+        var popups = new PopupWatch();
+        var selection = Select(troop);
+        try
+        {
+            var ran = action.Execute(null);
+            ctx.Log($"{name}: ran {ran}; {ctx.Arg("option")} was {before}");
+            var until = DateTime.UtcNow + TimeSpan.FromSeconds(refused ? 5 : 10);
+            while (!popups.Any && DateTime.UtcNow < until) yield return null;
+            object? question = null;
+            while (popups.Any)
+            {
+                var popup = popups.Take();
+                if (IsNotice(popup)) { ctx.Log($"notice '{Title(popup)}': left to the run"); continue; }
+                question = popup;
+                break;
+            }
+            if (refused)
+            {
+                ctx.Assert(question == null, $"{name} asked '{(question == null ? "" : Title(question))}' on a game whose presets are the host's");
+                yield return ctx.Delay(TimeSpan.FromSeconds(3));
+                var now = OptionText(value.GetValue(option));
+                ctx.Assert(now == before, $"{ctx.Arg("option")} went from {before} to {now} although {name} was refused");
+                ctx.Report("ran", ran ? "true" : "false");
+                ctx.Report("value", now);
+                yield break;
+            }
+            ctx.Assert(question != null, $"{name} asked for no confirmation (ran: {ran})");
+            foreach (var wait in UntilShown(ctx, question!)) yield return wait;
+            ctx.Log($"pop-up '{Title(question!)}': y");
+            Answer(question!, "y");
+        }
+        finally
+        {
+            popups.Dispose();
+            selection.Dispose();
+        }
+        yield return ctx.Until(() => OptionText(value.GetValue(option)) != before, $"{ctx.Arg("option")} to change from {before}", TimeSpan.FromSeconds(10));
+        ctx.Report("value", OptionText(value.GetValue(option)));
     }
 
     // ---- troops --------------------------------------------------------------------------------------------

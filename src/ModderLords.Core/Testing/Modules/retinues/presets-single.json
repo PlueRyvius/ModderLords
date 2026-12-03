@@ -1,0 +1,24 @@
+{
+  // Single player keeps Retinues' own preset flow (fork PR #32 changes only Coop): the welcome prompt is answered on a
+  // new game, and the Settings page's preset buttons apply after their confirmation.
+  "api": 2,
+  "name": "presets-single",
+  "mode": "singleplayer",
+  "description": "In single player the welcome prompt picks Default, and the Settings page's Freeform button, confirmed, changes the options; Default puts them back.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "game.whoAmI", "side": "game", "as": "me" },
+    { "id": "retinues.preset", "side": "game", "as": "welcome", "args": { "preset": "Default" } },
+    { "id": "retinues.presetSelected", "side": "game", "args": { "expected": "true" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "game", "as": "troops" },
+    { "id": "retinues.option", "side": "game", "args": { "option": "EquipmentCostsMoney", "expected": "True" } },
+    { "id": "retinues.applyPreset", "side": "game", "args": { "troop": "$troops.basicRoot", "preset": "Freeform", "option": "EquipmentCostsMoney" } },
+    { "id": "retinues.option", "side": "game", "args": { "option": "EquipmentCostsMoney", "expected": "False" } },
+    { "id": "retinues.option", "side": "game", "args": { "option": "DoctrinesCostMoney", "expected": "False" } },
+    { "id": "retinues.applyPreset", "side": "game", "args": { "troop": "$troops.basicRoot", "preset": "Default", "option": "EquipmentCostsMoney" } },
+    { "id": "retinues.option", "side": "game", "args": { "option": "EquipmentCostsMoney", "expected": "True" } },
+    { "id": "retinues.noErrors", "side": "game" }
+  ]
+}
