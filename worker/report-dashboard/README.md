@@ -39,6 +39,17 @@ host logs: keep them private, and never paste them into an issue.
 
 Until the intake is deployed with its R2 bucket, the bundle page says it found none.
 
+## Export for the triage bot
+
+`GET /export` (`src/export.js`) gives the triage bot (`tools/report-triage`) the report rows it copies into its own
+database: reports with their mods, clean-session counts, mod sets and bundle ids and sizes (never their contents). It
+needs its own secret, `EXPORT_TOKEN`, as `Authorization: Bearer`; the dashboard's sign-in does not open it. Without the
+secret it answers 503.
+
+```bash
+npx wrangler secret put EXPORT_TOKEN
+```
+
 ## Crash rates
 
 Crash rates come from the intake's `clean_sessions` table (with each mod set's mods in `mod_set_mods`): a rate is the
