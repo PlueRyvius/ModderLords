@@ -9,10 +9,12 @@
 // their own. The IP itself is never stored or forwarded. The issue holds only the fields the app sent.
 //
 // The same worker serves the Thank you tab's mod suggestions and votes under /suggestions (src/suggestions.js), which
-// also need the SUGGESTIONS D1 database and, for hiding spam, the ADMIN_TOKEN secret.
+// also need the SUGGESTIONS D1 database and, for hiding spam, the ADMIN_TOKEN secret, and the automatic crash and
+// desync reports from hosted servers under /reports (src/reports.js), stored in the REPORTS D1 database.
 
 import { validate, issueFor } from "./form.js";
 import { handleSuggestions } from "./suggestions.js";
+import { handleReports } from "./reports.js";
 
 const MAX_REQUEST_BYTES = 70 * 1024;
 const PER_IP_PER_HOUR = 5;
@@ -24,6 +26,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/suggestions" || url.pathname.startsWith("/suggestions/"))
       return handleSuggestions(request, env, url, await sender(request, env), reply);
+    if (url.pathname === "/reports" || url.pathname.startsWith("/reports/"))
+      return handleReports(request, env, url, await sender(request, env), reply);
     if (url.pathname !== "/submit") return reply(404, { error: "Not found." });
     if (request.method !== "POST") return reply(405, { error: "Use POST." }, { Allow: "POST" });
     if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json"))

@@ -614,6 +614,12 @@
                                Text="{l:T 'Leave the Trace switches off for normal play. They make the engine print hundreds of thousands of lines a second: the launch log grows by gigabytes a minute and the machine slows down. They are for chasing a specific bug, then turning back off.'}" />
                     <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap"
                                Text="{l:T 'Gameplay settings (difficulty, fast forward, cheats) live in CoopData\\mod-config.json and are owned by the Coop mod; edit that file directly for now.'}" />
+                    <!-- Per install (UiState.SendServerReports), on by default. What is sent: ServerReport, and README's
+                         "Crash and desync reports". -->
+                    <CheckBox Margin="0,16,0,0" Content="{l:T 'Send crash and desync reports to help make more mods work'}" IsChecked="{Binding Main.SendServerReports}"
+                              ToolTip="{l:T 'When this server crashes, fails to start or desyncs, ModderLords sends the mod list with versions and load order, the ModderLords, Coop and game versions, what happened, the error\&#x27;s type and the methods it came from, and how long the server ran. Never names, Steam ids, saves, IP addresses, paths or log files.'}" />
+                    <TextBlock Margin="20,4,0,0" Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap"
+                               Text="{l:T 'Anonymous: the mod list, versions and the error\&#x27;s type, nothing personal. It tells us which mods break so we can make them work.'}" />
                     <!-- App-wide, not per profile. Off means off at launch too, not just hidden: ticks stay in the profile
                          but no gates, relays, rewrites, state sync or tracing are written into recipes.json. -->
                     <Expander Header="{l:T 'Advanced'}" Margin="0,16,0,0">

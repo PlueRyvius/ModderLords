@@ -359,6 +359,46 @@ public class WorkflowTests
         }
     });
 
+    /// <summary>
+    /// A server that crashes sends one report, with the mods in load order; unticking the Server tab's checkbox sends
+    /// nothing. Reports are on until someone turns them off.
+    /// </summary>
+    [Fact]
+    public void ACrashIsReportedUnlessTheHostTurnedReportsOff() => Sta(() =>
+    {
+        using var fixture = new Fixture(); fixture.Module("CrashyMod");
+        var vm = fixture.ViewModel(); vm.Rescan();
+        vm.Mods.Single(m => m.Id == "CrashyMod").Enabled = true;
+        var client = ClientLaunchSession.Prepare(vm.Profile);
+        var paths = ServerPaths.Create(vm.Profile.DedicatedServerRoot!, fixture.Root, fixture.Root);
+        var selections = client.Modules.Selections;
+        var prepared = new LaunchSession.Prepared(paths, client.Catalog, selections, client.Order,
+            OverlayPlanner.Plan(Path.Combine(fixture.Root, "overlay"), paths.ModulesRoot, selections),
+            new LaunchPlan { Paths = paths, ModuleIds = client.Order.ModuleIds }, []);
+        vm.Mode = AppMode.Host;
+        var sent = new List<ModderLords.Core.Reports.ServerReport>();
+        vm.Host!.SendServerReport = r => { sent.Add(r); return Task.FromResult(new ModderLords.Core.Reports.ServerReportResult(true, "sent")); };
+        ModderLords.Core.Reports.ServerSessionWatch Crashed()
+        {
+            var w = new ModderLords.Core.Reports.ServerSessionWatch();
+            w.Observe("[DedicatedServer] SERVING");
+            w.Observe("System.NullReferenceException: Object reference not set");
+            w.Observe("   at CrashyMod.Behavior.Tick()");
+            return w;
+        }
+
+        Assert.True(vm.SendServerReports);
+        vm.Host.ReportSession(Crashed(), 3, TimeSpan.FromMinutes(5), prepared)!.Wait();
+        var report = Assert.Single(sent);
+        Assert.Equal("crash", report.Kind);
+        Assert.Equal(client.Order.ModuleIds, report.Mods.Select(m => m.Id));
+        Assert.Equal("v1.0.0", report.Mods.Single(m => m.Id == "CrashyMod").Version);
+
+        vm.SendServerReports = false;
+        Assert.Null(vm.Host.ReportSession(Crashed(), 3, TimeSpan.FromMinutes(5), prepared));
+        Assert.Single(sent);
+    });
+
     [Fact]
     public void SwitchingProfileIsRefusedWhileTheServerRuns() => Sta(() =>
     {

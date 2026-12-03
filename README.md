@@ -609,6 +609,9 @@ a backup of the previous file under `config-backups`; the rest change how the la
 | Engine port / region | 7210 / EU | Internal engine values; leave them alone unless you know why you are changing them. |
 | Trace tick / publish / bandits | off | **Diagnostics only.** These make the engine print hundreds of thousands of lines a second: the launch log grows by gigabytes a minute and the whole machine slows down. Use them to chase a specific bug, then turn them back off. |
 
+Below the table, **Send crash and desync reports to help make more mods work** is on by default and remembered for
+this install, not per profile. See [Crash and desync reports](#crash-and-desync-reports) for exactly what is sent.
+
 Under **Advanced** there is one more:
 
 | Setting | Default | What it does, and when to change it |
@@ -784,6 +787,7 @@ it by hand**, or your edit will be overwritten.
 | `Language` | globe list beside **Buy me a coffee**, bottom right | **System default** follows the Windows display language; **English** or **简体中文** (Simplified Chinese) picks one. Takes effect on restart. Text with no translation yet shows in English; server console and log output always stay in English. |
 | `CheckForUpdates` | `ui-state.json` only | `false` stops the check on startup. **Updates** on the top bar still checks on demand. See [Updates](#updates). |
 | `SkippedVersion` | set by **Skip this version** on the update banner | That one version is never mentioned again; a later one still is. Clear it to be offered the skipped version again. |
+| `SendServerReports` | **Send crash and desync reports** on the Server tab | On by default. `false` sends nothing. See [Crash and desync reports](#crash-and-desync-reports). |
 | Window size, position, selected tab | remembered automatically | — |
 
 Per-profile things without a tab of their own:
@@ -793,6 +797,35 @@ Per-profile things without a tab of their own:
 | Don't ask again for this profile | the **Launch client** confirmation dialog | Applies the launcher-list changes silently from then on. Warnings the sync cannot fix are still reported either way. |
 | Extra mod folders | **Folders…** on the top bar | Folders holding mods outside the game's `Modules` folder and the Workshop. Pick the folder that *contains* the mods. |
 | Game and coop server folders | **Folders…** | Leave empty to keep finding them automatically in your Steam libraries (and the Coop nightly installer's default folder). Set them for a GOG, Xbox or copied install. A server for another game version than yours is passed over for one that fits. |
+
+---
+
+## Crash and desync reports
+
+When a server you host crashes, fails to start or desyncs, ModderLords sends a short report so we learn which mods and
+mod sets break, without anyone having to write in. The Console says each time one is sent.
+
+**It is on by default. To turn it off, untick _Send crash and desync reports to help make more mods work_ on the
+Server tab.** The choice is remembered for this install. Setting the environment variable
+`MODDERLORDS_SERVER_REPORTS=off` also stops every report.
+
+A report holds exactly this, and the server refuses anything else:
+
+- the mods the server ran, with their versions, in load order;
+- the ModderLords, Coop and game versions;
+- what happened: `crash` (the server stopped with an error after it was serving), `failed-start` (it stopped with an
+  error before), or `desync` (it kept running but logged an error with a stack trace while serving: Coop's server
+  prints no message of its own when players' worlds drift apart, and a synced change that throws on the server is how
+  they do);
+- the exit code, the exception's type (such as `System.NullReferenceException`) and up to five method names from its
+  stack trace, with file paths and line numbers cut off;
+- how long the server ran.
+
+It never holds Steam ids, player or hero names, save names, IP addresses, machine or user names, file paths,
+exception messages or log files. The report server keeps no IP or anything derived from one with the report, and
+stores the day it arrived, not the time. A clean stop, your own **Stop**, a scheduled restart, and exits that are a
+setup problem rather than a mod's (Coop's terms not accepted, a modified Coop, War Sails settings, world creation)
+send nothing.
 
 ---
 

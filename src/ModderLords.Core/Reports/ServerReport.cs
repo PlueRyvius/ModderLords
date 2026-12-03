@@ -1,0 +1,231 @@
+using System.Text;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace ModderLords.Core.Reports;
+
+/// <summary>
+/// An automatic report about a hosted server that crashed, failed to start or desynced, sent to ModderLords' worker
+/// (<c>worker/compat-intake</c>, src/reports.js) so we learn which mods and mod sets break without anyone submitting
+/// anything. On by default; the host turns it off on the Server tab (<see cref="Profiles.UiState.SendServerReports"/>).
+///
+/// What it holds is the whole list, and the worker refuses anything else: the mod list with versions in load order,
+/// the ModderLords, Coop and game versions, the kind of event with a short reason, the exception type and up to five
+/// method names (<see cref="ServerReportScrubber"/>), the exit code and how long the server ran. Never Steam ids,
+/// player or hero names, save names, IPs, machine or user names, paths, exception messages or log text.
+/// </summary>
+public sealed record ServerReport(
+    [property: JsonPropertyName("schema")] int Schema,
+    [property: JsonPropertyName("kind")] string Kind,
+    [property: JsonPropertyName("reason")] string? Reason,
+    [property: JsonPropertyName("signature")] ReportSignature? Signature,
+    [property: JsonPropertyName("exitCode")] int ExitCode,
+    [property: JsonPropertyName("sessionSeconds")] int SessionSeconds,
+    [property: JsonPropertyName("versions")] ReportVersions Versions,
+    [property: JsonPropertyName("mods")] IReadOnlyList<ReportedMod> Mods)
+{
+    public const int CurrentSchema = 1;
+    public const string Crash = "crash";
+    public const string Desync = "desync";
+    public const string FailedStart = "failed-start";
+
+    /// <summary>The same limits as the worker's MAX.</summary>
+    public const int MaxMods = 400, MaxFrames = 5, MaxIdLength = 100, MaxVersionLength = 40, MaxTypeLength = 120, MaxFrameLength = 200;
+}
+
+/// <summary>An exception's type and the methods at the top of its stack. Never its message.</summary>
+public sealed record ReportSignature(
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("frames")] IReadOnlyList<string> Frames);
+
+public sealed record ReportVersions(
+    [property: JsonPropertyName("modderLords")] string? ModderLords,
+    [property: JsonPropertyName("coop")] string? Coop,
+    [property: JsonPropertyName("game")] string? Game);
+
+/// <summary>One module the server ran. Its place in <see cref="ServerReport.Mods"/> is its place in the load order.</summary>
+public sealed record ReportedMod(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("version")] string? Version);
+
+/// <summary>
+/// Makes text safe to report by keeping only what the worker allows: identifiers and method signatures, never a path,
+/// quote or free text. Paths are cut before the character filter, so "Foo() in C:\Users\me\Foo.cs:line 3" is "Foo()".
+/// </summary>
+public static partial class ServerReportScrubber
+{
+    /// <summary>A stack frame as a method name: no " in path:line", no IL offsets, Harmony's "::" as ".". Null when nothing is left.</summary>
+    public static string? Frame(string frame)
+    {
+        var t = frame.Trim();
+        if (t.StartsWith("at ", StringComparison.Ordinal)) t = t[3..];
+        var cut = InPathRx().Match(t);
+        if (cut.Success) t = t[..cut.Index];
+        t = IlOffsetRx().Replace(t, "").Replace("::", ".");
+        return Keep(t, FrameChar, ServerReport.MaxFrameLength);
+    }
+
+    /// <summary>An exception type, such as System.NullReferenceException. Null when it is not one.</summary>
+    public static string? Type(string type)
+    {
+        var t = type.Trim();
+        return t.Length is > 0 and <= ServerReport.MaxTypeLength && TypeRx().IsMatch(t) ? t : null;
+    }
+
+    /// <summary>A module id; characters the worker would refuse become '_'. Null when nothing is left.</summary>
+    public static string? ModId(string? id) => Keep(id, IdChar, ServerReport.MaxIdLength, '_');
+
+    /// <summary>A version; anything but letters, digits and ._-+ becomes '_'. Null when empty.</summary>
+    public static string? Version(string? version) => Keep(version, VersionChar, ServerReport.MaxVersionLength, '_');
+
+    private static bool FrameChar(char c) => char.IsAsciiLetterOrDigit(c) || "_.`+<>[](), &*|$-".Contains(c);
+    private static bool IdChar(char c) => char.IsLetterOrDigit(c) || "_.-+ ()'&".Contains(c);
+    private static bool VersionChar(char c) => char.IsAsciiLetterOrDigit(c) || "_.-+ ".Contains(c);
+
+    private static string? Keep(string? text, Func<char, bool> allowed, int max, char? replacement = null)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var sb = new StringBuilder(Math.Min(text.Length, max));
+        foreach (var c in text.Trim())
+        {
+            if (sb.Length == max) break;
+            if (allowed(c)) sb.Append(c);
+            else if (replacement is { } r) sb.Append(r);
+        }
+        var result = WhitespaceRx().Replace(sb.ToString(), " ").Trim();
+        return result.Length == 0 ? null : result;
+    }
+
+    // " in C:\...", " in /home/...", " in <guid>:0" and anything after it.
+    [GeneratedRegex(@"\s+in\s+(?:[A-Za-z]:[\\/]|[\\/]|<|\S+[\\/]).*$")]
+    private static partial Regex InPathRx();
+
+    [GeneratedRegex(@"\s*\[0x[0-9A-Fa-f]+\]")]
+    private static partial Regex IlOffsetRx();
+
+    [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_.`+]*$")]
+    private static partial Regex TypeRx();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceRx();
+}
+
+/// <summary>
+/// Watches one server run's console and, when it ends, says whether it is worth a report and builds it.
+///
+/// Crash: the server exited on its own with an error after reaching SERVING. Failed start: it exited with an error
+/// before. Desync: it kept running (or the host stopped it) but logged an exception with a stack trace while serving.
+/// Coop's server prints no message of its own when players' worlds drift apart; a synced change whose handler throws
+/// on the server is how they do, so that is what counts. Exits that are setup problems rather than mod problems
+/// (terms not accepted, a modified Coop, War Sails settings, world creation) are never reported.
+///
+/// <see cref="Observe"/> runs on the engine's output thread; <see cref="Finish"/> after the process has exited.
+/// </summary>
+public sealed partial class ServerSessionWatch
+{
+    private readonly object _gate = new();
+    private bool _serving;
+    private string? _openType;
+    private bool _openWhileServing;
+    private readonly List<string> _openFrames = new();
+    private ReportSignature? _last;
+    private ReportSignature? _firstWhileServing;
+    private int _servingExceptions;
+
+    public bool ReachedServing { get { lock (_gate) return _serving; } }
+
+    /// <summary>Exceptions with a stack trace logged after SERVING.</summary>
+    public int ServingExceptions { get { lock (_gate) return _servingExceptions; } }
+
+    /// <summary>Exit codes that mean the host's setup, not a mod: see ExitCodeExplainer.</summary>
+    public static readonly IReadOnlySet<int> SetupExitCodes = new HashSet<int> { 4, 6, 9, 10, 11, 12, int.MinValue };
+
+    private const int CtrlC = unchecked((int)0xC000013A);
+
+    public void Observe(string line)
+    {
+        lock (_gate)
+        {
+            if (line.Contains("SERVING", StringComparison.Ordinal)) _serving = true;
+            var frame = FrameRx().Match(line);
+            if (frame.Success)
+            {
+                if (_openType is not null && _openFrames.Count < ServerReport.MaxFrames && ServerReportScrubber.Frame(frame.Groups[1].Value) is { } f)
+                    _openFrames.Add(f);
+                return;
+            }
+            if (line.Contains("--- End of", StringComparison.Ordinal)) return;
+            var type = TypeLineRx().Match(line);
+            if (type.Success && ServerReportScrubber.Type(type.Groups[1].Value) is { } t)
+            {
+                // An inner exception ("---> X: ...") comes before any frame and owns the frames that follow, so it
+                // replaces the outer type; a type after frames is a new exception.
+                if (_openType is not null && _openFrames.Count > 0) Close();
+                if (_openType is null) _openWhileServing = _serving;
+                _openType = t;
+                return;
+            }
+            Close();
+        }
+    }
+
+    private void Close()
+    {
+        if (_openType is null) return;
+        var signature = new ReportSignature(_openType, _openFrames.ToArray());
+        _last = signature;
+        if (_openWhileServing && _openFrames.Count > 0)
+        {
+            _servingExceptions++;
+            _firstWhileServing ??= signature;
+        }
+        _openType = null;
+        _openFrames.Clear();
+    }
+
+    /// <summary>
+    /// The report for this run, or null when there is nothing to report. <paramref name="stopRequested"/> is true when
+    /// the host (or a scheduled restart) stopped the server, so whatever exit code that produced is not a crash.
+    /// </summary>
+    public ServerReport? Finish(int exitCode, bool stopRequested, TimeSpan ran, ReportVersions versions, IEnumerable<ReportedMod> mods)
+    {
+        string kind;
+        string reason;
+        ReportSignature? signature;
+        lock (_gate)
+        {
+            Close();
+            if (SetupExitCodes.Contains(exitCode)) return null;
+            var stopped = stopRequested || exitCode == 0 || exitCode == CtrlC;
+            if (!stopped)
+            {
+                kind = _serving ? ServerReport.Crash : ServerReport.FailedStart;
+                reason = "exit " + ExitText(exitCode);
+                signature = _last;
+            }
+            else if (_servingExceptions > 0)
+            {
+                kind = ServerReport.Desync;
+                reason = _servingExceptions == 1 ? "1 exception while serving" : $"{Math.Min(_servingExceptions, 99999)} exceptions while serving";
+                signature = _firstWhileServing;
+            }
+            else return null;
+        }
+        var list = mods.Select(m => ServerReportScrubber.ModId(m.Id) is { } id ? new ReportedMod(id, ServerReportScrubber.Version(m.Version)) : null)
+            .OfType<ReportedMod>().Take(ServerReport.MaxMods).ToList();
+        var clean = new ReportVersions(ServerReportScrubber.Version(versions.ModderLords), ServerReportScrubber.Version(versions.Coop), ServerReportScrubber.Version(versions.Game));
+        var seconds = (int)Math.Clamp(ran.TotalSeconds, 0, 366 * 86400);
+        return new ServerReport(ServerReport.CurrentSchema, kind, reason, signature, exitCode, seconds, clean, list);
+    }
+
+    private static string ExitText(int code) => code is >= -1 and < 256 ? code.ToString() : "0x" + code.ToString("X8");
+
+    // "   at Foo.Bar(...)", with or without the engine's timestamp in front.
+    [GeneratedRegex(@"^(?:\[[\d:.]+\]\s*)?\s*at\s+(\S.*)$")]
+    private static partial Regex FrameRx();
+
+    // A namespaced exception type followed by ':' or the end of the line, as .NET writes them; also after "--->" or
+    // "Unhandled exception." A bare "Exception" in a sentence has no namespace and is not one.
+    [GeneratedRegex(@"(?:^|[\s>\]])((?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*(?:Exception|Error))(?::|\s*$)")]
+    private static partial Regex TypeLineRx();
+}
