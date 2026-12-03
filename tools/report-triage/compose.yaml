@@ -1,0 +1,34 @@
+# ModderLords report triage. See README.md.
+#   docker compose up -d --build          the bot
+#   docker compose --profile grafana up -d  the bot plus Grafana on port 3000, for ad-hoc queries
+services:
+  triage:
+    build: .
+    env_file: .env
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+
+  grafana:
+    profiles: [grafana]
+    image: grafana/grafana-oss:11.3.0
+    environment:
+      GF_INSTALL_PLUGINS: frser-sqlite-datasource
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./data:/data:ro
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  grafana:

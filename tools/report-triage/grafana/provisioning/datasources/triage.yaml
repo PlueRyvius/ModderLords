@@ -1,0 +1,10 @@
+# The bot's database, read only, for Explore and dashboards.
+apiVersion: 1
+datasources:
+  - name: Triage
+    type: frser-sqlite-datasource
+    access: proxy
+    isDefault: true
+    jsonData:
+      path: /data/triage.db
+      attachLimit: 0

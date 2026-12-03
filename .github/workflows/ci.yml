@@ -62,6 +62,10 @@ jobs:
       - name: Test the report dashboard worker
         working-directory: worker/report-dashboard
         run: npm test
+      # The report triage bot (tools/report-triage): Python's standard library only, nothing to install.
+      - name: Test the report triage bot
+        working-directory: tools/report-triage
+        run: python -m unittest discover -s tests
 
       - name: Test desktop workflows
         run: dotnet test tests/ModderLords.App.Tests/ModderLords.App.Tests.csproj -c Release --nologo

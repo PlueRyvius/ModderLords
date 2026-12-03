@@ -7,6 +7,7 @@
 //   DASHBOARD_TOKEN  secret: what the maintainer types to sign in (at least 24 characters)
 //   ADMIN_TOKEN      secret, optional: the intake's admin token, so the dashboard can list and fetch log bundles. It
 //                    stays in this worker; the browser only ever sees the dashboard's own links.
+//   EXPORT_TOKEN     secret, optional: lets the triage bot read GET /export (src/export.js)
 //
 // PRIVACY. The page shows only what reports hold (mod ids and versions, product versions, kinds, exception types and
 // method names, exit codes, timings) and links to bundles, which stay behind the admin token. Nothing is stored here.
@@ -14,6 +15,7 @@
 import { signedIn, sessionCookie, clearCookie, same, weakToken } from "./auth.js";
 import { load, filterFrom } from "./data.js";
 import { loginPage, notSetUpPage, dashboardPage, bundlesPage } from "./page.js";
+import { handleExport } from "./export.js";
 
 const HEADERS = {
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -30,6 +32,8 @@ const redirect = (to, extra = {}) => new Response(null, { status: 303, headers: 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // The triage bot's feed, with its own token; no cookie, no page.
+    if (url.pathname === "/export") return handleExport(request, env);
     const token = env.DASHBOARD_TOKEN;
     if (weakToken(token)) return html(503, notSetUpPage());
 
