@@ -212,7 +212,7 @@ read, and stays that way. The highlights:
   and methods; nothing personal), so we learn which mods break. A session that ends cleanly is counted too, so crashes
   become crash rates. Your own game crashing (started from ModderLords) and your server refusing a player whose mods
   differ are reported too, the latter with which mods and versions differed. After a crash it asks whether to send
-  that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. [What is sent](#crash-and-desync-reports)
+  that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. In Host mode the Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
 - **Languages**: English and Simplified Chinese.
 - **Coop version**: tested against Bannerlord Coop 0.1.8 on Bannerlord v1.5.7, and Coop 0.1.7 on v1.4.8. Each
   Coop build runs on one game version. ModderLords goes by the game installed on this PC: it hosts from a server
@@ -540,6 +540,18 @@ for that crash too. Only on **Send the logs** does the app build the support zip
 `POST /reports/<id>/bundle`; **No** sends nothing more. The worker takes one zip per id, within two days of the report,
 up to 10 MB, keeps it in the R2 bucket `BUNDLES` for 30 days, and lets only the maintainer list or download it
 (`ADMIN_TOKEN`).
+
+The counts come back to hosts as advisory notes. The worker's `GET /reports/public` gives the past 7 days of server
+crashes and failed starts per mod version (distinct mod sets, crashes, clean sessions, rate and the first method of the
+error seen most) and per mod-set hash, cached at the edge for an hour. `CrashStatsCache` (`ModderLords.Core/Reports`)
+fetches it after the window has drawn when its copy in `crash-stats.json` is over 6 hours old, refuses anything over
+512 KB or not shaped like the answer, keeps the last good copy, and drops one over a week old; it never throws.
+`CrashStats` decides what is worth a note: a mod version that crashed in 3 or more mod sets, a mod set that crashed
+twice or more, and in either case not when 10 or more clean sessions show a rate no worse than 1.5 times everyone's
+(which keeps Harmony and the like, present in every crashed set, out). In Host mode `MainViewModel.ApplyCrashNotes`
+puts the mod notes on the rows' Notes column, and each preview hashes the planned server mod list exactly as a
+report would (`CrashStats.ModSetHash` over `ServerReportScrubber.Mods`) for the note above the list. Nothing reads
+the notes at launch.
 
 ## Releases and updates
 

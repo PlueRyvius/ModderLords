@@ -207,6 +207,9 @@ public partial class HostViewModel : ObservableObject
         return new MainViewModel.PreviewResult(p.Catalog, p.Order, p.Modules, p.Messages);
     }
 
+    /// <summary>The plan the last Mods-tab preview built; null before one, or when it failed.</summary>
+    internal LaunchSession.Prepared? PreviewPrepared => _prepared;
+
     private void BeginCreationProgress(DateTimeOffset startedAt)
     {
         _creationStartedAt = startedAt;

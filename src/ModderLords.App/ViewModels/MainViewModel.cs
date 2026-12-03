@@ -185,8 +185,23 @@ public partial class ModRow : ObservableObject
     public string Source => IsMissing ? "MISSING — download then Rescan" : Module.Source.ToString();
     public string Folder => Module.FolderPath;
     public string Bins => (Module.HasServerBin ? "server" : "") + (Module.HasServerBin && Module.HasClientBin ? " + " : "") + (Module.HasClientBin ? "client" : "");
+    /// <summary>
+    /// What the public crash counts say about this mod at this version, in Host mode; null when nothing (most mods).
+    /// Advisory only: it is shown in Notes and its tooltip and changes nothing about a launch.
+    /// </summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Notes), nameof(NotesTip))] private ModderLords.Core.Reports.CrashModNote? _crashNote;
+
+    /// <summary>The crash note in full, for the Notes cell's tooltip; null hides the tooltip.</summary>
+    public string? NotesTip => CrashNote is { } c
+        ? (c.Where is { } where
+            ? Loc.F("Crashed in {0} mod sets this week, mostly in {1}.", c.ModSets, where)
+            : Loc.F("Crashed in {0} mod sets this week.", c.ModSets))
+          + " " + Loc.T("From anonymous crash reports sent by ModderLords hosts. Advisory only: it may be another mod in those sets, and nothing stops you launching.")
+        : null;
+
     public string Notes => IsMissing ? "Download then Rescan" : string.Join(", ", new[]
     {
+        CrashNote is { } crash ? Loc.F("crashed in {0} mod sets this week", crash.ModSets) : null,
         Module.HasUnparsableVersion ? "version the game cannot read" : null,
         Module.HasHeadlessExclusions ? "client-only tags" : null,
         Module.HasCode ? null : "data only",
@@ -1248,6 +1263,7 @@ public partial class MainViewModel : ObservableObject
             foreach (var row in Mods) row.PropertyChanged += ModRowChanged;
 
             foreach (var row in Mods) row.Compat = db.For(row.Id, row.Version);
+            ApplyCrashNotes(updateSetNote: false); // RefreshPreview below does the mod set's
             NotifyMissingChanged();
             CheckCoopOrder();
             StartBackgroundScan();
@@ -1331,6 +1347,80 @@ public partial class MainViewModel : ObservableObject
         var outcome = await Task.Run(() => verified.RefreshAsync(http, bundled.Problems.Count > 0 ? null : file));
         if (outcome is { Outcome: CompatDbRemoteOutcome.Rejected, AlreadyReported: false })
             Messages.Add($"verified profiles: the downloaded file was not used ({outcome.Reason}); keeping the one in use");
+    }
+
+    // ---- public crash counts (advisory notes on the Mods tab) ---------------------------------------------
+
+    /// <summary>
+    /// The week's public crash counts, from the cache (<see cref="CrashStatsCache"/>); null until read or when there are
+    /// none. Read lazily the first time rows are built, and replaced when <see cref="RefreshCrashStatsAsync"/> fetches.
+    /// Tests set it directly.
+    /// </summary>
+    internal ModderLords.Core.Reports.CrashStats? CrashStats
+    {
+        get
+        {
+            if (!_crashStatsRead)
+            {
+                _crashStatsRead = true;
+                try { _crashStats = CrashStatsCacheFactory().Load(DateTime.UtcNow); }
+                catch (Exception) { _crashStats = null; }
+            }
+            return _crashStats;
+        }
+        set { _crashStats = value; _crashStatsRead = true; ApplyCrashNotes(); }
+    }
+    private ModderLords.Core.Reports.CrashStats? _crashStats;
+    private bool _crashStatsRead;
+
+    /// <summary>Where the counts are kept and fetched from; tests point it at a folder of their own.</summary>
+    internal Func<ModderLords.Core.Reports.CrashStatsCache> CrashStatsCacheFactory { get; set; } = () => ModderLords.Core.Reports.CrashStatsCache.Default;
+
+    /// <summary>
+    /// On the Mods tab in Host mode, above the list: the exact mod set the next launch would run crashed more than once
+    /// this week. Empty hides it. Advisory only, like the per-mod notes: nothing about a launch depends on it.
+    /// </summary>
+    [ObservableProperty] private string _crashSetNoteText = "";
+
+    /// <summary>
+    /// Called once the window has drawn, after the compat database's refresh: fetches the public crash counts when the
+    /// cached copy is due (every few hours), then shows them. Quiet when offline or when reports are switched off
+    /// (MODDERLORDS_SERVER_REPORTS=off). The request carries nothing but itself.
+    /// </summary>
+    public async Task RefreshCrashStatsAsync()
+    {
+        var cache = CrashStatsCacheFactory();
+        if (!cache.NeedsRefresh(DateTime.UtcNow)) return;
+        using var http = ModderLords.Core.Updates.UpdateChecker.CreateCheckClient();
+        if (await Task.Run(() => cache.RefreshAsync(http, DateTime.UtcNow)))
+            CrashStats = cache.Load(DateTime.UtcNow);
+    }
+
+    /// <summary>Puts each mod's note on its row (Host mode only; the counts are servers'), then the mod set's.</summary>
+    private void ApplyCrashNotes(bool updateSetNote = true)
+    {
+        var stats = IsHost ? CrashStats : null;
+        foreach (var row in Mods)
+            row.CrashNote = stats is null || row.IsMissing || row.IsGameModule ? null : stats.ForMod(row.Id, row.Version);
+        if (updateSetNote) UpdateCrashSetNote();
+    }
+
+    /// <summary>The mod-set note for what the last preview would launch, hashed exactly as a server report would be.</summary>
+    private void UpdateCrashSetNote()
+    {
+        CrashSetNoteText = IsHost && CrashStats is { } stats && Host?.PreviewPrepared is { } prepared
+            ? CrashSetNoteFor(stats, HostViewModel.ReportModsFor(prepared))
+            : "";
+    }
+
+    /// <summary>The banner text for this mod list (in load order, as a server report sends it); empty for none.</summary>
+    internal static string CrashSetNoteFor(ModderLords.Core.Reports.CrashStats stats, IEnumerable<ModderLords.Core.Reports.ReportedMod> mods)
+    {
+        if (stats.ForModSet(ModderLords.Core.Reports.CrashStats.ModSetHash(mods)) is not { } note) return "";
+        return (note.Clean > 0
+                ? Loc.F("This exact mod set crashed {0} times this week, against {1} sessions that ended cleanly.", note.Crashes, note.Clean)
+                : Loc.F("This exact mod set crashed {0} times this week.", note.Crashes))
+            + " " + Loc.T("From anonymous crash reports sent by ModderLords hosts, which may include yours. Advisory only: you can still launch.");
     }
 
     private void RefreshCompatBadges()
@@ -2182,10 +2272,12 @@ public partial class MainViewModel : ObservableObject
                 ? coopWarning["WARNING: ".Length..] : "";
             UpdateShareText();
             if (IsHost) Host?.UpdateSaveDiff();
+            UpdateCrashSetNote();
         }
         catch (Exception ex)
         {
             _preview = null;
+            CrashSetNoteText = "";
             LoadOrderPreview.Clear();
             ClientManifestText = Loc.T("Cannot prepare this selection: ") + ex.Message;
             if (IsHost && Host?.ClientTarget is not null) UpdateShareText();
