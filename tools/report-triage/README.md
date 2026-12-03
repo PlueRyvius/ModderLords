@@ -35,9 +35,15 @@ Three secrets, pasted into `.env` on the VM (`/home/triage/report-triage/.env`) 
    it is missing.
 2. **`DISCORD_WEBHOOK_URL`**: in Discord, the channel's *Edit Channel > Integrations > Webhooks > New Webhook*, name it
    (e.g. *ModderLords triage*), *Copy Webhook URL*.
-3. **`EXPORT_TOKEN`**: a long random string, set in two places: as the dashboard worker's secret (from
-   `worker/report-dashboard`, `npx wrangler secret put EXPORT_TOKEN`, then `npx wrangler deploy`) and in `.env`. To make
-   one on the VM: `openssl rand -hex 32`.
+3. **`EXPORT_TOKEN`**: a long random string, the same in `.env` and as the dashboard worker's secret. Make it on the
+   VM with `openssl rand -hex 32`, put it in `.env`, then copy it to the worker without it passing through a
+   clipboard or chat, from `worker/report-dashboard` on the PC where wrangler is signed in:
+
+   ```powershell
+   ssh triage@192.168.1.210 "grep '^EXPORT_TOKEN=' ~/report-triage/.env | cut -d= -f2" | npx wrangler secret put EXPORT_TOKEN
+   ```
+
+   and `npx wrangler deploy`.
 
 Then restart the bot: `docker compose up -d`. Until a secret is filled in, the bot skips that part and logs what is
 missing (`docker compose logs triage`).
