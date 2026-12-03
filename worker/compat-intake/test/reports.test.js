@@ -63,8 +63,8 @@ test("a report is stored with its mods in load order, and the summary counts it 
   assert.deepEqual(order, ["Native", "Bannerlord.Harmony", "Diplomacy"]);
 
   const s = await summary(e);
-  assert.deepEqual(s.totals, { reports: 3, crash: 1, desync: 1, failedStart: 1, clean: 0, rate: null });
-  assert.deepEqual(s.mods.find((m) => m.id === "Diplomacy"), { id: "Diplomacy", version: "v1.2.13", reports: 2, crash: 1, desync: 1, failedStart: 0, clean: 0, rate: null });
+  assert.deepEqual(s.totals, { reports: 3, crash: 1, desync: 1, failedStart: 1, gameCrash: 0, joinRefused: 0, clean: 0, rate: null });
+  assert.deepEqual(s.mods.find((m) => m.id === "Diplomacy"), { id: "Diplomacy", version: "v1.2.13", reports: 2, crash: 1, desync: 1, failedStart: 0, gameCrash: 0, joinRefused: 0, clean: 0, rate: null });
   assert.ok(!s.mods.some((m) => m.id === "Native"), "the game's own modules are left out by default");
   assert.ok((await summary(e, "?all=1")).mods.some((m) => m.id === "Native"));
   assert.equal(s.signatures.length, 1, "the same type and frames are one signature");
@@ -72,7 +72,7 @@ test("a report is stored with its mods in load order, and the summary counts it 
   assert.deepEqual(s.signatures[0].frames, report().signature.frames);
   assert.equal(s.modSets.length, 2, "two distinct mod sets");
   assert.deepEqual(s.modSets.map((m) => m.reports), [2, 1]);
-  assert.deepEqual(s.versions, [{ coop: "0.1.8", game: "1.3.4", reports: 3, crash: 1, desync: 1, failedStart: 1, clean: 0, rate: null }]);
+  assert.deepEqual(s.versions, [{ coop: "0.1.8", game: "1.3.4", reports: 3, crash: 1, desync: 1, failedStart: 1, gameCrash: 0, joinRefused: 0, clean: 0, rate: null }]);
 });
 
 test("nothing about the sender is stored: no IP, no hash of it, and only the day it arrived", async () => {
@@ -163,17 +163,17 @@ test("clean sessions are counted, not stored one by one, and turn report counts 
   assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM reports WHERE kind = 'clean'").get().n, 0);
 
   const s = await summary(e);
-  assert.deepEqual(s.totals, { reports: 2, crash: 1, desync: 1, failedStart: 0, clean: 5, rate: 0.4 });
-  assert.deepEqual(s.mods.find((m) => m.id === "Diplomacy"), { id: "Diplomacy", version: "v1.2.13", reports: 2, crash: 1, desync: 1, failedStart: 0, clean: 4, rate: 0.5 });
-  assert.deepEqual(s.mods.find((m) => m.id === "TAOM"), { id: "TAOM", version: "v3.0", reports: 0, crash: 0, desync: 0, failedStart: 0, clean: 1, rate: 0 });
+  assert.deepEqual(s.totals, { reports: 2, crash: 1, desync: 1, failedStart: 0, gameCrash: 0, joinRefused: 0, clean: 5, rate: 0.4 });
+  assert.deepEqual(s.mods.find((m) => m.id === "Diplomacy"), { id: "Diplomacy", version: "v1.2.13", reports: 2, crash: 1, desync: 1, failedStart: 0, gameCrash: 0, joinRefused: 0, clean: 4, rate: 0.5 });
+  assert.deepEqual(s.mods.find((m) => m.id === "TAOM"), { id: "TAOM", version: "v3.0", reports: 0, crash: 0, desync: 0, failedStart: 0, gameCrash: 0, joinRefused: 0, clean: 1, rate: 0 });
   assert.ok(!s.mods.some((m) => m.id === "Native"));
   const crashed = s.modSets[0];
   assert.equal(crashed.reports, 2);
   assert.equal(crashed.clean, 4);
   assert.equal(crashed.rate, 0.5);
   assert.equal(crashed.mods, 3);
-  assert.deepEqual(s.modSets[1], { modSet: s.modSets[1].modSet, mods: 2, reports: 0, crash: 0, desync: 0, failedStart: 0, clean: 1, rate: 0 });
-  assert.deepEqual(s.versions, [{ coop: "0.1.8", game: "1.3.4", reports: 2, crash: 1, desync: 1, failedStart: 0, clean: 5, rate: 0.4 }]);
+  assert.deepEqual(s.modSets[1], { modSet: s.modSets[1].modSet, mods: 2, reports: 0, crash: 0, desync: 0, failedStart: 0, gameCrash: 0, joinRefused: 0, clean: 1, rate: 0 });
+  assert.deepEqual(s.versions, [{ coop: "0.1.8", game: "1.3.4", reports: 2, crash: 1, desync: 1, failedStart: 0, gameCrash: 0, joinRefused: 0, clean: 5, rate: 0.4 }]);
 });
 
 test("a clean session has no reason or error, and the player peak comes only with one", () => {
@@ -294,4 +294,49 @@ test("the list deletes logs past 30 days, and ids whose logs never came", async 
   assert.ok(!e.BUNDLES.raw.has(`bundles/${old}.zip`));
   assert.ok(e.BUNDLES.raw.has(`bundles/${fresh}.zip`));
   assert.deepEqual(raw.prepare("SELECT id FROM report_bundles ORDER BY id").all().map((r) => r.id), [fresh]);
+});
+
+// ---- the player's side: game crashes and refused joins --------------------------------------------------------
+
+const refused = (over = {}) => report({
+  kind: "join-refused", reason: "module validation", signature: null, exitCode: 0,
+  mismatches: [{ id: "Diplomacy", server: "v1.2.13", client: "v1.2.12" }, { id: "TAOM", server: "v3.0", client: null }, { id: "Extra", server: null, client: null }],
+  ...over,
+});
+
+test("a refused join stores which mods differed, and the summary counts them apart from the crash rate", async () => {
+  const e = env();
+  const res = await post(e, refused());
+  assert.equal(res.status, 201);
+  assert.deepEqual(await res.json(), { stored: true }, "no logs for a refused join");
+  assert.equal((await post(e, refused({ mismatches: [{ id: "Diplomacy", server: "v1.2.13", client: "v1.2.12" }] }))).status, 201);
+  assert.equal((await post(e, clean())).status, 201);
+  const game = await (await post(e, report({ kind: "game-crash", reason: "MissingMethodException" }))).json();
+  assert.ok(game.id, "a game crash can take logs");
+
+  const rows = e.REPORTS.raw.prepare("SELECT mod_id, server_version, client_version FROM report_mismatches WHERE report_id = 1 ORDER BY position").all();
+  assert.deepEqual(rows.map((r) => [r.mod_id, r.server_version, r.client_version]), [["Diplomacy", "v1.2.13", "v1.2.12"], ["TAOM", "v3.0", null], ["Extra", null, null]]);
+
+  const s = await summary(e);
+  assert.equal(s.totals.joinRefused, 2);
+  assert.equal(s.totals.gameCrash, 1);
+  assert.equal(s.totals.reports, 3);
+  assert.equal(s.totals.rate, 0, "game crashes and refused joins are not server crashes");
+  assert.deepEqual(s.mismatches[0], { id: "Diplomacy", server: "v1.2.13", client: "v1.2.12", reports: 2 });
+  assert.equal(s.mismatches.length, 3);
+});
+
+test("mismatches come only with a refused join, and only as ids and versions", () => {
+  const problems = (over) => validateReport(refused(over)).problems;
+  assert.equal(validateReport(refused()).problems, undefined);
+  assert.ok(problems({ mismatches: [] }), "a refused join names at least one mod");
+  assert.ok(problems({ mismatches: undefined }));
+  assert.ok(problems({ mismatches: Array.from({ length: 51 }, (_, i) => ({ id: `M${i}`, server: "1", client: "2" })) }));
+  assert.ok(problems({ mismatches: [{ id: "Diplomacy", server: "1", client: "2", player: "Andy" }] }), "unknown field");
+  assert.ok(problems({ mismatches: [{ id: "C:\\Users\\andy", server: "1", client: "2" }] }));
+  assert.ok(problems({ mismatches: [{ id: "Diplomacy", server: "1", client: "203.0.113.9:5555" }] }), "an address is not a version");
+  assert.ok(problems({ mismatches: [{ id: "Diplomacy", server: "it's 1", client: null }] }));
+  assert.ok(validateReport(report({ mismatches: [{ id: "Diplomacy", server: "1", client: "2" }] })).problems, "not with a crash");
+  assert.equal(validateReport(report({ kind: "game-crash" })).problems, undefined);
+  assert.ok(validateReport(report({ kind: "game-crash", peakPlayers: 2 })).problems);
 });

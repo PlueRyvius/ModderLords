@@ -210,8 +210,9 @@ read, and stays that way. The highlights:
 - **Crash and desync reports**: when a server you host crashes, fails to start or desyncs, ModderLords sends a short
   anonymous report (the mod list with versions, the versions of ModderLords, Coop and the game, and the error's type
   and methods; nothing personal), so we learn which mods break. A session that ends cleanly is counted too, so crashes
-  become crash rates. After a crash it asks whether to send that crash's logs as well; nothing more goes without that
-  Yes. Untick **Send crash and desync reports** on the Server tab to stop it. [What is sent](#crash-and-desync-reports)
+  become crash rates. Your own game crashing (started from ModderLords) and your server refusing a player whose mods
+  differ are reported too, the latter with which mods and versions differed. After a crash it asks whether to send
+  that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. [What is sent](#crash-and-desync-reports)
 - **Languages**: English and Simplified Chinese.
 - **Coop version**: tested against Bannerlord Coop 0.1.8 on Bannerlord v1.5.7, and Coop 0.1.7 on v1.4.8. Each
   Coop build runs on one game version. ModderLords goes by the game installed on this PC: it hosts from a server
@@ -523,7 +524,18 @@ worker refuses any field it does not know, stores no IP or sender hash, counts c
 versions rather than storing each, and answers `GET /reports/summary` with counts per mod and version, per error and
 per mod set, each with its reports per clean session.
 
-For a crash or failed start the worker answers with a random id, and a banner asks the host whether to send the logs
+Two kinds come from the player's side. **Play** and **Launch client** hand the started game to
+`MainViewModel.WatchGame`, which waits for it to exit off the UI thread and asks `GameSessionReport` whether it
+crashed: the engine's watchdog wrote "Crash occurred" in `watchdog_log_<pid>.txt`, or the exit code is an exception
+(0xC......., 0xE0434352; not Ctrl+C or a killed process). The reason is the exception the watchdog names
+(`CrashWatch.ExceptionName`), the signature the last exception with frames in `rgl_log_<pid>.txt`, scrubbed by the
+same `ServerSessionWatch`. In Host mode it goes through `HostViewModel.SendReport`, so the Console says so and the
+logs banner asks. And while the server runs, `JoinRefusalWatch` reads Coop's "Join validation denied ...
+ModuleValidation" warning and keeps only the module ids with the server's and the player's versions (never the peer
+or its address); `ReportJoinRefused` sends each distinct set of differences once, at most five a launch. The player's
+own ModderLords cannot see that refusal: Coop's client shows it on screen but does not log it.
+
+For a crash, failed start or game crash the worker answers with a random id, and a banner asks the host whether to send the logs
 for that crash too. Only on **Send the logs** does the app build the support zip (below) and post it to
 `POST /reports/<id>/bundle`; **No** sends nothing more. The worker takes one zip per id, within two days of the report,
 up to 10 MB, keeps it in the R2 bucket `BUNDLES` for 30 days, and lets only the maintainer list or download it

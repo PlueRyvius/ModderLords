@@ -804,7 +804,9 @@ Per-profile things without a tab of their own:
 
 When a server you host crashes, fails to start or desyncs, ModderLords sends a short report so we learn which mods and
 mod sets break, without anyone having to write in. When a session ends without a problem it sends a shorter one, so
-that crashes can be counted against the sessions that ran fine. The Console says each time one is sent.
+that crashes can be counted against the sessions that ran fine. Two more come from the player's side: when your own
+game, started with **Play** or **Launch client**, crashes, and when your server turns a player away because their
+mods differ from the server's. The Console says each time one is sent.
 
 **It is on by default. To turn it off, untick _Send crash and desync reports to help make more mods work_ on the
 Server tab.** The choice is remembered for this install. Setting the environment variable
@@ -812,18 +814,24 @@ Server tab.** The choice is remembered for this install. Setting the environment
 
 A report holds exactly this, and the server refuses anything else:
 
-- the mods the server ran, with their versions, in load order;
+- the mods the server ran, with their versions, in load order (for a `game-crash`, the mods your game ran);
 - the ModderLords, Coop and game versions;
 - what happened: `crash` (the server stopped with an error after it was serving), `failed-start` (it stopped with an
   error before), `desync` (it kept running but logged an error with a stack trace while serving: Coop's server
   prints no message of its own when players' worlds drift apart, and a synced change that throws on the server is how
-  they do), or `clean` (it was serving and ended without any of those: a clean stop, your own **Stop**, or a
-  scheduled restart);
-- the exit code, the exception's type (such as `System.NullReferenceException`) and up to five method names from its
-  stack trace, with file paths and line numbers cut off (a `clean` report has no exception);
-- how long the server ran;
+  they do), `clean` (it was serving and ended without any of those: a clean stop, your own **Stop**, or a
+  scheduled restart), `game-crash` (your own game, started from ModderLords, crashed: the engine's crash watchdog
+  caught it, or it exited with an exception code; closing the game or ending it in Task Manager is not a crash), or
+  `join-refused` (your server turned a player away because Coop's join check found their mods differ);
+- the exit code, the exception's type (such as `System.NullReferenceException`, or for a `game-crash` the one the
+  crash watchdog names) and up to five method names from its stack trace, with file paths and line numbers cut off (a
+  `clean` or `join-refused` report has no exception);
+- how long the server ran (for a `game-crash`, how long the game ran);
 - for a `clean` report only, the most players connected at once, when the server said (it does with Settings sync
-  on); never who they were.
+  on); never who they were;
+- for a `join-refused` report only, which mods differed: each mod's id with the server's version and the player's
+  (empty when that side does not have the mod). Never the player, their address or anything else Coop logged about
+  them. The same differences are sent once per server start, and at most 5 refused joins per start.
 
 It never holds Steam ids, player or hero names, save names, IP addresses, machine or user names, file paths,
 exception messages or log files. The report server keeps no IP or anything derived from one with the report, and
@@ -831,8 +839,8 @@ stores the day it arrived, not the time. `clean` reports are not even kept one b
 count for that day, mod set and versions. A server stopped before it was serving, and exits that are a setup problem
 rather than a mod's (Coop's terms not accepted, a modified Coop, War Sails settings, world creation), send nothing.
 
-**The logs, only if you say so.** After a `crash` or `failed-start` report is sent, a banner asks _Send the logs for
-this crash too?_ Only **Send the logs** uploads them: the same redacted ZIP that **Report a problem…** makes (see
+**The logs, only if you say so.** After a `crash`, `failed-start` or `game-crash` report is sent, a banner asks _Send
+the logs for this crash too?_ Only **Send the logs** uploads them: the same redacted ZIP that **Report a problem…** makes (see
 [Reporting a problem](#troubleshooting)), never with a save, at most 10 MB. It goes to the ModderLords maintainer only, is not
 public, and is deleted after 30 days. **No** sends nothing more, and the question is asked again only for the next
 crash. Logs are never sent without that Yes, whatever the checkbox says.

@@ -113,13 +113,13 @@ To try the tab against a local worker (`npx wrangler dev`), start ModderLords wi
 ## Crash and desync reports
 
 Servers hosted with ModderLords send a report when they crash, fail to start or desync, unless the host turned it off
-on the Server tab (`src/reports.js`; the app side is `src/ModderLords.Core/Reports`). See the main README's
+on the Server tab (`src/reports.js`; the app side is `src/ModderLords.Core/Reports`). The same switch covers the player's side: `game-crash` when a game started from ModderLords crashes, and `join-refused` with `mismatches` when a hosted server turns a player away over different mods. See the main README's
 *Crash and desync reports* for what a report holds.
 
 | Request | What it does |
 | --- | --- |
-| `POST /reports` | Stores one report. `201 { "stored": true }` when stored, with `"id"` for a `crash` or `failed-start` (what the logs attach to), `422 { "problems" }` for anything that is not exactly a report (an unknown field, a path, free text), `429` over the limits. A `clean` report only adds one to a count per day, mod set and versions. |
-| `GET /reports/summary` | Counts per mod and version, per error signature, per mod set and per Coop and game version, by kind, with `clean` sessions and `rate` (reports per clean session, `null` until there is one). Each signature has a `hash` for the bundle list's `?sig=`. `?days=N` (1 to 365, default 30); `?all=1` also lists the game's own modules and Coop, left out by default. |
+| `POST /reports` | Stores one report. `201 { "stored": true }` when stored, with `"id"` for a `crash`, `failed-start` or `game-crash` (what the logs attach to), `422 { "problems" }` for anything that is not exactly a report (an unknown field, a path, free text), `429` over the limits. A `clean` report only adds one to a count per day, mod set and versions. |
+| `GET /reports/summary` | Counts per mod and version, per error signature, per mod set and per Coop and game version, by kind (`crash`, `desync`, `failedStart`, `gameCrash`, `joinRefused`), with `clean` sessions and `rate` (the server's crashes, desyncs and failed starts per clean session, `null` until there is one), and `mismatches`: which mods refused joins named, with the server's and the player's versions. Each signature has a `hash` for the bundle list's `?sig=`. `?days=N` (1 to 365, default 30); `?all=1` also lists the game's own modules and Coop, left out by default. |
 | `POST /reports/<id>/bundle` | The logs for that report, sent only after the host said Yes: `Content-Type: application/zip`, at most 10 MB, once per id, within two days of the report. `201 { "id" }`; `404` for an id nobody was given, `409` when already sent, `410` too late, `413` too large, `429` over the limits (3 an hour and 6 a day per sender, 100 a day in all). |
 | `POST /reports/bundles` | Logs on their own, from Report a problem's **Send to ModderLords**. Same rules; `201 { "id" }`, the id the player quotes in an issue. |
 | `GET /reports/bundles` | Maintainer only (`Authorization: Bearer <ADMIN_TOKEN>`): the stored ZIPs, newest first, each with its report's kind, signature, versions and mod set. `?sig=<hash>` for one error signature. Also deletes ZIPs past 30 days and ids whose logs never came. |

@@ -832,6 +832,8 @@ public partial class HostViewModel : ObservableObject
 
             _engine = EngineProcess.Start(prepared.Plan);
             var reportWatch = new ServerSessionWatch();
+            var startedAt = _engine.StartedAt;
+            _joinRefusalsSent.Clear();
             RecordRunningSession(prepared, launchProfile);
             StartRunningBackups(backupPaths, backupSave);
             Performance.SessionStarted();
@@ -854,6 +856,8 @@ public partial class HostViewModel : ObservableObject
             {
                 ServerLineObserved?.Invoke(line.Text);
                 reportWatch.Observe(line.Text);
+                if (JoinRefusalWatch.Observe(line.Text) is { } mismatches)
+                    Application.Current.Dispatcher.BeginInvoke(() => ReportJoinRefused(mismatches, DateTimeOffset.Now - startedAt, prepared));
                 if (CoopEula.IsRefusalLine(line.Text)) _eulaRefused = true;
                 if (line.Text.Contains("Applying server time control", StringComparison.Ordinal) || line.Text.Contains(SmokeSignals.ServerEventMarker, StringComparison.Ordinal))
                     Application.Current.Dispatcher.BeginInvoke(() => ObserveTime(line.Text));
@@ -1261,12 +1265,43 @@ public partial class HostViewModel : ObservableObject
         ServerReport? report;
         try { report = watch.Finish(exitCode, _stopRequested, ran, ReportVersionsFor(prepared), ReportModsFor(prepared)); }
         catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] crash report skipped: " + ex.Message); return null; }
-        if (report is null) return null;
+        return report is null ? null : SendReport(report, send);
+    }
+
+    /// <summary>
+    /// The hosted server refused a player because their mods differ (<see cref="JoinRefusalWatch"/>): reports which
+    /// mods, once per distinct set of differences and at most <see cref="MaxJoinRefusalReports"/> times a launch, so a
+    /// player trying again and again is one report. Null when nothing is sent.
+    /// </summary>
+    internal Task? ReportJoinRefused(IReadOnlyList<ReportedMismatch> mismatches, TimeSpan serverRan, LaunchSession.Prepared prepared)
+    {
+        if (!Main.SendServerReports || SendServerReport is not { } send) return null;
+        if (_joinRefusalsSent.Count >= MaxJoinRefusalReports || !_joinRefusalsSent.Add(JoinRefusalWatch.Key(mismatches))) return null;
+        ServerReport report;
+        try { report = JoinRefusalWatch.Report(mismatches, serverRan, ReportVersionsFor(prepared), ReportModsFor(prepared)); }
+        catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] refused-join report skipped: " + ex.Message); return null; }
+        return SendReport(report, send);
+    }
+
+    /// <summary>Refused joins reported per launch at most; the differences are already in the first few.</summary>
+    internal const int MaxJoinRefusalReports = 5;
+    private readonly HashSet<string> _joinRefusalsSent = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Sends a report in the background and says in the Console what was sent; after a crash, failed start or game
+    /// crash the banner asks about the logs. Also used by Launch client's game watch (<see cref="MainViewModel"/>).
+    /// Null when reports are off or nowhere to go.
+    /// </summary>
+    internal Task? SendReport(ServerReport report, Func<ServerReport, Task<ServerReportResult>>? send = null)
+    {
+        send ??= Main.SendServerReports ? SendServerReport : null;
+        if (send is null) return null;
         var what = report.Kind switch
         {
-            ServerReport.Crash => Loc.T("crash"), ServerReport.Desync => Loc.T("desync"), ServerReport.Clean => Loc.T("clean session"), _ => Loc.T("failed start"),
+            ServerReport.Crash => Loc.T("crash"), ServerReport.Desync => Loc.T("desync"), ServerReport.Clean => Loc.T("clean session"),
+            ServerReport.GameCrash => Loc.T("game crash"), ServerReport.JoinRefused => Loc.T("refused join"), _ => Loc.T("failed start"),
         };
-        // Called on the UI thread, after the engine exited; the outcome goes back there (the Console and the banner).
+        // Called on the UI thread; the outcome goes back there (the Console and the banner).
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         return Task.Run(async () =>
         {
@@ -1274,9 +1309,13 @@ public partial class HostViewModel : ObservableObject
             try { result = await send(report); }
             catch (Exception ex) { result = new ServerReportResult(false, ex.Message); }
             var text = !result.Sent ? Loc.F("The {0} report was not sent: {1}", what, result.Message)
-                : report.Kind == ServerReport.Clean
-                    ? Loc.T("Counted this clean session, so crashes can be counted as rates: the mod list and versions and how long it ran; nothing personal. Turn reports off on the Server tab.")
-                    : Loc.F("Sent an anonymous {0} report: the mod list and versions, and the error's type and methods; nothing personal. Turn reports off on the Server tab.", what);
+                : report.Kind switch
+                {
+                    ServerReport.Clean => Loc.T("Counted this clean session, so crashes can be counted as rates: the mod list and versions and how long it ran; nothing personal. Turn reports off on the Server tab."),
+                    ServerReport.JoinRefused => Loc.F("A player could not join because their mods differ ({0}). Sent an anonymous report of which mods and versions differed, with the server's mod list; nothing about the player. Turn reports off on the Server tab.",
+                        string.Join(", ", report.Mismatches?.Select(m => m.Id) ?? [])),
+                    _ => Loc.F("Sent an anonymous {0} report: the mod list and versions, and the error's type and methods; nothing personal. Turn reports off on the Server tab.", what),
+                };
             void Show()
             {
                 AddLine(LogCategory.Tool, "[ModderLords] " + text);

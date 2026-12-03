@@ -6,8 +6,9 @@ using ModderLords.Core.Logs;
 namespace ModderLords.Core.Reports;
 
 /// <summary>
-/// An automatic report about a hosted server that crashed, failed to start, desynced or ran cleanly, sent to
-/// ModderLords' worker (<c>worker/compat-intake</c>, src/reports.js) so we learn which mods and mod sets break without anyone submitting
+/// An automatic report about a hosted server that crashed, failed to start, desynced, ran cleanly or refused a player
+/// whose mods differed, or about the player's own game crashing, sent to ModderLords' worker
+/// (<c>worker/compat-intake</c>, src/reports.js) so we learn which mods and mod sets break without anyone submitting
 /// anything. On by default; the host turns it off on the Server tab (<see cref="Profiles.UiState.SendServerReports"/>).
 ///
 /// What it holds is the whole list, and the worker refuses anything else: the mod list with versions in load order,
@@ -26,7 +27,8 @@ public sealed record ServerReport(
     [property: JsonPropertyName("sessionSeconds")] int SessionSeconds,
     [property: JsonPropertyName("versions")] ReportVersions Versions,
     [property: JsonPropertyName("mods")] IReadOnlyList<ReportedMod> Mods,
-    [property: JsonPropertyName("peakPlayers"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PeakPlayers = null)
+    [property: JsonPropertyName("peakPlayers"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PeakPlayers = null,
+    [property: JsonPropertyName("mismatches"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ReportedMismatch>? Mismatches = null)
 {
     public const int CurrentSchema = 1;
     public const string Crash = "crash";
@@ -40,13 +42,36 @@ public sealed record ServerReport(
     /// </summary>
     public const string Clean = "clean";
 
+    /// <summary>
+    /// The player's own game, started from ModderLords (Play or Launch client), crashed. <see cref="Mods"/> is the
+    /// game's load order and the versions are the game's and its Coop's (<see cref="GameSessionReport"/>).
+    /// </summary>
+    public const string GameCrash = "game-crash";
+
+    /// <summary>
+    /// The hosted server refused a player because Coop's join check found their mods differ. <see cref="Mods"/> is the
+    /// server's list and <see cref="Mismatches"/> names which mods differed and how, sent with this kind only
+    /// (<see cref="JoinRefusalWatch"/>). Nothing about the player.
+    /// </summary>
+    public const string JoinRefused = "join-refused";
+
     /// <summary>The kinds the app offers to send the logs for once the report is sent (the worker's BUNDLE_KINDS).</summary>
     [JsonIgnore]
-    public bool CanTakeLogs => Kind is Crash or FailedStart;
+    public bool CanTakeLogs => Kind is Crash or FailedStart or GameCrash;
 
     /// <summary>The same limits as the worker's MAX.</summary>
-    public const int MaxMods = 400, MaxFrames = 5, MaxIdLength = 100, MaxVersionLength = 40, MaxTypeLength = 120, MaxFrameLength = 200, MaxPeakPlayers = 1000;
+    public const int MaxMods = 400, MaxFrames = 5, MaxIdLength = 100, MaxVersionLength = 40, MaxTypeLength = 120, MaxFrameLength = 200, MaxPeakPlayers = 1000,
+        MaxMismatches = 50;
 }
+
+/// <summary>
+/// One mod Coop's join check found different: its id, the server's version and the player's. A version is null when
+/// that side does not run the mod at all, or Coop did not say.
+/// </summary>
+public sealed record ReportedMismatch(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("server")] string? Server,
+    [property: JsonPropertyName("client")] string? Client);
 
 /// <summary>An exception's type and the methods at the top of its stack. Never its message.</summary>
 public sealed record ReportSignature(
@@ -150,6 +175,9 @@ public sealed partial class ServerSessionWatch
     private int? _peakPlayers;
 
     public bool ReachedServing { get { lock (_gate) return _serving; } }
+
+    /// <summary>The last exception with its frames seen so far, scrubbed; what a game crash reads from the game's log.</summary>
+    public ReportSignature? LastSignature { get { lock (_gate) { Close(); return _last; } } }
 
     /// <summary>The most players connected at once, from the Coop adapter's perf lines (Settings sync on); null when it never said.</summary>
     public int? PeakPlayers { get { lock (_gate) return _peakPlayers; } }
