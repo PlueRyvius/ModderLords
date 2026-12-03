@@ -43,6 +43,7 @@ Most of ModderLords exists to fix that.
 | **Share** | The exact mod list to send players, and a check that a PC matches the server. [More](../README.md#share) |
 | **Performance** | Tick rate, frame times, CPU, memory and network, compared with this session's own normal range. [More](../README.md#performance) |
 | **Supported mods** | Which popular mods work in co-op, and how ModderLords supports each. [Below](#the-supported-mods-tab) |
+| **Thank you** | The donors who support ModderLords, the work that went into it, and a place to suggest the next mod to make work with Coop and vote on others' suggestions. |
 
 ## Playing with mods
 
@@ -135,6 +136,9 @@ ModderLords adds its compat module right after it, and installs it on players' g
     the heroes of their clans. Perks already taken get their pair too. The server gives them and Coop sends them to
     the players, so the server's health limit counts both (the Both Perks mod only gives them on each player's own
     game, and its server copy fails to start, so health stopped regenerating at the server's lower limit).
+- **Mod presets** (need Settings sync and a running server): one button per preset for mods that offer host presets,
+  such as Retinues 2.0's Default, Freeform and Realistic. A preset rewrites that mod's settings on the server, which in
+  co-op are every player's rules, so it asks first. The mod saves the result and the settings sync sends it to players.
 
 ## The Characters tab
 
@@ -177,7 +181,9 @@ to every player. Edits are refused while the hero is in a battle or a siege.
 ## The Supported mods tab
 
 A card for each mod ModderLords knows: whether it works, works with Settings sync, works partly, or is broken, plus
-what works, what to turn on and what does not work. Mods you have installed are listed first. The highlights:
+what works, what to turn on and what does not work. Mods you have installed are listed first, in two columns, with a
+search box and filters for installed mods and verdict. The **For every mod** box above them can be collapsed once
+read, and stays that way. The highlights:
 
 - **The Age of Men (TAOM)**: worlds can be created and hosted, and TAOM's per-player features run on the server for
   each player.
@@ -316,6 +322,10 @@ mid-session are sent out again. Players' own settings files are never written.
 It also finds settings in mods without MCM: plain `Settings`, `Config` or `Options` classes reached through a static
 `Instance`. The **Mod settings** tab is built on the same channel. Edits go to the server, which applies them on its
 next tick and saves them where it can. Edits made while the server is stopped become overrides for the next launch.
+
+**Host presets** ride the same channel. A mod offers them with a public static class `HostPresets` (`string[] Names`,
+`string Apply(string name)`), found by reflection and never referenced. The server lists them in `settings.json`; an
+apply request naming a preset calls the mod's `Apply` on the game thread and answers with the mod's one-line result.
 
 ### Recipes: server-only logic
 
@@ -480,6 +490,9 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
 - **Suites share a world where they can.** The built-in Coop checks each read a value before they change it, so they
   run one after another on the same world, in one launch of the server and the game. A suite that needs a fresh world
   restarts the server on a fresh copy, and the player's game, still open, goes back to the main menu and joins again.
+- **More than one player**: a Coop suite that names `client:2` (or higher) starts that many players' games on one PC.
+  So they join as separate players, each extra game reports its own Coop player id. That patch is installed only when
+  the test switch names client:2 or higher; normal play and hosting never install it.
 
 Each run leaves a report, evidence and each side's logs in a run folder; the newest 50 are kept, and a crash dump
 for a week. Test mode is off unless the launch switches
