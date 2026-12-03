@@ -82,7 +82,7 @@ public sealed record ModSuggestionsResult(bool Ok, IReadOnlyList<ModSuggestion> 
 /// </summary>
 public static class ModSuggestionsClient
 {
-    public const string DefaultEndpoint = "https://modderlords-compat-intake.andrewhemphill-ah.workers.dev/suggestions";
+    public const string DefaultEndpoint = "https://modderlords-compat-intake.modderlords.workers.dev/suggestions";
 
     /// <summary>Overrides <see cref="DefaultEndpoint"/>, for a worker run locally.</summary>
     public const string EndpointVariable = "MODDERLORDS_SUGGESTIONS";

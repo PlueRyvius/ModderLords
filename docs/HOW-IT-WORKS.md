@@ -207,6 +207,10 @@ read, and stays that way. The highlights:
 - **Straight to the main menu**: games started from ModderLords skip the intro video, and no longer stop on the
   game's "Mod change detected" box after the mod set changes. ModderLords does what pressing OK would have done
   before the game starts. [How](#your-own-game)
+- **Crash and desync reports**: when a server you host crashes, fails to start or desyncs, ModderLords sends a short
+  anonymous report (the mod list with versions, the versions of ModderLords, Coop and the game, and the error's type
+  and methods; nothing personal), so we learn which mods break. Untick **Send crash and desync reports** on the Server
+  tab to stop it. [What is sent](#crash-and-desync-reports)
 - **Languages**: English and Simplified Chinese.
 - **Coop version**: tested against Bannerlord Coop 0.1.8 on Bannerlord v1.5.7, and Coop 0.1.7 on v1.4.8. Each
   Coop build runs on one game version. ModderLords goes by the game installed on this PC: it hosts from a server
@@ -497,6 +501,18 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
 Each run leaves a report, evidence and each side's logs in a run folder; the newest 50 are kept, and a crash dump
 for a week. Test mode is off unless the launch switches
 it on. [INGAME-TEST-HARNESS.md](INGAME-TEST-HARNESS.md) has the details.
+
+## Crash and desync reports
+
+`ServerSessionWatch` (`ModderLords.Core/Reports`) reads every line the hosted server prints. When the engine exits,
+it decides whether the run is worth a report: an error exit after SERVING is a crash, one before it a failed start,
+and a run that ended cleanly (or by the host's Stop) but logged an exception with a stack trace while serving is a
+desync, since Coop's server prints nothing of its own when worlds drift apart. Setup exits (Coop's terms, a modified
+Coop, War Sails settings, world creation) are skipped. The report keeps the exception's type and up to five method
+names, cut down to identifier characters so no path or message survives, plus the mod list in load order and the
+versions. `HostViewModel` sends it in the background to the worker's `POST /reports` (`worker/compat-intake/src/reports.js`)
+unless the Server tab's checkbox (`UiState.SendServerReports`) is off. The worker refuses any field it does not know,
+stores no IP or sender hash, and answers `GET /reports/summary` with counts per mod and version, per error and per mod set.
 
 ## Releases and updates
 
