@@ -5,7 +5,7 @@ import { DAYS, KIND_ORDER } from "./data.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const LABEL = { crash: "Crashes", "failed-start": "Failed starts", desync: "Desyncs" };
+const LABEL = { crash: "Crashes", "failed-start": "Failed starts", desync: "Desyncs", "game-crash": "Game crashes", "join-refused": "Refused joins" };
 const label = (kind) => LABEL[kind] ?? kind.replace(/^./, (c) => c.toUpperCase()).replace(/-/g, " ");
 /** A kind's colour follows the kind, never its rank: the known kinds keep their slots, new ones take the next. */
 const slot = (kind, kinds) => {
@@ -162,6 +162,11 @@ ${d.modVersions.map((m) => `<tr><td><a href="${href(filter, { mod: m.id })}">${e
 <span class="muted small"> · ${n(s.mods)} mods${hasClean ? ` · ${n(s.clean)} clean · ${pct(s.rate)}` : ""} · <code>${esc(s.modSet)}</code></span></summary>
 <ol class="small">${(s.list ?? []).map((m) => `<li><a href="${href(filter, { mod: m.id })}">${esc(m.id)}</a> <span class="muted">${esc(m.version ?? "")}</span></li>`).join("")}</ol></details>`).join("");
 
+  const mismatches = d.mismatches?.length ? `<h2>Refused joins: mods that differed</h2><div class="scroll"><table>
+<tr><th>Mod</th><th>Server</th><th>Player</th><th class="num">Reports</th></tr>
+${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${esc(x.id)}</a></td><td>${x.server ? esc(x.server) : '<span class="muted">not running</span>'}</td>
+<td>${x.client ? esc(x.client) : '<span class="muted">not running</span>'}</td><td class="num">${n(x.n)}</td></tr>`).join("")}</table></div>` : "";
+
   const body = `<h1>ModderLords crash and desync reports</h1>
 <nav class="bar">${windows}${chips}<a class="pill" href="/logout">Sign out</a></nav>
 <p class="muted small">From ${esc(d.since)}${filter.mod ? `, reports with ${esc(filter.mod)}` : ""}${filter.sig ? ", one signature" : ""}. Days are UTC, as the reports store them.</p>
@@ -173,9 +178,10 @@ ${d.daily.filter((x) => x.events || x.clean).reverse().map((x) => `<tr><td>${esc
 <h2>Most common mods</h2>${mods}
 <h2>Mods by version</h2>${modVersions}
 <h2>Mod sets</h2><p class="muted small">The same mods at the same versions in the same order are one set.</p>${sets || '<p class="muted">No reports in this window.</p>'}
+${mismatches}
 <h2>Versions</h2><div class="tiles" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
 ${versionTable("ModderLords", d.versions.modderLords, k, hasClean)}${versionTable("Coop", d.versions.coop, k, hasClean)}${versionTable("Game", d.versions.game, k, hasClean)}</div>
-<p class="muted small">${hasClean ? "Crash rate: crashes over crashes plus clean sessions. " : "Crash rates appear once servers send clean-session counts (1.14.0). "}
+<p class="muted small">${hasClean ? "Crash rate: the server's crashes and failed starts per clean session, as the app's crash notes count it. " : "Crash rates appear once servers send clean-session counts (1.14.0). "}
 The game's own modules and Coop are left out of the mod lists. Reports hold mod ids and versions, product versions, the kind of event,
 an exception type with method names, the exit code and how long the server ran: nothing about who sent them.</p>`;
   return shell("ModderLords reports", body);
@@ -184,8 +190,10 @@ an exception type with method names, the exit code and how long the server ran: 
 export function bundlesPage(sig, bundles, problem) {
   const rows = (bundles ?? []).map((b) => {
     const id = String(b.id ?? "");
-    const facts = Object.entries(b).filter(([key, v]) => key !== "id" && (typeof v === "string" || typeof v === "number"))
-      .map(([key, v]) => `${esc(key)} ${esc(v)}`).join(" · ");
+    const r = b.report && typeof b.report === "object" ? b.report : {};
+    const facts = [b.uploaded, typeof b.bytes === "number" ? `${Math.max(1, Math.round(b.bytes / 1024))} KB` : null, r.kind,
+      r.signature?.type, r.versions?.modderLords && `ModderLords ${r.versions.modderLords}`, r.versions?.coop && `Coop ${r.versions.coop}`,
+      typeof r.mods === "number" ? `${r.mods} mods` : null].filter((x) => typeof x === "string" && x).map(esc).join(" · ");
     return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? `<li><a href="/bundle/${esc(id)}">Bundle ${esc(id)}</a> <span class="muted small">${facts}</span></li>` : "";
   }).join("");
   return shell("Log bundles", `<h1>Log bundles</h1><nav class="bar"><a class="pill" href="/?sig=${esc(sig)}">Back to the signature</a></nav>
