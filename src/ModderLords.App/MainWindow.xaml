@@ -1224,6 +1224,19 @@
                         ToolTip="{l:T 'Save this mod list, versions and load order to a file you can send to a player or another host'}" />
                 <Button Content="{l:T 'Import…'}" Command="{Binding ImportListCommand}"
                         ToolTip="{l:T 'Read a mod list somebody shared: set up this PC\&#x27;s Bannerlord launcher to match, and/or create a server profile from it'}" />
+                <Button Content="{l:T 'Get share code'}" Command="{Binding GetShareCodeCommand}"
+                        ToolTip="{l:T 'Send this list to ModderLords\&#x27; server and get a short code players can type instead of passing a file. What is sent: the list\&#x27;s name, the mods with their versions, roles and download links, and where Coop loads. Nothing else.'}" />
+                        </StackPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding HasShareCode, Converter={StaticResource BoolToVis}}" Margin="0,0,16,0">
+                                <TextBlock Text="{l:T 'Share code:'}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBox Text="{Binding ShareCode, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" MinWidth="90" VerticalContentAlignment="Center" />
+                                <Button Content="{l:T 'Copy'}" Command="{Binding CopyShareCodeCommand}" Margin="4,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="{l:T 'Open a code:'}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Text="{Binding CodeToOpen, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas" MinWidth="90" VerticalContentAlignment="Center"
+                                     ToolTip="{l:T 'A share code someone gave you, such as ML-7KQ2XD'}" />
+                            <Button Content="{l:T 'Open…'}" Command="{Binding OpenShareCodeCommand}" Margin="4,0,0,0" />
                         </StackPanel>
                         <TextBox Text="{Binding ClientManifestText, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" TextWrapping="NoWrap"
                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />

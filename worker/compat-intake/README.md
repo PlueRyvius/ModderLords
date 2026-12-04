@@ -110,6 +110,39 @@ curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" https://modderlords-compat
 To try the tab against a local worker (`npx wrangler dev`), start ModderLords with
 `MODDERLORDS_SUGGESTIONS=http://localhost:8787/suggestions`.
 
+## Share codes for mod lists
+
+`src/lists.js` turns a mod list into a short code and back, for the app's **Get share code** and **Open a code**.
+
+| Request | What it does |
+| --- | --- |
+| `POST /lists` | Takes a mod list as `ModListFile.ToJson` writes it (at most 64 KB, 400 mods). Answers `201 { "code": "ML-7KQ2XD", "keptDays": 90 }`. |
+| `GET /lists/<code>` | The list, or 404. Codes are read as typed: any case, with or without `ML-`, O for 0, I and L for 1. |
+
+- Every field is checked and the list is re-written from the known ones; an unknown field is refused. The app's
+  read-only `CoopPositionUnknown` and `ClientOptionalIds` are accepted and dropped. `ExportedAt` keeps only the day.
+- Nothing about the sender is stored with a list. A list is deleted 90 days after it was last read (reading moves
+  that forward, at most once a day); sharing clears out expired ones.
+- 10 lists an hour and 30 a day per sender, 2000 a day in all; 120 lookups an hour per sender, so codes (six
+  characters, about a billion of them) cannot be walked.
+- `SharedListClientTests` (Core) pins the fields the app writes; a new `ModListFile` property must be added here too.
+
+### Setting it up (maintainer, once)
+
+The `LISTS` binding in `wrangler.toml` points at the same D1 database as the suggestions. Create the table, then
+deploy:
+
+```bash
+npx wrangler d1 execute modderlords-suggestions --remote --file lists-schema.sql
+```
+
+```bash
+npx wrangler deploy
+```
+
+To try it against a local worker (`npx wrangler dev`), start ModderLords with
+`MODDERLORDS_SHARED_LISTS=http://localhost:8787/lists`; `off` turns share codes off.
+
 ## Crash and desync reports
 
 Servers hosted with ModderLords send a report when they crash, fail to start or desync, unless the host turned it off

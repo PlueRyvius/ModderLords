@@ -767,7 +767,9 @@ host setup it needs, and its limits.
 ### Share
 
 Left, in both modes: the exact mod list to hand somebody, with Workshop links where known, plus **Copy**, **Export…**
-and **Import…**.
+and **Import…**. **Get share code** turns the list into a short code such as `ML-7KQ2XD` instead of a file, and
+**Open a code** reads one somebody gave you, then goes on as Import does. What a code sends is the list Export writes
+and nothing else; it is kept until 90 days after it was last used.
 
 Right, in Host mode only: **Check my client** reads this PC's Bannerlord launcher selection and reports what the Coop
 validator would say (missing, not enabled, version differs, extra mod enabled, DLC enabled), and **Match server…**

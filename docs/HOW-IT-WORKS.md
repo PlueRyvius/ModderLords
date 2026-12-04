@@ -40,7 +40,7 @@ Most of ModderLords exists to fix that.
 | **Characters** | Players, companions and fiefs on the running server: edit, export, import, kick, ban, give fiefs. [Below](#the-characters-tab) |
 | **Smoke test** | Checks on its own that this PC can join the server and stay on it. [More](../README.md#smoke-test-host-mode) |
 | **Tests** | Runs scripted checks inside a real game, single player or Coop, and says pass or fail per check. Pick the test modules you need. [More](../README.md#tests) |
-| **Share** | The exact mod list to send players, and a check that a PC matches the server. [More](../README.md#share) |
+| **Share** | The exact mod list to send players (as a file, or as a short share code such as `ML-7KQ2XD`), and a check that a PC matches the server. [More](../README.md#share) |
 | **Performance** | Tick rate, frame times, CPU, memory and network, compared with this session's own normal range. [More](../README.md#performance) |
 | **Supported mods** | Which popular mods work in co-op, and how ModderLords supports each. [Below](#the-supported-mods-tab) |
 | **Thank you** | The donors who support ModderLords, the work that went into it, and a place to suggest the next mod to make work with Coop and vote on others' suggestions. |
@@ -232,6 +232,11 @@ read, and stays that way. The highlights:
   become crash rates. Your own game crashing (started from ModderLords) and your server refusing a player whose mods
   differ are reported too, the latter with which mods and versions differed. After a crash it asks whether to send
   that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. In Host mode the Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
+- **Share codes**: **Get share code** on the Share tab sends the list Export would write (its name, the mods with
+  their versions, roles and download links, and where Coop loads; nothing else) to ModderLords' server and shows a
+  code such as `ML-7KQ2XD`. A player types it into **Open a code** and gets the same import as from the file. Nothing
+  is sent until you press the button, nothing about you is kept with the list, and a list is deleted 90 days after
+  its code was last used.
 - **Languages**: English and Simplified Chinese.
 - **Coop version**: tested against Bannerlord Coop 0.1.8 on Bannerlord v1.5.7, and Coop 0.1.7 on v1.4.8. Each
   Coop build runs on one game version. ModderLords goes by the game installed on this PC: it hosts from a server
