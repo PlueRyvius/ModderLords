@@ -162,6 +162,19 @@ Consequences for whoever edits the file:
   later.
 - **A schema bump strands old launchers on their last good copy**, by design: they refuse the new file and say so once.
 
+## Dropping files on the window, part 5: reading logs (2026-12-04)
+
+- `Drops/LogDiagnosis.Analyze(path, stats)` reads a log file, a folder or an archive: only files with log names
+  (`DropClassifier.IsLogName`), never `dump.dmp`, at most 16 MB a file and 32 MB in all. `From(files)` does the work on
+  text: the game version and every module with its version from the crash dumper's `Used Modules` lines, the load
+  order from its `_MODULES_*…*_MODULES_` arguments, the crash from the watchdog (`CrashWatch.ExceptionName`), every
+  distinct exception through `ServerSessionWatch` (scrubbed the same way reports are; `LastClosed` lets it collect
+  them all), refused joins through `JoinRefusalWatch`, mods whose namespace starts a frame (`ModsInFrames`, game
+  modules and ids under four letters never), and `CrashStats` notes. `ToText()` is what the window shows and copies.
+- `LogDiagnosisWindow` shows it read-only with Copy. `ShowLogDiagnosis` is the test seam.
+- Tests: `LogDiagnosisTests` (a v1.5.7 watchdog log, a game log with two exceptions, a zipped crash folder, a refused
+  join); an App test for a dropped log.
+
 ## Dropping files on the window, part 4: onto a profile (2026-12-04)
 
 - `ProfilesWindow`'s profile list takes file drops (`ProfileList_DragOver`/`_Drop`, the row found from the drop's

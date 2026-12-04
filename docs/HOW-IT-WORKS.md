@@ -73,7 +73,10 @@ ModderLords folder removes the store with it.
 
 Other files dropped the same way: a Coop client or server package (see Getting Coop below), a shared mod list (opens
 the import), a character file (onto the player selected on **Characters**, while the server runs), and a `.sav` (in
-Host mode, into the server's saves under the name you give). Each has a tick box in the preview and nothing happens
+Host mode, into the server's saves under the name you give), and game, watchdog or Coop logs (a log file, a crash
+folder, or a zip of one). For logs, ModderLords says what crashed, the errors and their first lines of code, which
+mods' code is in them, which mods were loaded and at what version, and the week's public crash counts for those mods.
+The logs are read on this PC only and nothing is sent; **Copy** puts the summary on the clipboard to share it. Each has a tick box in the preview and nothing happens
 to it unticked.
 
 ## Hosting
