@@ -88,6 +88,7 @@
                     <Button Content="{l:T 'Rescan mods'}" Command="{Binding RescanCommand}" />
                     <Button Content="{l:T 'Add files…'}" Command="{Binding AddFilesCommand}"
                             ToolTip="{l:T 'Add mods (zip, 7z, rar), a Coop package, a mod list, a character, a save or logs. You can also drop them on the window.'}" />
+                    <Button Content="{l:T 'Mods folder'}" Command="{Binding OpenModsStoreCommand}" ToolTip="{Binding ModsStoreTip}" />
                     <Button Content="{l:T 'Folders…'}" Command="{Binding EditFoldersCommand}"
                             ToolTip="{l:T 'Choose where this profile finds the game, the coop server and any extra mod folders. Needed only when they are not found automatically.'}" />
                     <Button Content="{l:T 'Re-sync junctions'}" Command="{Binding Host.ResyncCommand}" Visibility="{Binding IsHost, Converter={StaticResource BoolToVis}}"

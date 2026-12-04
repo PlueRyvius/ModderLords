@@ -66,7 +66,7 @@ under its badge. [Below](#verified-profiles)
 Mods tab. Dropped on a profile in the Profiles window, the mods go into that profile. Nothing happens until a preview lists each mod with its version and whether it is new, newer, the same,
 older or a different build of what you have, plus any required mods you lack. Mods are kept in the `Mods` folder
 beside ModderLords.exe (or `%LOCALAPPDATA%\ModderLords\mods` when that folder is read-only or inside OneDrive), one
-folder per version, and the chosen profile (the open one unless you pick another) points at that copy. Ticking
+folder per version (**Mods folder** on the Mods tab opens it), and the chosen profile (the open one unless you pick another) points at that copy. Ticking
 **Also copy to the game's Modules folder** copies them there too; a copy already there is moved to
 `%LOCALAPPDATA%\ModderLords\replaced-modules`, never deleted. Workshop folders are never written. Deleting the
 ModderLords folder removes the store with it.

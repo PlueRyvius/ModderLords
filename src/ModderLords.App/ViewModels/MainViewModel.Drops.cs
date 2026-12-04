@@ -31,6 +31,24 @@ public partial class MainViewModel
     /// <summary>True while a drop is being read or installed, so a second one waits its turn.</summary>
     public bool IsHandlingDrop { get; private set; }
 
+    /// <summary>Where added mods are kept, for the Mods folder button's tooltip.</summary>
+    public string ModsStoreTip => Loc.F("Open the folder where mods you add are kept, one folder per version: {0}", DownloadedMods.Root);
+
+    /// <summary>Opens the store in Explorer, making it first if nothing has been added yet.</summary>
+    [RelayCommand]
+    private void OpenModsStore()
+    {
+        try
+        {
+            Directory.CreateDirectory(DownloadedMods.Root);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(DownloadedMods.Root) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Status = Loc.F("Could not open {0}: {1}", DownloadedMods.Root, ex.Message);
+        }
+    }
+
     /// <summary>What the file picker offers: everything a drop takes.</summary>
     internal const string AddFilesFilter =
         "Mods, Coop packages, mod lists, characters, saves and logs|*.zip;*.7z;*.rar;*.json;*.mlchar;*.sav;*.txt;*.log|All files|*.*";
