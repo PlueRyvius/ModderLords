@@ -2184,6 +2184,53 @@ public class WorkflowTests
     });
 
     [Fact]
+    public void ADroppedCoopNightlyGoesIntoModulesCoopNightlyAndLeavesTheReleaseAlone() => Sta(() =>
+    {
+        using var fixture = new Fixture(); fixture.Module("Coop");
+        ModderLords.Core.Profiles.DownloadedMods.RootOverride = Path.Combine(fixture.Root, "store");
+        try
+        {
+            var vm = fixture.ViewModel();
+            vm.Rescan();
+            var zip = Path.Combine(fixture.Root, "BannerlordCoop-nightly.zip");
+            using (var archive = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
+            using (var w = new StreamWriter(archive.CreateEntry("Modules/CoopNightly/SubModule.xml").Open()))
+                w.Write("<Module><Name value='CoopNightly'/><Id value='CoopNightly'/><Version value='v0.1.8.300'/><SubModules/></Module>");
+            DropPreviewViewModel? shown = null;
+            vm.ShowDropPreview = m => { shown = m; return true; };
+
+            vm.DropFilesAsync([zip]).GetAwaiter().GetResult();
+
+            var item = Assert.Single(shown!.Items);
+            Assert.True(item.ShowAct && item.Act);
+            Assert.False(shown.HasMods);   // Coop is not a mod for the store
+            Assert.Contains("v0.1.8.300", File.ReadAllText(Path.Combine(fixture.Root, "Modules", "CoopNightly", "SubModule.xml")));
+            Assert.Contains("v1.0.0", File.ReadAllText(Path.Combine(fixture.Root, "Modules", "Coop", "SubModule.xml")));
+            Assert.False(Directory.Exists(Path.Combine(fixture.Root, "store")));
+        }
+        finally { ModderLords.Core.Profiles.DownloadedMods.RootOverride = null; }
+    });
+
+    [Fact]
+    public void ASaveDroppedInPlayerModeIsListedButNothingIsDone() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        var vm = fixture.ViewModel();
+        vm.Rescan();
+        var save = Path.Combine(fixture.Root, "My World.sav");
+        File.WriteAllBytes(save, [1, 2, 3]);
+        DropPreviewViewModel? shown = null;
+        vm.ShowDropPreview = m => { shown = m; return true; };
+
+        vm.DropFilesAsync([save]).GetAwaiter().GetResult();
+
+        var item = Assert.Single(shown!.Items);
+        Assert.False(item.ShowAct);
+        Assert.Contains("Host mode", item.Notes);
+        Assert.Empty(shown.ChosenOthers);
+    });
+
+    [Fact]
     public void CancellingTheDropPreviewWritesNothing() => Sta(() =>
     {
         using var fixture = new Fixture();

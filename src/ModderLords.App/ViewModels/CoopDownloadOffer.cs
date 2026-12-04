@@ -112,7 +112,7 @@ public static class CoopDownloadOffer
         return new Found(gameRoot, gameRoot is null ? null : CoopGameSupport.GameVersion(gameRoot), clients, servers, blocked);
     }
 
-    private static bool NonEmptyDirectory(string path)
+    internal static bool NonEmptyDirectory(string path)
     {
         try { return Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any(); }
         catch (Exception) { return true; }

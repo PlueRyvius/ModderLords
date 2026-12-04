@@ -282,18 +282,31 @@ public partial class CharactersViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanTransfer))]
     private async Task Import()
     {
-        if (SelectedPlayer is not { } row || Transfer() is not { } transfer) return;
+        if (SelectedPlayer is not { } row) return;
         var dialog = new OpenFileDialog
         {
             Title = Loc.F("Import a character onto {0}", row.Name),
             Filter = $"ModderLords character (*{CharacterTransferClient.FileExtension})|*{CharacterTransferClient.FileExtension}|All files (*.*)|*.*",
         };
         if (dialog.ShowDialog() != true) return;
+        await ImportFrom(dialog.FileName);
+    }
+
+    /// <summary>True when a character file can be imported now: the server is serving and a player is selected.</summary>
+    public bool CanImportNow => CanTransfer();
+
+    /// <summary>The player a dropped character file would go onto.</summary>
+    public string? ImportTargetName => SelectedPlayer?.Name;
+
+    /// <summary>Imports <paramref name="path"/> onto the selected player: the check, the host's choice, then the apply.</summary>
+    public async Task ImportFrom(string path)
+    {
+        if (SelectedPlayer is not { } row || Transfer() is not { } transfer) return;
         string? token = null;
         IsBusy = true;
         try
         {
-            token = transfer.Stage(await File.ReadAllTextAsync(dialog.FileName));
+            token = transfer.Stage(await File.ReadAllTextAsync(path));
             var check = await transfer.CheckAsync(row.SteamId, token);
             var confirm = new ImportCharacterWindow(check, row.Name) { Owner = Application.Current.MainWindow };
             if (confirm.ShowDialog() != true) { transfer.Discard(token); Headline = Loc.T("Import cancelled; nothing was changed."); return; }

@@ -71,6 +71,11 @@ folder per version, and the chosen profile (the open one unless you pick another
 `%LOCALAPPDATA%\ModderLords\replaced-modules`, never deleted. Workshop folders are never written. Deleting the
 ModderLords folder removes the store with it.
 
+Other files dropped the same way: a Coop client or server package (see Getting Coop below), a shared mod list (opens
+the import), a character file (onto the player selected on **Characters**, while the server runs), and a `.sav` (in
+Host mode, into the server's saves under the name you give). Each has a tick box in the preview and nothing happens
+to it unticked.
+
 ## Hosting
 
 1. Tick the server's mods on **Mods** and save.
@@ -87,7 +92,9 @@ themselves. The banner tells you when a mod updated, because the server needs a 
 **Getting Coop.** If the PC has neither Coop nor its dedicated server, ModderLords offers to download both when it
 starts ("Download Coop"). On Yes it installs Coop in the game's `Modules\Coop` and the server in a folder you choose,
 and points the profile at it. When Coop publishes a newer release it offers that too. Nothing is downloaded until you
-say Yes, and Workshop or nightly copies of Coop are left alone.
+say Yes, and Workshop or nightly copies of Coop are left alone. A Coop package you drop on the window is installed the
+same way: a release into `Modules\Coop`, a nightly into `Modules\CoopNightly` (the nightly it replaces is kept in
+`replaced-modules`), a dedicated server package into a new folder you name in the preview.
 
 **Mods copied into the server.** Don't copy mods into the dedicated server's `Modules` folder yourself. ModderLords
 links each mod in, and it never touches a real folder of the same mod there, so the server would load your copy
@@ -578,7 +585,8 @@ the old files in `.previous`. [RELEASING.md](RELEASING.md) has the steps.
 latest release of Bannerlord-Coop-Team/BannerlordCoop on GitHub and its `manifest.json`, which names the client zip
 and the dedicated server's `.7z` with their sizes and SHA-256. Each file is downloaded with resume, checked against that hash, and
 installed: the client first, after checking it fits the installed game, then the server, unpacked with SharpCompress
-into a staging folder and renamed into place. Workshop folders and a `CoopNightly` are never written.
+into a staging folder and renamed into place. Workshop folders are never written, and a `CoopNightly` only when the
+user drops a nightly package on the window.
 `coop-installs.json` records the servers it installed so other profiles and the CLI find them.
 
 ## Ground rules
