@@ -11,11 +11,13 @@
 // The same worker serves the Thank you tab's mod suggestions and votes under /suggestions (src/suggestions.js), which
 // also need the SUGGESTIONS D1 database and, for hiding spam, the ADMIN_TOKEN secret, and the automatic crash and
 // desync reports from hosted servers under /reports (src/reports.js), stored in the REPORTS D1 database, with the
-// logs a host or player chose to send in the BUNDLES R2 bucket (listed and downloaded with ADMIN_TOKEN).
+// logs a host or player chose to send in the BUNDLES R2 bucket (listed and downloaded with ADMIN_TOKEN), and the
+// share codes for mod lists under /lists (src/lists.js), stored in the LISTS D1 database.
 
 import { validate, issueFor } from "./form.js";
 import { handleSuggestions } from "./suggestions.js";
 import { handleReports } from "./reports.js";
+import { handleLists } from "./lists.js";
 
 const MAX_REQUEST_BYTES = 70 * 1024;
 const PER_IP_PER_HOUR = 5;
@@ -29,6 +31,8 @@ export default {
       return handleSuggestions(request, env, url, await sender(request, env), reply);
     if (url.pathname === "/reports" || url.pathname.startsWith("/reports/"))
       return handleReports(request, env, url, await sender(request, env), reply);
+    if (url.pathname === "/lists" || url.pathname.startsWith("/lists/"))
+      return handleLists(request, env, url, await sender(request, env), reply);
     if (url.pathname !== "/submit") return reply(404, { error: "Not found." });
     if (request.method !== "POST") return reply(405, { error: "Use POST." }, { Allow: "POST" });
     if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json"))

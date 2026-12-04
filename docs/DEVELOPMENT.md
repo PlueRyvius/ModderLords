@@ -162,6 +162,16 @@ Consequences for whoever edits the file:
   later.
 - **A schema bump strands old launchers on their last good copy**, by design: they refuse the new file and say so once.
 
+## Share codes for mod lists (2026-12-04)
+
+- Worker: `worker/compat-intake/src/lists.js` (`POST /lists`, `GET /lists/<code>`), table `shared_lists` in
+  `lists-schema.sql`, binding `LISTS`. Codes are six Crockford base32 characters shown as `ML-XXXXXX`. See the
+  worker's README for limits, expiry and setting it up.
+- App: `Export/SharedListClient` (Core) posts `ModListFile.ToJson()` and reads a list back through
+  `ModListFile.Parse`; `MODDERLORDS_SHARED_LISTS` moves or turns off the endpoint. The Share tab's **Get share
+  code** uses `CurrentExport()`, the list Export writes; **Open a code** goes on through `ImportListFrom`, as Import
+  does.
+- Tests: `test/lists.test.js` (worker), `SharedListClientTests` (Core, including the exported field set).
 ## Dropping files on the window, part 5: reading logs (2026-12-04)
 
 - `Drops/LogDiagnosis.Analyze(path, stats)` reads a log file, a folder or an archive: only files with log names
