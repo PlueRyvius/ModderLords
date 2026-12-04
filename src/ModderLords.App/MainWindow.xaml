@@ -9,7 +9,9 @@
         Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Foreground}"
         Title="ModderLords" Height="820" Width="1280" MinWidth="960" MinHeight="600"
         Icon="pack://application:,,,/ModderLords;component/appicon.ico"
-        Closing="Window_Closing">
+        Closing="Window_Closing" AllowDrop="True"
+        PreviewDragEnter="Window_PreviewDragOver" PreviewDragOver="Window_PreviewDragOver"
+        PreviewDragLeave="Window_PreviewDragLeave" PreviewDrop="Window_PreviewDrop">
     <Window.DataContext>
         <vm:MainViewModel />
     </Window.DataContext>
@@ -19,6 +21,7 @@
         <vm:HostColumnWidthConverter x:Key="HostColumnWidth" />
     </Window.Resources>
 
+    <Grid>
     <DockPanel>
         <!-- top bar: profile + launch -->
         <Border DockPanel.Dock="Top" Padding="8" Background="{DynamicResource ChromeBackground}">
@@ -83,6 +86,8 @@
                     </StackPanel>
                     <Button Content="{l:T 'Save'}" Command="{Binding SaveProfileCommand}" />
                     <Button Content="{l:T 'Rescan mods'}" Command="{Binding RescanCommand}" />
+                    <Button Content="{l:T 'Add files…'}" Command="{Binding AddFilesCommand}"
+                            ToolTip="{l:T 'Add mods (zip, 7z, rar), a Coop package, a mod list, a character, a save or logs. You can also drop them on the window.'}" />
                     <Button Content="{l:T 'Folders…'}" Command="{Binding EditFoldersCommand}"
                             ToolTip="{l:T 'Choose where this profile finds the game, the coop server and any extra mod folders. Needed only when they are not found automatically.'}" />
                     <Button Content="{l:T 'Re-sync junctions'}" Command="{Binding Host.ResyncCommand}" Visibility="{Binding IsHost, Converter={StaticResource BoolToVis}}"
@@ -1303,4 +1308,16 @@
             </TabItem>
         </TabControl>
     </DockPanel>
+        <!-- Shown while files are dragged over the window; it never takes clicks. -->
+        <Border x:Name="DropOverlay" Visibility="Collapsed" IsHitTestVisible="False" Background="#B0000000">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28,18" CornerRadius="6"
+                    Background="{DynamicResource ChromeBackground}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="2">
+                <StackPanel>
+                    <TextBlock Text="{l:T 'Drop to add to ModderLords'}" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" />
+                    <TextBlock Text="{l:T 'Mods (zip, 7z, rar or folders), Coop packages, mod lists, characters, saves or logs. You see what was found before anything is installed.'}"
+                               Foreground="{DynamicResource MutedForeground}" Margin="0,6,0,0" MaxWidth="460" TextWrapping="Wrap" TextAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
 </Window>

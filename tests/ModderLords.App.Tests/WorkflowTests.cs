@@ -2135,4 +2135,92 @@ public class WorkflowTests
         Assert.Contains("Defaults: role Client only, server-only logic off", row.CompatTip);
         Assert.DoesNotContain("DependencyOnly", row.CompatTip);
     }
+
+    // ---- files dropped on the window -----------------------------------------------------------------------------
+
+    private static string DropZip(string folder, string name, params string[] ids)
+    {
+        var path = Path.Combine(folder, name);
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        foreach (var id in ids)
+            using (var w = new StreamWriter(zip.CreateEntry($"{id}/SubModule.xml").Open()))
+                w.Write($"<Module><Name value='{id}'/><Id value='{id}'/><Version value='v2.0.0'/><SubModules/></Module>");
+        return path;
+    }
+
+    [Fact]
+    public void DroppedModsAreInstalledIntoTheStoreAndPinnedInTheOpenProfile() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        ModderLords.Core.Profiles.DownloadedMods.RootOverride = Path.Combine(fixture.Root, "store");
+        var vm = fixture.ViewModel();
+        try
+        {
+            vm.Rescan();
+            var zip = DropZip(fixture.Root, "pack.zip", "DropA", "DropB");
+            DropPreviewViewModel? shown = null;
+            vm.ShowDropPreview = m => { shown = m; return true; };
+
+            vm.DropFilesAsync([zip]).GetAwaiter().GetResult();
+
+            Assert.NotNull(shown);
+            Assert.Equal(vm.Profile.Name, shown!.SelectedProfile);
+            Assert.False(shown.CanCopyToModules && shown.CopyToModules);   // off unless asked
+            var saved = ProfileStore.Load(vm.Profile.Name);
+            foreach (var id in new[] { "DropA", "DropB" })
+            {
+                var pm = Assert.Single(saved.Mods, m => m.Id == id);
+                Assert.True(pm.Enabled);
+                Assert.Equal(ModderLords.Core.Profiles.DownloadedMods.FolderFor(id, "v2.0.0"), pm.SourcePath);
+                Assert.Contains(vm.Mods, r => r.Id == id && r.Enabled && r.Folder == pm.SourcePath);
+            }
+            Assert.False(Directory.Exists(Path.Combine(fixture.Root, "Modules", "DropA")));   // the game's folder is untouched
+        }
+        finally
+        {
+            ModderLords.Core.Profiles.DownloadedMods.RootOverride = null;
+            ProfileStore.Delete(vm.Profile.Name, keepCopy: false);
+        }
+    });
+
+    [Fact]
+    public void CancellingTheDropPreviewWritesNothing() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        ModderLords.Core.Profiles.DownloadedMods.RootOverride = Path.Combine(fixture.Root, "store");
+        try
+        {
+            var vm = fixture.ViewModel();
+            vm.Rescan();
+            vm.ShowDropPreview = _ => false;
+            vm.DropFilesAsync([DropZip(fixture.Root, "pack.zip", "DropA")]).GetAwaiter().GetResult();
+            Assert.False(Directory.Exists(Path.Combine(fixture.Root, "store")));
+            Assert.DoesNotContain(vm.Profile.Mods, m => m.Id == "DropA");
+        }
+        finally { ModderLords.Core.Profiles.DownloadedMods.RootOverride = null; }
+    });
+
+    [Fact]
+    public void ModsDroppedForAnotherProfileChangeOnlyThatProfile() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        ModderLords.Core.Profiles.DownloadedMods.RootOverride = Path.Combine(fixture.Root, "store");
+        var vm = fixture.ViewModel();
+        var other = "ui-test-other-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            ProfileStore.Save(new Profile { Name = other, GameRoot = fixture.Root });
+            vm.Rescan();
+            vm.ShowDropPreview = _ => true;
+            vm.DropFilesAsync([DropZip(fixture.Root, "pack.zip", "DropA")], other).GetAwaiter().GetResult();
+
+            Assert.Contains(ProfileStore.Load(other).Mods, m => m.Id == "DropA" && m.Enabled);
+            Assert.DoesNotContain(vm.Profile.Mods, m => m.Id == "DropA");
+        }
+        finally
+        {
+            ModderLords.Core.Profiles.DownloadedMods.RootOverride = null;
+            ProfileStore.Delete(other, keepCopy: false);
+        }
+    });
 }

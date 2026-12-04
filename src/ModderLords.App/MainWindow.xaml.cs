@@ -692,6 +692,33 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    // ---- files dropped on the window ------------------------------------------------------------------------------
+    // Preview events, so a file drag is taken here before the mod list's own row dragging (which refuses anything
+    // that is not a row) can turn it away. Row drags inside the list are not files and pass straight through.
+
+    private void Window_PreviewDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        e.Effects = ViewModel.IsHandlingDrop ? DragDropEffects.None : DragDropEffects.Copy;
+        e.Handled = true;
+        DropOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void Window_PreviewDragLeave(object sender, DragEventArgs e)
+    {
+        // DragLeave also fires when the pointer moves between child elements; only hide when it left the window.
+        var at = e.GetPosition(this);
+        if (at.X <= 0 || at.Y <= 0 || at.X >= ActualWidth || at.Y >= ActualHeight) DropOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private async void Window_PreviewDrop(object sender, DragEventArgs e)
+    {
+        DropOverlay.Visibility = Visibility.Collapsed;
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        e.Handled = true;
+        await ViewModel.DropFilesAsync(paths);
+    }
+
     private void Window_Closing(object sender, CancelEventArgs e)
     {
         SaveGeometry();

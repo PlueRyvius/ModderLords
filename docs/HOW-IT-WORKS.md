@@ -30,7 +30,7 @@ Most of ModderLords exists to fix that.
 
 | Tab | What it is for |
 |---|---|
-| **Mods** | Every mod on this PC. Tick, order, pick a role (where a mod's code runs), see a compatibility verdict. [More](../README.md#mods) |
+| **Mods** | Every mod on this PC. Tick, order, pick a role (where a mod's code runs), see a compatibility verdict. Drop mod archives on the window to add them. [More](../README.md#mods) |
 | **Saves** | Pick the world to host, or name a new one. Shows how a save differs from your mods, and keeps automatic backups. [More](../README.md#saves-host-mode) |
 | **Server** | Port, password, Steam visibility, autosave, and the switches for the two ModderLords modules. [More](../README.md#server-host-mode) |
 | **Host** | Running the server day to day: campaign time, scheduled restarts, and gameplay rules. [Below](#the-host-tab) |
@@ -61,6 +61,15 @@ with its badge (gold: tested by the maintainer). Use one directly; **Get missing
 lack on the Workshop, and downloads the maintainer's own mods from their GitHub release when the Workshop does not
 have that version yet. Changing a verified profile's mods saves a copy of your own; the verified one never changes
 under its badge. [Below](#verified-profiles)
+
+**Dropping files.** Drag a zip, 7z or rar of mods (or a mod folder) onto the window, or use **Add files…** on the
+Mods tab. Nothing happens until a preview lists each mod with its version and whether it is new, newer, the same,
+older or a different build of what you have, plus any required mods you lack. Mods are kept in the `Mods` folder
+beside ModderLords.exe (or `%LOCALAPPDATA%\ModderLords\mods` when that folder is read-only or inside OneDrive), one
+folder per version, and the chosen profile (the open one unless you pick another) points at that copy. Ticking
+**Also copy to the game's Modules folder** copies them there too; a copy already there is moved to
+`%LOCALAPPDATA%\ModderLords\replaced-modules`, never deleted. Workshop folders are never written. Deleting the
+ModderLords folder removes the store with it.
 
 ## Hosting
 
