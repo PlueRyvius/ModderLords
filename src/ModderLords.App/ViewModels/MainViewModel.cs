@@ -2469,8 +2469,13 @@ public partial class MainViewModel : ObservableObject
         ModListFile file;
         try { file = ModListFile.Read(dlg.FileName); }
         catch (Exception ex) { Status = ex.Message; Messages.Add("import: " + ex.Message); return; }
+        ImportListFrom(file, dlg.FileName);
+    }
 
-        var win = new ImportListWindow(file, dlg.FileName, ProfileStore.List().ToList(), AutoSubscribeWorkshop, AlwaysSubscribeCoop) { Owner = Application.Current.MainWindow };
+    /// <summary>The rest of an import once the list is read: from the file picker, a dropped file or a share code.</summary>
+    internal void ImportListFrom(ModListFile file, string label)
+    {
+        var win = new ImportListWindow(file, label, ProfileStore.List().ToList(), AutoSubscribeWorkshop, AlwaysSubscribeCoop) { Owner = Application.Current.MainWindow };
         if (win.ShowDialog() != true) return;
         AutoSubscribeWorkshop = win.AutoSubscribe;
         AlwaysSubscribeCoop = win.AlwaysSubscribeCoop;

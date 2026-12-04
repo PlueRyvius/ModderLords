@@ -80,6 +80,35 @@ public partial class DropPreviewItem : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Notes), nameof(HasNotes))]
     private string? _action;
+
+    /// <summary>
+    /// The checkbox for a kind that is not a set of mods, shown when ModderLords can do something with it now
+    /// (<see cref="ActLabel"/> says what). Set by the main view model before the preview opens.
+    /// </summary>
+    public bool CanAct { get; set; }
+    public string ActLabel { get; set; } = "";
+    public bool ShowAct => !IsMods && CanAct;
+    [ObservableProperty] private bool _act;
+
+    /// <summary>A text box some kinds need: the folder for a server, the name for a save. Hidden when null.</summary>
+    public string? InputLabel { get; set; }
+    public bool HasInput => InputLabel is not null;
+
+    /// <summary>Checks <see cref="Input"/>; the reason it cannot be used, or null.</summary>
+    public Func<string, string?>? CheckInput { get; set; }
+
+    [ObservableProperty] private string _input = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasInputProblem))] private string? _inputProblem;
+    public bool HasInputProblem => !string.IsNullOrEmpty(InputProblem);
+
+    partial void OnInputChanged(string value) => InputProblem = CheckInput?.Invoke(value.Trim());
+
+    /// <summary>Sets the input and checks it. Call after <see cref="CheckInput"/>.</summary>
+    public void SetInput(string value)
+    {
+        Input = value;
+        InputProblem = CheckInput?.Invoke(value.Trim());
+    }
 }
 
 /// <summary>
@@ -114,6 +143,9 @@ public partial class DropPreviewViewModel : ObservableObject
     [ObservableProperty] private bool _copyToModules;
 
     public bool HasMods => Items.Any(i => i.IsMods && i.Mods.Count > 0);
+
+    /// <summary>The other kinds ticked to act on.</summary>
+    public IEnumerable<DropPreviewItem> ChosenOthers => Items.Where(i => i.ShowAct && i.Act);
 
     /// <summary>The rows ticked to install, with the drop each belongs to.</summary>
     public IEnumerable<(DropPreviewItem Item, DropModRow Row)> Chosen =>

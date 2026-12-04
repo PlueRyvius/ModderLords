@@ -162,6 +162,24 @@ Consequences for whoever edits the file:
   later.
 - **A schema bump strands old launchers on their last good copy**, by design: they refuse the new file and say so once.
 
+## Dropping files on the window, part 3: Coop packages, lists, characters, saves (2026-12-04)
+
+- `CoopInstaller.StageLocalClient` unpacks a dropped Coop client (zip, 7z or rar; the module up to three folders down)
+  and takes its version from the package, since there is no manifest. `StagedCoopClient.Id` says Coop or CoopNightly.
+  `CommitClient` puts a release in `Modules\Coop` as before; a nightly goes to `Modules\CoopNightly`, with the nightly it
+  replaces moved to `replaced-modules` (`NightlyFolderProblem` refuses a link or another module there). The preview
+  checks the game version and the folder before offering it, and Install refuses while Bannerlord runs.
+- `CoopInstaller.InstallLocalServerAsync` is `InstallServerAsync` without the manifest: same staging and folder rules,
+  the version read from the package's `engine\Modules\Coop\SubModule.xml`, and remembered in `coop-installs.json`.
+  The preview asks for the folder (`DefaultServerFolder`, checked with `ServerFolderProblem`). In Host mode, with the
+  server stopped, the open profile is pointed at it.
+- Mod lists go to `ImportListFrom` (split from `ImportList`), characters to `CharactersViewModel.ImportFrom` (split
+  from `Import`; offered only while serving with a player selected), saves to `HostViewModel.ImportSaveFrom` (split
+  from `ImportClientSave`; Host mode only, name asked in the preview). Logs still wait for part 5.
+- `DropPreviewItem` has a tick box (`CanAct`, `Act`, `ActLabel`) and an optional checked text box (`InputLabel`,
+  `CheckInput`) for these kinds.
+- Tests: `LocalCoopDropTests` (Core); App tests for a nightly drop and a save dropped in Player mode.
+
 ## Dropping files on the window, part 2: the window and mods (2026-12-04)
 
 - `MainWindow` takes file drops with window-level `PreviewDragOver`/`PreviewDrop`, so the Mods grid's own row

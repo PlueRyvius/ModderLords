@@ -8,8 +8,15 @@ using ModderLords.Core.Profiles;
 
 namespace ModderLords.Core.CoopDownload;
 
-/// <summary>A release client unpacked next to the game's Modules\Coop, checked, and not yet moved into place.</summary>
-public sealed record StagedCoopClient(string StagingDir, string ModuleDir, string Version, string? BuiltForGame);
+/// <summary>
+/// A client unpacked next to the game's Modules\Coop, checked, and not yet moved into place. <see cref="Id"/> is Coop
+/// for a release, or CoopNightly for a nightly package the user dropped, which goes to Modules\CoopNightly.
+/// </summary>
+public sealed record StagedCoopClient(string StagingDir, string ModuleDir, string Version, string? BuiltForGame,
+    string Id = CoopInstallPlanner.ClientModuleId)
+{
+    public bool IsNightly => Id.Equals(CoopInstallPlanner.NightlyModuleId, StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>
 /// Installs what <see cref="CoopPackageDownloader"/> fetched. The client replaces the game's Modules\Coop as a whole
@@ -110,6 +117,53 @@ public static class CoopInstaller
     }
 
     /// <summary>
+    /// Unpacks a Coop client package the user dropped (zip, 7z or rar; no manifest) the same way, and reads its version
+    /// from the package's own SubModule.xml. The module may sit up to three folders down. A Coop release goes to
+    /// Modules\Coop as a download does; a CoopNightly package goes to Modules\CoopNightly.
+    /// </summary>
+    public static StagedCoopClient StageLocalClient(string archivePath, string gameRoot)
+    {
+        var modules = Path.Combine(gameRoot, "Modules");
+        CleanStaleStaging(modules);
+        var staging = Path.Combine(modules, StagingPrefix + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            using (var archive = ArchiveReader.Open(archivePath)) archive.Extract(Path.Combine(staging, "new"));
+            var found = FindCoopModule(Path.Combine(staging, "new"), 3)
+                ?? throw new InvalidDataException($"{Path.GetFileName(archivePath)} does not hold a Coop or CoopNightly module.");
+            return new StagedCoopClient(staging, found.FolderPath, found.Version, CoopGameSupport.BuiltFor(found), found.Id);
+        }
+        catch
+        {
+            TryDelete(staging);
+            throw;
+        }
+    }
+
+    private static DiscoveredModule? FindCoopModule(string dir, int depth)
+    {
+        if (File.Exists(Path.Combine(dir, "SubModule.xml")))
+            return ModuleCatalog.TryParse(dir, ModuleSourceKind.GameModules, out _) is { } m && CoopGameSupport.IsCoop(m.Id) ? m : null;
+        if (depth == 0) return null;
+        foreach (var sub in SafeDirs(dir))
+            if (FindCoopModule(sub, depth - 1) is { } m) return m;
+        return null;
+    }
+
+    /// <summary>Why the game's Modules\CoopNightly cannot take a nightly, or null when it can.</summary>
+    public static string? NightlyFolderProblem(string gameRoot)
+    {
+        var folder = Path.Combine(gameRoot, "Modules", CoopInstallPlanner.NightlyModuleId);
+        if (!Directory.Exists(folder)) return null;
+        if (new DirectoryInfo(folder).Attributes.HasFlag(FileAttributes.ReparsePoint))
+            return "Modules\\CoopNightly is a link to another folder, so it is left alone";
+        var id = File.Exists(Path.Combine(folder, "SubModule.xml")) ? ModuleCatalog.TryParse(folder, ModuleSourceKind.GameModules, out _)?.Id : null;
+        if (id is null ? Directory.EnumerateFileSystemEntries(folder).Any() : !id.Equals(CoopInstallPlanner.NightlyModuleId, StringComparison.OrdinalIgnoreCase))
+            return "Modules\\CoopNightly holds something other than the Coop nightly, so it is left alone";
+        return null;
+    }
+
+    /// <summary>
     /// Null when the staged client was built for <paramref name="gameVersion"/> (or either is unknown); otherwise why it
     /// must not be installed: Coop for another game version crashes the game when it loads.
     /// </summary>
@@ -124,6 +178,11 @@ public static class CoopInstaller
     /// </summary>
     public static void CommitClient(StagedCoopClient staged, string gameRoot)
     {
+        if (staged.IsNightly)
+        {
+            CommitNightly(staged, gameRoot);
+            return;
+        }
         var target = CoopInstallPlanner.ClientFolder(gameRoot);
         if (ClientFolderProblem(gameRoot) is { } problem) throw new InvalidOperationException(problem);
         var previous = Path.Combine(staged.StagingDir, "previous");
@@ -145,6 +204,50 @@ public static class CoopInstaller
             throw new IOException($"Modules\\Coop could not be replaced ({ex.Message}). Close Bannerlord and try again.", ex);
         }
         TryDelete(staged.StagingDir);
+    }
+
+    /// <summary>
+    /// A nightly into Modules\CoopNightly. The nightly it replaces is moved to replaced-modules (a nightly cannot be
+    /// downloaded again later), and put back if the new one does not land.
+    /// </summary>
+    private static void CommitNightly(StagedCoopClient staged, string gameRoot)
+    {
+        var target = Path.Combine(gameRoot, "Modules", CoopInstallPlanner.NightlyModuleId);
+        if (NightlyFolderProblem(gameRoot) is { } problem) throw new InvalidOperationException(problem);
+        string? aside = null;
+        try
+        {
+            if (Directory.Exists(target))
+            {
+                Directory.CreateDirectory(ModPackageInstaller.ReplacedModulesDir);
+                aside = Path.Combine(ModPackageInstaller.ReplacedModulesDir, $"{CoopInstallPlanner.NightlyModuleId}-{DateTime.Now:yyyyMMdd-HHmmss}");
+                MoveDirectory(target, aside);
+            }
+            Directory.Move(staged.ModuleDir, target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (aside is not null && !Directory.Exists(target))
+                try { MoveDirectory(aside, target); } catch (Exception) { }
+            throw new IOException($"Modules\\CoopNightly could not be replaced ({ex.Message}). Close Bannerlord and try again.", ex);
+        }
+        TryDelete(staged.StagingDir);
+    }
+
+    /// <summary>A rename, or a copy and delete when the two folders are on different drives.</summary>
+    private static void MoveDirectory(string from, string to)
+    {
+        if (string.Equals(Path.GetPathRoot(Path.GetFullPath(from)), Path.GetPathRoot(Path.GetFullPath(to)), StringComparison.OrdinalIgnoreCase))
+        {
+            Directory.Move(from, to);
+            return;
+        }
+        foreach (var dir in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, dir)));
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)));
+        Directory.Delete(from, true);
     }
 
     public static void Discard(StagedCoopClient staged) => TryDelete(staged.StagingDir);
@@ -174,6 +277,27 @@ public static class CoopInstaller
         CancellationToken ct = default)
     {
         folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        await InstallServerFromAsync(archivePath, manifest.Server.Name, manifest.Version, manifest.Tag, folder, progress, ct);
+        Remember(manifest.Tag, folder);
+    }
+
+    /// <summary>
+    /// Installs a server package the user dropped (no manifest) the same way: into a new or empty folder, checked to
+    /// hold the server and its Coop module. Returns the Coop version it carries, read from the package itself.
+    /// </summary>
+    public static async Task<string> InstallLocalServerAsync(string archivePath, string folder, IProgress<long>? progress = null,
+        CancellationToken ct = default)
+    {
+        folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        var version = await InstallServerFromAsync(archivePath, Path.GetFileName(archivePath), null, null, folder, progress, ct);
+        Remember("v" + version, folder);
+        return version;
+    }
+
+    private static async Task<string> InstallServerFromAsync(string archivePath, string label, Version? expected, string? tag, string folder,
+        IProgress<long>? progress, CancellationToken ct)
+    {
+        folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
             throw new IOException($"{folder} is not empty. Choose a new or empty folder.");
         var partial = folder + PartialSuffix;
@@ -184,15 +308,17 @@ public static class CoopInstaller
             await Task.Run(() => Extract(archivePath, partial, progress, ct), ct);
             var root = File.Exists(Path.Combine(partial, CoopInstallPlanner.ServerExeName)) ? partial
                 : Directory.GetDirectories(partial) is [var only] && File.Exists(Path.Combine(only, CoopInstallPlanner.ServerExeName)) ? only
-                : throw new InvalidDataException($"{manifest.Server.Name} does not hold {CoopInstallPlanner.ServerExeName}.");
+                : throw new InvalidDataException($"{label} does not hold {CoopInstallPlanner.ServerExeName}.");
             var version = ServerCoopVersion(root);
-            if (CoopManifest.ParseVersion(version) is not { } v || CoopManifest.Compare(v, manifest.Version) != 0)
-                throw new InvalidDataException($"{manifest.Server.Name} carries Coop {version ?? "?"}, not {manifest.Tag}.");
+            if (CoopManifest.ParseVersion(version) is not { } v)
+                throw new InvalidDataException($"{label} does not say which Coop it carries (engine\\Modules\\Coop\\SubModule.xml).");
+            if (expected is not null && CoopManifest.Compare(v, expected) != 0)
+                throw new InvalidDataException($"{label} carries Coop {version}, not {tag}.");
 
             if (Directory.Exists(folder)) Directory.Delete(folder);
             Directory.CreateDirectory(Path.GetDirectoryName(folder)!);
             Directory.Move(root, folder);
-            Remember(manifest.Tag, folder);
+            return version!;
         }
         finally { TryDelete(partial); }
     }

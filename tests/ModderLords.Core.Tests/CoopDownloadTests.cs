@@ -10,6 +10,7 @@ namespace ModderLords.Core.Tests;
 /// The offer to download Coop and its dedicated server (2026-12-01): reading a Coop release's manifest.json, deciding
 /// what to offer, choosing where things go, and downloading, checking and installing them.
 /// </summary>
+[Collection("DownloadedMods root")]   // shares CoopInstaller.InstallsFileOverride with LocalCoopDropTests
 public sealed class CoopDownloadTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ModderLords-coop-download-" + Guid.NewGuid().ToString("N"));

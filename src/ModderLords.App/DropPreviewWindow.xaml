@@ -40,6 +40,14 @@
                                 </DockPanel>
                                 <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource MutedForeground}"
                                            Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}" />
+                                <CheckBox IsChecked="{Binding Act}" Content="{Binding ActLabel}" Margin="0,6,0,0"
+                                          Visibility="{Binding ShowAct, Converter={StaticResource BoolToVis}}" />
+                                <DockPanel Margin="20,4,0,0" Visibility="{Binding HasInput, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding InputLabel}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBox Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Act}" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding InputProblem}" TextWrapping="Wrap" Margin="20,2,0,0" Foreground="{DynamicResource WarningForeground}"
+                                           Visibility="{Binding HasInputProblem, Converter={StaticResource BoolToVis}}" />
                                 <ItemsControl ItemsSource="{Binding Mods}" Margin="0,6,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>

@@ -1,9 +1,12 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using ModderLords.App.Localization;
+using ModderLords.Core.CoopDownload;
 using ModderLords.Core.Drops;
+using ModderLords.Core.Export;
 using ModderLords.Core.Launch;
 using ModderLords.Core.Modules;
 using ModderLords.Core.Profiles;
@@ -52,9 +55,9 @@ public partial class MainViewModel
             var host = IsHost;
             var previewItems = await Task.Run(() => items.Select(i => new DropPreviewItem(i,
                 i.Kind == DropKind.Mods ? ModPackageInstaller.Plan(i, installed, host) : [])).ToList());
-            foreach (var p in previewItems) p.Action = ActionFor(p.Item);
-
             var gameRoot = ScannedCatalog?.GameRoot;
+            foreach (var p in previewItems) Prepare(p, gameRoot);
+
             var target = profileName ?? (Profile.VerifiedId is null ? Profile.Name : null);
             // The open profile and the one asked for are always offered, even when the list has not caught up yet.
             var profiles = ProfileNames.Append(Profile.Name).Append(profileName).OfType<string>()
@@ -70,12 +73,193 @@ public partial class MainViewModel
         finally { IsHandlingDrop = false; }
     }
 
-    /// <summary>What a drop that is not a set of mods will do. Filled in kind by kind.</summary>
-    private string? ActionFor(DropItem item) => item.Kind switch
+    /// <summary>Says what a drop that is not a set of mods will do, and whether it can be done now.</summary>
+    private void Prepare(DropPreviewItem p, string? gameRoot)
     {
-        DropKind.Mods or DropKind.Unknown => null,
-        _ => Loc.T("ModderLords cannot add this kind of file from a drop yet."),
-    };
+        var item = p.Item;
+        switch (item.Kind)
+        {
+            case DropKind.CoopClient:
+                PrepareCoopClient(p, gameRoot);
+                break;
+            case DropKind.CoopServer:
+                PrepareCoopServer(p, gameRoot);
+                break;
+            case DropKind.ModList when item.ModList is { } list:
+                p.CanAct = p.Act = true;
+                p.ActLabel = Loc.F("Import this list ({0} mods)", list.Mods.Count);
+                p.Action = Loc.T("Opens the import window, where you choose to set up the game's launcher to match, make a profile from it, or both.");
+                break;
+            case DropKind.Character:
+                if (IsHost && Host?.Characters is { CanImportNow: true } chars)
+                {
+                    p.CanAct = p.Act = true;
+                    p.ActLabel = Loc.F("Import onto {0}", chars.ImportTargetName ?? "");
+                    p.Action = Loc.T("The server checks it against this world first, and you pick what to apply.");
+                }
+                else p.Action = Loc.T("To import a character, start the server, select a player on the Characters tab, then drop the file again.");
+                break;
+            case DropKind.Save:
+                if (IsHost && Host is not null)
+                {
+                    p.CanAct = p.Act = true;
+                    p.ActLabel = Loc.T("Add it to the server's saves");
+                    p.InputLabel = Loc.T("Save name:");
+                    p.CheckInput = name => name.Length == 0 ? Loc.T("Give the save a name.")
+                        : name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? Loc.T("A save name cannot hold any of \\ / : * ? \" < > |") : null;
+                    p.SetInput(Path.GetFileNameWithoutExtension(item.Path));
+                }
+                else p.Action = Loc.T("Saves are added to a server. Switch to Host mode and drop it again.");
+                break;
+            case DropKind.Logs:
+                p.Action = Loc.T("ModderLords cannot read logs from a drop yet.");
+                break;
+        }
+    }
+
+    private static void PrepareCoopClient(DropPreviewItem p, string? gameRoot)
+    {
+        if (p.Item.Modules.FirstOrDefault()?.Module is not { } m) return;
+        if (gameRoot is null)
+        {
+            p.Action = Loc.T("Bannerlord was not found, so Coop cannot be installed into it.");
+            return;
+        }
+        var nightly = m.Id.Equals(CoopInstallPlanner.NightlyModuleId, StringComparison.OrdinalIgnoreCase);
+        if ((nightly ? CoopInstaller.NightlyFolderProblem(gameRoot) : CoopInstaller.ClientFolderProblem(gameRoot)) is { } problem)
+        {
+            p.Action = Loc.T(problem);
+            return;
+        }
+        var game = CoopGameSupport.GameVersion(gameRoot);
+        if (CoopGameSupport.BuiltFor(m) is { } built && game is not null && !CoopGameSupport.SameGame(built, game))
+        {
+            p.Action = Loc.F("This Coop {0} is for Bannerlord {1}, and this PC's game is {2}. It would crash the game, so it is not installed.",
+                m.Version, built, CoopGameSupport.ShortVersion(game) ?? game);
+            return;
+        }
+        var folder = Path.Combine(gameRoot, "Modules", nightly ? CoopInstallPlanner.NightlyModuleId : CoopInstallPlanner.ClientModuleId);
+        var existing = File.Exists(Path.Combine(folder, "SubModule.xml"))
+            ? ModuleCatalog.TryParse(folder, ModuleSourceKind.GameModules, out _)?.Version : null;
+        p.CanAct = p.Act = true;
+        p.ActLabel = nightly ? Loc.F("Install the Coop nightly {0}", m.Version) : Loc.F("Install Coop {0}", m.Version);
+        p.Action = existing is null ? Loc.F("Goes into {0}.", folder)
+            : nightly ? Loc.F("Replaces the nightly {0} in {1}. That one is kept in replaced-modules.", existing, folder)
+            : Loc.F("Replaces Coop {0} in {1}.", existing, folder);
+    }
+
+    private void PrepareCoopServer(DropPreviewItem p, string? gameRoot)
+    {
+        // The version is inside a 2.6 GB solid archive, too slow to read for a preview; the file name usually says it.
+        var tag = Regex.Match(Path.GetFileName(p.Item.Path), @"v\d+(\.\d+)+").Value is { Length: > 0 } t ? t : "new";
+        var appDir = AppContext.BaseDirectory;
+        var temp = Path.GetTempPath();
+        p.CanAct = p.Act = true;
+        p.ActLabel = Loc.T("Install the dedicated server");
+        p.InputLabel = Loc.T("Into folder:");
+        p.CheckInput = folder => CoopInstallPlanner.ServerFolderProblem(folder, gameRoot, appDir, temp, CoopDownloadOffer.NonEmptyDirectory) is { } why ? Loc.T(why) : null;
+        p.SetInput(CoopInstallPlanner.DefaultServerFolder(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), tag, path => Directory.Exists(path) || File.Exists(path)));
+        p.Action = IsHost
+            ? Loc.T("This profile uses it once it is installed (unless the server is running).")
+            : Loc.T("To host with it, choose it as the server folder (Folders…) in Host mode.");
+    }
+
+    /// <summary>Does what the preview said for every ticked file that is not a set of mods. Returns how many were done.</summary>
+    private async Task<int> RunOthersAsync(DropPreviewViewModel preview, string? gameRoot)
+    {
+        var done = 0;
+        // Mod lists last: their import window is a step of its own.
+        foreach (var p in preview.ChosenOthers.OrderBy(p => p.Item.Kind == DropKind.ModList).ToList())
+        {
+            if (p.HasInput && p.InputProblem is { Length: > 0 } why)
+            {
+                Messages.Add(Loc.F("{0} was not added: {1}", p.Name, why));
+                continue;
+            }
+            try
+            {
+                var ok = p.Item.Kind switch
+                {
+                    DropKind.CoopClient => await InstallDroppedCoopClientAsync(p.Item, gameRoot),
+                    DropKind.CoopServer => await InstallDroppedServerAsync(p.Item, p.Input.Trim()),
+                    DropKind.Save => Host?.ImportSaveFrom(p.Item.Path, p.Input.Trim()) == true,
+                    DropKind.Character => await ImportDroppedCharacterAsync(p.Item.Path),
+                    DropKind.ModList when p.Item.ModList is { } list => ImportDroppedList(list, p.Item.Path),
+                    _ => false,
+                };
+                if (ok) done++;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                Messages.Add(Loc.F("Could not add {0}: {1}", p.Name, ex.Message));
+            }
+        }
+        return done;
+    }
+
+    private async Task<bool> InstallDroppedCoopClientAsync(DropItem item, string? gameRoot)
+    {
+        if (gameRoot is null) return false;
+        if (ClientLauncher.IsClientRunning())
+        {
+            Messages.Add(Loc.F("Close Bannerlord before installing Coop from {0}; nothing was changed.", item.Name));
+            return false;
+        }
+        Status = Loc.F("Installing Coop from {0}…", item.Name);
+        var staged = await Task.Run(() => CoopInstaller.StageLocalClient(item.Path, gameRoot));
+        var (id, version) = (staged.IsNightly ? CoopInstallPlanner.NightlyModuleId : CoopInstallPlanner.ClientModuleId, staged.Version);
+        try
+        {
+            if (CoopInstaller.FitProblem(staged, CoopGameSupport.GameVersion(gameRoot), version) is { } fit)
+            {
+                Messages.Add(Loc.T(fit));
+                return false;
+            }
+            CoopInstaller.CommitClient(staged, gameRoot);
+            staged = null;
+        }
+        finally
+        {
+            if (staged is not null) CoopInstaller.Discard(staged);
+        }
+        Messages.Add(Loc.F("Installed {0} {1} into {2}", id, version, Path.Combine(gameRoot, "Modules", id)));
+        Rescan();
+        return true;
+    }
+
+    private async Task<bool> InstallDroppedServerAsync(DropItem item, string folder)
+    {
+        long total = 0;
+        try { total = await Task.Run(() => CoopInstaller.UnpackedSize(item.Path)); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException) { }
+        var progress = new Progress<long>(n => Status = total > 0
+            ? Loc.F("Unpacking the dedicated server… {0}%", Math.Min(100, n * 100 / total))
+            : Loc.F("Unpacking the dedicated server… {0} MB", n >> 20));
+        var version = await CoopInstaller.InstallLocalServerAsync(item.Path, folder, progress);
+        Messages.Add(Loc.F("Installed the Coop {0} dedicated server into {1}", version, folder));
+        if (IsHost && Host is { } host && !host.IsRunning && !host.LaunchCommand.IsRunning)
+        {
+            ApplyFolders(Profile.GameRoot, folder, Profile.CustomModRoots);
+            if (SaveProfileCommand.CanExecute(null)) SaveProfileCommand.Execute(null);
+            Messages.Add(Loc.F("Profile {0} now uses it.", Profile.Name));
+        }
+        else Messages.Add(Loc.T("To host with it, choose it as the server folder (Folders…) in Host mode."));
+        return true;
+    }
+
+    private async Task<bool> ImportDroppedCharacterAsync(string path)
+    {
+        if (Host?.Characters is not { CanImportNow: true } chars) return false;
+        await chars.ImportFrom(path);
+        return true;
+    }
+
+    private bool ImportDroppedList(ModListFile list, string path)
+    {
+        ImportListFrom(list, path);
+        return true;
+    }
 
     private async Task RunDropAsync(DropPreviewViewModel preview, string? gameRoot)
     {
@@ -115,6 +299,18 @@ public partial class MainViewModel
 
         if (done.Count > 0 && preview.TargetProfile is { } name) AddToProfile(name, done);
         else if (done.Count > 0) Rescan();
+
+        var others = await RunOthersAsync(preview, gameRoot);
+        if (others > 0)
+        {
+            Status = done.Count > 0 ? Loc.F("Installed {0} mods and added {1} other files; see Messages", done.Count, others) : Loc.T("Done; see Messages");
+            return;
+        }
+        if (!chosen.Any() && preview.ChosenOthers.Any())
+        {
+            Status = Loc.T("Nothing was added; see Messages");
+            return;
+        }
         Status = done.Count switch
         {
             0 when chosen.Count > 0 => Loc.T("No mods were installed; see Messages"),

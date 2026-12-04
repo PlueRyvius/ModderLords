@@ -446,29 +446,39 @@ public partial class HostViewModel : ObservableObject
     private void ImportClientSave()
     {
         if (SelectedClientSave is null) { Status = Loc.T("Pick one of the game's saves to import."); return; }
+        ImportSaveFrom(SelectedClientSave.Header.Path, SelectedClientSave.Name);
+    }
+
+    /// <summary>
+    /// Copies the save at <paramref name="path"/> into the server's saves as <paramref name="name"/>, asking before it
+    /// replaces one (the old one is kept). Returns true when it was imported.
+    /// </summary>
+    internal bool ImportSaveFrom(string path, string name)
+    {
         try
         {
             var paths = LaunchSession.ResolvePaths(Profile);
-            var name = SelectedClientSave.Name;
             var exists = SavePreparer.Exists(paths, name);
             // Replacing a hosted world is not something to do on a single click without saying so.
             if (exists && MessageBox.Show(
                     Loc.F("The server already has a save called '{0}'. Replace it?\n\nThe existing one is kept alongside it, not deleted.", name),
                     Loc.T("Import save"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-                return;
+                return false;
 
-            var r = SavePreparer.ImportFrom(SelectedClientSave.Header.Path, paths, name, overwrite: exists);
+            var r = SavePreparer.ImportFrom(path, paths, name, overwrite: exists);
             foreach (var w in r.Warnings) AddLine(LogCategory.Warning, "[ModderLords] " + w);
             AddLine(LogCategory.Tool, $"[ModderLords] imported '{name}' into {paths.SavesDir}");
             AddLine(LogCategory.Tool, "[ModderLords] " + SessionLine(r));
             RefreshSaves(paths);
             SelectedSave = Saves.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             Status = Loc.F("Imported save '{0}'", name);
+            return true;
         }
         catch (Exception ex)
         {
             AddLine(LogCategory.Error, "[ModderLords] import failed: " + ex.Message);
             Status = Loc.T("Import failed: ") + ex.Message;
+            return false;
         }
     }
 
