@@ -706,9 +706,10 @@ public partial class MainWindow : Window
 
     private void Window_PreviewDragLeave(object sender, DragEventArgs e)
     {
-        // DragLeave also fires when the pointer moves between child elements; only hide when it left the window.
-        var at = e.GetPosition(this);
-        if (at.X <= 0 || at.Y <= 0 || at.X >= ActualWidth || at.Y >= ActualHeight) DropOverlay.Visibility = Visibility.Collapsed;
+        // Always hide. Moving between child elements raises a leave followed at once by an enter and an over, which
+        // show it again before anything is drawn. A position check would keep it up when the drag is cancelled (Esc)
+        // or moves onto a window lying over this one, such as Profiles, since the pointer is still inside our bounds.
+        DropOverlay.Visibility = Visibility.Collapsed;
     }
 
     private async void Window_PreviewDrop(object sender, DragEventArgs e)
