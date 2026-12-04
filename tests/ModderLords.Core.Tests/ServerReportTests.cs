@@ -340,4 +340,40 @@ public sealed class ServerReportTests
         Assert.Contains($"mismatches: {ServerReport.MaxMismatches},", js);
         foreach (var kind in new[] { ServerReport.Crash, ServerReport.Desync, ServerReport.FailedStart, ServerReport.Clean, ServerReport.GameCrash, ServerReport.JoinRefused }) Assert.Contains($"\"{kind}\"", js);
     }
+
+    [Fact]
+    public void Exceptions_after_the_host_presses_Stop_are_not_reported()
+    {
+        // Coop 0.1.8 shuts the Steam game server down while its tunnel still polls, so every stop logs this once.
+        var watch = new ServerSessionWatch();
+        watch.Observe("[DedicatedServer] SERVING");
+        watch.Stopping();
+        watch.Observe("[ERR] Polling function threw an exception; the poll loop will continue");
+        watch.Observe("System.InvalidOperationException: Steamworks is not initialized.");
+        watch.Observe("   at Steamworks.InteropHelp.TestIfAvailableGameServer()");
+        watch.Observe("   at Coop.Steam.SteamTunnelHost.Update(TimeSpan deltaTime)");
+        watch.Observe("Game server shut down");
+
+        var report = watch.Finish(0, stopRequested: true, TimeSpan.FromMinutes(40), Versions, Mods);
+
+        Assert.NotNull(report);
+        Assert.Equal(ServerReport.Clean, report!.Kind);
+        Assert.Equal(0, watch.ServingExceptions);
+    }
+
+    [Fact]
+    public void An_exception_before_Stop_is_still_a_desync()
+    {
+        var watch = new ServerSessionWatch();
+        watch.Observe("[DedicatedServer] SERVING");
+        watch.Observe("System.NullReferenceException: Object reference not set");
+        watch.Observe("   at CrashyMod.Behavior.Tick()");
+        watch.Observe("[12:05:01] still serving");
+        watch.Stopping();
+
+        var report = watch.Finish(0, stopRequested: true, TimeSpan.FromMinutes(40), Versions, Mods);
+
+        Assert.Equal(ServerReport.Desync, report!.Kind);
+        Assert.Equal("System.NullReferenceException", report.Signature!.Type);
+    }
 }

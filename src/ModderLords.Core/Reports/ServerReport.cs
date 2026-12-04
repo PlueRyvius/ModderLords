@@ -162,7 +162,9 @@ public static partial class ServerReportScrubber
 /// Watches one server run's console and, when it ends, says whether it is worth a report and builds it.
 ///
 /// Crash: the server exited on its own with an error after reaching SERVING. Failed start: it exited with an error
-/// before. Desync: it kept running (or the host stopped it) but logged an exception with a stack trace while serving.
+/// before. Desync: it kept running (or the host stopped it) but logged an exception with a stack trace while serving,
+/// before the host asked it to stop. Exceptions after <see cref="Stopping"/> are shutdown noise: Coop 0.1.8 shuts the
+/// Steam game server down while its tunnel still polls, which logs one InvalidOperationException on every stop.
 /// Coop's server prints no message of its own when players' worlds drift apart; a synced change whose handler throws
 /// on the server is how they do, so that is what counts. Clean: it was serving and ended without any of those, which
 /// is what turns the others into rates. Exits that are setup problems rather than mod problems (terms not accepted, a
@@ -174,6 +176,7 @@ public sealed partial class ServerSessionWatch
 {
     private readonly object _gate = new();
     private bool _serving;
+    private bool _stopping;
     private string? _openType;
     private bool _openWhileServing;
     private readonly List<string> _openFrames = new();
@@ -197,6 +200,12 @@ public sealed partial class ServerSessionWatch
     public static readonly IReadOnlySet<int> SetupExitCodes = new HashSet<int> { 4, 6, 9, 10, 11, 12, int.MinValue };
 
     private const int CtrlC = unchecked((int)0xC000013A);
+
+    /// <summary>The host (or a scheduled restart) asked the server to stop: exceptions from here on are not counted.</summary>
+    public void Stopping()
+    {
+        lock (_gate) _stopping = true;
+    }
 
     public void Observe(string line)
     {
@@ -224,7 +233,7 @@ public sealed partial class ServerSessionWatch
                 // An inner exception ("---> X: ...") comes before any frame and owns the frames that follow, so it
                 // replaces the outer type; a type after frames is a new exception.
                 if (_openType is not null && _openFrames.Count > 0) Close();
-                if (_openType is null) _openWhileServing = _serving;
+                if (_openType is null) _openWhileServing = _serving && !_stopping;
                 _openType = t;
                 return;
             }
