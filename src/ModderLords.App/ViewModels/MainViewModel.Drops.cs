@@ -116,7 +116,9 @@ public partial class MainViewModel
                 else p.Action = Loc.T("Saves are added to a server. Switch to Host mode and drop it again.");
                 break;
             case DropKind.Logs:
-                p.Action = Loc.T("ModderLords cannot read logs from a drop yet.");
+                p.CanAct = p.Act = true;
+                p.ActLabel = Loc.T("Read these logs");
+                p.Action = Loc.T("Says what crashed, which mods are in the error, and which mods were loaded. Read on this PC only; nothing is sent.");
                 break;
         }
     }
@@ -173,8 +175,8 @@ public partial class MainViewModel
     private async Task<int> RunOthersAsync(DropPreviewViewModel preview, string? gameRoot)
     {
         var done = 0;
-        // Mod lists last: their import window is a step of its own.
-        foreach (var p in preview.ChosenOthers.OrderBy(p => p.Item.Kind == DropKind.ModList).ToList())
+        // Mod lists and logs last: each opens a window of its own.
+        foreach (var p in preview.ChosenOthers.OrderBy(p => p.Item.Kind is DropKind.ModList or DropKind.Logs).ToList())
         {
             if (p.HasInput && p.InputProblem is { Length: > 0 } why)
             {
@@ -190,6 +192,7 @@ public partial class MainViewModel
                     DropKind.Save => Host?.ImportSaveFrom(p.Item.Path, p.Input.Trim()) == true,
                     DropKind.Character => await ImportDroppedCharacterAsync(p.Item.Path),
                     DropKind.ModList when p.Item.ModList is { } list => ImportDroppedList(list, p.Item.Path),
+                    DropKind.Logs => await ReadDroppedLogsAsync(p.Item.Path),
                     _ => false,
                 };
                 if (ok) done++;
@@ -256,6 +259,19 @@ public partial class MainViewModel
     {
         if (Host?.Characters is not { CanImportNow: true } chars) return false;
         await chars.ImportFrom(path);
+        return true;
+    }
+
+    /// <summary>Shows what logs say. A test seam; the app shows <see cref="LogDiagnosisWindow"/>.</summary>
+    public Action<LogDiagnosis, string> ShowLogDiagnosis { get; set; } = (diagnosis, path) =>
+        new LogDiagnosisWindow(diagnosis, path) { Owner = ActiveWindow() }.ShowDialog();
+
+    private async Task<bool> ReadDroppedLogsAsync(string path)
+    {
+        Status = Loc.F("Reading {0}…", Path.GetFileName(path.TrimEnd('\\', '/')));
+        var stats = CrashStats;
+        var diagnosis = await Task.Run(() => LogDiagnosis.Analyze(path, stats));
+        ShowLogDiagnosis(diagnosis, path);
         return true;
     }
 

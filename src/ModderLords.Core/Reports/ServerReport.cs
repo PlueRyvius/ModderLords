@@ -190,6 +190,9 @@ public sealed partial class ServerSessionWatch
     /// <summary>The last exception with its frames seen so far, scrubbed; what a game crash reads from the game's log.</summary>
     public ReportSignature? LastSignature { get { lock (_gate) { Close(); return _last; } } }
 
+    /// <summary>The last exception already finished, leaving one still being read open (to list every exception in a log).</summary>
+    internal ReportSignature? LastClosed { get { lock (_gate) return _last; } }
+
     /// <summary>The most players connected at once, from the Coop adapter's perf lines (Settings sync on); null when it never said.</summary>
     public int? PeakPlayers { get { lock (_gate) return _peakPlayers; } }
 

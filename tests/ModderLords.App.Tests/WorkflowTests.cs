@@ -2261,6 +2261,28 @@ public class WorkflowTests
     });
 
     [Fact]
+    public void DroppedLogsAreReadAndShownWithoutWritingAnything() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        var vm = fixture.ViewModel();
+        vm.Rescan();
+        var log = Path.Combine(fixture.Root, "rgl_log_123.txt");
+        File.WriteAllLines(log, ["[10:00:00.000] System.NullReferenceException: Object reference not set to an instance of an object.",
+            "[10:00:00.000]    at SomeMod.Behaviors.Thing.Tick()", "[10:00:00.001] next line"]);
+        DropPreviewViewModel? shown = null;
+        vm.ShowDropPreview = m => { shown = m; return true; };
+        ModderLords.Core.Drops.LogDiagnosis? read = null;
+        vm.ShowLogDiagnosis = (d, _) => read = d;
+
+        vm.DropFilesAsync([log]).GetAwaiter().GetResult();
+
+        Assert.True(Assert.Single(shown!.Items).ShowAct);
+        var e = Assert.Single(read!.Exceptions);
+        Assert.Equal("System.NullReferenceException", e.Signature.Type);
+        Assert.Equal(["rgl_log_123.txt"], read.FilesRead);
+    });
+
+    [Fact]
     public void CancellingTheDropPreviewWritesNothing() => Sta(() =>
     {
         using var fixture = new Fixture();
