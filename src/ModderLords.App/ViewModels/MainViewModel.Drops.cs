@@ -22,7 +22,11 @@ public partial class MainViewModel
 {
     /// <summary>Shows the preview and returns true for Install. A test seam; the app shows <see cref="DropPreviewWindow"/>.</summary>
     public Func<DropPreviewViewModel, bool> ShowDropPreview { get; set; } = model =>
-        new DropPreviewWindow(model) { Owner = Application.Current?.MainWindow }.ShowDialog() == true;
+        new DropPreviewWindow(model) { Owner = ActiveWindow() }.ShowDialog() == true;
+
+    /// <summary>The window the files were dropped on (the Profiles window, say), so the preview opens over it.</summary>
+    private static Window? ActiveWindow() =>
+        Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current?.MainWindow;
 
     /// <summary>True while a drop is being read or installed, so a second one waits its turn.</summary>
     public bool IsHandlingDrop { get; private set; }

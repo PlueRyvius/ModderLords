@@ -2231,6 +2231,36 @@ public class WorkflowTests
     });
 
     [Fact]
+    public void FilesDroppedOnAProfileInTheProfilesWindowGoIntoThatProfile() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        ModderLords.Core.Profiles.DownloadedMods.RootOverride = Path.Combine(fixture.Root, "store");
+        var vm = fixture.ViewModel();
+        var stamp = Guid.NewGuid().ToString("N")[..8];
+        var other = $"ui-drop-{stamp}";
+        try
+        {
+            ProfileStore.Save(new Profile { Name = other, GameRoot = fixture.Root });
+            vm.Rescan();
+            DropPreviewViewModel? shown = null;
+            vm.ShowDropPreview = m => { shown = m; return true; };
+            var profiles = new ProfilesViewModel(vm) { Search = stamp };
+            var row = Assert.Single(profiles.Rows);
+
+            profiles.DropFilesOnAsync(row, [DropZip(fixture.Root, "pack.zip", "DropA")]).GetAwaiter().GetResult();
+
+            Assert.Equal(other, shown!.SelectedProfile);
+            Assert.Contains(ProfileStore.Load(other).Mods, m => m.Id == "DropA" && m.Enabled);
+            Assert.DoesNotContain(vm.Profile.Mods, m => m.Id == "DropA");
+        }
+        finally
+        {
+            ModderLords.Core.Profiles.DownloadedMods.RootOverride = null;
+            ProfileStore.Delete(other, keepCopy: false);
+        }
+    });
+
+    [Fact]
     public void CancellingTheDropPreviewWritesNothing() => Sta(() =>
     {
         using var fixture = new Fixture();
