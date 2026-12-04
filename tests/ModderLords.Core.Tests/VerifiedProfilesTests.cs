@@ -10,6 +10,7 @@ using Xunit;
 namespace ModderLords.Core.Tests;
 
 /// <summary>verified-profiles.json, the version comparison and the GitHub downloads (docs/PROFILE-MANAGER.md, decisions 6–12).</summary>
+[Collection("DownloadedMods root")]
 public sealed class VerifiedProfilesTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ml-verified-" + Guid.NewGuid().ToString("N"));

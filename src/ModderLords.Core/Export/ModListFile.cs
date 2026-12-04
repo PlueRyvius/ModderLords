@@ -172,16 +172,19 @@ public sealed record ModListFile
     }
 
     /// <summary>Reads a shared list. Throws with a readable message rather than a raw JSON error.</summary>
-    public static ModListFile Read(string path)
+    public static ModListFile Read(string path) => Parse(File.ReadAllText(path), Path.GetFileName(path));
+
+    /// <summary>A mod list from its text; <paramref name="label"/> names it in errors (a file name, a share code).</summary>
+    public static ModListFile Parse(string json, string label)
     {
         ModListFile? file;
-        try { file = JsonSerializer.Deserialize<ModListFile>(File.ReadAllText(path), Json); }
-        catch (JsonException ex) { throw new InvalidOperationException($"{Path.GetFileName(path)} is not a mod list this launcher can read: {ex.Message}"); }
+        try { file = JsonSerializer.Deserialize<ModListFile>(json, Json); }
+        catch (JsonException ex) { throw new InvalidOperationException($"{label} is not a mod list this launcher can read: {ex.Message}"); }
 
-        if (file is null) throw new InvalidOperationException($"{Path.GetFileName(path)} is empty");
+        if (file is null) throw new InvalidOperationException($"{label} is empty");
         if (file.FormatVersion > CurrentFormatVersion)
-            throw new InvalidOperationException($"{Path.GetFileName(path)} was written by a newer launcher (format {file.FormatVersion}); update this one to read it");
-        if (file.Mods.Count == 0 && file.ClientOfficialModules is null) throw new InvalidOperationException($"{Path.GetFileName(path)} lists no mods");
+            throw new InvalidOperationException($"{label} was written by a newer launcher (format {file.FormatVersion}); update this one to read it");
+        if (file.Mods.Count == 0 && file.ClientOfficialModules is null) throw new InvalidOperationException($"{label} lists no mods");
         return file;
     }
 

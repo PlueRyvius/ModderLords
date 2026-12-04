@@ -462,8 +462,12 @@ or is older than it. A profile with no verifications is a draft, which only deve
 - **The maintainer's own mods** can carry a GitHub release: repository (only `PlueRyvius` ones are accepted), tag,
   zip and the zip's SHA-256. When the Workshop does not serve that version, **Get missing mods…** downloads the zip,
   refuses it unless the hash matches, checks the mod's id and version inside, and unpacks it whole into
-  `%LOCALAPPDATA%\ModderLords\mods\<Id>\<version>\<Id>`. The profile pins that folder. The game's Modules folder and
+  ModderLords' mod store, `<store>\<Id>\<version>\<Id>`. The profile pins that folder. The game's Modules folder and
   the Workshop folder are never written. [PROFILE-MANAGER.md](PROFILE-MANAGER.md) has the design.
+- **The mod store** is a `Mods` folder beside ModderLords.exe, so deleting the app's folder takes its mods with it.
+  When that folder cannot be written (ModderLords in Program Files) or sits inside OneDrive (synced placeholders and
+  sync locks stop the game loading DLLs), the store is `%LOCALAPPDATA%\ModderLords\mods`, where every copy lived
+  before 1.15. Copies there are still read either way.
 
 ## The support report
 

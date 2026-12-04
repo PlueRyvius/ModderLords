@@ -187,10 +187,13 @@ public sealed class ModuleCatalog
     {
         try
         {
-            var ours = Path.GetFullPath(ProfileStore.RootDir);
             var full = Path.GetFullPath(dir);
-            return full.Equals(ours, StringComparison.OrdinalIgnoreCase)
-                   || full.StartsWith(ours.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            return DownloadedMods.Roots.Prepend(ProfileStore.RootDir).Any(root =>
+            {
+                var ours = Path.GetFullPath(root);
+                return full.Equals(ours, StringComparison.OrdinalIgnoreCase)
+                       || full.StartsWith(ours.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            });
         }
         catch { return false; }
     }
@@ -221,13 +224,31 @@ public sealed class ModuleCatalog
         {
             var doc = new XmlDocument();
             doc.Load(manifest);
-            var info = ModuleInfoExtended.FromXml(doc);
-            if (info is null || string.IsNullOrWhiteSpace(info.Id)) { problem = $"{manifest}: no module Id"; return null; }
-            return new DiscoveredModule(info.Id, DisplayVersion(doc, info), Path.GetFullPath(folder), kind, info);
+            return TryParse(doc, Path.GetFullPath(folder), kind, out problem);
         }
         catch (Exception ex)
         {
             problem = $"{manifest}: {ex.Message}";
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The same, for a SubModule.xml already loaded: one read out of an archive before anything is unpacked.
+    /// <paramref name="folder"/> is kept as given and only names the module in messages and in the result.
+    /// </summary>
+    public static DiscoveredModule? TryParse(XmlDocument doc, string folder, ModuleSourceKind kind, out string? problem)
+    {
+        problem = null;
+        try
+        {
+            var info = ModuleInfoExtended.FromXml(doc);
+            if (info is null || string.IsNullOrWhiteSpace(info.Id)) { problem = $"{Path.Combine(folder, "SubModule.xml")}: no module Id"; return null; }
+            return new DiscoveredModule(info.Id, DisplayVersion(doc, info), folder, kind, info);
+        }
+        catch (Exception ex)
+        {
+            problem = $"{Path.Combine(folder, "SubModule.xml")}: {ex.Message}";
             return null;
         }
     }

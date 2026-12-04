@@ -311,8 +311,9 @@ The release zip is self-contained; no separate .NET install is needed.
    folder you cannot write to (such as Program Files) and opens the download page instead. To turn the startup check
    off, set `"CheckForUpdates": false` in `%LOCALAPPDATA%\ModderLords\ui-state.json`.
 
-To uninstall: delete the folder. Playing with mods creates nothing inside your game install, so there is nothing
-else to clean up. If you hosted, remove the links it created inside the server: first delete each profile in the
+To uninstall: delete the folder; mods ModderLords installed for you are in its `Mods` folder and go with it. Playing
+with mods creates nothing inside your game install, so there is nothing else to clean up.
+If you hosted, remove the links it created inside the server: first delete each profile in the
 Profiles window (that removes its junctions), or delete `%LOCALAPPDATA%\ModderLords` and the junctions under
 `...\steamapps\workshop\content\261550\3770450698\DedicatedServer\engine\Modules` (they are the entries that are links,
 not the five stock folders `Native`, `SandBoxCore`, `SandBox`, `Coop`, `DedicatedServer.Windows`).

@@ -162,6 +162,34 @@ Consequences for whoever edits the file:
   later.
 - **A schema bump strands old launchers on their last good copy**, by design: they refuse the new file and say so once.
 
+## Dropping files on the window, part 1: the engine (2026-12-04)
+
+Core only; the window, its preview and the other kinds follow in later changes.
+- `Drops/ArchiveReader` opens a folder, .zip, .7z or .rar (SharpCompress `ArchiveFactory`) the same way: list files,
+  read a small one, extract some or all. Every target path is checked before anything is written (`Inside`: no entry
+  may leave the target folder), free space is checked, and 8 GB unpacked is the most it accepts. Solid archives and
+  7z are read in one pass; zip and non-solid rar entry by entry. `CoopInstaller` now extracts through it.
+- `Drops/DropClassifier.Classify(path)` says what a drop is without unpacking it: mods (every SubModule.xml up to five
+  folders down; one inside a module found already is part of it), a Coop client (`Coop` or `CoopNightly` alone), a
+  Coop server package (`BannerlordCoopServer.exe` at the top or one folder down), a mod list (`ModListFile.Parse`),
+  `.mlchar`, `.sav`, logs (`rgl_log*`, `crash_tags.txt`, `module_list.txt`, `dump.dmp`, Coop logs), or unknown with
+  the reason. `ModuleCatalog.TryParse(XmlDocument, …)` reads a SubModule.xml straight out of the archive.
+- `Drops/ModPackageInstaller.Plan` compares each module with the scan and the store: new, newer, same (same version
+  and the same files and sizes as the store copy), different build (same version, other files), older. It names
+  required mods that are missing (the game's own modules never count) and warns in host mode about mods with code but
+  no server build, and about paths that would pass 240 characters (Bannerlord's .NET Framework stops at 260).
+- `ModPackageInstaller.Install` unpacks each chosen module beside the store, checks id and version, unblocks it
+  (`BlockedFiles.UnblockFolder`) and renames it into `DownloadedMods.FolderFor(id, version[, side])`. A package with
+  `Client\<Id>` and `Server\<Id>` copies keeps both; the result names the one to pin for the mode. An optional copy
+  into the game's Modules folder is refused while Bannerlord runs, and moves the copy it replaces to
+  `%LOCALAPPDATA%\ModderLords\replaced-modules\<Id>-<stamp>`; it is put back if the new one fails to land.
+- `DownloadedMods.Root` is `<app folder>\Mods` unless that folder is not writable or is inside a OneDrive folder
+  (`OneDrive`, `OneDriveConsumer`, `OneDriveCommercial`); then `%LOCALAPPDATA%\ModderLords\mods` as before.
+  `Roots` reads both, `IsDownloaded` and `ModuleCatalog.IsOurs` know both. The release zip has no `Mods` folder, and
+  the updater only replaces what the zip holds, so updates leave the store alone.
+- Tests: `DropTests` builds zips in memory, writes RAR 4 stored archives itself (SharpCompress cannot write RAR), and
+  uses `Fixtures/mod-pack.7z`.
+
 ## Downloading Coop for the user (2026-12-01)
 
 New users kept installing Coop and its dedicated server by hand into odd places (a server in Downloads, ModderLords
