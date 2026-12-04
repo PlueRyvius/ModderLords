@@ -99,7 +99,8 @@
                     </Grid>
                 </Border>
                 <ListBox x:Name="ProfileList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" SelectionMode="Single"
-                         MouseDoubleClick="Profile_DoubleClick" PreviewMouseLeftButtonDown="Profile_MouseDown" PreviewMouseMove="Profile_MouseMove">
+                         MouseDoubleClick="Profile_DoubleClick" PreviewMouseLeftButtonDown="Profile_MouseDown" PreviewMouseMove="Profile_MouseMove"
+                         AllowDrop="True" DragEnter="ProfileList_DragOver" DragOver="ProfileList_DragOver" Drop="ProfileList_Drop">
                     <!-- On the list, not the window: in the search box these keys edit the text. -->
                     <ListBox.InputBindings>
                         <KeyBinding Key="F2" Command="{Binding RenameCommand}" />

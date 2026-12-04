@@ -441,6 +441,24 @@ public partial class ProfilesViewModel : ObservableObject
         SetPlacement(row, pinned: !row.Pinned);
     }
 
+    /// <summary>
+    /// Files dropped on a profile's row: the same preview as a drop on the main window, with this profile chosen for
+    /// the mods. Verified and deleted profiles take none.
+    /// </summary>
+    public async Task DropFilesOnAsync(ProfileRow row, IReadOnlyList<string> paths)
+    {
+        if (!row.CanEdit)
+        {
+            Message = row.IsVerified
+                ? Loc.F("{0} is a verified profile and cannot be changed. Make a copy of it (Duplicate…) to add mods.", row.Name)
+                : Loc.F("{0} is deleted. Restore it to add mods.", row.Name);
+            return;
+        }
+        await _main.DropFilesAsync(paths, row.Name);
+        Message = _main.Status;
+        Reload();
+    }
+
     /// <summary>Moves a profile to a group (from the right-click menu, or a drop onto the group list).</summary>
     public void MoveTo(ProfileRow row, string group)
     {

@@ -63,7 +63,7 @@ have that version yet. Changing a verified profile's mods saves a copy of your o
 under its badge. [Below](#verified-profiles)
 
 **Dropping files.** Drag a zip, 7z or rar of mods (or a mod folder) onto the window, or use **Add files…** on the
-Mods tab. Nothing happens until a preview lists each mod with its version and whether it is new, newer, the same,
+Mods tab. Dropped on a profile in the Profiles window, the mods go into that profile. Nothing happens until a preview lists each mod with its version and whether it is new, newer, the same,
 older or a different build of what you have, plus any required mods you lack. Mods are kept in the `Mods` folder
 beside ModderLords.exe (or `%LOCALAPPDATA%\ModderLords\mods` when that folder is read-only or inside OneDrive), one
 folder per version, and the chosen profile (the open one unless you pick another) points at that copy. Ticking

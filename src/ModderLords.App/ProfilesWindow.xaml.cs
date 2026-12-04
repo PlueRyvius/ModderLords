@@ -8,7 +8,8 @@ namespace ModderLords.App;
 
 /// <summary>
 /// The Profiles window (docs/PROFILE-MANAGER.md, decision 3). The work is <see cref="ProfilesViewModel"/>; this adds
-/// what only a window can do: drag a profile onto a group, fill the "Move to group" submenu, focus the search box.
+/// what only a window can do: drag a profile onto a group, take files dropped on a profile, fill the "Move to group"
+/// submenu, focus the search box.
 /// </summary>
 public partial class ProfilesWindow : Window
 {
@@ -49,6 +50,27 @@ public partial class ProfilesWindow : Window
     private void Group_Drop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(typeof(ProfileRow)) is ProfileRow row && GroupUnder(e) is { } group) _vm.MoveTo(row, group.Key);
+    }
+
+    /// <summary>Files from Explorer over a profile the user can change: copy. Anything else dropped on the list: nothing.</summary>
+    private void ProfileList_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && RowUnder(e) is { CanEdit: true } ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void ProfileList_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths || RowUnder(e) is not { } row) return;
+        e.Handled = true;
+        await _vm.DropFilesOnAsync(row, paths);
+    }
+
+    private static ProfileRow? RowUnder(DragEventArgs e)
+    {
+        for (var element = e.OriginalSource as DependencyObject; element is not null; element = System.Windows.Media.VisualTreeHelper.GetParent(element))
+            if (element is ListBoxItem { DataContext: ProfileRow row }) return row;
+        return null;
     }
 
     private ProfileGroupRow? GroupUnder(DragEventArgs e)

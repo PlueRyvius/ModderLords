@@ -162,6 +162,13 @@ Consequences for whoever edits the file:
   later.
 - **A schema bump strands old launchers on their last good copy**, by design: they refuse the new file and say so once.
 
+## Dropping files on the window, part 4: onto a profile (2026-12-04)
+
+- `ProfilesWindow`'s profile list takes file drops (`ProfileList_DragOver`/`_Drop`, the row found from the drop's
+  source like `GroupUnder`). `ProfilesViewModel.DropFilesOnAsync` refuses verified and deleted profiles and otherwise
+  calls `MainViewModel.DropFilesAsync(paths, row.Name)`, so the preview opens with that profile chosen, then reloads
+  the rows. The preview's owner is now the active window, so it opens over the Profiles window.
+- Test: `FilesDroppedOnAProfileInTheProfilesWindowGoIntoThatProfile`.
 ## Dropping files on the window, part 3: Coop packages, lists, characters, saves (2026-12-04)
 
 - `CoopInstaller.StageLocalClient` unpacks a dropped Coop client (zip, 7z or rar; the module up to three folders down)
