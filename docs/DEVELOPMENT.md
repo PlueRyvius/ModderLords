@@ -162,6 +162,22 @@ Consequences for whoever edits the file:
   later.
 - **A schema bump strands old launchers on their last good copy**, by design: they refuse the new file and say so once.
 
+## Dropping files on the window, part 2: the window and mods (2026-12-04)
+
+- `MainWindow` takes file drops with window-level `PreviewDragOver`/`PreviewDrop`, so the Mods grid's own row
+  drag handler never sees them, and shows `DropOverlay` while files are over it. **Add files…** (Mods tab) runs the
+  same flow from a file dialog, for keyboard users and for an elevated app, where Windows blocks drops.
+- `MainViewModel.DropFilesAsync` classifies each path off the UI thread, plans the mods
+  (`ModPackageInstaller.Plan`), and shows `DropPreviewWindow` (`ShowDropPreview` is the test seam). The preview has a
+  row per module (ticked by default when new or newer; a different build needs its own tick), the profile to add
+  them to (the open one by default, or none), and the Modules copy option (hidden in host mode).
+- `Drops/ProfilePins.Apply` pins each installed module to its store copy. A mod the profile already has keeps its
+  place and settings and only its pin moves; new ones go last with `Profile.DefaultRoleFor`. The open profile is
+  changed through its rows (`CollectProfileFromRows`, then Save) so unsaved edits survive; another profile is loaded,
+  changed and saved on its own. Verified profiles are refused.
+- Other kinds (Coop packages, mod lists, characters, saves, logs) are listed but not acted on yet.
+- Tests: `WorkflowTests` drop a zip of two mods on the open profile, cancel a preview, and drop onto another profile.
+
 ## Dropping files on the window, part 1: the engine (2026-12-04)
 
 Core only; the window, its preview and the other kinds follow in later changes.

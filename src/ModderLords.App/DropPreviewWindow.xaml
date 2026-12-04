@@ -1,0 +1,71 @@
+<Window x:Class="ModderLords.App.DropPreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:ModderLords.App.Localization"
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Foreground}"
+        Title="{l:T 'Add dropped files'}" Height="560" Width="760" MinWidth="520" MinHeight="320"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+    <DockPanel Margin="10">
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource MutedForeground}"
+                   Text="{l:T 'Nothing has been changed yet. Check what ModderLords found, then press Install.'}" />
+
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Right" FlowDirection="RightToLeft">
+            <Button Content="{l:T 'Cancel'}" IsCancel="True" MinWidth="80" Margin="4,0" />
+            <Button Content="{l:T 'Install'}" Click="Install_Click" MinWidth="90" Margin="4,0" IsDefault="True" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="{Binding HasMods, Converter={StaticResource BoolToVis}}">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="{l:T 'Add the mods to profile:'}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <ComboBox ItemsSource="{Binding ProfileChoices}" SelectedItem="{Binding SelectedProfile}" MinWidth="220" />
+            </StackPanel>
+            <CheckBox IsChecked="{Binding CopyToModules}" Visibility="{Binding CanCopyToModules, Converter={StaticResource BoolToVis}}"
+                      Content="{l:T 'Also copy them into the game\&#x27;s Modules folder (a copy already there is moved aside, not deleted)'}" />
+            <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedForeground}"
+                       Text="{l:T 'Mods go into the Mods folder beside ModderLords, one folder per version, so an older version is still there if you need it.'}" />
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" Padding="8" Margin="0,0,0,8">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding KindText}" Foreground="{DynamicResource MutedForeground}" Margin="8,0,0,0" />
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource MutedForeground}"
+                                           Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}" />
+                                <ItemsControl ItemsSource="{Binding Mods}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,2">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Foreground="{DynamicResource MutedForeground}" Margin="8,0,0,0" />
+                                                    <CheckBox IsChecked="{Binding Install}">
+                                                        <TextBlock>
+                                                            <Run Text="{Binding Id, Mode=OneWay}" /> <Run Text="{Binding Version, Mode=OneWay}" Foreground="{DynamicResource MutedForeground}" />
+                                                        </TextBlock>
+                                                    </CheckBox>
+                                                </DockPanel>
+                                                <CheckBox IsChecked="{Binding ReplaceBuild}" Margin="20,2,0,0"
+                                                          Visibility="{Binding IsDifferentBuild, Converter={StaticResource BoolToVis}}"
+                                                          Content="{l:T 'Replace the copy already in the Mods folder with this one'}" />
+                                                <TextBlock Text="{Binding Details}" TextWrapping="Wrap" Margin="20,2,0,0" Foreground="{DynamicResource WarningForeground}"
+                                                           Visibility="{Binding HasDetails, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
