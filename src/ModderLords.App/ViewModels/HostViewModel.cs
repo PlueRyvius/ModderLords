@@ -834,7 +834,7 @@ public partial class HostViewModel : ObservableObject
             await Task.Run(() => BackUpSave(backupPaths, backupSave, SaveBackups.Kind.Start, serverRunning: false));
 
             _engine = EngineProcess.Start(prepared.Plan);
-            var reportWatch = new ServerSessionWatch();
+            var reportWatch = _reportWatch = new ServerSessionWatch();
             var startedAt = _engine.StartedAt;
             _joinRefusalsSent.Clear();
             RecordRunningSession(prepared, launchProfile);
@@ -934,7 +934,7 @@ public partial class HostViewModel : ObservableObject
             AddLine(LogCategory.Milestone, "[ModderLords] " + Status);
             ReportSession(reportWatch, code, DateTimeOffset.Now - _engine.StartedAt, prepared);
             _launchLog?.Dispose(); _launchLog = null;
-            _engine.Dispose(); _engine = null;
+            _engine.Dispose(); _engine = null; _reportWatch = null;
         }
         catch (Exception ex)
         {
@@ -1237,6 +1237,7 @@ public partial class HostViewModel : ObservableObject
         var process = _creationEngine ?? _engine;
         if (process is null) return;
         _stopRequested = true;
+        _reportWatch?.Stopping();
         Status = Loc.T("Stopping…");
         await process.StopAsync(TimeSpan.FromSeconds(30));
     }
@@ -1245,6 +1246,9 @@ public partial class HostViewModel : ObservableObject
 
     /// <summary>The host (or a scheduled restart) pressed Stop, so the exit that follows is not a crash.</summary>
     private volatile bool _stopRequested;
+
+    /// <summary>The running server's report watch, told when Stop is pressed so shutdown noise is not reported.</summary>
+    private ServerSessionWatch? _reportWatch;
 
     /// <summary>
     /// Sends a report, or null when no report server is configured (<see cref="ServerReportClient.Endpoint"/>).
