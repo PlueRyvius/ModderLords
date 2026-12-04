@@ -1,11 +1,10 @@
 using System.IO.Compression;
 using System.Text.Json;
 using System.Xml;
+using ModderLords.Core.Drops;
 using ModderLords.Core.Launch;
 using ModderLords.Core.Modules;
 using ModderLords.Core.Profiles;
-using SharpCompress.Archives.SevenZip;
-using SharpCompress.Readers;
 
 namespace ModderLords.Core.CoopDownload;
 
@@ -162,8 +161,8 @@ public static class CoopInstaller
     /// <summary>The unpacked size of a .7z, read from its header.</summary>
     public static long UnpackedSize(string archivePath)
     {
-        using var archive = SevenZipArchive.OpenArchive(archivePath, new ReaderOptions());
-        return archive.Entries.Where(e => !e.IsDirectory).Sum(e => e.Size);
+        using var archive = ArchiveReader.Open(archivePath);
+        return archive.UnpackedSize;
     }
 
     /// <summary>
@@ -200,37 +199,8 @@ public static class CoopInstaller
 
     private static void Extract(string archivePath, string into, IProgress<long>? progress, CancellationToken ct)
     {
-        var top = Path.GetFullPath(into) + Path.DirectorySeparatorChar;
-        var available = new DriveInfo(Path.GetPathRoot(top)!).AvailableFreeSpace;
-        using var archive = SevenZipArchive.OpenArchive(archivePath, new ReaderOptions());
-        var size = archive.Entries.Where(e => !e.IsDirectory).Sum(e => e.Size);
-        if (size > available)
-            throw new IOException($"The server needs {size >> 20} MB on {Path.GetPathRoot(top)} and {available >> 20} MB is free.");
-
-        using var reader = archive.ExtractAllEntries();
-        var buffer = new byte[1 << 20];
-        long done = 0;
-        while (reader.MoveToNextEntry())
-        {
-            ct.ThrowIfCancellationRequested();
-            var entry = reader.Entry;
-            if (entry.Key is not { Length: > 0 } key) continue;
-            var dest = Path.GetFullPath(Path.Combine(into, key.Replace('/', Path.DirectorySeparatorChar)));
-            if (!dest.StartsWith(top, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"The server archive names a file outside its folder ({key}), so it was not used.");
-            if (entry.IsDirectory) { Directory.CreateDirectory(dest); continue; }
-            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            using var source = reader.OpenEntryStream();
-            using var file = File.Create(dest);
-            int read;
-            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                ct.ThrowIfCancellationRequested();
-                file.Write(buffer, 0, read);
-                done += read;
-                progress?.Report(done);
-            }
-        }
+        using var archive = ArchiveReader.Open(archivePath);
+        archive.Extract(into, progress: progress, ct: ct);
     }
 
     // ---- servers ModderLords installed ------------------------------------------------------------------------------

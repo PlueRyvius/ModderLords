@@ -7,43 +7,96 @@ using ModderLords.Core.Saves;
 namespace ModderLords.Core.Profiles;
 
 /// <summary>
-/// Mods ModderLords downloaded itself: the maintainer's own GitHub releases that a verified profile names when the
-/// Workshop does not serve that version yet (docs/PROFILE-MANAGER.md, decision 12).
+/// ModderLords' own store of mods: the maintainer's GitHub releases that a verified profile names when the Workshop
+/// does not serve that version yet (docs/PROFILE-MANAGER.md, decision 12), and mods the user dropped on the window.
 ///
-/// Each version gets its own folder, <c>%LOCALAPPDATA%\ModderLords\mods\&lt;Id&gt;\&lt;version&gt;\&lt;Id&gt;</c>,
-/// and a profile pins it (<see cref="ProfileMod.SourcePath"/>). Nothing is written to the game's Modules folder or the
-/// Workshop's: a developer's own copy in Modules, and a subscriber's Workshop copy, stay exactly as they were.
+/// Each version gets its own folder, <c>&lt;root&gt;\&lt;Id&gt;\&lt;version&gt;\&lt;Id&gt;</c> (a package that
+/// ships separate client and server copies keeps them as <c>&lt;version&gt;\Client\&lt;Id&gt;</c> and
+/// <c>&lt;version&gt;\Server\&lt;Id&gt;</c>), and a profile pins it (<see cref="ProfileMod.SourcePath"/>). Nothing is
+/// written to the Workshop's folders; the game's Modules folder only when the user asks for a copy there.
+///
+/// The root is a <c>Mods</c> folder beside ModderLords.exe, so deleting the app's folder takes its mods with it and
+/// they are easy to find. When that folder cannot be written (Program Files) or is synced by OneDrive (placeholders
+/// and sync locks break DLL loading), it is <c>%LOCALAPPDATA%\ModderLords\mods</c>, where every copy lived before
+/// 1.15; copies there stay readable either way.
 /// </summary>
 public static class DownloadedMods
 {
     /// <summary>The largest release accepted. Modular Smithing 2 is about 450 MB.</summary>
     public const long MaxBytes = 2L * 1024 * 1024 * 1024;
 
-    public static string Root => RootOverride ?? Path.Combine(ProfileStore.RootDir, "mods");
+    /// <summary>Where new copies go: see the class summary.</summary>
+    public static string Root => RootOverride ?? (_root ??= ChooseRoot(AppContext.BaseDirectory, LegacyRoot, OneDriveFolders()));
 
-    /// <summary>Test seam.</summary>
+    private static string? _root;
+
+    /// <summary>Where every copy lived before 1.15, and the fallback when the app's folder will not do.</summary>
+    public static string LegacyRoot => Path.Combine(ProfileStore.RootDir, "mods");
+
+    /// <summary>Every folder copies are read from, the one new copies go to first.</summary>
+    public static IReadOnlyList<string> Roots => RootOverride is { } only ? [only]
+        : new[] { Root, LegacyRoot }.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Test seam: one root, used for both writing and reading.</summary>
     internal static string? RootOverride { get; set; }
 
-    public static string FolderFor(string id, string version) => Path.Combine(Root, Safe(id), Safe(version), id);
+    /// <summary>
+    /// <c>&lt;appDir&gt;\Mods</c> when the app's folder can be written and is not inside a OneDrive folder;
+    /// <paramref name="fallback"/> otherwise.
+    /// </summary>
+    internal static string ChooseRoot(string appDir, string fallback, IEnumerable<string?> oneDrive)
+    {
+        try
+        {
+            var app = Path.GetFullPath(appDir).TrimEnd('\\');
+            foreach (var synced in oneDrive)
+            {
+                if (string.IsNullOrWhiteSpace(synced)) continue;
+                var top = Path.GetFullPath(synced).TrimEnd('\\');
+                if (app.Equals(top, StringComparison.OrdinalIgnoreCase) || app.StartsWith(top + "\\", StringComparison.OrdinalIgnoreCase)) return fallback;
+            }
+            var probe = Path.Combine(app, $".modderlords-write-test-{Guid.NewGuid():N}");
+            File.WriteAllText(probe, "");
+            File.Delete(probe);
+            return Path.Combine(app, "Mods");
+        }
+        catch (Exception) { return fallback; }
+    }
 
-    private static string Safe(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+    private static IEnumerable<string?> OneDriveFolders() =>
+        new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" }.Select(Environment.GetEnvironmentVariable);
 
-    /// <summary>Every downloaded copy of a mod.</summary>
+    /// <summary>The folder for one version. <paramref name="side"/> is "Client" or "Server" for a package that ships both.</summary>
+    public static string FolderFor(string id, string version, string? side = null) =>
+        side is null ? Path.Combine(Root, Safe(id), Safe(version), Safe(id)) : Path.Combine(Root, Safe(id), Safe(version), Safe(side), Safe(id));
+
+    internal static string Safe(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+
+    /// <summary>The side folders a package may keep its copies in.</summary>
+    public static readonly IReadOnlyList<string> Sides = ["Client", "Server"];
+
+    /// <summary>Every copy of a mod in the store, in every root and on every side.</summary>
     public static IEnumerable<DiscoveredModule> Copies(string id)
     {
-        var dir = Path.Combine(Root, Safe(id));
-        if (!Directory.Exists(dir)) yield break;
-        foreach (var version in Directory.EnumerateDirectories(dir))
+        foreach (var root in Roots)
         {
-            var folder = Path.Combine(version, id);
-            if (Directory.Exists(folder) && ModuleCatalog.TryParse(folder, ModuleSourceKind.Custom, out _) is { } m
-                && m.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) yield return m;
+            var dir = Path.Combine(root, Safe(id));
+            if (!Directory.Exists(dir)) continue;
+            foreach (var version in Directory.EnumerateDirectories(dir))
+            {
+                if (Path.GetFileName(version).StartsWith('.')) continue;
+                foreach (var folder in Sides.Select(side => Path.Combine(version, side, Safe(id))).Prepend(Path.Combine(version, Safe(id))))
+                {
+                    if (Directory.Exists(folder) && ModuleCatalog.TryParse(folder, ModuleSourceKind.Custom, out _) is { } m
+                        && m.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) yield return m;
+                }
+            }
         }
     }
 
     /// <summary>Whether a folder is one of ours, so a profile pins it rather than leaving the choice to the scan.</summary>
-    public static bool IsDownloaded(string folder) => folder.Length > 0 &&
-        Path.GetFullPath(folder).StartsWith(Path.GetFullPath(Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    public static bool IsDownloaded(string folder) => folder.Length > 0 && Roots.Any(root =>
+        Path.GetFullPath(folder).StartsWith(Path.GetFullPath(root).TrimEnd('\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Downloads the release, refuses it unless its SHA-256 is the one the verified profile pins, and unpacks it into
