@@ -1,0 +1,36 @@
+{
+  // Part 3: a new server started on the world hosted-check saved: the culture edits must have survived Coop's save.
+  // Named by itself, after hosted-check: --suite retinues/hosted-reload.
+  "api": 2,
+  "name": "hosted-reload",
+  "mode": "coop",
+  "world": "retinues-hosted-again",
+  "manual": true,
+  "description": "A new server loads the world hosted-check saved; the server and the rejoining player still hold the culture troop edits and the added troop.",
+  "requires": [{"id": "Retinues"}],
+  "steps": [
+    {"id": "Retinues.health", "side": "server"},
+    {"id": "Retinues.health", "side": "client:1"},
+    {"id": "retinues.ready", "side": "client:1"},
+    {"id": "retinues.cultureTroop", "side": "server", "continueOnFail": true, "args": {"expectedName": "Hosted Recruit", "expectedItem": "battanian_crowned_helmet", "slot": "Head", "expectedSkill": "OneHanded:21", "troop": "imperial_recruit"}},
+    {"id": "retinues.cultureTroop", "side": "client:1", "continueOnFail": true, "args": {"expectedName": "Hosted Recruit", "expectedItem": "battanian_crowned_helmet", "slot": "Head", "expectedSkill": "OneHanded:21", "troop": "imperial_recruit"}},
+    {"id": "retinues.upgradeNamed", "side": "server", "as": "up", "args": {"troop": "imperial_recruit", "name": "Hosted Veteran"}},
+    {"id": "retinues.upgradeNamed", "side": "client:1", "continueOnFail": true, "args": {"troop": "imperial_recruit", "name": "Hosted Veteran"}},
+    {"id": "retinues.cultureTroop", "side": "server", "continueOnFail": true, "args": {"expectedName": "Hosted Veteran", "expectedItem": "open_desert_helmet", "slot": "Head", "expectedGender": "female", "troop": "$up.value"}},
+    {"id": "retinues.cultureTroop", "side": "client:1", "continueOnFail": true, "args": {"expectedName": "Hosted Veteran", "expectedItem": "open_desert_helmet", "slot": "Head", "expectedGender": "female", "troop": "$up.value"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "editedBase", "continueOnFail": true, "args": {"troop": "imperial_recruit"}},
+    {"compare": "retinues.serialize", "sides": ["server", "client:1"], "as": "editedSaved", "continueOnFail": true, "args": {"troop": "imperial_recruit"}},
+    {"id": "retinues.troopBase", "side": "server", "as": "editedServer", "continueOnFail": true, "args": {"troop": "imperial_recruit"}},
+    {"id": "retinues.troopBase", "side": "client:1", "as": "editedPlayer", "continueOnFail": true, "args": {"troop": "imperial_recruit"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "addedBase", "continueOnFail": true, "args": {"troop": "$up.value"}},
+    {"compare": "retinues.serialize", "sides": ["server", "client:1"], "as": "addedSaved", "continueOnFail": true, "args": {"troop": "$up.value"}},
+    {"id": "retinues.troopBase", "side": "server", "as": "addedServer", "continueOnFail": true, "args": {"troop": "$up.value"}},
+    {"id": "retinues.troopBase", "side": "client:1", "as": "addedPlayer", "continueOnFail": true, "args": {"troop": "$up.value"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "controlBase", "continueOnFail": true, "args": {"troop": "vlandian_recruit"}},
+    {"compare": "retinues.serialize", "sides": ["server", "client:1"], "as": "controlSaved", "continueOnFail": true, "args": {"troop": "vlandian_recruit"}},
+    {"id": "retinues.troopBase", "side": "server", "as": "controlServer", "continueOnFail": true, "args": {"troop": "vlandian_recruit"}},
+    {"id": "retinues.troopBase", "side": "client:1", "as": "controlPlayer", "continueOnFail": true, "args": {"troop": "vlandian_recruit"}},
+    {"id": "retinues.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

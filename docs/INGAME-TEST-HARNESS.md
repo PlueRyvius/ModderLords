@@ -232,7 +232,8 @@ ModderLords.Cli test --profile "My Host" --suite stash                    # v1: 
   or the installed game is unknown still runs. The line reads "left out smithing/upgrade@v0.9.49: its world was saved
   on game v1.5.7, newer than the installed v1.4.8"; an older or equal game runs it. In Coop it waits for the server restarting inside one launch, so `"world": "upgrade"` needs `"mode": "singleplayer"`.
 - **Keeping a world:** `game.keepWorld` saves the campaign and reports it; when the run ends, the launcher copies that
-  save into test-worlds, with a `.json` note naming the run and the versions. With `upgradeOf: <ModId>` it is kept as
+  save into test-worlds, with a `<world>.kept.json` note naming the run and the versions (`<world>.json` is Coop's
+  session file, so one left from a replaced world is deleted). With `upgradeOf: <ModId>` it is kept as
   that mod's upgrade world, named from the version that loaded. A mod's test module ships a `manual` suite that makes
   one; run it by name on the released build: `test --suite smithing/keep-upgrade-world --single-player`.
 
@@ -462,7 +463,7 @@ ModderLords.Cli test --profile "My Host" --suite stash [--world NAME | --new-wor
 ```
 
 1. The suite is loaded (built-in name, or a path to a `.json` file) and checked; a mistake stops here.
-2. With a world (`--world`, or the suite's `"world"`), `<data>\test-worlds\NAME.sav` (and its Coop session file) is
+2. With a world (`--world`, or the suite's `"world"`, which wins), `<data>\test-worlds\NAME.sav` (and its Coop session file) is
    copied over the server's `mltest-NAME` save (the last run's copy is deleted, not kept), and the server loads that.
    Without one, a profile whose world ModderLords generates uses its own test world (Worlds, above; `--new-world`
    makes it again), and any other profile's save is used as it is.

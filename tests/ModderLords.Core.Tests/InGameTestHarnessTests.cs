@@ -414,7 +414,11 @@ public class TestPlanTests
             Save(Path.Combine(dir, "b.sav"), """{"List":{"Modules":"Native"}}""");
             File.WriteAllText(Path.Combine(dir, "b.json"), """{ "versions": { "game": { "modderlords": "0.1.54", "game": "v1.5.7" } } }""");
             Save(Path.Combine(dir, "c.sav"), """{"List":{"Modules":"Native"}}""");
+            Save(Path.Combine(dir, "d.sav"), """{"List":{"Modules":"Native"}}""");
+            File.WriteAllText(Path.Combine(dir, "d.json"), """{ "Players": [] }""");
+            File.WriteAllText(Path.Combine(dir, "d.kept.json"), """{ "versions": { "game": { "game": "v1.5.6" } } }""");
 
+            Assert.Equal("v1.5.6", ModderLords.Coop.Testing.InGameTestRun.WorldSavedOn(dir, "d"));
             Assert.Equal("v1.5.7.125802", ModderLords.Coop.Testing.InGameTestRun.WorldSavedOn(dir, "a"));
             Assert.Equal("v1.5.7", ModderLords.Coop.Testing.InGameTestRun.WorldSavedOn(dir, "b"));
             Assert.Null(ModderLords.Coop.Testing.InGameTestRun.WorldSavedOn(dir, "c"));
@@ -458,6 +462,24 @@ public class TestPlanTests
     }
 
     [Fact]
+    public void A_coop_launch_starts_on_its_suites_own_world()
+    {
+        var options = new ModderLords.Coop.Testing.InGameTestOptions { ProfileName = "p", World = "run-world" };
+        var plain = TestPlan.Parse("""{ "api": 2, "name": "plain", "mode": "coop", "steps": [ { "id": "x", "side": "server" } ] }""");
+        var own = plain with { Name = "own", World = "retinues-hosted" };
+
+        Assert.Equal("retinues-hosted", ModderLords.Coop.Testing.InGameTestRun.ForLaunch(options, [own]).World);
+        Assert.Equal("run-world", ModderLords.Coop.Testing.InGameTestRun.ForLaunch(options, [plain]).World);
+        Assert.Equal("run-world", ModderLords.Coop.Testing.InGameTestRun.ForLaunch(options, [plain with { World = TestPlan.SharedWorld }]).World);
+
+        // Nor does it start from the run's hero save, which is a copy of the run's world.
+        Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([own]));
+        Assert.True(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([plain]));
+        Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([plain with { NewPlayer = true }]));
+        Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([plain with { After = "own" }]));
+    }
+
+    [Fact]
     public void A_kept_world_is_copied_from_the_games_saves_with_a_note()
     {
         var root = Path.Combine(Path.GetTempPath(), "ml-keep-" + Guid.NewGuid().ToString("N"));
@@ -477,10 +499,14 @@ public class TestPlanTests
                 Suite = "selected", RunId = "run1", Started = DateTimeOffset.Now,
                 Steps = [Step(CoreOutcome.Pass, "upgrade-ModularSmithing2-v0.9.49"), Step(CoreOutcome.Fail, "upgrade-ModularSmithing2-v0.9.50")],
             };
+            // Left from a world this one replaces: Coop's session file, or a note from before it was .kept.json.
+            Directory.CreateDirectory(worlds);
+            File.WriteAllText(Path.Combine(worlds, "upgrade-ModularSmithing2-v0.9.49.json"), "{}");
             var said = ModderLords.Coop.Testing.InGameTestRun.KeepWorlds(report, saves, worlds);
             Assert.Single(said);
             Assert.Equal("save bytes", File.ReadAllText(Path.Combine(worlds, "upgrade-ModularSmithing2-v0.9.49.sav")));
-            Assert.Contains("run1", File.ReadAllText(Path.Combine(worlds, "upgrade-ModularSmithing2-v0.9.49.json")));
+            Assert.Contains("run1", File.ReadAllText(Path.Combine(worlds, "upgrade-ModularSmithing2-v0.9.49.kept.json")));
+            Assert.False(File.Exists(Path.Combine(worlds, "upgrade-ModularSmithing2-v0.9.49.json")));
             Assert.False(File.Exists(Path.Combine(worlds, "upgrade-ModularSmithing2-v0.9.50.sav")));
         }
         finally { Directory.Delete(root, recursive: true); }

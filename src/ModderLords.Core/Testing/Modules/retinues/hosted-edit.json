@@ -1,0 +1,33 @@
+{
+  // Part 1 of hosting a set-up single-player save: culture troops edited in the Universal Editor, then the world
+  // kept for the Coop suites hosted-check and hosted-reload. Run it alone, in single player, before them:
+  // --suite retinues/hosted-edit --single-player.
+  "api": 2,
+  "name": "hosted-edit",
+  "mode": "singleplayer",
+  "manual": true,
+  "description": "In single player, a culture troop is renamed, given a skill point and a helmet in the Universal Editor, and given a new upgrade (renamed, female, another helmet); the world is kept for hosted-check.",
+  "requires": [{"id": "Retinues"}],
+  "steps": [
+    {"id": "Retinues.health", "side": "game"},
+    {"id": "retinues.preset", "side": "game", "args": {"preset": "Default"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "EnableUniversalEditor", "value": "true"}},
+    {"id": "game.pause", "side": "game"},
+    {"id": "retinues.troopBase", "side": "game", "as": "before", "args": {"troop": "imperial_recruit"}},
+    {"id": "retinues.rename", "side": "game", "args": {"universal": "true", "troop": "imperial_recruit", "name": "Hosted Recruit"}},
+    {"id": "retinues.skillUp", "side": "game", "args": {"universal": "true", "troop": "imperial_recruit", "skill": "OneHanded"}},
+    {"id": "retinues.equip", "side": "game", "args": {"universal": "true", "troop": "imperial_recruit", "slot": "Head", "item": "battanian_crowned_helmet"}},
+    {"id": "retinues.addUpgrade", "side": "game", "as": "up", "args": {"universal": "true", "troop": "imperial_recruit", "name": "Hosted Veteran"}},
+    {"id": "retinues.toggleGender", "side": "game", "args": {"universal": "true", "troop": "$up.value"}},
+    {"id": "retinues.equip", "side": "game", "args": {"universal": "true", "troop": "$up.value", "slot": "Head", "item": "open_desert_helmet"}},
+    {"id": "retinues.cultureTroop", "side": "game", "args": {"expectedName": "Hosted Recruit", "expectedItem": "battanian_crowned_helmet", "slot": "Head", "expectedSkill": "OneHanded:21", "troop": "imperial_recruit"}},
+    {"id": "retinues.cultureTroop", "side": "game", "args": {"troop": "$up.value", "expectedName": "Hosted Veteran", "expectedItem": "open_desert_helmet", "slot": "Head", "expectedGender": "female"}},
+    {"id": "retinues.troopBase", "side": "game", "args": {"troop": "imperial_recruit"}},
+    {"id": "retinues.troopBase", "side": "game", "args": {"troop": "$up.value"}},
+    {"id": "retinues.troopBase", "side": "game", "args": {"troop": "vlandian_recruit"}},
+    {"id": "retinues.serialize", "side": "game", "args": {"troop": "imperial_recruit"}},
+    {"id": "retinues.serialize", "side": "game", "args": {"troop": "$up.value"}},
+    {"id": "retinues.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.keepWorld", "side": "game", "timeoutSeconds": 400, "args": {"name": "retinues-hosted"}}
+  ]
+}
