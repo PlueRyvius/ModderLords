@@ -1,0 +1,13 @@
+{
+  // MS2's designer screen as the player opens it from the town menu: its Gauntlet layer, the item preview widget
+  // resolved from MS2's own assembly, and a screenshot of it open.
+  "api": 2,
+  "name": "designer-screen",
+  "mode": "singleplayer",
+  "world": "shared",
+  "description": "The designer screen opens and closes, and its item preview is MS2's own tableau widget (a screenshot of it open is kept).",
+  "errorPatterns": [ "\\[MSmith\\].*(?<!\\b(?:0|no|zero)\\s)\\b(failed|error)" ],
+  "steps": [
+    { "id": "smithing.designerScreen", "side": "game" }
+  ]
+}

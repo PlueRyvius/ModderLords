@@ -54,6 +54,7 @@ public static class Steps
         InGameTests.Register("smithing.watchNotice", StepSide.Client, WatchNotice);
         InGameTests.Register("smithing.answerNotice", StepSide.Client, AnswerNotice);
         InGameTests.Register("smithing.designer", StepSide.Client, Designer);
+        InGameTests.Register("smithing.designerScreen", StepSide.Client, DesignerScreen);
         InGameTests.Register("smithing.smelt", StepSide.Client, Smelt);
         InGameTests.Register("smithing.prepareFor", StepSide.Server, PrepareFor);
         InGameTests.Register("smithing.coopCraft", StepSide.Client, CoopCraft);
@@ -374,6 +375,63 @@ public static class Steps
         public T Get<T>(string property) => (T)_vm.GetType().GetProperty(property)!.GetValue(_vm)!;
 
         public void Call(string method) => _vm.GetType().GetMethod(method, Type.EmptyTypes)!.Invoke(_vm, null);
+    }
+
+    /// <summary>
+    /// MS2's designer screen as the town menu opens it (<c>CraftingDesigner.Open()</c>): its Gauntlet layer goes up, the
+    /// prefab's item preview resolves to MS2's own tableau widget (a widget type Gauntlet cannot find leaves a plain
+    /// widget instead), and the designer closes again. Arg <c>shot</c> (default true) saves a screenshot of the open
+    /// designer under evidence\designer-screen.
+    /// </summary>
+    private static IEnumerable<StepWait?> DesignerScreen(StepContext ctx)
+    {
+        var facade = typeof(CraftingDesigner);
+        bool IsOpen() => (bool)facade.GetProperty("IsOpen", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+        ctx.Assert(!IsOpen(), "the designer is closed before the step");
+        facade.GetMethod("Open", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null)!.Invoke(null, null);
+        yield return ctx.Until(IsOpen, "the designer to open", TimeSpan.FromSeconds(10));
+        var settle = DateTime.UtcNow.AddSeconds(2);
+        yield return ctx.Until(() => DateTime.UtcNow >= settle, "the designer to draw");
+
+        // The open designer's state: DesignerScreen (MS2 with ModularSmithing.UI) or the static CraftingDesigner (before).
+        var screenType = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name == "ModularSmithing.UI")
+            .Select(a => a.GetType("ModularSmithing.UI.DesignerScreen")).FirstOrDefault(t => t != null);
+        object? owner = screenType?.GetField("Instance", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+        var ownerType = screenType ?? facade;
+        const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        var layer = ownerType.GetField("_layer", any)?.GetValue(owner);
+        ctx.Report("designer", ownerType.FullName);
+        ctx.Assert(layer != null, "the designer's Gauntlet layer is up");
+
+        var widgets = new List<string>();
+        void Walk(object? widget, int depth)
+        {
+            if (widget == null || depth > 60) return;
+            widgets.Add(widget.GetType().FullName ?? "?");
+            if (widget.GetType().GetProperty("Children")?.GetValue(widget) is System.Collections.IEnumerable children)
+                foreach (var child in children) Walk(child, depth + 1);
+        }
+        var context = layer!.GetType().GetProperty("UIContext")?.GetValue(layer);
+        Walk(context?.GetType().GetProperty("Root")?.GetValue(context), 0);
+        var tableau = widgets.Where(w => w.EndsWith(".MSmithStaticItemTableauWidget", StringComparison.Ordinal)).ToList();
+        ctx.Report("widgets", widgets.Count);
+        ctx.Report("tableau widget", tableau.FirstOrDefault() ?? "none");
+
+        if (ctx.Arg("shot", "true") == "true")
+        {
+            var folder = Path.Combine(string.IsNullOrEmpty(ctx.RunFolder) ? Path.GetTempPath() : ctx.RunFolder, "evidence", "designer-screen");
+            Directory.CreateDirectory(folder);
+            var bmp = Path.Combine(folder, "designer.bmp");
+            try { TaleWorlds.Engine.Utilities.TakeScreenshot(bmp); ctx.Report("screenshot", bmp); }
+            catch (Exception ex) { ctx.Log("screenshot failed: " + ex.GetBaseException().Message); }
+            var shot = DateTime.UtcNow.AddSeconds(1);
+            yield return ctx.Until(() => DateTime.UtcNow >= shot, "the screenshot");
+        }
+
+        ownerType.GetMethod("Close", any, null, Type.EmptyTypes, null)!.Invoke(owner, null);
+        yield return ctx.Until(() => !IsOpen(), "the designer to close", TimeSpan.FromSeconds(10));
+        ctx.Assert(tableau.Count > 0,
+            $"the designer's item preview is MS2's tableau widget (found {widgets.Count} widgets, none MSmithStaticItemTableauWidget)");
     }
 
     // ---- the designer -----------------------------------------------------------------------------------------------
