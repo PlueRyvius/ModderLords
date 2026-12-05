@@ -94,6 +94,8 @@ public static class Steps
         InGameTests.Register("retinues.volunteers", StepSide.Any, Volunteers);
         InGameTests.Register("retinues.recruit", StepSide.Client, Recruit);
         InGameTests.Register("retinues.troopKind", StepSide.Any, TroopKind);
+        InGameTests.Register("retinues.cultureTroop", StepSide.Any, CultureTroop);
+        InGameTests.Register("retinues.upgradeNamed", StepSide.Any, UpgradeNamed);
         InGameTests.Register("retinues.serialize", StepSide.Any, Serialize);
         InGameTests.Register("retinues.clanTroops", StepSide.Any, ClanTroops);
         InGameTests.Register("retinues.isActiveStub", StepSide.Any, IsActiveStub);
@@ -435,6 +437,53 @@ public static class Steps
             ctx.Assert(c.DefaultFormationClass.ToString() != ctx.Arg("notFormation"), $"{troop.StringId} kept the removed troop's formation {ctx.Arg("notFormation")}");
     }
 
+    /// <summary>
+    /// Any: a culture troop (<c>troop</c>) as this game holds it, against the edits expected of it: <c>expectedName</c>;
+    /// <c>expectedItem</c> in <c>slot</c> (Head by default) of its first battle set; <c>expectedSkill</c> as
+    /// "OneHanded:21"; <c>expectedGender</c> "female" or "male". Names every difference at once. Reports the troop's
+    /// game object as <c>value</c>, without the shared-skills list, which two games need not agree on.
+    /// </summary>
+    private static IEnumerable<StepWait?> CultureTroop(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var c = troop.Base;
+        yield return ctx.Settled(() => DescribeBase(c), $"{troop.StringId}'s game object");
+        var text = DescribeBase(c);
+        ctx.Dump("culture-troop", text);
+        var wrong = new List<string>();
+        if (ctx.HasArg("expectedName") && c.Name?.ToString() != ctx.Arg("expectedName"))
+            wrong.Add($"name '{c.Name}', not '{ctx.Arg("expectedName")}'");
+        if (ctx.HasArg("expectedItem"))
+        {
+            var slot = ctx.HasArg("slot") ? SlotArg(ctx) : EquipmentIndex.Head;
+            var set = c.BattleEquipments.FirstOrDefault();
+            var worn = set == null ? "no battle set" : set[slot].Item?.StringId ?? "nothing";
+            if (worn != ctx.Arg("expectedItem")) wrong.Add($"{slot} holds {worn}, not {ctx.Arg("expectedItem")}");
+        }
+        if (ctx.HasArg("expectedSkill"))
+        {
+            var parts = ctx.Arg("expectedSkill").Split(':');
+            var skill = AllSkills().First(s => s.StringId == parts[0]);
+            var value = c.GetSkillValue(skill);
+            if (value != int.Parse(parts[1], CultureInfo.InvariantCulture)) wrong.Add($"{skill.StringId} is {value}, not {parts[1]}");
+        }
+        if (ctx.HasArg("expectedGender") && (c.IsFemale ? "female" : "male") != ctx.Arg("expectedGender"))
+            wrong.Add($"{(c.IsFemale ? "female" : "male")}, not {ctx.Arg("expectedGender")}");
+        ctx.Report("value", text.Substring(0, text.IndexOf(" sharedSkills:", StringComparison.Ordinal)));
+        ctx.Assert(wrong.Count == 0, $"{troop.StringId}: {string.Join("; ", wrong)}. It is: {text}");
+    }
+
+    /// <summary>Any: the id of a troop's (<c>troop</c>) upgrade with a name (<c>name</c>), waiting for it.</summary>
+    private static IEnumerable<StepWait?> UpgradeNamed(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var name = ctx.Arg("name");
+        CharacterObject? Find() => (troop.Base.UpgradeTargets ?? Array.Empty<CharacterObject>()).FirstOrDefault(t => t.Name?.ToString() == name);
+        yield return ctx.Until(() => Find() != null,
+            $"{troop.StringId} to have an upgrade named '{name}' (it has: {string.Join(", ", (troop.Base.UpgradeTargets ?? Array.Empty<CharacterObject>()).Select(t => $"{t.StringId} '{t.Name}'"))})", Sync);
+        ctx.Report("value", Find()!.StringId);
+    }
+
     private static IEnumerable<SkillObject> AllSkills() =>
         MBObjectManager.Instance.GetObjectTypeList<SkillObject>().OrderBy(s => s.StringId, StringComparer.Ordinal);
 
@@ -711,7 +760,7 @@ public static class Steps
         var skill = SkillArg(ctx);
         var action = Action("SkillIncrease");
         string? reason = null;
-        yield return ctx.Until(() => (reason = ReasonFor(action, troop, skill)) == null,
+        yield return ctx.Until(() => (reason = ReasonFor(action, troop, skill, Universal(ctx))) == null,
             $"the editor to allow raising {troop.StringId}'s {skill.StringId} (refused: {reason}; skill points {troop.SkillPoints})", Sync);
         var before = troop.Skills.Get(skill);
         var points = troop.SkillPoints;
@@ -833,7 +882,7 @@ public static class Steps
                         if (worn != null) owned.Add(worn.StringId);
         }
         WItem? item;
-        using (Select(troop, slot))
+        using (Select(troop, slot, universal: Universal(ctx)))
         {
             item = ctx.HasArg("item")
                 ? WItem.Get(ctx.Arg("item"))
@@ -914,10 +963,11 @@ public static class Steps
         var root = TroopArg(ctx);
         var name = ctx.Arg("name");
         var action = Action("AddUpgradeTarget");
-        var troop = root.Tree.FirstOrDefault(t => ReasonFor(action, t, t) == null);
-        ctx.Assert(troop != null, $"no troop in {root.StringId}'s tree can take an upgrade: {ReasonFor(action, root, root)}");
+        var universal = Universal(ctx);
+        var troop = root.Tree.FirstOrDefault(t => ReasonFor(action, t, t, universal) == null);
+        ctx.Assert(troop != null, $"no troop in {root.StringId}'s tree can take an upgrade: {ReasonFor(action, root, root, universal)}");
         ctx.Report("parent", troop!.StringId);
-        foreach (var wait in RunAction(ctx, troop, "AddUpgradeTarget", troop, new[] { "t:" + name, "2" })) yield return wait;
+        foreach (var wait in RunAction(ctx, troop, "AddUpgradeTarget", troop, universal ? new[] { "t:" + name } : new[] { "t:" + name, "2" })) yield return wait;
         WCharacter? added = null;
         yield return ctx.Until(() => (added = troop.UpgradeTargets.FirstOrDefault(t => t.Name == name)) != null, $"{troop.StringId} to have an upgrade named '{name}'", Sync);
         ctx.Report("value", added!.StringId);
@@ -1448,7 +1498,7 @@ public static class Steps
         var action = Action(name);
         var popups = new PopupWatch();
         // The pop-ups' callbacks read the editor's selection (the troop, its set), so it stays until they are answered.
-        var selection = Select(troop, slot, set);
+        var selection = Select(troop, slot, set, Universal(ctx));
         try
         {
             var reason = action.Reason(arg);
@@ -1507,11 +1557,19 @@ public static class Steps
         }
     }
 
-    /// <summary>Selects a troop in a Player-mode editor state for the length of the scope, as the editor shows it.</summary>
-    private static IDisposable Select(WCharacter troop, EquipmentIndex slot = EquipmentIndex.Weapon0, int set = -1)
+    /// <summary>Whether a step edits in the Universal Editor (<c>universal</c> "true"), as for a culture's troop.</summary>
+    private static bool Universal(StepContext ctx) => ctx.Arg("universal", "false") == "true";
+
+    /// <summary>
+    /// Selects a troop in an editor state for the length of the scope, as the editor shows it: Player mode on the
+    /// troop's clan or kingdom, or with <paramref name="universal"/> the Universal Editor on its culture.
+    /// </summary>
+    private static IDisposable Select(WCharacter troop, EquipmentIndex slot = EquipmentIndex.Weapon0, int set = -1, bool universal = false)
     {
-        var faction = troop.AssignedMapFaction ?? Player.Clan;
-        EditorState.Reset(EditorLaunchArgs.Player(faction, troop));
+        if (universal)
+            EditorState.Reset(EditorLaunchArgs.Universal(troop.Culture, troop));
+        else
+            EditorState.Reset(EditorLaunchArgs.Player(troop.AssignedMapFaction ?? Player.Clan, troop));
         var state = EditorState.Instance;
         var sets = troop.Equipments;
         state.Equipment = set >= 0 && set < sets.Count ? sets[set] : troop.FirstBattleEquipment;
@@ -1524,9 +1582,9 @@ public static class Steps
         ControllerActions.Find(name) ?? throw new StepFailedException($"this Retinues has no editor action '{name}'");
 
     /// <summary>Why the editor refuses an action on a troop (as its button's tooltip says), or null.</summary>
-    private static string? ReasonFor(IControllerAction action, WCharacter troop, object? arg)
+    private static string? ReasonFor(IControllerAction action, WCharacter troop, object? arg, bool universal = false)
     {
-        using (Select(troop)) return action.Reason(arg)?.ToString();
+        using (Select(troop, universal: universal)) return action.Reason(arg)?.ToString();
     }
 
     private static IReadOnlyList<string> Answers(string text) =>

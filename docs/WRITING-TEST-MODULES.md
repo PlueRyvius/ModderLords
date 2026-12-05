@@ -280,6 +280,10 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
   adds to what the stash held; `hero.adminLevel` takes `by`), and put back settings later suites would see
   (`rules.set` reports `before`). Prefer it: a fresh world in Coop costs a whole launch, a few minutes. Keep a fresh
   world for a suite that saves and reloads, or makes a change other suites would trip on.
+- `"world": "<name>"` starts the suite on `test-worlds\<name>.sav`, copied fresh, in both modes, also when the run is
+  given another world with `--world`. A Coop suite can name a world a single-player `game.keepWorld` made: the server
+  hosts it as an imported save, with no players in it (`retinues/hosted-edit`, then `retinues/hosted-check`, each run
+  by name).
 - **A new world and an ongoing one.** A mod that keeps data in saves needs both: a fresh world (the default: the
   first time the mod meets a campaign) and a save made on its last release (an *upgrade world*: what players load
   after updating). `"world": "upgrade"` (single player, `"mode": "singleplayer"`) runs the suite once on each kept

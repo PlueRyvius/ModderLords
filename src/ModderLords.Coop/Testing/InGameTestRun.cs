@@ -238,9 +238,8 @@ public static class InGameTestRun
         string LaunchName(int i) => launches.Count == 1 ? "selected" : $"selected-{i + 1}";
         // Every fresh world has no hero for the test player, so each join would make a character (about 35 s). When
         // enough launches start from the run's world, a setup-only launch makes one first, and the server's save of it
-        // starts each of those launches instead. A suite that checks the join or a new character (NewPlayer), and one
-        // continuing a kept world (After), start as before.
-        bool OnHeroWorld(int i) => launches[i][0].After is null && !launches[i].Any(s => s.NewPlayer);
+        // starts each of those launches instead.
+        bool OnHeroWorld(int i) => StartsOnRunWorld(launches[i]);
         var runWorld = options.World ?? (WorldCreationRun.Generates(profile) ? ProfileTestWorld.Name(profile.Name) : null);
         var heroPending = runWorld is not null && Enumerable.Range(0, launches.Count).Count(OnHeroWorld) >= HeroWorldMinLaunches;
         bool HeroFirst(int i) => heroPending && OnHeroWorld(i);
@@ -248,7 +247,7 @@ public static class InGameTestRun
         {
             say($"[ModderLords] launch {n + 1}/{launches.Count}: {string.Join(", ", launches[n].Select(p => p.Name))}");
             var composed = SuiteSelection.Compose(LaunchName(n), launches[n], SuiteSelection.CoopSetup) with { Loads = loads };
-            var launchOptions = options;
+            var launchOptions = ForLaunch(options, launches[n]);
             if (launches[n][0].After is { } after)
             {
                 // The server starts on the world the suite before kept in this run, and the steps can read its values.
@@ -409,8 +408,24 @@ public static class InGameTestRun
     }
 
     /// <summary>
+    /// The options a Coop launch runs with: a suite that names a test world of its own (<c>"world": "name"</c>) starts
+    /// the server on it, also when the run has another (<c>--world</c>), as in single player.
+    /// </summary>
+    public static InGameTestOptions ForLaunch(InGameTestOptions options, IReadOnlyList<TestPlan> launch) =>
+        launch[0].NamedWorld is { } own ? options with { World = own } : options;
+
+    /// <summary>
+    /// Whether a Coop launch starts from the run's world, and so can start from its hero save instead. A suite with a
+    /// world of its own, one continuing a kept world (After) and one that checks the join or a new character
+    /// (NewPlayer) do not.
+    /// </summary>
+    public static bool StartsOnRunWorld(IReadOnlyList<TestPlan> launch) =>
+        launch[0].After is null && launch[0].NamedWorld is null && !launch.Any(s => s.NewPlayer);
+
+    /// <summary>
     /// Copies each save a passed <c>game.keepWorld</c> step reported (values <c>keptSave</c> and <c>keptWorld</c>)
-    /// from the game's saves into test-worlds, with a note beside it saying which run made it. An upgrade world is
+    /// from the game's saves into test-worlds, with a note (<c>&lt;world&gt;.kept.json</c>) saying which run made it.
+    /// <c>&lt;world&gt;.json</c> is Coop's session file, so one left from a replaced world is deleted. An upgrade world is
     /// made this way on a mod's released version (decision 27).
     /// </summary>
     public static IReadOnlyList<string> KeepWorlds(TestReport report, string gameSaves, string worldsDir)
@@ -430,6 +445,7 @@ public static class InGameTestRun
             var to = Path.Combine(worldsDir, world + ".sav");
             var replaced = File.Exists(to);
             File.Copy(from, to, overwrite: true);
+            File.Delete(SavePreparer.SessionPath(to));
             var note = new System.Text.Json.Nodes.JsonObject
             {
                 ["world"] = world,
@@ -437,7 +453,7 @@ public static class InGameTestRun
                 ["at"] = DateTimeOffset.Now.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
                 ["versions"] = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(report.Versions)),
             };
-            File.WriteAllText(Path.Combine(worldsDir, world + ".json"), note.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(Path.Combine(worldsDir, world + ".kept.json"), note.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             said.Add($"kept world {world}{(replaced ? " (replaced the one there)" : "")} -> {to}");
         }
         return said;
@@ -548,12 +564,17 @@ public static class InGameTestRun
     {
         if (Core.Saves.SaveHeaderReader.TryRead(Path.Combine(worldsDir, world + ".sav"), out _) is { ApplicationVersion: { Length: > 0 } fromHeader })
             return fromHeader;
-        try
+        // Single-player worlds kept before the note was named .kept.json have it as <world>.json.
+        foreach (var name in new[] { world + ".kept.json", world + ".json" })
         {
-            var note = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(worldsDir, world + ".json")));
-            return note?["versions"]?["game"]?["game"]?.GetValue<string>() is { Length: > 0 } fromNote ? fromNote : null;
+            try
+            {
+                var note = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(worldsDir, name)));
+                if (note?["versions"]?["game"]?["game"]?.GetValue<string>() is { Length: > 0 } fromNote) return fromNote;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) { }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) { return null; }
+        return null;
     }
 
     /// <summary>The test worlds kept under test-worlds, by name.</summary>
