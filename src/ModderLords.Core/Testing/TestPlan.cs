@@ -114,6 +114,11 @@ public sealed record TestPlan
     /// many suites").
     /// </summary>
     public bool NewPlayer { get; init; }
+    /// <summary>
+    /// Coop: the world is a single-player save, imported with the test player taking over its character (this PC's
+    /// most recent Steam account, which the test game signs in with).
+    /// </summary>
+    public bool Takeover { get; init; }
     /// <summary>Values the run starts with, as "$name.key" reads them: an earlier launch's, for a suite with <see cref="After"/>.</summary>
     public IReadOnlyDictionary<string, string> Seed { get; init; } = new Dictionary<string, string>();
 
@@ -275,6 +280,10 @@ public sealed record TestPlan
                 if (Reference(value) is { } r && IsOtherSuite(r.Step) && r.Step[..r.Step.IndexOf('/')] != after)
                     throw new FormatException($"{step.Describe()}: argument {key} reads suite \"{r.Step[..r.Step.IndexOf('/')]}\", but only the suite named in \"after\" can be read");
 
+        var takeover = root["takeover"]?.GetValue<bool>() ?? false;
+        if (takeover && (mode != SuiteMode.Coop || world is null or SharedWorld or UpgradeWorld))
+            throw new FormatException("a suite with \"takeover\" is a coop suite with a world of its own (a kept single-player save)");
+
         return new TestPlan
         {
             Name = name,
@@ -290,6 +299,7 @@ public sealed record TestPlan
             ErrorPatterns = errorPatterns,
             After = after,
             NewPlayer = root["newPlayer"]?.GetValue<bool>() ?? false,
+            Takeover = takeover,
         };
     }
 

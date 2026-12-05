@@ -663,5 +663,9 @@
   "That is inside Bannerlord's own folder. Choose a folder outside the game.": "该位置在 Bannerlord 自身的文件夹内。请选择游戏以外的文件夹。",
   "That is inside the folder ModderLords runs from. Choose another folder.": "该位置在 ModderLords 运行的文件夹内。请选择其他文件夹。",
   "That is a temporary folder that Windows or an archive tool may empty. Choose another folder.": "这是 Windows 或解压工具可能清空的临时文件夹。请选择其他文件夹。",
-  "That folder is not empty. Choose a new or empty folder.": "该文件夹不为空。请选择新的或空的文件夹。"
+  "That folder is not empty. Choose a new or empty folder.": "该文件夹不为空。请选择新的或空的文件夹。",
+  "A player keeps this save's character": "由一名玩家沿用此存档的角色",
+  "For a single-player save: that player joins as the save's own hero, with its party, clan and holdings, instead of making a new character. Without this the hero stays in the world and nobody plays it.": "用于单人存档：该玩家以存档中原有的英雄加入，保留其部队、家族和领地，而不是创建新角色。不勾选时，该英雄留在世界中，无人操控。",
+  "The player's Steam account. Accounts that have signed in on this PC are listed; for someone else, type their 17-digit Steam ID.": "玩家的 Steam 账户。列表中是在本机登录过的账户；其他人请输入其 17 位 Steam ID。",
+  "Choose who takes over the character: pick a Steam account, or type the player's 17-digit Steam ID.": "请选择由谁沿用该角色：选择一个 Steam 账户，或输入该玩家的 17 位 Steam ID。"
 }

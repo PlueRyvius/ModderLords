@@ -10,7 +10,11 @@ public static class Bridge
     public static void BeforeCampaign() => Operations.OperationRuntime.BeforeCampaign();
     public static void EndOperations() => Operations.OperationRuntime.EndSession();
     /// <summary>Guards that must be in place before any save loads; called once when the adapter loads. Returns log lines.</summary>
-    public static string InstallLoadGuards() => LoadMenuGuard.Install();
+    public static string InstallLoadGuards()
+    {
+        var guards = LoadMenuGuard.Install();
+        return CharacterTakeoverHook.Install() is { } takeover ? guards + "; " + takeover : guards;
+    }
     /// <summary>Test runs only (the submodule calls it for client:2 and later): this game joins as a player of its own.</summary>
     public static string InstallTestPlayerId(int slot) => TestPlayerId.Install(slot);
 

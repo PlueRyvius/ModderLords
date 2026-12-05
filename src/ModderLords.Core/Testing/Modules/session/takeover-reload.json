@@ -1,0 +1,14 @@
+{
+  "api": 2, "name": "takeover-reload", "mode": "coop", "world": "takeover-again", "newPlayer": true, "manual": true,
+  "description": "After a server restart on its own save, the player still has the hero (run takeover-check first).",
+  "steps": [
+    {"id": "takeover.controls", "side": "client:1"},
+    {"compare": "takeover.holdings", "sides": ["server", "client:1"], "as": "joined"},
+    {"compare": "hero.parity", "sides": ["server", "client:1"], "args": {"hero": "main_hero"}},
+    {"id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": {"days": 1}},
+    {"id": "takeover.controls", "side": "client:1", "as": "controlsLater"},
+    {"compare": "takeover.holdings", "sides": ["server", "client:1"], "as": "later"},
+    {"id": "game.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

@@ -60,7 +60,7 @@ public static class SavePreparer
     /// <param name="SessionCopied">Coop's session file was beside the save and came across with it.</param>
     /// <param name="SessionPlayers">How many player characters that file lists, or null when it could not be read.</param>
     public sealed record ImportResult(string SavePath, string SourcePath, bool Overwrote, IReadOnlyList<string> Warnings,
-        bool SessionCopied = false, int? SessionPlayers = null);
+        bool SessionCopied = false, int? SessionPlayers = null, CharacterTakeover? Takeover = null);
 
     /// <summary>
     /// Coop keeps what the save itself cannot hold in &lt;name&gt;.json beside &lt;name&gt;.sav: which player owns which
@@ -88,11 +88,15 @@ public static class SavePreparer
     /// a world from the in-game Coop host to the dedicated server: only the .sav was copied, so the players' characters
     /// stood in the world unowned until the "Players" list was pasted back by hand.
     /// </summary>
+    /// <param name="takeover">The player who takes over the save's own character (see <see cref="CharacterTakeover"/>);
+    /// not applied to a save whose session file already lists players.</param>
     public static ImportResult ImportFrom(string clientSavePath, ServerPaths paths, string saveName, bool overwrite = false,
-        bool testCopy = false)
+        bool testCopy = false, CharacterTakeover? takeover = null)
     {
         ValidateSaveName(saveName);
         if (!File.Exists(clientSavePath)) throw new FileNotFoundException($"No save at '{clientSavePath}'.", clientSavePath);
+        if (takeover is not null && !CharacterTakeover.IsValidId(takeover.ControllerId))
+            throw new ArgumentException($"'{takeover.ControllerId}' is not a player id (a Steam ID is 17 digits).");
 
         var warnings = new List<string>();
         var header = SaveHeaderReader.TryRead(clientSavePath, out var readError);
@@ -145,7 +149,15 @@ public static class SavePreparer
             if (players is null)
                 warnings.Add($"the co-op session file {Path.GetFileName(sourceSession)} was copied but could not be read; the players' characters may not be restored");
         }
-        return new ImportResult(target, clientSavePath, overwrote, warnings, copied, players);
+        // A request left under this name was made for the world that was here before.
+        File.Delete(CharacterTakeover.PathFor(target));
+        if (takeover is not null && copied && players != 0)
+        {
+            warnings.Add("the character takeover was not set up: this save came with a co-op session file, so its players already have their characters");
+            takeover = null;
+        }
+        takeover?.Write(target);
+        return new ImportResult(target, clientSavePath, overwrote, warnings, copied, players, takeover);
     }
 
     /// <summary>The number of entries in the session file's "Players" list, or null when the file is not readable JSON.</summary>

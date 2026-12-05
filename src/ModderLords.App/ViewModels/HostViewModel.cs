@@ -434,6 +434,34 @@ public partial class HostViewModel : ObservableObject
 
     [ObservableProperty] private SaveRow? _selectedClientSave;
 
+    /// <summary>Import: one player takes over the save's own character instead of making a new one.</summary>
+    [ObservableProperty] private bool _takeOverCharacter;
+    /// <summary>The player who does: one of this PC's Steam accounts as listed, or a Steam ID typed in.</summary>
+    [ObservableProperty] private string _takeoverPlayer = "";
+    public ObservableCollection<string> TakeoverAccounts { get; } = new();
+    private IReadOnlyList<SteamAccount> _steamAccounts = [];
+
+    partial void OnTakeOverCharacterChanged(bool value)
+    {
+        if (!value || TakeoverAccounts.Count > 0) return;
+        _steamAccounts = SteamAccounts.OnThisPc();
+        foreach (var a in _steamAccounts) TakeoverAccounts.Add(a.ToString());
+        if (TakeoverPlayer.Length == 0 && TakeoverAccounts.Count > 0) TakeoverPlayer = TakeoverAccounts[0];
+    }
+
+    /// <summary>The request the Import button makes, or null with <paramref name="problem"/> when the player is not named.</summary>
+    internal CharacterTakeover? ChosenTakeover(out string? problem)
+    {
+        problem = null;
+        if (!TakeOverCharacter) return null;
+        var text = TakeoverPlayer.Trim();
+        if (_steamAccounts.FirstOrDefault(a => a.ToString() == text) is { } listed) return new CharacterTakeover(listed.Id, listed.Name);
+        if (CharacterTakeover.IsValidId(text) && text.Length == 17)
+            return new CharacterTakeover(text, _steamAccounts.FirstOrDefault(a => a.Id == text)?.Name);
+        problem = Loc.T("Choose who takes over the character: pick a Steam account, or type the player's 17-digit Steam ID.");
+        return null;
+    }
+
     [RelayCommand]
     internal void RefreshClientSaves()
     {
@@ -446,14 +474,16 @@ public partial class HostViewModel : ObservableObject
     private void ImportClientSave()
     {
         if (SelectedClientSave is null) { Status = Loc.T("Pick one of the game's saves to import."); return; }
-        ImportSaveFrom(SelectedClientSave.Header.Path, SelectedClientSave.Name);
+        var takeover = ChosenTakeover(out var problem);
+        if (problem is not null) { Status = problem; return; }
+        ImportSaveFrom(SelectedClientSave.Header.Path, SelectedClientSave.Name, takeover);
     }
 
     /// <summary>
     /// Copies the save at <paramref name="path"/> into the server's saves as <paramref name="name"/>, asking before it
     /// replaces one (the old one is kept). Returns true when it was imported.
     /// </summary>
-    internal bool ImportSaveFrom(string path, string name)
+    internal bool ImportSaveFrom(string path, string name, CharacterTakeover? takeover = null)
     {
         try
         {
@@ -465,7 +495,7 @@ public partial class HostViewModel : ObservableObject
                     Loc.T("Import save"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return false;
 
-            var r = SavePreparer.ImportFrom(path, paths, name, overwrite: exists);
+            var r = SavePreparer.ImportFrom(path, paths, name, overwrite: exists, takeover: takeover);
             foreach (var w in r.Warnings) AddLine(LogCategory.Warning, "[ModderLords] " + w);
             AddLine(LogCategory.Tool, $"[ModderLords] imported '{name}' into {paths.SavesDir}");
             AddLine(LogCategory.Tool, "[ModderLords] " + SessionLine(r));
@@ -485,6 +515,7 @@ public partial class HostViewModel : ObservableObject
     /// <summary>What an import says about the players' characters, so a host knows before anyone joins.</summary>
     internal static string SessionLine(SavePreparer.ImportResult r) => r switch
     {
+        { Takeover: { } t } => $"{(t.PlatformName is { Length: > 0 } n ? n : t.ControllerId)} takes over the save's character when they join",
         { SessionCopied: false } => "no co-op session file was beside that save, so it carries no player characters: everyone makes a new one on joining",
         { SessionPlayers: null } => "the co-op session file came with it",
         { SessionPlayers: 0 } => "the co-op session file came with it; it lists no player characters",

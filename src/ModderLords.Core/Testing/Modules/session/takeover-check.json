@@ -1,0 +1,16 @@
+{
+  "api": 2, "name": "takeover-check", "mode": "coop", "world": "takeover", "newPlayer": true, "takeover": true, "manual": true,
+  "description": "The joining player takes over the single-player save's own hero (run takeover-setup first).",
+  "steps": [
+    {"id": "takeover.controls", "side": "client:1"},
+    {"compare": "takeover.holdings", "sides": ["server", "client:1"], "as": "joined"},
+    {"compare": "hero.parity", "sides": ["server", "client:1"], "args": {"hero": "main_hero"}},
+    {"id": "settlement.leave", "side": "client:1"},
+    {"id": "time.passDays", "side": "server", "timeoutSeconds": 360, "args": {"days": 2}},
+    {"id": "takeover.controls", "side": "client:1", "as": "controlsLater"},
+    {"compare": "takeover.holdings", "sides": ["server", "client:1"], "as": "later"},
+    {"id": "game.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true},
+    {"id": "coop.saveWorld", "side": "server", "timeoutSeconds": 600, "args": {"world": "takeover-again"}}
+  ]
+}
