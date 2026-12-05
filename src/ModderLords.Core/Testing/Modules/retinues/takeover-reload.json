@@ -1,0 +1,36 @@
+{
+  // A new server on the save takeover-check wrote. Run after it.
+  "api": 2,
+  "name": "takeover-reload",
+  "mode": "coop",
+  "world": "retinues-takeover-again",
+  "newPlayer": true,
+  "manual": true,
+  "description": "After a server restart on its own save, the player still has the hero, its clan troop and the culture troop edits.",
+  "requires": [{"id": "Retinues"}],
+  "steps": [
+    {"id": "Retinues.health", "side": "server"},
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "retinues.ready", "side": "client:1"},
+    {"id": "takeover.controls", "side": "client:1", "continueOnFail": true, "as": "controls-rejoined"},
+    {"compare": "takeover.holdings", "sides": ["server", "client:1"], "as": "rejoined", "continueOnFail": true},
+    {"id": "takeover.holdings", "side": "server", "as": "rejoinedServer", "continueOnFail": true},
+    {"compare": "hero.parity", "sides": ["server", "client:1"], "continueOnFail": true, "args": {"hero": "main_hero"}},
+    {"id": "retinues.ensureTroops", "side": "client:1", "continueOnFail": true, "as": "troops"},
+    {"compare": "retinues.troop", "sides": ["server", "client:1"], "as": "clanTroop", "continueOnFail": true, "args": {"troop": "$troops.basicRoot", "expectedName": "Hosted Guard"}},
+    {"id": "retinues.cultureTroop", "side": "server", "continueOnFail": true, "args": {"expectedName": "Hosted Recruit", "expectedItem": "battanian_crowned_helmet", "slot": "Head", "expectedSkill": "OneHanded:21", "troop": "imperial_recruit"}},
+    {"id": "retinues.cultureTroop", "side": "client:1", "continueOnFail": true, "args": {"expectedName": "Hosted Recruit", "expectedItem": "battanian_crowned_helmet", "slot": "Head", "expectedSkill": "OneHanded:21", "troop": "imperial_recruit"}},
+    {"id": "retinues.upgradeNamed", "side": "server", "as": "up", "args": {"troop": "imperial_recruit", "name": "Hosted Veteran"}},
+    {"id": "retinues.upgradeNamed", "side": "client:1", "continueOnFail": true, "args": {"troop": "imperial_recruit", "name": "Hosted Veteran"}},
+    {"id": "retinues.cultureTroop", "side": "server", "continueOnFail": true, "args": {"expectedName": "Hosted Veteran", "expectedItem": "open_desert_helmet", "slot": "Head", "expectedGender": "female", "troop": "$up.value"}},
+    {"id": "retinues.cultureTroop", "side": "client:1", "continueOnFail": true, "args": {"expectedName": "Hosted Veteran", "expectedItem": "open_desert_helmet", "slot": "Head", "expectedGender": "female", "troop": "$up.value"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "editedBase", "continueOnFail": true, "args": {"troop": "imperial_recruit"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "addedBase", "continueOnFail": true, "args": {"troop": "$up.value"}},
+    {"id": "time.passDays", "side": "server", "continueOnFail": true, "timeoutSeconds": 300, "args": {"days": 1}},
+    {"id": "takeover.controls", "side": "client:1", "continueOnFail": true, "as": "controls-later"},
+    {"compare": "takeover.holdings", "sides": ["server", "client:1"], "as": "later", "continueOnFail": true},
+    {"id": "takeover.holdings", "side": "server", "as": "laterServer", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}
