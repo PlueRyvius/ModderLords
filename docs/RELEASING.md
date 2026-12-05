@@ -54,6 +54,9 @@ For each feature or change in this release, update:
 
 A bug fix that changes nothing anyone can see needs none of these. The package script checks this (step 4).
 
+Each feature PR should already have done this (AGENTS.md); here it is a last check over the whole release, because
+Part 1 of HOW-IT-WORKS.md is the app's built-in help.
+
 ### 3. Tests
 
 ```powershell
