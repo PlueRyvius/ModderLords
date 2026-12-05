@@ -344,6 +344,38 @@ public static class Steps
         ctx.Assert(problems.Count == 0, $"{item.StringId}: " + string.Join("; ", problems));
     }
 
+    /// <summary>
+    /// MS2's designer view-model, found by name: MS2 moved it from ModularSmithing.Crafting into the client-only
+    /// ModularSmithing.UI (so Coop dedicated servers can load Crafting), and this module runs against either layout.
+    /// </summary>
+    private sealed class DesignerVm
+    {
+        private readonly object _vm;
+        private DesignerVm(object vm) => _vm = vm;
+
+        public static DesignerVm Create(Catalog cat, DonorRegistry? registry)
+        {
+            var type = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(a => a.GetName().Name is "ModularSmithing.UI" or "ModularSmithing.Crafting")
+                .Select(a => a.GetType("ModularSmithing.UI.CraftingDesignerVM") ?? a.GetType("ModularSmithing.Crafting.CraftingDesignerVM"))
+                .FirstOrDefault(t => t != null)
+                ?? throw new InvalidOperationException("MS2's CraftingDesignerVM is not loaded");
+            var ctor = type.GetConstructors().OrderByDescending(c => c.GetParameters().Length).First();
+            var args = ctor.GetParameters().Select((p, i) => i switch
+            {
+                0 => cat,
+                1 => (object)(Action)(() => { }),
+                3 => registry,
+                _ => p.HasDefaultValue ? p.DefaultValue : null,   // the craft callback stays null: nothing crafts here
+            }).ToArray();
+            return new DesignerVm(ctor.Invoke(args));
+        }
+
+        public T Get<T>(string property) => (T)_vm.GetType().GetProperty(property)!.GetValue(_vm)!;
+
+        public void Call(string method) => _vm.GetType().GetMethod(method, Type.EmptyTypes)!.Invoke(_vm, null);
+    }
+
     // ---- the designer -----------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -355,7 +387,7 @@ public static class Steps
     private static IEnumerable<StepWait?> Designer(StepContext ctx)
     {
         var cat = CraftingDesigner.SharedCatalog;
-        var vm = new CraftingDesignerVM(cat, () => { }, (_, _, _, _, _) => { }, RuntimeDonorRegistry.Get(cat));
+        var vm = DesignerVm.Create(cat, RuntimeDonorRegistry.Get(cat));
         var problems = new List<string>();
         var seen = new StringBuilder();
         void Expect<T>(string what, T got, T want)
@@ -365,25 +397,25 @@ public static class Steps
         }
         try
         {
-            vm.ExecuteSelectSlot0();   // head
-            Expect("armor SizeMinPct", vm.SizeMinPct, 50);
-            Expect("armor ShowDamageTypes", vm.ShowDamageTypes, true);
+            vm.Call("ExecuteSelectSlot0");   // head
+            Expect("armor SizeMinPct", vm.Get<int>("SizeMinPct"), 50);
+            Expect("armor ShowDamageTypes", vm.Get<bool>("ShowDamageTypes"), true);
             var patch = typeof(CraftingDesigner).Assembly.GetType("ModularSmithing.Crafting.DamageTypeProfiles")?.GetField("PatchActive")?.GetValue(null) as bool?;
-            Expect("CanToggleDamageTypes (combat patch " + (patch == true ? "in" : "out") + ")", vm.CanToggleDamageTypes, patch == true);
-            vm.ExecuteSelectSlot3();   // hands
-            Expect("hands HasCoverageControls", vm.HasCoverageControls, false);
-            vm.ExecuteSelectSlot2();   // legs
-            Expect("legs HasCoverageControls", vm.HasCoverageControls, false);
-            vm.ExecuteSelectSlot1();   // body: standard coverage first, then cycled through extended and minimal
-            Expect("body HasCoverageControls", vm.HasCoverageControls, true);
+            Expect("CanToggleDamageTypes (combat patch " + (patch == true ? "in" : "out") + ")", vm.Get<bool>("CanToggleDamageTypes"), patch == true);
+            vm.Call("ExecuteSelectSlot3");   // hands
+            Expect("hands HasCoverageControls", vm.Get<bool>("HasCoverageControls"), false);
+            vm.Call("ExecuteSelectSlot2");   // legs
+            Expect("legs HasCoverageControls", vm.Get<bool>("HasCoverageControls"), false);
+            vm.Call("ExecuteSelectSlot1");   // body: standard coverage first, then cycled through extended and minimal
+            Expect("body HasCoverageControls", vm.Get<bool>("HasCoverageControls"), true);
             var labels = new List<string>();
-            for (int i = 0; i < 3; i++) { labels.Add(vm.CoverageText); vm.ExecuteCycleCoverage(); }
+            for (int i = 0; i < 3; i++) { labels.Add(vm.Get<string>("CoverageText")); vm.Call("ExecuteCycleCoverage"); }
             Expect("body coverage labels", string.Join(" | ", labels), "Torso and arms | Torso, arms and legs | Torso");
-            vm.ExecuteCycleFamily();   // weapons: the first tab is the bow
-            Expect("bow SizeMinPct", vm.SizeMinPct, 75);
-            Expect("bow ShowDamageTypes", vm.ShowDamageTypes, false);
+            vm.Call("ExecuteCycleFamily");   // weapons: the first tab is the bow
+            Expect("bow SizeMinPct", vm.Get<int>("SizeMinPct"), 75);
+            Expect("bow ShowDamageTypes", vm.Get<bool>("ShowDamageTypes"), false);
         }
-        finally { vm.OnFinalize(); }
+        finally { vm.Call("OnFinalize"); }
         ctx.Dump("designer", seen.ToString());
         ctx.Report("value", problems.Count == 0 ? "as designed" : problems.Count + " difference(s)");
         ctx.Assert(problems.Count == 0, string.Join("; ", problems));
