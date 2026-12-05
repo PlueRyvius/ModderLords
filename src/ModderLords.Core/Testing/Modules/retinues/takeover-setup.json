@@ -1,0 +1,37 @@
+{
+  // A set-up single-player save with its own character, for takeover-check and takeover-reload: culture troops edited,
+  // a town, a renamed clan troop in the party beside edited culture troops, and a companion. Run alone, in single player.
+  "api": 2,
+  "name": "takeover-setup",
+  "mode": "singleplayer",
+  "manual": true,
+  "description": "In single player, culture troops are edited and the hero gets a town, a renamed clan troop, troops and a companion; the world is kept for takeover-check.",
+  "requires": [{"id": "Retinues"}],
+  "steps": [
+    {"id": "Retinues.health", "side": "game"},
+    {"id": "retinues.preset", "side": "game", "args": {"preset": "Default"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "EnableUniversalEditor", "value": "true"}},
+    {"id": "game.pause", "side": "game"},
+    {"id": "retinues.rename", "side": "game", "args": {"universal": "true", "troop": "imperial_recruit", "name": "Hosted Recruit"}},
+    {"id": "retinues.skillUp", "side": "game", "args": {"universal": "true", "troop": "imperial_recruit", "skill": "OneHanded"}},
+    {"id": "retinues.equip", "side": "game", "args": {"universal": "true", "troop": "imperial_recruit", "slot": "Head", "item": "battanian_crowned_helmet"}},
+    {"id": "retinues.addUpgrade", "side": "game", "as": "up", "args": {"universal": "true", "troop": "imperial_recruit", "name": "Hosted Veteran"}},
+    {"id": "retinues.toggleGender", "side": "game", "args": {"universal": "true", "troop": "$up.value"}},
+    {"id": "retinues.equip", "side": "game", "args": {"universal": "true", "troop": "$up.value", "slot": "Head", "item": "open_desert_helmet"}},
+    {"id": "retinues.cultureTroop", "side": "game", "args": {"expectedName": "Hosted Recruit", "expectedItem": "battanian_crowned_helmet", "slot": "Head", "expectedSkill": "OneHanded:21", "troop": "imperial_recruit"}},
+    {"id": "retinues.cultureTroop", "side": "game", "args": {"troop": "$up.value", "expectedName": "Hosted Veteran", "expectedItem": "open_desert_helmet", "slot": "Head", "expectedGender": "female"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "EnableUniversalEditor", "value": "false"}},
+    {"id": "game.whoAmI", "side": "game", "as": "me"},
+    {"id": "retinues.giveFief", "side": "game", "args": {"heroName": "$me.heroName", "town": "town_EN1"}},
+    {"id": "retinues.ensureTroops", "side": "game", "as": "troops"},
+    {"id": "retinues.rename", "side": "game", "args": {"troop": "$troops.basicRoot", "name": "Takeover Guard"}},
+    {"id": "retinues.addTroops", "side": "game", "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 30}},
+    {"id": "retinues.addTroops", "side": "game", "as": "culture", "args": {"heroName": "$me.heroName", "troop": "imperial_recruit", "count": 5}},
+    {"id": "takeover.prepare", "side": "game"},
+    {"id": "takeover.holdings", "side": "game"},
+    {"id": "hero.parity", "side": "game", "args": {"heroName": "$me.heroName"}},
+    {"id": "retinues.clanTroops", "side": "game", "args": {"heroName": "$me.heroName"}},
+    {"id": "retinues.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.keepWorld", "side": "game", "timeoutSeconds": 400, "args": {"name": "retinues-takeover"}}
+  ]
+}
