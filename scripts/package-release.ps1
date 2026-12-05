@@ -139,6 +139,9 @@ foreach ($m in @($compatOut, $syncOut)) {
     $stale = Get-ChildItem $m -Recurse -File | Where-Object { $_.Name -like '*ModularCoop*' }
     if ($stale) { throw "Stale pre-rename build output in $m ($($stale.Name -join ', ')). Delete the _Module bin folders and rebuild." }
 }
+# Mods dropped on ModderLords are kept in a Mods folder beside the exe. An update unpacks the release zip over the app
+# folder, so a Mods folder in the zip could overwrite a user's store; nothing should ever put one there.
+if (Test-Path (Join-Path $out 'Mods')) { throw "The release folder has a Mods folder ($out\Mods). Mods is the user's mod store and must never ship." }
 Copy-Item (Join-Path $root 'README.md') (Join-Path $out 'README.txt') -Force
 $docsOut = Join-Path $out 'docs'
 New-Item -ItemType Directory -Path $docsOut -Force | Out-Null
