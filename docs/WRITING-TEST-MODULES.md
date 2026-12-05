@@ -302,6 +302,9 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
 - **A new player in Coop:** a Coop run starts most fresh-world suites from its hero save, where the test player's hero
   already exists, so a suite's world is fresh but the player is not new to it. A suite that checks the join itself or
   a character just made says `"newPlayer": true` (core and the `session` suites do) and starts from the plain world.
+- **Taking over a single-player hero:** a Coop suite with `"takeover": true` imports its world (one kept in single
+  player) with the test player chosen to take over its character, as the Saves tab does. `session/takeover-setup`,
+  `session/takeover-check` and `session/takeover-reload` are the example, run one after another with `--suite`.
 - **Leaving and joining again in Coop:** `coop.rejoin` on `client:1` leaves to the main menu (Coop ends its session
   when the game ends) and joins the same server through Coop's automatic join, waiting for Coop's join-finished
   signal. It fails if the player comes back as a different hero (`session/rejoin`).

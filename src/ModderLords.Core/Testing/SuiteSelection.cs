@@ -275,6 +275,7 @@ public static class SuiteSelection
             if (i == 0 || !suites[i].SharesWorld) worlds.Add([]);
             worlds[^1].Add(suites[i].Name);
         }
-        return new TestPlan { Name = name, Api = TestPlan.SupportedApi, Steps = steps, Mode = suites.FirstOrDefault()?.Mode ?? SuiteMode.Coop, Worlds = worlds };
+        return new TestPlan { Name = name, Api = TestPlan.SupportedApi, Steps = steps, Mode = suites.FirstOrDefault()?.Mode ?? SuiteMode.Coop, Worlds = worlds,
+            Takeover = suites.Any(s => s.Takeover) };
     }
 }

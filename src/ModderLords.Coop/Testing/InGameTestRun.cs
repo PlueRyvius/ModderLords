@@ -1,3 +1,4 @@
+using ModderLords.Core.Saves;
 using ModderLords.Coop.Launch;
 using ModderLords.Coop.Saves;
 using ModderLords.Core.Launch;
@@ -741,10 +742,17 @@ public static class InGameTestRun
             var hero = carry is { UseHero: true, HeroWorld: { } heroSave } ? heroSave : null;
             var worldFile = hero ?? TestSuites.WorldPath(world);
             if (!File.Exists(worldFile)) return Stop($"test world not found: {worldFile} (put a .sav there, with its co-op session file beside it)");
+            CharacterTakeover? takeover = null;
+            if (testPlan.Takeover)
+            {
+                if (SteamAccounts.OnThisPc().FirstOrDefault() is not { } account)
+                    return Stop("this suite has the test player take over the world's character, and no Steam account was found on this PC");
+                takeover = new CharacterTakeover(account.Id, account.Name);
+            }
             try
             {
                 // The last run's copy is only a copy: replaced, not kept beside it.
-                var imported = SavePreparer.ImportFrom(worldFile, paths, "mltest-" + world, overwrite: true, testCopy: true);
+                var imported = SavePreparer.ImportFrom(worldFile, paths, "mltest-" + world, overwrite: true, testCopy: true, takeover: takeover);
                 foreach (var w in imported.Warnings) say("[ModderLords] WARNING " + w);
                 say(hero is null
                     ? $"[ModderLords] world {world} copied fresh -> {imported.SavePath}"

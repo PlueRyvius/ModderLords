@@ -586,6 +586,10 @@ modules include TAOM, TAOM_Map and LOTRLOME_Armory and the name is new, the laun
 private preparation phase before hosting it. The launcher does not ask users to copy `AssetPackages`, `DsAssetPackages`,
 or any other game files.
 
+**Keeping a single-player character.** Importing a world from the game has a box, **A player keeps this save's
+character**: that player joins as the save's own hero, with its party, clan and holdings, instead of making a new one.
+From the command line it is `import-save --from NAME --takeover [STEAMID]`.
+
 ### Server *(Host mode)*
 
 ![The Server tab: join port, password, Steam discoverability and visibility, autosave, server guards, settings sync, the map-mod distance cache, the stall warning, log file, engine port and the trace switches](docs/images/server-tab.png)

@@ -103,7 +103,8 @@ launch. Players get the server's settings when they join. [More](#settings-sync)
 <!-- help-keywords: import save, import world, campaign, single player save, seed, modded world, existing save -->
 
 Start a campaign in Bannerlord with the profile's mods and save it. Then on
-**Saves** open **Import a world from the game**, pick the save and press **Import selected**. [More](#hosting)
+**Saves** open **Import a world from the game**, pick the save and press **Import selected**. To keep playing your
+character, tick **A player keeps this save's character** first. [More](#keeping-your-single-player-character)
 
 ### Go back to an older save?
 <!-- help-keywords: backup, restore, rollback, older save, lost progress, revert -->
@@ -219,6 +220,27 @@ to it unticked.
 
 ModderLords never copies or edits your mods. It links them into the server, so Workshop updates arrive by
 themselves. The banner tells you when a mod updated, because the server needs a restart and players need the update too.
+
+### Keeping your single-player character
+<!-- help-tab: Saves -->
+<!-- help-keywords: my character, hero, keep character, single player, takeover, take over, convert, steam id, new character -->
+
+A world made in single player has one character, yours, and Coop knows nothing about it: without help, everyone who
+joins makes a new one and your hero stands in the world unplayed. To keep playing it, on **Saves** open **Import a
+world from the game**, pick the save, tick **A player keeps this save's character**, choose who, and press **Import
+selected**. The list holds the Steam accounts that have signed in on this PC; for someone else, type their 17-digit
+Steam ID.
+
+When the server first loads the world, that player's hero gets the save's party (troops, prisoners, items and party
+roles) and keeps its clan, gold and holdings. They join straight to the map as that hero. Everyone else makes a new
+character as usual.
+
+- Your own save is not changed: the server hosts a copy.
+- It needs **Settings sync** on (the **Server** tab), and the save's mods on the server and every player.
+- A save that already comes with a co-op session file has its players, so the box does nothing for it.
+- The party leaves any army it was in. Ships are not carried over. A hero saved as a prisoner comes back as a
+  prisoner, without the items the empty party held.
+- If the server log says *character takeover failed*, stop the server without saving and import the save again.
 
 ### Getting Coop
 <!-- help-keywords: install coop, download coop, nightly, server package, dedicated server, update coop -->
@@ -527,6 +549,13 @@ The module the server and every player load. It is split in two because of how t
   name. If Coop changed, the adapter stays off with a warning instead of crashing the game.
 
 Inside the adapter:
+
+- **Character takeover** (`CharacterTakeoverHook`): a single-player save imported with a player chosen has that
+  player's id in `<save>.takeover.json` beside it. While Coop's session file does not list them, a launch of that save
+  names the file in `MODDERLORDS_CHARACTER_TAKEOVER`, and only then does the server patch anything. Coop removes the
+  loaded world's main party before it restores saved players; the hook first moves that party's rosters, items and
+  roles into a new lord party of the same hero and adds the player to the loaded session's list, so Coop's own restore
+  finds the party by its owner. The server's own `Hero.MainHero` stays that hero, as it does for its template world.
 
 - **Handlers**: Coop finds message handlers by namespace (`Coop.Core.Server.*`, `Coop.Core.Client.*`) and creates them
   when a session starts. Messages are `[ProtoContract]` types, and a message's wire id is a hash of its full type name.

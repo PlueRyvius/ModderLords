@@ -29,6 +29,15 @@ public class TestPlanTests
     }
 
     [Fact]
+    public void A_takeover_suite_needs_a_coop_world_of_its_own()
+    {
+        var kept = TestPlan.Parse("""{ "api": 2, "name": "t", "mode": "coop", "world": "kept", "takeover": true, "steps": [ { "id": "a", "side": "server" } ] }""");
+        Assert.True(SuiteSelection.Compose("selected", [kept], SuiteSelection.CoopSetup).Takeover);
+        Assert.True(TestPlan.Parse("""{ "api": 2, "name": "t", "mode": "coop", "world": "kept", "takeover": true, "steps": [ { "id": "a", "side": "server" } ] }""").Takeover);
+        Assert.Throws<FormatException>(() => TestPlan.Parse("""{ "api": 2, "name": "t", "mode": "coop", "takeover": true, "steps": [ { "id": "a", "side": "server" } ] }"""));
+    }
+
+    [Fact]
     public void The_built_in_Coop_suites_run_in_one_launch_on_cores_world()
     {
         var mods = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);

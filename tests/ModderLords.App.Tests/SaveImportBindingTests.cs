@@ -43,6 +43,9 @@ public class SaveImportBindingTests
     [InlineData("Saves")]
     [InlineData("SelectedSave")]
     [InlineData("SaveDiff")]
+    [InlineData("TakeOverCharacter")]     // <CheckBox IsChecked="{Binding TakeOverCharacter}">
+    [InlineData("TakeoverPlayer")]        // <ComboBox Text="{Binding TakeoverPlayer}"
+    [InlineData("TakeoverAccounts")]      //           ItemsSource="{Binding TakeoverAccounts}">
     public void The_saves_tab_binds_to_properties_that_exist(string name)
         => Assert.NotNull(Vm.GetProperty(name));
 

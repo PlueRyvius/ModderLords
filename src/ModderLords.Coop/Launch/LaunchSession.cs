@@ -601,6 +601,9 @@ public sealed class LaunchSession
                 }
             }
         }
+        if (!string.IsNullOrWhiteSpace(profile.SaveName) && !willCreateWorld)
+            ApplyCharacterTakeover(SavePreparer.SavePath(paths, profile.SaveName),
+                selections.Any(s => s.Module.Id.Equals(SyncModuleId, StringComparison.OrdinalIgnoreCase)), extraEnv, messages);
         if (!string.IsNullOrWhiteSpace(profile.Server.ServerName))
         {
             if (profile.CompatGuards) extraEnv["MODDERLORDS_SERVER_NAME"] = profile.Server.ServerName.Trim();
@@ -618,6 +621,24 @@ public sealed class LaunchSession
             ExtraEnvironment = extraEnv,
         };
         return new Prepared(paths, catalog, selections, order, overlayPlan, plan, messages) { OperationPlan = operationPlan, ClientOptional = clientOptional };
+    }
+
+    /// <summary>
+    /// Tells the server about a character takeover still waiting beside the save it is about to load. The server's
+    /// half is in <see cref="SyncModuleId"/>, so without it the player would silently be asked for a new character.
+    /// </summary>
+    public static void ApplyCharacterTakeover(string savePath, bool syncModuleLoaded, IDictionary<string, string> environment, List<string> messages)
+    {
+        if (CharacterTakeover.Pending(savePath) is not { } takeover) return;
+        var who = takeover.PlatformName is { Length: > 0 } name ? name : takeover.ControllerId;
+        if (!syncModuleLoaded)
+        {
+            messages.Add($"WARNING {who} was chosen to take over this save's character, which needs the {SyncModuleId} module on the server. "
+                + "Turn on Settings sync on the Server tab, or they will be asked to make a new character.");
+            return;
+        }
+        environment[CharacterTakeover.Variable] = CharacterTakeover.PathFor(savePath);
+        messages.Add($"{who} takes over this save's character when they join");
     }
 
     /// <summary>Stages safe server assets and a render-free map under the profile overlay. It never writes into an

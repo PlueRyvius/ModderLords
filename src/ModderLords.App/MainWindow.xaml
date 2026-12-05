@@ -514,6 +514,12 @@
                                 <Button Content="{l:T 'Refresh'}" Command="{Binding RefreshClientSavesCommand}" Padding="10,3" />
                                 <Button Content="{l:T 'Import selected'}" Command="{Binding ImportClientSaveCommand}" Margin="6,0,0,0" Padding="10,3" />
                             </StackPanel>
+                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                <CheckBox Content="{l:T 'A player keeps this save\&#x27;s character'}" IsChecked="{Binding TakeOverCharacter}" VerticalAlignment="Center" Margin="0,0,0,2"
+                                          ToolTip="{l:T 'For a single-player save: that player joins as the save\&#x27;s own hero, with its party, clan and holdings, instead of making a new character. Without this the hero stays in the world and nobody plays it.'}" />
+                                <ComboBox Width="260" Margin="8,0,0,2" IsEditable="True" ItemsSource="{Binding TakeoverAccounts}" Text="{Binding TakeoverPlayer, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEnabled="{Binding TakeOverCharacter}" ToolTip="{l:T 'The player\&#x27;s Steam account. Accounts that have signed in on this PC are listed; for someone else, type their 17-digit Steam ID.'}" />
+                            </WrapPanel>
                             <DataGrid Height="120" ItemsSource="{Binding ClientSaves}" SelectedItem="{Binding SelectedClientSave}" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="{l:T 'Save'}" Binding="{Binding Name}" Width="200" />

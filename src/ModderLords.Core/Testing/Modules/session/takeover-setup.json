@@ -1,0 +1,11 @@
+{
+  "api": 2, "name": "takeover-setup", "mode": "singleplayer", "manual": true,
+  "description": "A single-player hero with gold, food, troops and a companion; keeps the world as \"takeover\" for takeover-check.",
+  "steps": [
+    {"id": "game.pause", "side": "game"},
+    {"id": "takeover.prepare", "side": "game"},
+    {"id": "takeover.holdings", "side": "game"},
+    {"id": "game.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.keepWorld", "side": "game", "timeoutSeconds": 600, "args": {"name": "takeover"}}
+  ]
+}

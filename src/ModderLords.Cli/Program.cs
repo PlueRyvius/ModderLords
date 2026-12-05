@@ -20,7 +20,7 @@ using ModderLords.Coop.Config;
 //            [--create-world NAME] [--create-world-timeout SECONDS]
 //            [--data-dir PATH] [--coop-data-dir PATH] [--world-log PATH] [--bundle-root PATH]
 //   saves
-//   import-save --from NAME|PATH [--as NAME] [--overwrite]
+//   import-save --from NAME|PATH [--as NAME] [--overwrite] [--takeover [STEAMID]]
 //   smoke    --profile NAME [--save NAME] [--steady SECONDS] [--no-time] [--keep-client] [--keep-server]
 //   smoke    --attach --server-log PATH [--server-commands PATH] (--profile-file PATH | --profile NAME) [--join-host H] [--join-port N] [--steady SECONDS] [--no-time] [--keep-client]
 //   test     --profile NAME --suite NAME|PATH [--world NAME | --new-world] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check
@@ -49,7 +49,7 @@ if (!opts.TryGetValue("cmd", out var cmd))
     Console.WriteLine("          test --profile NAME --suite NAME|PATH [--world NAME | --new-world] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check   (run in-game checks on server + this PC's game; docs/INGAME-TEST-HARNESS.md)");
     Console.WriteLine("          analyze --profile NAME [--root DedicatedServer] [--json] [--cache-dir PATH]   (read-only operation analysis)");
     Console.WriteLine("          launch --create-world NAME [--create-world-timeout S] [--data-dir PATH] [--world-log PATH] [--bundle-root PATH]   (generate, save, exit)");
-    Console.WriteLine("          saves | import-save --from NAME|PATH [--as NAME] [--overwrite]   (seed the server with a world the real game built)");
+    Console.WriteLine("          saves | import-save --from NAME|PATH [--as NAME] [--overwrite] [--takeover [STEAMID]]   (seed the server with a world the real game built)");
     Console.WriteLine("          authority --mod ID [--all] [--json] [--out PATH]   (which parts of a mod must be server-only, read from its code)");
     Console.WriteLine("          trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]   (verdicts vs what ran; traces from MODDERLORDS_TRACE_MODS)");
     return 1;
@@ -186,19 +186,34 @@ switch (cmd)
     case "import-save":
     {
         var from = opts.GetValueOrDefault("from");
-        if (from is null) { Console.Error.WriteLine("import-save --from NAME|PATH [--as NAME] [--overwrite]   (NAME is a client save; see: saves)"); return 2; }
+        if (from is null) { Console.Error.WriteLine("import-save --from NAME|PATH [--as NAME] [--overwrite] [--takeover [STEAMID]]   (NAME is a client save; see: saves. --takeover: that player, or this PC's Steam account, takes over the save's character)"); return 2; }
         // A bare name means one of the player's own saves; anything path-like is taken as given.
         var source = File.Exists(from) ? from : Path.Combine(ServerPaths.ClientSavesDir(), from + ".sav");
         var target = opts.GetValueOrDefault("as") ?? Path.GetFileNameWithoutExtension(source);
+        CharacterTakeover? takeover = null;
+        if (opts.TryGetValue("takeover", out var who))
+        {
+            var accounts = SteamAccounts.OnThisPc();
+            var id = who is "true" or "" ? accounts.FirstOrDefault()?.Id : who;
+            if (!CharacterTakeover.IsValidId(id))
+            {
+                Console.Error.WriteLine(who is "true" or ""
+                    ? "[ModderLords] no Steam account was found on this PC; name the player: --takeover STEAMID"
+                    : $"[ModderLords] --takeover wants a Steam ID (17 digits), not '{who}'");
+                return 2;
+            }
+            takeover = new CharacterTakeover(id!, accounts.FirstOrDefault(a => a.Id == id)?.Name);
+        }
         try
         {
-            var r = SavePreparer.ImportFrom(source, paths, target, opts.ContainsKey("overwrite"));
+            var r = SavePreparer.ImportFrom(source, paths, target, opts.ContainsKey("overwrite"), takeover: takeover);
             foreach (var w in r.Warnings) Console.WriteLine("[ModderLords] WARNING " + w);
             Console.WriteLine($"[ModderLords] imported {r.SourcePath}");
             Console.WriteLine($"[ModderLords]       -> {r.SavePath}");
             Console.WriteLine(r.SessionCopied
                 ? $"[ModderLords] co-op session file copied with it: {r.SessionPlayers?.ToString() ?? "an unreadable number of"} player character(s)"
                 : "[ModderLords] no co-op session file beside that save; it carries no player characters");
+            if (r.Takeover is { } t) Console.WriteLine($"[ModderLords] {t.PlatformName ?? t.ControllerId} takes over the save's character when they join");
             Console.WriteLine($"[ModderLords] host it with: launch --mods ... --save {target}");
         }
         catch (Exception ex) { Console.Error.WriteLine("[ModderLords] import failed: " + ex.Message); return 2; }

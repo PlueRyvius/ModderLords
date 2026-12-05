@@ -1,4 +1,5 @@
 using System.Text;
+using ModderLords.Core.Saves;
 using ModderLords.Coop.Launch;
 using ModderLords.Coop.Saves;
 using Xunit;
@@ -47,6 +48,98 @@ public class SaveImportTests : IDisposable
         Assert.Equal(new FileInfo(src).Length, new FileInfo(r.SavePath).Length);
         Assert.False(r.Overwrote);
         Assert.Empty(r.Warnings);
+    }
+
+    private static readonly CharacterTakeover Player = new("76561190000000001", "Tester");
+
+    [Fact]
+    public void A_takeover_is_written_beside_the_imported_save()
+    {
+        var r = SavePreparer.ImportFrom(ClientSave("solo", "Native;Sandbox;Coop"), _paths, "solo", takeover: Player);
+
+        Assert.Equal(Player, r.Takeover);
+        Assert.Equal(Player, CharacterTakeover.Read(r.SavePath));
+        Assert.Equal(Player, CharacterTakeover.Pending(r.SavePath));
+    }
+
+    [Fact]
+    public void A_takeover_is_done_once_coops_session_file_lists_the_player()
+    {
+        var r = SavePreparer.ImportFrom(ClientSave("solo", "Native;Sandbox;Coop"), _paths, "solo", takeover: Player);
+        File.WriteAllText(SavePreparer.SessionPath(r.SavePath), """{"Players":[{"ControllerId":"76561190000000001","HeroId":"Hero_main_hero"}]}""");
+
+        Assert.Null(CharacterTakeover.Pending(r.SavePath));
+    }
+
+    [Fact]
+    public void A_save_that_already_has_players_gets_no_takeover()
+    {
+        var src = ClientSave("hosted", "Native;Sandbox;Coop");
+        File.WriteAllText(SavePreparer.SessionPath(src), """{"Players":[{"ControllerId":"76561190000000002"}]}""");
+        var r = SavePreparer.ImportFrom(src, _paths, "hosted", takeover: Player);
+
+        Assert.Null(r.Takeover);
+        Assert.False(File.Exists(CharacterTakeover.PathFor(r.SavePath)));
+        Assert.Contains(r.Warnings, w => w.Contains("takeover was not set up"));
+    }
+
+    [Fact]
+    public void Importing_again_without_a_takeover_drops_the_earlier_one()
+    {
+        var src = ClientSave("solo", "Native;Sandbox;Coop");
+        var first = SavePreparer.ImportFrom(src, _paths, "solo", takeover: Player);
+        SavePreparer.ImportFrom(src, _paths, "solo", overwrite: true);
+
+        Assert.False(File.Exists(CharacterTakeover.PathFor(first.SavePath)));
+    }
+
+    [Fact]
+    public void A_takeover_with_something_that_is_not_an_id_is_refused_before_anything_is_copied()
+    {
+        var src = ClientSave("solo", "Native;Sandbox;Coop");
+        Assert.Throws<ArgumentException>(() => SavePreparer.ImportFrom(src, _paths, "solo", takeover: new CharacterTakeover("bob")));
+        Assert.False(SavePreparer.Exists(_paths, "solo"));
+    }
+
+    [Fact]
+    public void A_launch_names_the_request_only_while_it_is_pending_and_the_server_module_loads()
+    {
+        var r = SavePreparer.ImportFrom(ClientSave("solo", "Native;Sandbox;Coop"), _paths, "solo", takeover: Player);
+        var environment = new Dictionary<string, string>();
+        var messages = new List<string>();
+
+        LaunchSession.ApplyCharacterTakeover(r.SavePath, syncModuleLoaded: false, environment, messages);
+        Assert.Empty(environment);
+        Assert.StartsWith("WARNING", Assert.Single(messages));
+
+        LaunchSession.ApplyCharacterTakeover(r.SavePath, syncModuleLoaded: true, environment, messages);
+        Assert.Equal(CharacterTakeover.PathFor(r.SavePath), environment[CharacterTakeover.Variable]);
+    }
+
+    [Fact]
+    public void Steams_account_list_is_read_most_recent_first_without_sign_in_names()
+    {
+        var accounts = SteamAccounts.Parse("""
+            "users"
+            {
+            	"76561190000000001"
+            	{
+            		"AccountName"		"secretlogin"
+            		"PersonaName"		"Old Friend"
+            		"MostRecent"		"0"
+            	}
+            	"76561190000000002"
+            	{
+            		"AccountName"		"otherlogin"
+            		"PersonaName"		"The \"Host\""
+            		"MostRecent"		"1"
+            	}
+            }
+            """);
+
+        Assert.Equal(["76561190000000002", "76561190000000001"], accounts.Select(a => a.Id));
+        Assert.Equal("The \"Host\"", accounts[0].Name);
+        Assert.DoesNotContain(accounts, a => a.ToString().Contains("login"));
     }
 
     [Fact]
