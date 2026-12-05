@@ -90,7 +90,7 @@ public static class CoopSinks
     public static CoopSinkCatalogue Load(string path, string? cacheDir = null)
     {
         var sha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
-        var dir = cacheDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModderLords", "cache");
+        var dir = cacheDir ?? Path.Combine(Profiles.ProfileStore.RootDir, "cache");
         var file = Path.Combine(dir, $"coop-sinks-{sha[..16]}.json");
         try
         {

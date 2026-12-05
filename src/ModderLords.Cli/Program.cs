@@ -160,7 +160,7 @@ var catalog = ModuleCatalog.Scan(paths.StockModulesRoot, gameRoot, libraries, cu
 foreach (var p in catalog.Problems) Console.Error.WriteLine("[ModderLords] catalog: " + p);
 
 var overlayRoot = diagnosticData is null
-    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModderLords", "overlay", "default")
+    ? ProfileStore.OverlayDirFor("default")
     : Path.Combine(paths.DataDir, "overlay");
 var applier = new OverlayApplier { KeepForDependencyOnly = LaunchSession.KeepForDependencyOnly };
 

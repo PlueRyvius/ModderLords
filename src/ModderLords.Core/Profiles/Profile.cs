@@ -201,7 +201,15 @@ public static class ProfileStore
             if (observed is not null) mod.LastVersion = observed.LastVersion;
         }
     }
-    public static string RootDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModderLords");
+    /// <summary>
+    /// ModderLords' data folder, <c>%LOCALAPPDATA%\ModderLords</c>. Everything the app keeps (profiles, the profile
+    /// index, ui-state.json, overlays, test worlds, logs) is found from here.
+    /// </summary>
+    public static string RootDir => RootDirOverride
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModderLords");
+
+    /// <summary>Tests only: a data folder of their own, so a test run never touches the user's real profiles.</summary>
+    internal static string? RootDirOverride { get; set; }
     public static string ProfilesDir => Path.Combine(RootDir, "profiles");
     public static string OverlayDirFor(string profileName) => Path.Combine(RootDir, "overlay", Safe(profileName));
     /// <summary>Where the private server views live, one per dedicated server folder (see ServerView).</summary>
