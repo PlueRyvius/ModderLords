@@ -46,6 +46,8 @@ public partial class MainWindow : Window
         }
         // Ctrl+P opens the Profiles window from anywhere in the main window.
         InputBindings.Add(new KeyBinding(ViewModel.OpenProfilesCommand, Key.P, ModifierKeys.Control));
+        // F1 opens the help at the tab in front.
+        InputBindings.Add(new KeyBinding(new CommunityToolkit.Mvvm.Input.RelayCommand(() => ShowHelp(CurrentTabName())), Key.F1, ModifierKeys.None));
         ViewModel.ExperimentalCompat = _ui.ExperimentalCompat;
         ViewModel.AutoSubscribeWorkshop = _ui.AutoSubscribeWorkshop;
         ViewModel.AlwaysSubscribeCoop = _ui.AlwaysSubscribeCoop;
@@ -458,6 +460,43 @@ public partial class MainWindow : Window
     }
 
     private async void ReportProblem_Click(object sender, RoutedEventArgs e) => await ShowSupportReportAsync();
+
+    // ---- help ------------------------------------------------------------------------------------------
+
+    private HelpWindow? _help;
+
+    private void Help_Click(object sender, RoutedEventArgs e) => ShowHelp(CurrentTabName());
+
+    /// <summary>Opens the help window, or brings it forward, at the article about <paramref name="tab"/>.</summary>
+    public void ShowHelp(string? tab)
+    {
+        if (_help is null)
+        {
+            _help = new HelpWindow(Help.HelpLibrary.Embedded, GoToTab, async () => await ShowSupportReportAsync()) { Owner = this };
+            _help.Closed += (_, _) => _help = null;
+            _help.Show();
+        }
+        else
+        {
+            if (_help.WindowState == WindowState.Minimized) _help.WindowState = WindowState.Normal;
+            _help.Activate();
+            _help.FocusSearch();
+        }
+        _help.ShowArticle(Help.HelpLibrary.Embedded.ForTab(tab));
+    }
+
+    /// <summary>The English header of the tab in front: headers are translated, the help's tab names are not.</summary>
+    private string? CurrentTabName() =>
+        Tabs.SelectedItem is TabItem { Header: string header } ? Help.HelpLibrary.TabNames.FirstOrDefault(n => Loc.T(n) == header) : null;
+
+    private bool GoToTab(string english)
+    {
+        var tab = Tabs.Items.OfType<TabItem>().FirstOrDefault(t => t.Header is string h && h == Loc.T(english));
+        if (tab is null || tab.Visibility != Visibility.Visible || !tab.IsEnabled) return false;
+        Tabs.SelectedItem = tab;
+        Activate();
+        return true;
+    }
 
     /// <summary>Also called by the global UI-exception handler, so an error can lead straight to the same reviewed,
     /// user-initiated workflow. The bundle is built off the UI thread; capturing the current bound state is not.</summary>

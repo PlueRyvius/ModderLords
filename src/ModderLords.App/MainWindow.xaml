@@ -36,6 +36,8 @@
                          handler are kept so the switch can be brought back by removing the Visibility. -->
                     <Button x:Name="ModeButton" Content="{l:T 'Host mode'}" Click="Mode_Click" MinWidth="92" Margin="4,0,4,0"
                             Visibility="Collapsed" />
+                    <Button Content="{l:T 'Help'}" Click="Help_Click" MinWidth="52" Margin="4,0"
+                            ToolTip="{l:T 'How to do things in ModderLords, searchable (F1 opens the help for the tab you are on)'}" />
                     <Button Content="{l:T 'Report a problem…'}" Click="ReportProblem_Click" MinWidth="116" Margin="4,0"
                             ToolTip="{l:T 'Create a private-on-this-PC, redacted support ZIP, then open the public GitHub bug-report form. Nothing is uploaded automatically.'}" />
                     <Button Content="{l:T 'Updates'}" Command="{Binding Update.CheckNowCommand}" MinWidth="64" Margin="4,0,4,0"
