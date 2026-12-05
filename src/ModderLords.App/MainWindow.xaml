@@ -509,7 +509,7 @@
                     <Expander DockPanel.Dock="Bottom" Header="{l:T 'Import a world from the game'}" Margin="0,6,0,0">
                         <DockPanel Margin="0,6,0,0">
                             <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource MutedForeground}"
-                                       Text="{l:T 'The server cannot build a world with mods in it. Start a campaign in Bannerlord with this profile\&#x27;s mods (Play), then import that save here to host it.'}" />
+                                       Text="{l:T 'To host a campaign you started yourself: start Bannerlord with this profile\&#x27;s mods (Launch client), begin the campaign and save it, then import that save here. For a fresh world with the mods in it, tick Generate a new world with the active mods on the Server tab instead.'}" />
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
                                 <Button Content="{l:T 'Refresh'}" Command="{Binding RefreshClientSavesCommand}" Padding="10,3" />
                                 <Button Content="{l:T 'Import selected'}" Command="{Binding ImportClientSaveCommand}" Margin="6,0,0,0" Padding="10,3" />
@@ -636,7 +636,7 @@
                     <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource WarningForeground}" TextWrapping="Wrap"
                                Text="{l:T 'Leave the Trace switches off for normal play. They make the engine print hundreds of thousands of lines a second: the launch log grows by gigabytes a minute and the machine slows down. They are for chasing a specific bug, then turning back off.'}" />
                     <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap"
-                               Text="{l:T 'Gameplay settings (difficulty, fast forward, cheats) live in CoopData\\mod-config.json and are owned by the Coop mod; edit that file directly for now.'}" />
+                               Text="{l:T 'Gameplay settings (difficulty, fast forward, cheats) are on the Gameplay tab. They live in Coop\&#x27;s CoopData\\mod-config.json, which that tab edits for you.'}" />
                     <!-- Per install (UiState.SendServerReports), on by default. What is sent: ServerReport, and README's
                          "Crash and desync reports". -->
                     <CheckBox Margin="0,16,0,0" Content="{l:T 'Send crash and desync reports to help make more mods work'}" IsChecked="{Binding Main.SendServerReports}"
