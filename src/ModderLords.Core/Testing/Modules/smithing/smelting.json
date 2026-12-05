@@ -1,6 +1,7 @@
 {
   // Smelting crafted armor through the smithy's own smelt (the game's DoSmelting, which MS2 patches): the party gains
   // exactly what MS2's cost model says the piece smelts into, and loses the piece.
+  // Both are body pieces: a return is 25% of each material, rounded down, and leather legs cost too little to yield any.
   "api": 2,
   "name": "smelting",
   "mode": "singleplayer",
@@ -11,7 +12,7 @@
     { "id": "smithing.prepare", "side": "game", "args": { "skill": 330 } },
     { "id": "smithing.craft", "side": "game", "as": "mail", "args": { "slot": "body", "inner": "gambeson_quilted", "middle": "riveted_mail", "outer": "plate_harness" } },
     { "id": "smithing.smelt", "side": "game", "as": "mailSmelt", "args": { "item": "$mail.value" } },
-    { "id": "smithing.craft", "side": "game", "as": "leather", "args": { "slot": "legs", "inner": "gambeson_quilted", "outer": "leather_outer" } },
+    { "id": "smithing.craft", "side": "game", "as": "leather", "args": { "slot": "body", "inner": "gambeson_quilted", "outer": "leather_outer" } },
     { "id": "smithing.smelt", "side": "game", "as": "leatherSmelt", "args": { "item": "$leather.value" } }
   ]
 }
