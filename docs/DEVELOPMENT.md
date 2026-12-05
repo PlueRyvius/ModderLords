@@ -162,6 +162,24 @@ Consequences for whoever edits the file:
   later.
 - **A schema bump strands old launchers on their last good copy**, by design: they refuse the new file and say so once.
 
+## In-app help (2026-12-05)
+
+- **Help** on the top bar, or F1, opens `HelpWindow`: a search box and topic list on the left, the article on the
+  right. F1 opens the article for the tab in front; an article about a tab has **Go to the <tab> tab**.
+- The help *is* `docs/HOW-IT-WORKS.md` Part 1, embedded at build time (`ModderLords.App.Help.HOW-IT-WORKS.md`), so
+  the docs and the help cannot drift. `Help/HelpLibrary` splits it into one article per `##`/`###` heading and gives
+  each row of "The tabs" table its own article unless a section names that tab. Part 2 is left out.
+- Two HTML comments under a heading, invisible on GitHub: `<!-- help-keywords: a, b -->` (extra search words,
+  synonyms) and `<!-- help-tab: Host -->` (the tab the article is about, for F1 and Go to tab).
+- Search (`HelpLibrary.Search`): every word must match, apart from question words and words the help never uses.
+  A word in a title counts most, then a keyword, then the text; a "How do I…" answer gets a small lift.
+  `HelpRenderer` draws the Markdown subset Part 1 uses as a FlowDocument and highlights the words. `#links` to a
+  Part 1 heading open that article; other links open the page on GitHub.
+- English only, by decision: window text goes through `Loc.T`, the articles do not.
+- Tests: `HelpTests` (App). Besides parsing and ranking, they fail when a main-window tab has no article, or when a
+  `#link` in the help names no heading of the guide.
+- **Keep Part 1 current.** A user-visible change updates HOW-IT-WORKS Part 1 in the same PR; that is the help.
+
 ## Share codes for mod lists (2026-12-04)
 
 - Worker: `worker/compat-intake/src/lists.js` (`POST /lists`, `GET /lists/<code>`), table `shared_lists` in

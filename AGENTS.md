@@ -28,6 +28,14 @@ The in-game test harness runs scripted checks inside a real game (single player 
 - **Agents merge only when the maintainer says so**, in chat, for that PR. Before merging, check CI is green and the
   PR is mergeable, and merge that one PR only. A go-ahead for one PR is not a go-ahead for the next.
 - **Close any running ModderLords before building.** A running dev build locks the App's output exe.
+- **A PR that adds or changes a feature updates `docs/HOW-IT-WORKS.md` in the same PR.** Not at release time: Part 1
+  is the app's built-in help (Help, F1), so a stale line is wrong help the day the PR merges.
+  - Part 1 for anything a player or host sees: a tab, button, setting, window, banner or rule that is new, renamed,
+    moved, removed or behaves differently. Add `help-keywords` for words people would search, and `help-tab` when the
+    article is about one tab.
+  - Part 2 for how it works underneath: a new module, channel, message, launch step or contract.
+  - `README.md` too, where it describes the tab or setting that changed.
+  - A fix that changes nothing anyone can see needs none of this. Say so in the PR's checklist.
 - **Run the app for UI changes.** A green build proves nothing for UI. Never drive the desktop while someone is using the machine; take a screenshot first.
 - **Windows PowerShell 5.1:**
   - Pass commit messages and release notes via files (`git commit -F`, `--notes-file`).

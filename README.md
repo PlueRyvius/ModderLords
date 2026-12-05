@@ -250,7 +250,7 @@ about the players' game, which is the copy the host is handing out.
   (Steam: Bannerlord, Properties, Betas). With Coop builds for both versions installed, ModderLords hosts and plays
   with the one that fits the installed game, and the Folders window names the game version each server runs.
 - **Coop's terms**: Coop's server will not start until its host accepts Coop's EULA and licence. ModderLords shows
-  both in full on the Host tab and starts the server once you agree; it never accepts them for you.
+  both in full in a window of their own and starts the server once you agree; it never accepts them for you.
 - **Safety**: the server is tied to the launcher, so it can never linger headless if the launcher closes; errors are
   logged instead of crashing the app.
 - **Server guards** (the bundled `DedicatedServer.ModderLordsCompat` module): single-player mods that open inquiries or
@@ -637,7 +637,7 @@ How the server runs once it is up. Everything here is saved with the profile.
   are off, because a preset rewrites every Retinues setting and the server's settings are every player's rules. The
   server applies the preset and the mod saves it; the settings sync sends it to players within a few seconds. A mod
   offers presets with a public static class `HostPresets` (`string[] Names`, `string Apply(string name)`).
-- **Coop's terms**: when Coop's server stops because its EULA has not been accepted (exit code 6), this tab shows the
+- **Coop's terms**: when Coop's server stops because its EULA has not been accepted (exit code 6), a **Bannerlord Coop server terms** window shows the
   EULA and licence in full. Read to the end of each and agree, and the server starts. Coop records the acceptance
   itself; ModderLords never accepts for anyone.
 
@@ -960,6 +960,9 @@ the official `BannerlordCoopServer.exe`, or an older launcher) is still up. Stop
 library (a GOG or Xbox install, or a copied folder). Click **Folders…** on the top bar, browse to the Bannerlord folder
 (the one containing `bin` and `Modules`), and press OK; the list rescans straight away. Mods kept somewhere other than
 the game's `Modules` folder or the Workshop can be added there too, under **Extra mod folders**.
+
+**Help in the app.** Press **Help** on the top bar, or F1, for searchable help on how to do things; F1 opens the
+article for the tab you are on. It is Part 1 of [How ModderLords works](docs/HOW-IT-WORKS.md).
 
 **Reporting a problem.** Click **Report a problem…** at the top of the window. ModderLords shows what it found, then
 creates a redacted support ZIP and opens the GitHub bug-report form with the ZIP selected in Explorer. Drag it into

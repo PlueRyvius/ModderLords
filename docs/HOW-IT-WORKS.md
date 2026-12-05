@@ -8,16 +8,22 @@ This is the overview: what every part of ModderLords does, and how it does it. I
 
 The [README](../README.md) has the full reference for each tab and setting. This page links to it rather than repeat it.
 
+Part 1 is also the app's own help: **Help** on the top bar (or F1) shows it, searchable, one heading per article. Keep
+each heading's section readable on its own. The `<!-- help-keywords: … -->` comments under some headings are extra
+search words for the app (GitHub does not show them), and `<!-- help-tab: … -->` names the tab an article is about, so
+F1 on that tab opens it and the article offers to go there.
+
 ---
 
 # Part 1: Using it
 
 ## The big picture
+<!-- help-keywords: overview, what is, start, introduction, about -->
 
 ModderLords does two jobs:
 
-1. **A mod loader.** Pick mods, set their order, and start Bannerlord with exactly those. Your TaleWorlds launcher's
-   own list is never read or changed.
+1. **A mod loader.** Pick mods, set their order, and start Bannerlord with exactly those. If your TaleWorlds
+   launcher's list has to change for that, ModderLords shows each change first and backs the old list up.
 2. **A Bannerlord Coop host.** Run the official Coop dedicated server, from the Steam Workshop, with your mods on it.
    ModderLords also makes those mods behave in co-op.
 
@@ -26,13 +32,103 @@ them and ask the server when they want to change something. Most mods were writt
 world directly, so in co-op they either do nothing, or do it only on one player's PC and leave everyone out of step.
 Most of ModderLords exists to fix that.
 
+## How do I…
+<!-- help-keywords: how to, faq, questions, tasks -->
+
+Short answers to common questions. Each links to the section with the details.
+
+### Add mods I downloaded?
+<!-- help-keywords: install, add, import, zip, 7z, rar, archive, nexus, download, unzip, new mod -->
+
+Drag the zip, 7z or rar (or the mod's folder) onto the ModderLords window, or press **Add files…** on the top bar.
+A preview lists every mod found and how it compares with what you have; nothing is installed until you confirm.
+Workshop mods need nothing: subscribe on Steam and press **Rescan mods**. [More](#dropping-files)
+
+### Start the game with a set of mods?
+<!-- help-keywords: play, start game, launch game, load order, enable, tick, single player -->
+
+On the **Mods** tab tick the mods, drag them into order, and press **Launch client** on the top bar. It shows any
+change your TaleWorlds launcher's list needs before it makes one. [More](#playing-with-mods)
+
+### Keep different mod sets?
+<!-- help-keywords: profile, profiles, mod set, switch, ctrl+p, export profile, import profile -->
+
+Each set is a profile. The profile button on the top bar switches between them; **Manage profiles…** (Ctrl+P) makes,
+copies, groups, exports and imports them. [More](#playing-with-mods)
+
+### Send my mod list to a friend?
+<!-- help-keywords: share, share code, code, ML-, friend, send list, export list, import list, same mods -->
+
+On the **Share** tab press **Get share code** and send the code (such as `ML-7KQ2XD`), or **Export** a file. Your
+friend opens the code with **Open a code**, or drops the file on their window, and sees which mods they lack and where
+to get them. [More](#share-codes)
+
+### Host a Coop server?
+<!-- help-keywords: host, server, coop, multiplayer, co-op, dedicated server, friends, launch server -->
+
+Tick the server's mods, pick a world on **Saves**, and press **Launch server**. Then send players your list from
+**Share**. [More](#hosting)
+
+### Play on the server I host, on the same PC?
+<!-- help-keywords: join, launch client, own server, same pc, connect -->
+
+Press **Launch client** while the server runs. It matches your game's mod list to the server's first, and shows every
+change before it makes one. [More](#hosting)
+
+### Get Bannerlord Coop?
+<!-- help-keywords: install coop, download coop, coop missing, nightly, server package -->
+
+When ModderLords finds no Coop it offers **Download Coop**. Say Yes and it installs Coop and its dedicated server.
+**Updates** on the top bar checks for a newer Coop too. [More](#getting-coop)
+
+### Find out why the game or server crashed?
+<!-- help-keywords: crash, crashed, logs, error, rgl, watchdog, why, diagnose, exception, freeze -->
+
+Drop the game's crash folder or log file on the window. ModderLords says what crashed, which mods' code was involved,
+and how often those mods crashed for others this week. Nothing is sent. [More](#dropping-files)
+
+### Ask for help with a problem?
+<!-- help-keywords: report, bug, support, issue, github, help, contact -->
+
+Press **Report a problem…** on the top bar. It packs the logs that matter into a redacted zip and opens the GitHub bug
+form, or sends the zip straight to ModderLords if you choose. [More](#report-a-problem)
+
+### Change a mod's settings for everyone on my server?
+<!-- help-keywords: mcm, mod settings, settings sync, config, options, same settings -->
+
+Turn on **Settings sync** on the **Server** tab, then change the settings on **Mod settings**, live or before the next
+launch. Players get the server's settings when they join. [More](#settings-sync)
+
+### Host a world I started in single player?
+<!-- help-keywords: import save, import world, campaign, single player save, seed, modded world, existing save -->
+
+Start a campaign in Bannerlord with the profile's mods and save it. Then on
+**Saves** open **Import a world from the game**, pick the save and press **Import selected**. [More](#hosting)
+
+### Go back to an older save?
+<!-- help-keywords: backup, restore, rollback, older save, lost progress, revert -->
+
+On **Saves**, open the hosted save's backups and pick an older one. The next launch loads it. [More](#save-backups)
+
+### Change or move a player's character?
+<!-- help-keywords: edit character, skills, gold, appearance, face, revive, marry, transfer, mlchar, kick, ban -->
+
+With the server running, select the player on **Characters** and press **Edit…**, or **Export…** to move them to
+another world. [More](#the-characters-tab)
+
+### Change the language?
+<!-- help-keywords: chinese, 中文, english, translate, language -->
+
+Use the globe list at the bottom right. It takes effect when ModderLords restarts. [More](#languages)
+
 ## The tabs
+<!-- help-keywords: tabs, overview, where is -->
 
 | Tab | What it is for |
 |---|---|
 | **Mods** | Every mod on this PC. Tick, order, pick a role (where a mod's code runs), see a compatibility verdict. Drop mod archives on the window to add them. [More](../README.md#mods) |
-| **Saves** | Pick the world to host, or name a new one. Shows how a save differs from your mods, and keeps automatic backups. [More](../README.md#saves-host-mode) |
-| **Server** | Port, password, Steam visibility, autosave, and the switches for the two ModderLords modules. [More](../README.md#server-host-mode) |
+| **Saves** | Pick the world to host, name a new one, or import a world you started in the game. Shows how a save differs from your mods, and keeps automatic backups. [More](../README.md#saves-host-mode) |
+| **Server** | Server name, port, password, Steam visibility, autosave, world generation, crash-report sending, and the switches for the two ModderLords modules (Experimental compatibility is under Advanced). [More](../README.md#server-host-mode) |
 | **Host** | Running the server day to day: campaign time, scheduled restarts, and gameplay rules. [Below](#the-host-tab) |
 | **Gameplay** | Coop's own `mod-config.json`: difficulty, fast forward, cheats, and so on. [More](../README.md#gameplay-host-mode) |
 | **Mod settings** | Every mod's settings on the server, changed live or ahead of the next launch. [More](../README.md#mod-settings-host-side-live-or-offline) |
@@ -45,46 +141,78 @@ Most of ModderLords exists to fix that.
 | **Supported mods** | Which popular mods work in co-op, and how ModderLords supports each. [Below](#the-supported-mods-tab) |
 | **Thank you** | The donors who support ModderLords, the work that went into it, and a place to suggest the next mod to make work with Coop and vote on others' suggestions. |
 
-## Playing with mods
+## The top bar, bottom bar and banners
+<!-- help-keywords: buttons, toolbar, top bar, status, theme, dark, light, folders, game not found, unblock, blocked, banner -->
 
-Tick mods on the **Mods** tab, drag them into order, press **Play**. The right-hand panel shows the order the game will
-actually use after dependencies are sorted out. Frameworks such as Harmony and MCM are placed ahead of the game's own
-modules, as the TaleWorlds launcher does.
+- **Profile** button: switch profiles, or **Manage profiles…** (Ctrl+P).
+- **Save**, **Rescan mods**, **Add files…** and **Mods folder**: keep the profile, pick up new mods, add mods from
+  files, open the folder ModderLords keeps added mods in.
+- **Folders…**: where this profile finds the game, the Coop server and extra mod folders. Only needed when they are
+  not found on their own (a GOG, Xbox or copied install). **Set game folder…** on the bottom bar opens it when the game
+  was not found.
+- **Re-sync junctions**: links the server's mods again, after a Workshop update or a Steam re-download of the server.
+- **Help** (F1), **Report a problem…**, **Updates**, and **Dark** / **Light** for the theme.
+- **Launch client**, **Launch server** and **Stop**: start your game, start the server, stop the server. While a
+  world is being created, a progress bar on the top bar follows it.
+- The bottom bar has the status line, the server and game folders in use, and the language list.
+
+Banners above the tabs say when something needs you: Windows blocking a downloaded mod's files (**Unblock them**,
+then restart the game), a new ModderLords release (**Update now**, **What's new**, **Later**, **Skip this version**),
+a mod that updated while the server ran, or a crash whose logs you can send (**Send the logs** or **No**).
+
+## Playing with mods
+<!-- help-keywords: load order, play, profiles, verified, duplicate, two versions -->
+
+Tick mods on the **Mods** tab, drag them into order, and press **Launch client** on the top bar. The right-hand panel
+shows the order the game will actually use after dependencies are sorted out. Frameworks such as Harmony and MCM are
+placed ahead of the game's own modules, as the TaleWorlds launcher does. When an order would crash the game, **Fix
+load order** puts it right. **Save** keeps the profile; **Rescan mods** picks up mods added outside ModderLords.
+
+**Launch client** starts the profile's mods with Coop, so the same game can join the server. Before it starts, it
+brings your TaleWorlds launcher's list in line with them: it shows every mod it turns on, off or moves, writes
+nothing until you accept, and backs the old list up to `%LOCALAPPDATA%\ModderLords\launcher-backups`. **Don't ask
+again for this profile** applies the changes silently from then on.
 
 If a mod is installed twice at different versions (a local copy and the Workshop one), both are listed and you pick
-which loads. **Profiles** keep named mod sets. A profile can be exported to a file and imported on another PC. The
-profile button on the top bar switches between pinned and recent ones; its **Manage profiles…** (Ctrl+P) opens the
-Profiles window, with groups, pins and a status per profile (ready, mods missing, or mods changed since its last launch).
+which loads. **Profiles** keep named mod sets. The profile button on the top bar switches between pinned and recent
+ones; its **Manage profiles…** (Ctrl+P) opens the Profiles window, with groups, pins, search (by name or by a mod in
+it) and a status per profile (ready, mods missing, or mods changed since its last launch). Right-click a profile to
+rename, duplicate, pin, move or delete it; a deleted one waits in **Recently deleted**, where **Restore** brings it
+back. To move a mod set to another PC, use **Export…** and **Import…** on the **Share** tab.
 
 **Verified by ModderLords**, in the Profiles window, lists mod sets the maintainer has checked work together, each
-with its badge (gold: tested by the maintainer). Use one directly; **Get missing mods…** subscribes to the ones you
+with its badge (gold: the maintainer; silver: Coodsz; green: players' reports). Use one directly; **Get missing mods…** subscribes to the ones you
 lack on the Workshop, and downloads the maintainer's own mods from their GitHub release when the Workshop does not
 have that version yet. Changing a verified profile's mods saves a copy of your own; the verified one never changes
 under its badge. [Below](#verified-profiles)
 
-**Dropping files.** Drag a zip, 7z or rar of mods (or a mod folder) onto the window, or use **Add files…** on the
-Mods tab. Dropped on a profile in the Profiles window, the mods go into that profile. Nothing happens until a preview lists each mod with its version and whether it is new, newer, the same,
+### Dropping files
+<!-- help-keywords: drop, drag, add files, install, zip, 7z, rar, archive, mods folder, logs, crash, save, character, mod list -->
+
+Drag a zip, 7z or rar of mods (or a mod folder) onto the window, or use **Add files…** on the
+top bar. Dropped on a profile in the Profiles window, the mods go into that profile. Nothing happens until a preview lists each mod with its version and whether it is new, newer, the same,
 older or a different build of what you have, plus any required mods you lack. Mods are kept in the `Mods` folder
 beside ModderLords.exe (or `%LOCALAPPDATA%\ModderLords\mods` when that folder is read-only or inside OneDrive), one
-folder per version (**Mods folder** on the Mods tab opens it), and the chosen profile (the open one unless you pick another) points at that copy. Ticking
-**Also copy to the game's Modules folder** copies them there too; a copy already there is moved to
-`%LOCALAPPDATA%\ModderLords\replaced-modules`, never deleted. Workshop folders are never written. Deleting the
+folder per version (**Mods folder** on the top bar opens it), and the chosen profile (the open one unless you pick
+another) points at that copy. The game's Modules folder and Workshop folders are never written. Deleting the
 ModderLords folder removes the store with it.
 
 Other files dropped the same way: a Coop client or server package (see Getting Coop below), a shared mod list (opens
-the import), a character file (onto the player selected on **Characters**, while the server runs), and a `.sav` (in
-Host mode, into the server's saves under the name you give), and game, watchdog or Coop logs (a log file, a crash
+the import), a character file (onto the player selected on **Characters**, while the server runs), and a `.sav` (into the server's saves under the name you give), and game, watchdog or Coop logs (a log file, a crash
 folder, or a zip of one). For logs, ModderLords says what crashed, the errors and their first lines of code, which
 mods' code is in them, which mods were loaded and at what version, and the week's public crash counts for those mods.
 The logs are read on this PC only and nothing is sent; **Copy** puts the summary on the clipboard to share it. Each has a tick box in the preview and nothing happens
 to it unticked.
 
 ## Hosting
+<!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join -->
 
 1. Tick the server's mods on **Mods** and save.
 2. Pick or name a world on **Saves**.
 3. Set a password on **Server** if you want one.
-4. Press **Launch server**. The status line reads *SERVING, waiting for clients* when it is ready.
+4. Press **Launch server**. The status line reads *SERVING, waiting for clients* when it is ready. When the launch
+   has to create its world first (TAOM, or **Generate a new world with the active mods** on Server), a progress bar on the top bar
+   follows it.
 5. Send players the list from **Share**.
 6. To play on the same PC, use **Launch client**. It also brings your game's mod list in line with the server's, and
    shows you every change before it makes one.
@@ -92,20 +220,27 @@ to it unticked.
 ModderLords never copies or edits your mods. It links them into the server, so Workshop updates arrive by
 themselves. The banner tells you when a mod updated, because the server needs a restart and players need the update too.
 
-**Getting Coop.** If the PC has neither Coop nor its dedicated server, ModderLords offers to download both when it
+### Getting Coop
+<!-- help-keywords: install coop, download coop, nightly, server package, dedicated server, update coop -->
+
+If the PC has neither Coop nor its dedicated server, ModderLords offers to download both when it
 starts ("Download Coop"). On Yes it installs Coop in the game's `Modules\Coop` and the server in a folder you choose,
 and points the profile at it. When Coop publishes a newer release it offers that too. Nothing is downloaded until you
 say Yes, and Workshop or nightly copies of Coop are left alone. A Coop package you drop on the window is installed the
 same way: a release into `Modules\Coop`, a nightly into `Modules\CoopNightly` (the nightly it replaces is kept in
 `replaced-modules`), a dedicated server package into a new folder you name in the preview.
 
-**Mods copied into the server.** Don't copy mods into the dedicated server's `Modules` folder yourself. ModderLords
+### Mods copied into the server
+<!-- help-keywords: moved aside, real folder, junction, mod settings empty, copied mods -->
+
+Don't copy mods into the dedicated server's `Modules` folder yourself. ModderLords
 links each mod in, and it never touches a real folder of the same mod there, so the server would load your copy
 instead. A copy taken from the game has no server files, so the mod never runs on the server and its settings never
 reach **Mod settings**. If **Launch server** finds such copies of the profile's mods, it offers to move them to
 `<server>\ModderLords moved aside\<time>` first. Nothing is deleted.
 
 ### Roles: where a mod's code runs
+<!-- help-keywords: role, client only, client optional, server only, mod decides, server + client -->
 
 Each mod on the server has a role:
 
@@ -113,12 +248,14 @@ Each mod on the server has a role:
 - **Client only**: listed on the server so Coop's join check matches, but its code runs on players' games only.
   Frameworks such as Harmony, ButterLib and MCM default to this.
 - **Client optional**: not on the server at all, and each player chooses whether to use it. For mods that only change
-  what one player sees: overlays, cameras, interface.
+  what one player sees: overlays, cameras, interface. Needs Settings sync.
 - **Mod decides**: the mod's own manifest decides. Only for mods built for dedicated servers.
-- **Server only** (experimental): the mod's background logic runs on the server and players' games skip it. See
+- **Server only** (experimental): the mod's background logic runs on the server and players' games skip it. Offered
+  only with **Experimental compatibility** on (Server tab, Advanced), and needs Settings sync. See
   [recipes](#recipes-server-only-logic).
 
 ### The two ModderLords modules
+<!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy -->
 
 Two small in-game modules ship with ModderLords:
 
@@ -136,9 +273,9 @@ works without ModderLords, so it can be shared with players on other launchers. 
 ModderLords adds its compat module right after it, and installs it on players' games the same way as ModderLords Compat.
 
 ## The Host tab
+<!-- help-tab: Host -->
+<!-- help-keywords: pause, speed, time, restart, upkeep, gameplay rules, presets, freeze, protect kingdoms, perks -->
 
-- **World creation progress**: when a launch has to generate its world first (TAOM, or the generate box), a bar
-  beside the status line follows it, timed from this profile's last creation.
 - **Campaign time**: Pause, 1x and 2x buttons that work while the server runs. **Pause while a player is joining**
   holds the world still from the moment someone connects until they reach the map, then goes back to the speed it
   ran at.
@@ -160,6 +297,8 @@ ModderLords adds its compat module right after it, and installs it on players' g
   co-op are every player's rules, so it asks first. The mod saves the result and the settings sync sends it to players.
 
 ## The Characters tab
+<!-- help-tab: Characters -->
+<!-- help-keywords: players, companions, holdings, fiefs, kick, ban, unban, export, import, mlchar -->
 
 Three lists, read from the running server:
 
@@ -174,6 +313,8 @@ Three lists, read from the running server:
   game uses for a granted fief.
 
 ### The character editor
+<!-- help-tab: Characters -->
+<!-- help-keywords: edit, skills, attributes, gold, level, appearance, face, dna, family, revive, marry, divorce, adopt -->
 
 Its **Character** tab covers:
 
@@ -198,6 +339,8 @@ The server checks every edit against the game's own limits before making it, and
 to every player. Edits are refused while the hero is in a battle or a siege.
 
 ## The Supported mods tab
+<!-- help-tab: Supported mods -->
+<!-- help-keywords: compatible, compatibility, works in coop, taom, bellum, fourberie, living economy -->
 
 A card for each mod ModderLords knows: whether it works, works with Settings sync, works partly, or is broken, plus
 what works, what to turn on and what does not work. Mods you have installed are listed first, in two columns, with a
@@ -211,47 +354,100 @@ read, and stays that way. The highlights:
 - **Bellum Civile**: its votes, peace and treaties go through Coop's kingdom votes.
 - **Improved Garrisons**, **Modular Smithing 2**, **CoopMarriage**, **CoopModPatch** and art packs work. Frameworks
   are kept for Coop's join check.
-- **TAOM.CoopCompat** is not needed (TAOM support is built in), and **Europe 1100**'s own code still crashes the server.
+- **Europe 1100**'s own code still crashes the server.
 
 ## Smaller things worth knowing
+<!-- help-keywords: tips, misc -->
 
-- **Give gold**: a player can type `modderlords.give <player> <amount>` in their own console to hand gold to another
-  player. It only moves gold they have, so it works with cheats off.
-- **Save backups**: copies of the hosted save at start, hourly while running, and after stopping. Pick an older one
-  on the Saves tab and the next launch loads it.
-- **Report a problem…**: builds a redacted support zip of the logs that matter and opens the GitHub bug form. See
-  [the support report](#the-support-report).
-- **Updates**: a banner offers each new release. **Update now** downloads it, checks it against GitHub's checksum,
-  replaces the app and restarts. Profiles are kept.
-- **Straight to the main menu**: games started from ModderLords skip the intro video, and no longer stop on the
-  game's "Mod change detected" box after the mod set changes. ModderLords does what pressing OK would have done
-  before the game starts. [How](#your-own-game)
-- **Crash and desync reports**: when a server you host crashes, fails to start or desyncs, ModderLords sends a short
-  anonymous report (the mod list with versions, the versions of ModderLords, Coop and the game, and the error's type
-  and methods; nothing personal), so we learn which mods break. A session that ends cleanly is counted too, so crashes
-  become crash rates. Your own game crashing (started from ModderLords) and your server refusing a player whose mods
-  differ are reported too, the latter with which mods and versions differed. After a crash it asks whether to send
-  that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. In Host mode the Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
-- **Share codes**: **Get share code** on the Share tab sends the list Export would write (its name, the mods with
-  their versions, roles and download links, and where Coop loads; nothing else) to ModderLords' server and shows a
-  code such as `ML-7KQ2XD`. A player types it into **Open a code** and gets the same import as from the file. Nothing
-  is sent until you press the button, nothing about you is kept with the list, and a list is deleted 90 days after
-  its code was last used.
-- **Languages**: English and Simplified Chinese.
-- **Coop version**: tested against Bannerlord Coop 0.1.8 on Bannerlord v1.5.7, and Coop 0.1.7 on v1.4.8. Each
-  Coop build runs on one game version. ModderLords goes by the game installed on this PC: it hosts from a server
-  package built for that game (the profile's folder, else one it finds), and loads the player's Coop built for it.
-  A banner says so when the installed Coop makes calls the installed game no longer has, since then nobody on that
-  game version can join. Coop 0.1.7 and later sync town stashes and the inventory screen's trades themselves, so
-  ModderLords leaves those to them.
-- **War Sails on a server**: Coop's v1.5.7 server packages include War Sails (NavalDLC). The server loads it only
-  when `modOptions.warSails` in the server's `mod-config.json` is on (off by default), as Coop's own host does.
-- **Coop's server terms**: Coop's server won't start until its host accepts Coop's EULA and license, and it can't
-  ask when ModderLords starts it (it stops with exit code 6). The Host tab then shows both documents in full, as the
-  server package ships them. Accept unlocks only after the host has scrolled each to its end and ticked "I have read
-  … and agree". ModderLords then starts the server once more with Coop's own acceptance switch (`DS_ACCEPT_EULA`),
-  and Coop records the acceptance itself. Declining starts nothing. ModderLords never accepts for anyone.
-- **Bannerlord v1.5.7**: the "Mod change detected" box stays away there too (v1.5.7 changed the file it reads).
+Features that fit on no single tab.
+
+### Give gold
+<!-- help-keywords: gold, money, give, transfer gold, console command -->
+
+A player can type `modderlords.give <player> <amount>` in their own console to hand gold to another
+player. It only moves gold they have, so it works with cheats off.
+
+### Save backups
+<!-- help-keywords: backup, restore, older save, rollback, revert -->
+
+Copies of the hosted save at start, hourly while running, and after stopping. Pick an older one
+on the Saves tab and the next launch loads it.
+
+### Report a problem
+<!-- help-keywords: report, bug, support, zip, logs, send logs, issue -->
+
+**Report a problem…** on the top bar builds a redacted support zip of the logs that matter and opens the GitHub bug
+form, where you attach it. Or press **Send to ModderLords**: the same zip (never a save) goes privately to the
+maintainer, is deleted after 30 days, and you get an id to quote in your issue. See
+[the support report](#the-support-report).
+
+### Updates
+<!-- help-keywords: update, new version, upgrade, release, skip version -->
+
+A banner offers each new release. **Update now** downloads it, checks it against GitHub's checksum,
+replaces the app and restarts. Profiles are kept.
+
+### Straight to the main menu
+<!-- help-keywords: intro video, mod change detected, shader cache -->
+
+Games started from ModderLords skip the intro video, and no longer stop on the
+game's "Mod change detected" box after the mod set changes. ModderLords does what pressing OK would have done
+before the game starts. [How](#your-own-game)
+
+### Crash reports
+<!-- help-keywords: crash, desync, telemetry, privacy, anonymous, send reports -->
+
+When a server you host crashes, fails to start or desyncs, ModderLords sends a short
+anonymous report (the mod list with versions, the versions of ModderLords, Coop and the game, and the error's type
+and methods; nothing personal), so we learn which mods break. A session that ends cleanly is counted too, so crashes
+become crash rates. Your own game crashing (started from ModderLords) and your server refusing a player whose mods
+differ are reported too, the latter with which mods and versions differed. After a crash it asks whether to send
+that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. In Host mode the Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
+
+### Share codes
+<!-- help-keywords: share code, code, ML-, mod list, friend, open a code -->
+
+**Get share code** on the Share tab sends the list Export would write (its name, the mods with
+their versions, roles and download links, and where Coop loads; nothing else) to ModderLords' server and shows a
+code such as `ML-7KQ2XD`. A player types it into **Open a code** and gets the same import as from the file. Nothing
+is sent until you press the button, nothing about you is kept with the list, and a list is deleted 90 days after
+its code was last used.
+
+### Languages
+<!-- help-keywords: language, chinese, 中文, translation -->
+
+English and Simplified Chinese. Pick one with the globe list at the bottom right of the window; **System default**
+follows Windows. It takes effect when ModderLords restarts. This help, the server console and logs stay in English.
+
+### Coop version
+<!-- help-keywords: coop version, game version, v1.5.7, v1.4.8, 0.1.8, 0.1.7 -->
+
+Tested against Bannerlord Coop 0.1.8 on Bannerlord v1.5.7, and Coop 0.1.7 on v1.4.8. Each
+Coop build runs on one game version. ModderLords goes by the game installed on this PC: it hosts from a server
+package built for that game (the profile's folder, else one it finds), and loads the player's Coop built for it.
+A banner says so when the installed Coop makes calls the installed game no longer has, since then nobody on that
+game version can join. Coop 0.1.7 and later sync town stashes and the inventory screen's trades themselves, so
+ModderLords leaves those to them.
+
+### War Sails on a server
+<!-- help-keywords: war sails, navaldlc, dlc, exit code 9, exit code 10 -->
+
+Coop's v1.5.7 server packages include War Sails (NavalDLC). The server loads it only
+when `modOptions.warSails` in the server's `mod-config.json` is on (off by default), as Coop's own host does.
+
+### Coop's server terms
+<!-- help-keywords: eula, license, terms, exit code 6, accept -->
+
+Coop's server won't start until its host accepts Coop's EULA and license, and it can't
+ask when ModderLords starts it (it stops with exit code 6). A **Bannerlord Coop server terms** window then shows both
+documents in full, as the server package ships them. **Accept and start the server** unlocks only after the host has
+scrolled each to its end and ticked "I have read … and agree". ModderLords then starts the server once more with Coop's own acceptance switch (`DS_ACCEPT_EULA`),
+and Coop records the acceptance itself. Declining starts nothing. ModderLords never accepts for anyone.
+
+### Bannerlord v1.5.7
+<!-- help-keywords: mod change detected, v1.5.7 -->
+
+The "Mod change detected" box stays away there too (v1.5.7 changed the file it reads).
 
 ---
 
