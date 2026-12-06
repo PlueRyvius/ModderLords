@@ -7,7 +7,7 @@
     cannot drift apart.
   -->
   <PropertyGroup>
-    <VersionPrefix>1.15.0</VersionPrefix>
+    <VersionPrefix>1.16.0</VersionPrefix>
   </PropertyGroup>
 
   <!--
