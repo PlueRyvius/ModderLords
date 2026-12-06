@@ -1,4 +1,4 @@
-using ModderLords.Core.Compat.Authority;
+﻿using ModderLords.Core.Compat.Authority;
 using ModderLords.Core.Compat;
 using ModderLords.Core.Export;
 using ModderLords.Core.Launch;
@@ -443,6 +443,7 @@ switch (cmd)
             CloseClientWhenDone = !opts.ContainsKey("keep-client"),
             ReportRoot = Path.Combine(ProfileStore.RootDir, "smoke"),
             SendServerCommand = opts.ContainsKey("no-time") ? null : command => engineRef!.SendCommandAsync(command),
+            ServerAlive = () => engineRef is not { IsRunning: false },
         });
         runner.Progress += line => Console.WriteLine("[smoke] " + line);
 

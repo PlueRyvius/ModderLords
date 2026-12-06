@@ -1,4 +1,4 @@
-using ModderLords.Core.Saves;
+﻿using ModderLords.Core.Saves;
 using ModderLords.Coop.Launch;
 using ModderLords.Coop.Saves;
 using ModderLords.Core.Launch;
@@ -847,6 +847,7 @@ public static class InGameTestRun
             ReportRoot = channel.Folder,
             // No time command: the steps pause the campaign themselves (game.pause), so the numbers they read hold still.
             SendServerCommand = null,
+            ServerAlive = () => engine is not { IsRunning: false },
             ExtraLaunchArguments = [FileTestRunChannel.ClientArgument, channel.SwitchValue("client:1")],
             // Handing over, the run is ended after the game has left (the sequencer's End below).
             WhileOnMap = token => testRun = sequencer.RunAsync(testPlan, channel.RunId, cancel, end: !handOver),
@@ -863,6 +864,9 @@ public static class InGameTestRun
             lock (testLogWriter) testLogWriter.WriteLine($"{line.At:HH:mm:ss.fff} {line.Text}");
         };
         _ = server.Exited.ContinueWith(t => runner.ServerExited(t.Result), TaskScheduler.Default);
+        // A backstop beside the runner's own checks: once the server has gone, the wait for the map ends within 90 s
+        // whatever the runner is doing.
+        _ = server.Exited.ContinueWith(_ => { try { joinFailed.CancelAfter(TimeSpan.FromSeconds(90)); } catch (ObjectDisposedException) { } }, TaskScheduler.Default);
 
         using var windowWatch = new CancellationTokenSource();
         var responder = CrashResponder.RunAsync(crash, () => serverDump.Writing, say, windowWatch.Token);

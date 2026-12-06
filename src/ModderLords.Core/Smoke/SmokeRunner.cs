@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text;
 using ModderLords.Core.Launch;
 
@@ -41,6 +41,14 @@ public sealed record SmokeOptions
     /// (<see cref="TimeMode"/>), so the daily ticks, AI and mods actually run while it watches.
     /// </summary>
     public Func<string, Task>? SendServerCommand { get; init; }
+
+    /// <summary>
+    /// Whether the server process is still running, asked every second while the test watches. The server's exit
+    /// event alone was once not enough: a server that quit mid-load left a test waiting for hours.
+    /// </summary>
+    public Func<bool>? ServerAlive { get; init; }
+    /// <summary>How often the test says it is still waiting, so a stuck run shows in its log.</summary>
+    public TimeSpan HeartbeatEvery { get; init; } = TimeSpan.FromMinutes(5);
     /// <summary>Coop's time mode for the watch: Play_1x or Play_2x.</summary>
     public string TimeMode { get; init; } = "Play_2x";
 
@@ -165,6 +173,7 @@ public sealed class SmokeRunner
 
         // 3. Watch.
         var lastLoadActivity = clientStarted;
+        var lastHeartbeat = clientStarted;
         long lastGameLogSize = -1;
         var saidStillLoading = false;
         ClientStage lastStage = ClientStage.Started;
@@ -198,6 +207,17 @@ public sealed class SmokeRunner
                 facts = facts with { ServerExitCode = serverCode };
                 Say($"The server exited with {serverCode}.");
                 break;
+            }
+            if (_options.ServerAlive is { } serverAlive && !serverAlive())
+            {
+                facts = facts with { ServerExitCode = Locked(() => _serverExitCode) ?? int.MinValue };
+                Say("The server is no longer running.");
+                break;
+            }
+            if (now - lastHeartbeat >= _options.HeartbeatEvery)
+            {
+                lastHeartbeat = now;
+                Say($"Still watching ({stage}, {(now - clientStarted).TotalMinutes:F0} min since the game started).");
             }
             if (stage == ClientStage.OnMap)
             {
