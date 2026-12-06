@@ -246,6 +246,16 @@ public static class Steps
         if (Math.Abs(item.Weight - expectedKg) > 0.011) problems.Add($"weighs {item.Weight:0.###} kg, MS2's calculator says {expectedKg:0.###} kg");
         detail.AppendLine($"weight {item.Weight:0.###} kg (calculator {expectedKg:0.###})");
 
+        // Value: MS2's own pricing (CraftedValue, MS2 newer than v0.9.53: armor priced like vanilla armor of the same
+        // protection, never below value_pct of its materials). Found by name, so older MS2 builds skip it.
+        var pricing = typeof(MSmithSettings).Assembly.GetType("ModularSmithing.Core.CraftedValue")?.GetMethod("For");
+        if (pricing != null)
+        {
+            long wantValue = (long)pricing.Invoke(null, new object?[] { family, slot, expected.Armor, expected.BaseValueDenars, MSmithConfig.Settings.ValuePct })!;
+            if (item.Value != wantValue) problems.Add($"is worth {item.Value}, MS2's pricing says {wantValue}");
+            detail.AppendLine($"value {item.Value} (pricing {wantValue})");
+        }
+
         string armorText = "";
         if (family == "armor")
         {
@@ -341,6 +351,7 @@ public static class Steps
         ctx.Report("weight", item.Weight.ToString("0.###", Inv));
         ctx.Report("armor", armorText);
         ctx.Report("cost", costText);
+        ctx.Report("worth", item.Value.ToString(Inv));
         ctx.Report("value", item.StringId);
         ctx.Assert(problems.Count == 0, $"{item.StringId}: " + string.Join("; ", problems));
     }
@@ -373,6 +384,8 @@ public static class Steps
         }
 
         public T Get<T>(string property) => (T)_vm.GetType().GetProperty(property)!.GetValue(_vm)!;
+
+        public bool Has(string property) => _vm.GetType().GetProperty(property) != null;
 
         public void Call(string method) => _vm.GetType().GetMethod(method, Type.EmptyTypes)!.Invoke(_vm, null);
     }
@@ -460,10 +473,14 @@ public static class Steps
             Expect("armor ShowDamageTypes", vm.Get<bool>("ShowDamageTypes"), true);
             var patch = typeof(CraftingDesigner).Assembly.GetType("ModularSmithing.Crafting.DamageTypeProfiles")?.GetField("PatchActive")?.GetValue(null) as bool?;
             Expect("CanToggleDamageTypes (combat patch " + (patch == true ? "in" : "out") + ")", vm.Get<bool>("CanToggleDamageTypes"), patch == true);
+            // Gloves and boots have no coverage choice but keep the Style button (MS2 v0.9.53 hid both).
+            // HasStyleControls is newer than v0.9.53: older builds skip the style check.
             vm.Call("ExecuteSelectSlot3");   // hands
             Expect("hands HasCoverageControls", vm.Get<bool>("HasCoverageControls"), false);
+            if (vm.Has("HasStyleControls")) Expect("hands HasStyleControls", vm.Get<bool>("HasStyleControls"), true);
             vm.Call("ExecuteSelectSlot2");   // legs
             Expect("legs HasCoverageControls", vm.Get<bool>("HasCoverageControls"), false);
+            if (vm.Has("HasStyleControls")) Expect("legs HasStyleControls", vm.Get<bool>("HasStyleControls"), true);
             vm.Call("ExecuteSelectSlot1");   // body: standard coverage first, then cycled through extended and minimal
             Expect("body HasCoverageControls", vm.Get<bool>("HasCoverageControls"), true);
             var labels = new List<string>();
