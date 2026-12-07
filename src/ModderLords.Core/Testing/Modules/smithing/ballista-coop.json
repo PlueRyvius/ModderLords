@@ -1,7 +1,7 @@
 {
   // The ballista yumi in Coop. The player's game has MS2's bow shader files in the game's Shaders\Sources (the
   // dedicated server skips the copy and is only logged). The server and the player's game load the same yumi donor
-  // item. A player's ballista bow, crafted by the server, arrives as the yumi on both sides. ballista_bows is turned on
+  // item. The player's designer finds the yumi for Ballista limbs. A player's ballista bow, crafted by the server, arrives as the yumi on both sides. ballista_bows is turned on
   // for the craft on both sides and put back after. Every check reads the new item only, so the suite runs on the
   // shared world.
   "api": 2,
@@ -18,6 +18,8 @@
     { "id": "smithing.setSetting", "side": "client:1", "as": "playerOn", "args": { "name": "ballista_bows", "value": "true" } },
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
     { "id": "smithing.prepareFor", "side": "server", "args": { "heroName": "$me.heroName", "family": "bow", "slot": "bow", "inner": "bow_limbs_ballista", "middle": "bow_riser_horn", "outer": "bow_string_sinew" } },
+    { "id": "smithing.designerDonor", "side": "client:1" },
+    { "id": "smithing.designerScreen", "side": "client:1", "args": { "bowLimbs": "Ballista" } },
     { "id": "smithing.coopCraft", "side": "client:1", "as": "bow", "timeoutSeconds": 120, "args": { "family": "bow", "slot": "bow", "inner": "bow_limbs_ballista", "middle": "bow_riser_horn", "outer": "bow_string_sinew" } },
     { "compare": "smithing.yumiItem", "sides": ["server", "client:1"], "args": { "item": "$bow.value", "difficulty": 200 } },
     { "compare": "smithing.itemStats", "sides": ["server", "client:1"], "args": { "item": "$bow.value" } },
