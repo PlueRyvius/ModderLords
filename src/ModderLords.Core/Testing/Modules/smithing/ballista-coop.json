@@ -11,6 +11,7 @@
   "description": "The player's game has the yumi's shader files, both sides load the yumi donor, and a player's ballista bow crafted by the server is the yumi on both sides.",
   "errorPatterns": [ "\\[MSmith\\].*(?<!\\b(?:0|no|zero)\\s)\\b(failed|error)", "\\[ShaderSourceInstall\\].*failed [1-9]", "host denied craft" ],
   "steps": [
+    { "id": "smithing.diagnose", "side": "client:1" },
     { "id": "smithing.yumiShaders", "side": "client:1" },
     { "id": "smithing.yumiShaders", "side": "server" },
     { "compare": "smithing.yumiItem", "sides": ["server", "client:1"] },

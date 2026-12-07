@@ -1,0 +1,13 @@
+{
+  // MS2's own check, msmith.diagnose, as a player would run it in the console: the loaded copy, other copies, and
+  // the ballista yumi's item, model package and shader files. Needs MS2 v0.9.55 or later.
+  "api": 2,
+  "name": "diagnose",
+  "mode": "singleplayer",
+  "world": "shared",
+  "description": "msmith.diagnose finds no problems: the yumi's item, model package and shader files are in place.",
+  "errorPatterns": [ "\\[MSmith\\].*(?<!\\b(?:0|no|zero)\\s)\\b(failed|error)" ],
+  "steps": [
+    { "id": "smithing.diagnose", "side": "game" }
+  ]
+}
