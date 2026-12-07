@@ -55,6 +55,7 @@ public static class Steps
         InGameTests.Register("smithing.answerNotice", StepSide.Client, AnswerNotice);
         InGameTests.Register("smithing.designer", StepSide.Client, Designer);
         InGameTests.Register("smithing.designerScreen", StepSide.Client, DesignerScreen);
+        InGameTests.Register("smithing.designerDonor", StepSide.Client, DesignerDonor);
         InGameTests.Register("smithing.smelt", StepSide.Client, Smelt);
         InGameTests.Register("smithing.prepareFor", StepSide.Server, PrepareFor);
         InGameTests.Register("smithing.coopCraft", StepSide.Client, CoopCraft);
@@ -360,6 +361,14 @@ public static class Steps
     /// MS2's designer view-model, found by name: MS2 moved it from ModularSmithing.Crafting into the client-only
     /// ModularSmithing.UI (so Coop dedicated servers can load Crafting), and this module runs against either layout.
     /// </summary>
+    private sealed class DesignerVmHandle
+    {
+        private readonly object _vm;
+        public DesignerVmHandle(object vm) => _vm = vm;
+        public T Get<T>(string property) => (T)_vm.GetType().GetProperty(property)!.GetValue(_vm)!;
+        public void Call(string method) => _vm.GetType().GetMethod(method, Type.EmptyTypes)!.Invoke(_vm, null);
+    }
+
     private sealed class DesignerVm
     {
         private readonly object _vm;
@@ -430,6 +439,18 @@ public static class Steps
         ctx.Report("widgets", widgets.Count);
         ctx.Report("tableau widget", tableau.FirstOrDefault() ?? "none");
 
+        // Arg bowLimbs: show the bow tab with those limbs (e.g. "Ballista") before the screenshot.
+        var bowLimbs = ctx.Arg("bowLimbs", "");
+        if (bowLimbs.Length > 0 && ownerType.GetField("_vm", any)?.GetValue(owner) is object vmObj)
+        {
+            var dvm = new DesignerVmHandle(vmObj);
+            dvm.Call("ExecuteCycleFamily");
+            for (int i = 0; i < 20 && dvm.Get<string>("Layer0ValueText") != bowLimbs; i++) dvm.Call("ExecuteCycleLayer0");
+            ctx.Report("preview", dvm.Get<string>("DonorText"));
+            var drawn = DateTime.UtcNow.AddSeconds(3);
+            yield return ctx.Until(() => DateTime.UtcNow >= drawn, "the bow to draw");
+        }
+
         if (ctx.Arg("shot", "true") == "true")
         {
             var folder = Path.Combine(string.IsNullOrEmpty(ctx.RunFolder) ? Path.GetTempPath() : ctx.RunFolder, "evidence", "designer-screen");
@@ -494,6 +515,39 @@ public static class Steps
         ctx.Dump("designer", seen.ToString());
         ctx.Report("value", problems.Count == 0 ? "as designed" : problems.Count + " difference(s)");
         ctx.Assert(problems.Count == 0, string.Join("; ", problems));
+        yield break;
+    }
+
+    /// <summary>
+    /// The designer's preview for a bow with the limbs <c>limbs</c> (default "Ballista", which needs ballista_bows on):
+    /// the designer is built as in smithing.designer, switched to weapons (the bow tab) and the limbs cycled until they
+    /// read <c>limbs</c>. The preview must find its model item; "donor missing: id" means the game has no such item.
+    /// Reports <c>value</c>: the preview's label.
+    /// </summary>
+    private static IEnumerable<StepWait?> DesignerDonor(StepContext ctx)
+    {
+        var cat = CraftingDesigner.SharedCatalog;
+        var vm = DesignerVm.Create(cat, RuntimeDonorRegistry.Get(cat));
+        var want = ctx.Arg("limbs", "Ballista");
+        string label, limbs, seen = "";
+        bool hasDonor;
+        try
+        {
+            vm.Call("ExecuteCycleFamily");   // weapons: the first tab is the bow
+            for (int i = 0; i < 20 && vm.Get<string>("Layer0ValueText") != want; i++)
+            {
+                seen += vm.Get<string>("Layer0ValueText") + " | ";
+                vm.Call("ExecuteCycleLayer0");
+            }
+            limbs = vm.Get<string>("Layer0ValueText");
+            label = vm.Get<string>("DonorText");
+            hasDonor = vm.Get<bool>("HasDonor");
+        }
+        finally { vm.Call("OnFinalize"); }
+        ctx.Dump("designer", $"limbs seen: {seen}\nlimbs: {limbs}\npreview: {label}\nHasDonor: {hasDonor}");
+        ctx.Report("value", label);
+        ctx.Assert(limbs == want, $"the bow's limbs never read {want} (saw {seen.TrimEnd(' ', '|')})");
+        ctx.Assert(hasDonor, $"the designer has no model for {want} limbs: {label}");
         yield break;
     }
 
