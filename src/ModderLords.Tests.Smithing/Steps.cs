@@ -56,6 +56,7 @@ public static class Steps
         InGameTests.Register("smithing.designer", StepSide.Client, Designer);
         InGameTests.Register("smithing.designerScreen", StepSide.Client, DesignerScreen);
         InGameTests.Register("smithing.designerDonor", StepSide.Client, DesignerDonor);
+        InGameTests.Register("smithing.diagnose", StepSide.Any, Diagnose);
         InGameTests.Register("smithing.smelt", StepSide.Client, Smelt);
         InGameTests.Register("smithing.prepareFor", StepSide.Server, PrepareFor);
         InGameTests.Register("smithing.coopCraft", StepSide.Client, CoopCraft);
@@ -548,6 +549,23 @@ public static class Steps
         ctx.Report("value", label);
         ctx.Assert(limbs == want, $"the bow's limbs never read {want} (saw {seen.TrimEnd(' ', '|')})");
         ctx.Assert(hasDonor, $"the designer has no model for {want} limbs: {label}");
+        yield break;
+    }
+
+    /// <summary>
+    /// MS2's console command msmith.diagnose (MS2 v0.9.55 and later): which copy loaded, other copies, the yumi's
+    /// item, model package and shader files. Fails on any problem it reports. Reports <c>value</c>: its last line.
+    /// </summary>
+    private static IEnumerable<StepWait?> Diagnose(StepContext ctx)
+    {
+        var type = typeof(CraftingDesigner).Assembly.GetType("ModularSmithing.Crafting.MSmithDiagnoseCommand");
+        ctx.Assert(type != null, "this MS2 has no msmith.diagnose (added in v0.9.55)");
+        var text = (string)type!.GetMethod("Diagnose")!.Invoke(null, new object?[] { new List<string>() })!;
+        ctx.Dump("diagnose", text);
+        foreach (var line in text.Split('\n')) ctx.Log(line.TrimEnd());
+        var last = text.TrimEnd().Split('\n').Last().Trim();
+        ctx.Report("value", last);
+        ctx.Assert(text.Contains("no problems found"), last);
         yield break;
     }
 
