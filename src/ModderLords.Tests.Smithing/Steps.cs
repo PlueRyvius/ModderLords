@@ -448,6 +448,15 @@ public static class Steps
             dvm.Call("ExecuteCycleFamily");
             for (int i = 0; i < 20 && dvm.Get<string>("Layer0ValueText") != bowLimbs; i++) dvm.Call("ExecuteCycleLayer0");
             ctx.Report("preview", dvm.Get<string>("DonorText"));
+            // msmith.why (MS2 v0.9.55+) on the open designer.
+            var why = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name == "ModularSmithing.UI")
+                .Select(a => a.GetType("ModularSmithing.UI.MSmithWhyCommand")).FirstOrDefault(t => t != null);
+            if (why != null)
+            {
+                var text = (string)why.GetMethod("Text")!.Invoke(null, null)!;
+                ctx.Dump("why", text);
+                ctx.Assert(!text.Contains("PROBLEM") && text.Contains("look: "), "msmith.why: " + text.Replace('\n', ' '));
+            }
             var drawn = DateTime.UtcNow.AddSeconds(3);
             yield return ctx.Until(() => DateTime.UtcNow >= drawn, "the bow to draw");
         }
@@ -566,6 +575,20 @@ public static class Steps
         var last = text.TrimEnd().Split('\n').Last().Trim();
         ctx.Report("value", last);
         ctx.Assert(text.Contains("no problems found"), last);
+
+        // msmith.report (same MS2): the file it writes holds the diagnose report.
+        var report = type.Assembly.GetType("ModularSmithing.Crafting.MSmithReportCommand");
+        if (report != null)
+        {
+            var said = (string)report.GetMethod("Report")!.Invoke(null, new object?[] { new List<string>() })!;
+            var file = report.GetProperty("LastFile")?.GetValue(null) as string;
+            ctx.Log(said.TrimEnd());
+            ctx.Assert(file != null && File.Exists(file), "msmith.report wrote no file: " + said);
+            var body = File.ReadAllText(file!);
+            ctx.Dump("report", body);
+            File.Delete(file!);
+            ctx.Assert(body.Contains("== msmith.diagnose") && body.Contains("no problems found"), "msmith.report's file lacks the diagnose report");
+        }
         yield break;
     }
 
