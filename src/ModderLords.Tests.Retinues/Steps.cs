@@ -118,6 +118,10 @@ public static class Steps
         InGameTests.Register("retinues.addTroops", StepSide.Server, AddTroops);
         InGameTests.Register("retinues.partyCount", StepSide.Any, PartyCount);
         InGameTests.Register("retinues.convert", StepSide.Client, ConvertTroops);
+        InGameTests.Register("retinues.partyXp", StepSide.Any, PartyXp);
+        InGameTests.Register("retinues.skillPointXp", StepSide.Any, SkillPointXp);
+        InGameTests.Register("retinues.dailyTickParty", StepSide.Server, DailyTickParty);
+        InGameTests.Register("retinues.canGainXp", StepSide.Any, CanGainXp);
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------
@@ -1786,10 +1790,13 @@ public static class Steps
     {
         var hero = HeroArg(ctx);
         var clan = WClan.Get(hero.Clan) ?? throw new StepFailedException($"{hero.Name} has no clan");
+        // endOfTree: a source with no upgrades of its own (it can only go on by converting into the retinue).
+        var endOfTree = ctx.HasArg("endOfTree") && ctx.Arg("endOfTree") == "true";
+        bool Fits(WCharacter t) => !endOfTree || (t.Base.UpgradeTargets?.Length ?? 0) == 0;
         WCharacter? retinue = null;
-        yield return ctx.Until(() => (retinue = clan.RosterRetinues.FirstOrDefault(r => r.ConversionSources?.Count > 0)) != null,
-            $"{clan.Name} to have a retinue that troops convert into", Sync);
-        var source = retinue!.ConversionSources.OrderBy(t => t.StringId, StringComparer.Ordinal).First();
+        yield return ctx.Until(() => (retinue = clan.RosterRetinues.FirstOrDefault(r => r.ConversionSources?.Any(Fits) == true)) != null,
+            $"{clan.Name} to have a retinue that {(endOfTree ? "an end-of-tree troop" : "troops")} convert into", Sync);
+        var source = retinue!.ConversionSources.Where(Fits).OrderBy(t => t.StringId, StringComparer.Ordinal).First();
         ctx.Report("retinue", retinue.StringId);
         ctx.Report("source", source.StringId);
         ctx.Report("value", $"{source.StringId} -> {retinue.StringId}");
@@ -1905,6 +1912,74 @@ public static class Steps
         ctx.Report("source", CountIn(roster, troop));
         ctx.Report("sourceBefore", beforeSource);
         ctx.Report("value", CountIn(roster, target));
+    }
+
+    /// <summary>
+    /// Any: the experience a troop (<c>troop</c>) holds in a hero's (<c>heroName</c>) party, as <c>value</c>. With
+    /// <c>min</c> it waits for at least that much and fails without it.
+    /// </summary>
+    private static IEnumerable<StepWait?> PartyXp(StepContext ctx)
+    {
+        var party = HeroArg(ctx).PartyBelongedTo ?? throw new StepFailedException("the hero has no party");
+        var troop = TroopArg(ctx).Base;
+        int Xp() { var i = party.MemberRoster.FindIndexOfTroop(troop); return i < 0 ? -1 : party.MemberRoster.GetElementXp(i); }
+        if (ctx.HasArg("min"))
+        {
+            var min = ctx.ArgInt("min");
+            var until = DateTime.UtcNow + Sync;
+            while (Xp() < min && DateTime.UtcNow < until) yield return null;
+            ctx.Assert(Xp() >= min, $"{troop.StringId} in {party.Name} holds {Xp()} XP, expected at least {min}");
+        }
+        ctx.Report("count", CountIn(party.MemberRoster, troop));
+        ctx.Report("value", Xp());
+    }
+
+    /// <summary>
+    /// Server: fires the daily party tick for a hero's (<c>heroName</c>) party <c>times</c> times (1 by default), as a
+    /// day passing does: daily troop training runs on it.
+    /// </summary>
+    private static IEnumerable<StepWait?> DailyTickParty(StepContext ctx)
+    {
+        var party = HeroArg(ctx).PartyBelongedTo ?? throw new StepFailedException("the hero has no party");
+        var tick = CampaignEvents.DailyTickPartyEvent;
+        var invoke = tick.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .FirstOrDefault(m => m.Name == "Invoke" && m.GetParameters().Length == 1)
+            ?? throw new StepFailedException($"{tick.GetType().Name} has no Invoke(party)");
+        var times = ctx.ArgInt("times", 1);
+        for (var i = 0; i < times; i++) invoke.Invoke(tick, new object[] { party });
+        ctx.Report("value", times);
+        yield break;
+    }
+
+    /// <summary>
+    /// Any: whether a troop (<c>troop</c>) in a hero's (<c>heroName</c>) party may still gain combat experience, as
+    /// <c>value</c> (with the most it may gain as <c>max</c>). With <c>expected</c> it fails on a different answer.
+    /// </summary>
+    private static IEnumerable<StepWait?> CanGainXp(StepContext ctx)
+    {
+        var party = HeroArg(ctx).PartyBelongedTo ?? throw new StepFailedException("the hero has no party");
+        var troop = TroopArg(ctx).Base;
+        var can = MobilePartyHelper.CanTroopGainXp(party.Party, troop, out var max);
+        ctx.Report("max", max);
+        if (ctx.HasArg("expected"))
+            ctx.Assert(can.ToString().ToLowerInvariant() == ctx.Arg("expected"), $"{troop.StringId} in {party.Name}: CanTroopGainXp is {can} (max {max}), expected {ctx.Arg("expected")}");
+        ctx.Report("value", can);
+        yield break;
+    }
+
+    /// <summary>Any: a troop's (<c>troop</c>) skill points and its progress toward the next, as <c>points</c> and <c>value</c>.</summary>
+    private static IEnumerable<StepWait?> SkillPointXp(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        if (ctx.HasArg("min"))
+        {
+            var min = ctx.ArgInt("min");
+            ctx.Assert(troop.SkillPointsExperience >= min,
+                $"the troop holds {troop.SkillPointsExperience} skill-point XP, expected at least {min}");
+        }
+        ctx.Report("points", troop.SkillPoints);
+        ctx.Report("value", troop.SkillPointsExperience);
+        yield break;
     }
 
     /// <summary>What the party screen checks before an upgrade: experience, gold, a required item, its own validation.</summary>
