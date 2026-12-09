@@ -1,0 +1,37 @@
+{
+  // Rules that look for "the player's main party": on a Coop server PartyBase.MainParty is the server's own hero, so
+  // Retinues must treat each player's party as that player's main party. The clan's troops must earn skill points from
+  // daily training, and keep gaining XP when full, in the player's party as in single player.
+  "api": 2,
+  "name": "xp-probe",
+  "mode": "both",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "SkillPointsMustBeEarned", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SkillPointsMustBeEarned", "value": "true" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "XpFromTraining", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "XpFromTraining", "value": "true" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    // Daily training: the clan's basic root in the player's party earns skill-point progress.
+    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 20, "xp": 100000 } },
+    // Full of experience, the player's own custom troop still gains combat XP (it feeds skill points), on the server
+    // as in single player: in co-op the server must treat the troop as that player's.
+    { "id": "retinues.canGainXp", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": "true" } },
+    { "id": "retinues.skillPointXp", "side": "game", "as": "trainBefore", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.dailyTickParty", "side": "game", "args": { "heroName": "$me.heroName", "times": 5 } },
+    { "id": "retinues.skillPointXp", "side": "game", "as": "trainAfter", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.skillPointXp", "side": "game", "mode": "coop", "args": { "troop": "$troops.basicRoot", "min": "1" } },
+    // The retinue's mount requirement: the server and the player's game must agree on what its upgrade needs.
+    { "id": "retinues.conversion", "side": "player", "as": "conv", "args": { "heroName": "$me.heroName" } },
+    { "compare": "retinues.mountRequirements", "sides": ["game", "player"], "mode": "coop", "args": { "troop": "$conv.retinue" } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}
