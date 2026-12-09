@@ -452,10 +452,17 @@ game version can join. Coop 0.1.7 and later sync town stashes and the inventory 
 ModderLords leaves those to them.
 
 ### War Sails on a server
-<!-- help-keywords: war sails, navaldlc, dlc, exit code 9, exit code 10 -->
+<!-- help-keywords: war sails, navaldlc, naval, dlc, save, exit code 9, exit code 10 -->
 
 Coop's v1.5.7 server packages include War Sails (NavalDLC). The server loads it only
 when `modOptions.warSails` in the server's `mod-config.json` is on (off by default), as Coop's own host does.
+
+A save remembers whether it was made with War Sails, and Coop won't load it with the setting the other way round (exit
+code 9). So before **Launch Server & Client** or a server-only launch, ModderLords reads the chosen save and compares.
+When they disagree, a **War Sails** box offers to turn the setting on or off to match the save and launch (**OK**), or
+to launch nothing (**Cancel**). If the save needs War Sails and this Coop build can't run it (its package has no
+NavalDLC module or no `warSails` switch; turned on anyway, it stops with exit code 10), the box says so and nothing
+starts: pick another save or a Coop build that supports War Sails.
 
 ### Coop's server terms
 <!-- help-keywords: eula, license, terms, exit code 6, accept -->
