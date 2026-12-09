@@ -118,6 +118,7 @@ public static class Steps
         InGameTests.Register("retinues.addTroops", StepSide.Server, AddTroops);
         InGameTests.Register("retinues.partyCount", StepSide.Any, PartyCount);
         InGameTests.Register("retinues.convert", StepSide.Client, ConvertTroops);
+        InGameTests.Register("retinues.heroLeadership", StepSide.Any, HeroLeadership);
         InGameTests.Register("retinues.partyXp", StepSide.Any, PartyXp);
         InGameTests.Register("retinues.skillPointXp", StepSide.Any, SkillPointXp);
         InGameTests.Register("retinues.dailyTickParty", StepSide.Server, DailyTickParty);
@@ -1979,6 +1980,24 @@ public static class Steps
         }
         ctx.Report("points", troop.SkillPoints);
         ctx.Report("value", troop.SkillPointsExperience);
+        yield break;
+    }
+
+    /// <summary>
+    /// Any: a hero's (<c>heroName</c>) Leadership level and its skill experience, as <c>value</c> (level) and
+    /// <c>xp</c>. With <c>maxLevel</c> it fails when Leadership is above it (an upgrade must not jump the skill).
+    /// </summary>
+    private static IEnumerable<StepWait?> HeroLeadership(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var level = hero.GetSkillValue(DefaultSkills.Leadership);
+        var xp = hero.HeroDeveloper?.GetSkillXpProgress(DefaultSkills.Leadership) ?? -1;
+        ctx.Report("xp", xp);
+        ctx.Report("heroXp", hero.HeroDeveloper?.TotalXp ?? -1);
+        ctx.Report("level", hero.Level);
+        if (ctx.HasArg("maxLevel"))
+            ctx.Assert(level <= ctx.ArgInt("maxLevel"), $"{hero.Name}'s Leadership is {level} (above {ctx.Arg("maxLevel")}), skill xp {xp}, hero xp {hero.HeroDeveloper?.TotalXp}");
+        ctx.Report("value", level);
         yield break;
     }
 
