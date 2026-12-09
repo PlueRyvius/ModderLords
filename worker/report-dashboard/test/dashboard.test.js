@@ -25,7 +25,8 @@ function d1(sqls = []) {
   return { prepare, raw: db };
 }
 
-const NOW = Date.parse("2026-12-02T12:00:00Z");
+// Noon today, UTC: the page itself reads the real clock, so the fixture rows must sit in its window.
+const NOW = Date.parse(new Date().toISOString().slice(0, 10) + "T12:00:00Z");
 const day = (ago) => new Date(NOW - ago * 86400 * 1000).toISOString().slice(0, 10);
 
 let nextId = 1;
