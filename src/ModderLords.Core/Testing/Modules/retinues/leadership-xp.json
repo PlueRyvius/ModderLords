@@ -1,0 +1,39 @@
+{
+  // Repro for a player report (Leadership 867 after upgrading T1 troops into a retinue). Troops convert into a retinue on the party screen: Retinues offers the clan's retinue as an extra upgrade target of
+  // the troops it converts from. In Coop the party screen runs on the player's game, and Coop sends the roster's changes
+  // (not the upgrade itself) to the server, so the server's roster for the player's party must show the conversion.
+  "api": 2,
+  "name": "leadership-xp",
+  "mode": "both",
+  "description": "A player report: upgrading troops into a retinue after a fight sent the hero's Leadership to 867. Upgrades a few troops into the retinue and checks Leadership stays sane on both sides.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "compare": "retinues.clanRetinues", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "expected": "some" } },
+    { "id": "retinues.conversion", "side": "player", "as": "conv", "args": { "heroName": "$me.heroName" } },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    // Enough experience for any upgrade, and the item (a horse) the retinue's upgrade may need.
+    { "id": "retinues.addTroops", "side": "game", "as": "add", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "count": 5, "xp": 100000, "upgradeTo": "$conv.retinue" } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 5 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": 0 } },
+    // The party screen refuses an upgrade into a mounted retinue without a horse in the party, and the player's game
+    // may ask for one where the server does not: add horses either way, and wait for them on the player's side.
+    { "id": "party.addItem", "side": "game", "args": { "heroName": "$me.heroName", "item": "aserai_horse", "count": 5 } },
+    { "compare": "party.itemCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "item": "aserai_horse" } },
+    { "id": "retinues.heroLeadership", "side": "game", "as": "before", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.heroLeadership", "side": "player", "mode": "coop", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.convert", "side": "player", "args": { "troop": "$conv.source", "target": "$conv.retinue", "count": 1 } },
+    { "id": "retinues.convert", "side": "player", "args": { "troop": "$conv.source", "target": "$conv.retinue", "count": 1 } },
+    { "id": "retinues.convert", "side": "player", "args": { "troop": "$conv.source", "target": "$conv.retinue", "count": 1 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "as": "retinues", "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": 3 } },
+    { "id": "retinues.heroLeadership", "side": "game", "as": "after", "args": { "heroName": "$me.heroName", "maxLevel": 50 } },
+    { "id": "retinues.heroLeadership", "side": "player", "mode": "coop", "args": { "heroName": "$me.heroName", "maxLevel": 50 } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}
