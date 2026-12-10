@@ -1,0 +1,28 @@
+{
+  // Quick clicks on a skill's arrow. In Coop each click runs on the player's game at once and goes to the server, which
+  // answers each and sends the troop back later; a snapshot from an earlier click arriving while later ones are on their
+  // way put the skill back ("skill points going back sometimes", a player, 2026-12-09). The skill must only ever rise,
+  // end at its start plus the clicks, and match on both sides.
+  "api": 2,
+  "name": "skill-burst",
+  "mode": "both",
+  "description": "Twenty quick clicks on a troop's skill arrow: the skill never drops back while the server catches up, and ends the same on both sides.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "SharedSkillPointsPool", "value": "false" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "SharedSkillPointsPool", "value": "false" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "id": "retinues.giveSkillPoints", "side": "game", "args": { "troop": "$troops.basicRoot", "amount": 40 } },
+    { "id": "retinues.skillBurst", "side": "player", "as": "burst", "args": { "troop": "$troops.basicRoot", "skill": "Athletics", "times": 20, "everyMs": 60 } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "mode": "coop", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}
