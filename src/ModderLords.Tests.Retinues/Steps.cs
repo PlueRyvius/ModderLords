@@ -1968,7 +1968,10 @@ public static class Steps
         yield break;
     }
 
-    /// <summary>Any: a troop's (<c>troop</c>) skill points and its progress toward the next, as <c>points</c> and <c>value</c>.</summary>
+    /// <summary>
+    /// Any: a troop's (<c>troop</c>) skill points and its progress toward the next, as <c>points</c> and <c>value</c>.
+    /// With <c>abovePoints</c> (and <c>aboveXp</c>) it fails unless the troop has earned past that reading.
+    /// </summary>
     private static IEnumerable<StepWait?> SkillPointXp(StepContext ctx)
     {
         var troop = TroopArg(ctx);
@@ -1977,6 +1980,13 @@ public static class Steps
             var min = ctx.ArgInt("min");
             ctx.Assert(troop.SkillPointsExperience >= min,
                 $"the troop holds {troop.SkillPointsExperience} skill-point XP, expected at least {min}");
+        }
+        if (ctx.HasArg("abovePoints"))
+        {
+            // Progress past an earlier reading (points, then XP toward the next point): XP that made a point resets to less.
+            int points = ctx.ArgInt("abovePoints"), xp = ctx.ArgInt("aboveXp", 0);
+            ctx.Assert(troop.SkillPoints > points || (troop.SkillPoints == points && troop.SkillPointsExperience > xp),
+                $"the troop holds {troop.SkillPoints} skill points and {troop.SkillPointsExperience} XP, no more than the {points} and {xp} before");
         }
         ctx.Report("points", troop.SkillPoints);
         ctx.Report("value", troop.SkillPointsExperience);
