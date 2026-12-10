@@ -1060,7 +1060,7 @@ After a session, open the two logs in `Documents\Mount and Blade II Bannerlord\C
 ## Mod settings (host-side, live or offline)
 
 With **Settings sync** on, the **Mod settings** tab shows the settings of every mod on the server and lets you change
-them without a restart. It covers two kinds of mod:
+them without a restart. It covers three kinds of mod:
 
 - **MCM mods** (Mod Configuration Menu): every settings object MCM knows about, with groups, hints and ranges.
 - **Mods with their own settings** (no MCM): the shared module looks, by reflection, for plain settings classes in
@@ -1068,6 +1068,10 @@ them without a restart. It covers two kinds of mod:
   manager's `Instance.Config`. Their public booleans, numbers, text and enum values are listed under one "General"
   group; the tooltip names the class and member. ImprovedGarrisons' configuration (53 values) is found this way.
   Per-town or per-save data stored inside the save is not a setting and is not shown.
+- **Mods that list their own settings** through a `HostSettings` class (Retinues 2.0): every setting, in the mod's
+  own sections and with its own descriptions. The mod saves the change itself (Retinues to its `settings.ini`) and
+  sends it to its players itself, so Settings sync never sends these to players. The Settings column shows
+  `own settings (listed by the mod)`.
 
 The **Settings** column on the Mods tab tells you in advance what the scan expects: `MCM`, `own settings (N values)`,
 both, or `none found` (hover for the class names). If a mod's settings class is missed or a data class is picked up by
