@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.ComponentModel;
@@ -661,6 +661,56 @@ public partial class HostViewModel : ObservableObject
     /// those mods in, and a copy made by hand has no server build, so the mod never runs on the server
     /// (<see cref="ServerModuleCopies"/>). Asks the host to move them aside. False only when the host cancels.
     /// </summary>
+    private async Task<bool> CheckSaveWarSails(Profile launchProfile)
+    {
+        if (string.IsNullOrWhiteSpace(launchProfile.SaveName)) return true;
+        var paths = LaunchSession.ResolvePaths(launchProfile);
+        var savePath = SavePreparer.SavePath(paths, launchProfile.SaveName);
+        var (verdict, serverOn) = await Task.Run(() =>
+        {
+            var header = File.Exists(savePath) ? SaveHeaderReader.TryRead(savePath, out _) : null;
+            var on = LaunchSession.WarSailsOn(paths);
+            return (SaveWarSailsCheck.Compare(header, on, SaveWarSailsCheck.BuildCanRun(paths)), on);
+        });
+        return ConfirmSaveWarSails(verdict, launchProfile.SaveName, () => ModConfig.Apply(paths, [("modOptions.warSails", serverOn ? "false" : "true")]));
+    }
+
+    /// <summary>
+    /// Asks the host what to do when the save's War Sails and the server's <c>modOptions.warSails</c> disagree, which
+    /// Coop would otherwise only report by stopping the server with exit code 9. True: launch.
+    /// </summary>
+    internal bool ConfirmSaveWarSails(SaveWarSailsCheck.Verdict verdict, string saveName, Func<int> switchSetting)
+    {
+        var title = Loc.T("War Sails");
+        switch (verdict)
+        {
+            case SaveWarSailsCheck.Verdict.Match:
+                return true;
+            case SaveWarSailsCheck.Verdict.BuildCannotRun:
+                AddLine(LogCategory.Error, $"[ModderLords] the save '{saveName}' was made with War Sails, and this Coop server build cannot run War Sails.");
+                MessageBox.Show(Loc.F("The save '{0}' was made with War Sails (NavalDLC), and this Coop server build cannot run War Sails, so it cannot load this save.\n\nPick another save, or install a Coop build that supports War Sails.", saveName),
+                    title, MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+        }
+        var turnOn = verdict == SaveWarSailsCheck.Verdict.TurnOn;
+        var text = turnOn
+            ? Loc.F("The save '{0}' was made with War Sails (NavalDLC), and War Sails is off on this server (modOptions.warSails in mod-config.json). Coop would stop the server (exit code 9).\n\nTurn War Sails on and launch?", saveName)
+            : Loc.F("The save '{0}' was made without War Sails (NavalDLC), and War Sails is on on this server (modOptions.warSails in mod-config.json). Coop would stop the server (exit code 9).\n\nTurn War Sails off and launch?", saveName);
+        if (MessageBox.Show(text, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return false;
+        try
+        {
+            switchSetting();
+            AddLine(LogCategory.Tool, $"[ModderLords] turned modOptions.warSails {(turnOn ? "on" : "off")} to match the save '{saveName}'");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AddLine(LogCategory.Error, "[ModderLords] could not change modOptions.warSails: " + ex.Message);
+            MessageBox.Show(Loc.F("Could not change War Sails in mod-config.json, so the server was not launched:\n\n{0}", ex.Message), title, MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
+        }
+    }
+
     private async Task<bool> OfferToMoveServerModuleCopies(Profile launchProfile)
     {
         var paths = LaunchSession.ResolvePaths(launchProfile);
@@ -763,6 +813,13 @@ public partial class HostViewModel : ObservableObject
                     IsRunning = false;
                     return launchProfile;
                 }
+            }
+
+            if (!await CheckSaveWarSails(launchProfile))
+            {
+                Status = Loc.T("Not launched.");
+                IsRunning = false;
+                return launchProfile;
             }
 
             Status = Loc.T("Preparing…");
