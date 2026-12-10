@@ -442,9 +442,10 @@ English and Simplified Chinese. Pick one with the globe list at the bottom right
 follows Windows. It takes effect when ModderLords restarts. This help, the server console and logs stay in English.
 
 ### Coop version
-<!-- help-keywords: coop version, game version, v1.5.7, v1.4.8, 0.1.8, 0.1.7 -->
+<!-- help-keywords: coop version, game version, v1.5.7, v1.4.8, 0.1.9, 0.1.8, 0.1.7, ServerTUI -->
 
-Tested against Bannerlord Coop 0.1.8 on Bannerlord v1.5.7, and Coop 0.1.7 on v1.4.8. Each
+Tested against Bannerlord Coop 0.1.9 on Bannerlord v1.5.7 (0.1.8 still works), and Coop 0.1.7 on v1.4.8. Coop 0.1.9
+renamed its server program to ServerTUI.exe; ModderLords finds a server folder by either name. Each
 Coop build runs on one game version. ModderLords goes by the game installed on this PC: it hosts from a server
 package built for that game (the profile's folder, else one it finds), and loads the player's Coop built for it.
 A banner says so when the installed Coop makes calls the installed game no longer has, since then nobody on that

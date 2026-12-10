@@ -8,7 +8,7 @@ leaves your launcher's own mod list alone. Ambiguous copies and custom mod folde
 It also **hosts the Bannerlord Coop dedicated server**, using the untouched official server from the Steam Workshop.
 That half is kept out of the way unless you ask for it: see [Player mode and Host mode](#player-mode-and-host-mode).
 
-Works on Mount & Blade II: Bannerlord v1.5.7 with Bannerlord Coop v0.1.8. Bannerlord v1.4.8 with Coop v0.1.7 still
+Works on Mount & Blade II: Bannerlord v1.5.7 with Bannerlord Coop v0.1.9 (and v0.1.8). Bannerlord v1.4.8 with Coop v0.1.7 still
 works: ModderLords picks the Coop build that fits the game version you have installed.
 
 ![The Mods tab: every mod found on this PC, with tick boxes, load order and per-mod compatibility, and the engine's resolved load order on the right](docs/images/mods-tab.png)
@@ -57,7 +57,7 @@ Leave a box empty to keep finding it automatically in your Steam libraries. Mods
 
 #### Coop builds for different game versions
 
-Each Coop build runs on one game version: Coop 0.1.8 on v1.5.7, Coop 0.1.7 on v1.4.8. The Steam Workshop item is
+Each Coop build runs on one game version: Coop 0.1.9 and 0.1.8 on v1.5.7, Coop 0.1.7 on v1.4.8. The Steam Workshop item is
 the main way to get Coop, but it can lag behind a new release; [bannerlordcoop.com](https://bannerlordcoop.com/) has
 new releases first. Coop's nightlies install as a separate module, `CoopNightly`. When more than one is installed,
 ModderLords goes by the game version installed on your PC:
@@ -246,7 +246,7 @@ about the players' game, which is the copy the host is handing out.
   needs a restart.
 - **Coop and game version check**: if the installed Coop makes calls the installed game no longer has (Coop 0.1.7 on
   Bannerlord v1.5.7), a banner and the launch messages say that players on that game version cannot join. Install
-  the Coop built for your game version (0.1.8 for v1.5.7), or keep the game on the version your Coop supports
+  the Coop built for your game version (0.1.9 for v1.5.7), or keep the game on the version your Coop supports
   (Steam: Bannerlord, Properties, Betas). With Coop builds for both versions installed, ModderLords hosts and plays
   with the one that fits the installed game, and the Folders window names the game version each server runs.
 - **Coop's terms**: Coop's server will not start until its host accepts Coop's EULA and licence. ModderLords shows
@@ -274,7 +274,7 @@ To play with mods:
 To host a coop server, additionally:
 
 - **Bannerlord Coop** built for your game version:
-  - **v1.5.7**: Coop 0.1.8 (a client module and a dedicated server package). New Coop releases reach
+  - **v1.5.7**: Coop 0.1.9 or 0.1.8 (a client module and a dedicated server package). New Coop releases reach
     [bannerlordcoop.com](https://bannerlordcoop.com/) before the Workshop. ModderLords offers to download and install
     both for you. To do it by hand, put the client's `Coop` module in the game's `Modules` folder, unpack the dedicated
     server package, and pick its folder under **Folders…** (ModderLords also finds it in
@@ -282,10 +282,10 @@ To host a coop server, additionally:
   - **v1.4.8**: Coop 0.1.7, subscribed on the Steam Workshop (item 3770450698). Its dedicated server lives inside that
     workshop item; ModderLords finds it automatically. Coop 0.1.7 does not run on v1.5.7.
 
-  ModderLords 1.10.0 is tested against Coop 0.1.8 on Bannerlord v1.5.7.
+  ModderLords 1.17.0 is tested against Coop 0.1.9 on Bannerlord v1.5.7. Coop 0.1.9 renamed its server program to `ServerTUI.exe`; ModderLords before 1.17.0 does not recognise a 0.1.9 server folder.
 - Everyone who joins needs the same community mods and versions enabled in their own Bannerlord launcher. Use the
   Share tab to hand them the list.
-- **War Sails** works with Coop 0.1.8 on v1.5.7, but it is off on the server unless the host turns on
+- **War Sails** works with Coop 0.1.8 and later on v1.5.7, but it is off on the server unless the host turns on
   `modOptions.warSails` in `mod-config.json`. Players match the server: War Sails on if the server has it on, off if
   not. On Coop 0.1.7, players must disable it.
 
@@ -918,7 +918,7 @@ server** offers to move such copies to `<server>\ModderLords moved aside\<time>`
 Send the Share tab list again and have them run **Check my client** on their PC with this tool, or compare versions by hand.
 
 **"DLC is not supported".** The player has War Sails on and the server does not run it. Coop 0.1.7 does not support
-War Sails at all, so players must disable it. On Coop 0.1.8 either the players disable it, or the host turns on
+War Sails at all, so players must disable it. On Coop 0.1.8 and later either the players disable it, or the host turns on
 `modOptions.warSails` in `mod-config.json` and restarts the server.
 
 **The server exits with code 9 or 10.** War Sails. Code 9: the save was made with War Sails on and the server has it
