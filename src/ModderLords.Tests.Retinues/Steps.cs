@@ -75,6 +75,7 @@ public static class Steps
         InGameTests.Register("retinues.giveSkillPoints", StepSide.Server, GiveSkillPoints);
         InGameTests.Register("retinues.maxSkills", StepSide.Server, MaxSkills);
         InGameTests.Register("retinues.skillUp", StepSide.Client, SkillUp);
+        InGameTests.Register("retinues.skillBurst", StepSide.Client, SkillBurst);
         InGameTests.Register("retinues.sharedPool", StepSide.Any, SharedPool);
         InGameTests.Register("retinues.earnSkillPoint", StepSide.Server, EarnSkillPoint);
         InGameTests.Register("retinues.equip", StepSide.Client, Equip);
@@ -775,6 +776,63 @@ public static class Steps
         ctx.Report("pointsBefore", points);
         ctx.Report("points", troop.SkillPoints);
         ctx.Report("value", troop.Skills.Get(skill));
+    }
+
+    /// <summary>
+    /// Player: raises one skill (<c>skill</c>) <c>times</c> times (8 by default), one click every <c>everyMs</c>
+    /// milliseconds (100 by default), as a player clicking the skill's arrow quickly does, stopping early if the editor
+    /// stops allowing it (the troop's cap). It watches the skill every frame while clicking and until it settles: in
+    /// Coop each click runs here at once and the server answers later, and the skill must never drop back on the way
+    /// (a server snapshot from an earlier click undoing later ones). Reports <c>clicks</c>, <c>drops</c> (times the
+    /// skill went down) and <c>value</c>; fails on any drop, or if it ends anywhere but its start plus the clicks.
+    /// </summary>
+    private static IEnumerable<StepWait?> SkillBurst(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var skill = SkillArg(ctx);
+        var action = Action("SkillIncrease");
+        var times = ctx.ArgInt("times", 8);
+        var every = TimeSpan.FromMilliseconds(ctx.ArgInt("everyMs", 100));
+        string? reason = null;
+        yield return ctx.Until(() => (reason = ReasonFor(action, troop, skill, Universal(ctx))) == null,
+            $"the editor to allow raising {troop.StringId}'s {skill.StringId} (refused: {reason}; skill points {troop.SkillPoints})", Sync);
+        var start = troop.Skills.Get(skill);
+        var last = start;
+        var drops = 0;
+        void Watch()
+        {
+            var now = troop.Skills.Get(skill);
+            if (now < last)
+            {
+                drops++;
+                ctx.Log($"{skill.StringId} dropped {last} -> {now}");
+            }
+            last = now;
+        }
+        var clicks = 0;
+        for (var i = 0; i < times; i++)
+        {
+            if (ReasonFor(action, troop, skill, Universal(ctx)) is { } why)
+            {
+                ctx.Log($"stopped after {clicks} click(s): {why}");
+                break;
+            }
+            using (Select(troop, EquipmentIndex.Weapon0, -1, Universal(ctx)))
+                ctx.Assert(action.Execute(skill), $"SkillIncrease did not run on {troop.StringId}");
+            clicks++;
+            Watch();
+            var next = DateTime.UtcNow + every;
+            while (DateTime.UtcNow < next) { Watch(); yield return null; }
+        }
+        ctx.Assert(clicks > 0, $"the editor allowed no click on {troop.StringId}'s {skill.StringId}");
+        // The server's answers and snapshots come in over the next seconds: keep watching until they stop.
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(ctx.ArgInt("watchSeconds", 6));
+        while (DateTime.UtcNow < until) { Watch(); yield return null; }
+        ctx.Report("clicks", clicks);
+        ctx.Report("drops", drops);
+        ctx.Report("value", last);
+        ctx.Assert(drops == 0, $"{troop.StringId}'s {skill.StringId} dropped back {drops} time(s) while clicking {clicks} times");
+        ctx.Assert(last == start + clicks, $"{troop.StringId}'s {skill.StringId} ended at {last}, expected {start} + {clicks} clicks");
     }
 
     /// <summary>
