@@ -26,7 +26,7 @@ public sealed class StaticSettingsSource : ISettingsSource
     private static readonly string[] ExcludedNamespaceSegments = { "SaveData", "Saveable", "Serialization" };
     private static readonly string[] ExcludedNamespaceTails = { "Data", "DataTypes" };
     /// <summary>A singleton alone is weak evidence; skip obvious managers/UI when the name does not look like settings.</summary>
-    private static readonly string[] SingletonOnlyExcludedSuffixes = { "Manager", "UI", "Screen", "Widget", "Behavior", "Behaviour", "Handler", "Service", "Controller", "Patch", "Patches" };
+    private static readonly string[] SingletonOnlyExcludedSuffixes = { "Manager", "UI", "Screen", "Widget", "Behavior", "Behaviour", "Handler", "Service", "Controller", "Patch", "Patches", "State" };
     private static readonly string[] SkipAssemblyPrefixes =
     {
         "TaleWorlds.", "SandBox", "StoryMode", "CustomBattle", "Multiplayer", "BirthAndDeath", "System", "Microsoft", "mscorlib", "netstandard",
