@@ -1,0 +1,46 @@
+{
+  // Skill-point XP from a battle a Coop player fights. The kills give the clan's custom troops XP on the server, which
+  // must count it as battle XP for that player (Earn in Manual Battles), not as daily training, and send the troop's
+  // progress to the player's game, whose editor shows it ("0/2200 XP" for a player, 2026-12-09).
+  "api": 2,
+  "name": "battle-xp",
+  "mode": "coop",
+  "newPlayer": true,
+  "world": "shared",
+  "description": "A Coop player's custom troops fight a battle; their skill-point XP rises on the server, and the player's game shows the same.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.preset", "side": "server", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:1", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "SkillPointsMustBeEarned", "value": "true" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "SkillPointsMustBeEarned", "value": "true" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "XpFromManualBattles", "value": "true" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "XpFromManualBattles", "value": "true" } },
+    // Training off, so only XP counted as battle XP can pass.
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "XpFromTraining", "value": "false" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "XpFromTraining", "value": "false" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "SharedSkillPointsPool", "value": "false" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "SharedSkillPointsPool", "value": "false" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "client:1", "as": "troops" },
+    { "id": "settlement.leave", "side": "client:1" },
+    { "id": "retinues.addTroops", "side": "server", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 20 } },
+    { "id": "retinues.skillPointXp", "side": "server", "as": "before", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "battle.placeEnemy", "side": "server", "as": "enemy", "args": { "heroName": "$me.heroName" } },
+    { "id": "battle.fight", "side": "client:1", "as": "fight", "timeoutSeconds": 900, "args": { "enemy": "$enemy.value", "battleSeconds": 480, "men": 21 } },
+    { "id": "game.pause", "side": "server" },
+    // The troops' own (vanilla) XP on each side: where the battle's XP landed.
+    { "id": "retinues.partyXp", "side": "server", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot" }, "continueOnFail": true },
+    { "id": "retinues.partyXp", "side": "client:1", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot" }, "continueOnFail": true },
+    { "id": "retinues.skillPointXp", "side": "client:1", "args": { "troop": "$troops.basicRoot" }, "continueOnFail": true },
+    { "id": "retinues.skillPointXp", "side": "server", "as": "after", "args": { "troop": "$troops.basicRoot", "abovePoints": "$before.points", "aboveXp": "$before.value" }, "continueOnFail": true },
+    { "compare": "retinues.skillPointXp", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.noErrors", "side": "server" },
+    { "id": "retinues.noErrors", "side": "client:1" }
+  ]
+}
