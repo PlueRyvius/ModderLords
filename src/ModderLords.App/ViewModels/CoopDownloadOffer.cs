@@ -104,7 +104,7 @@ public static class CoopDownloadOffer
         var clients = CoopInstaller.FindClients(gameRoot, workshop);
 
         var roots = onlyProfile ? CoopInstaller.KnownServerRoots().ToList() : ServerPaths.FindCoopServerRoots().ToList();
-        if (profile.DedicatedServerRoot is { } configured && File.Exists(Path.Combine(configured, CoopInstallPlanner.ServerExeName))) roots.Add(configured);
+        if (profile.DedicatedServerRoot is { } configured && CoopInstallPlanner.IsServerRoot(configured)) roots.Add(configured);
         var servers = roots.Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(r => new InstalledCoopServer(r, CoopInstaller.ServerCoopVersion(r))).ToList();
 

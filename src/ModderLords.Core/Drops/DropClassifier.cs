@@ -84,7 +84,7 @@ public static class DropClassifier
     internal static DropItem ClassifyContents(string path, ArchiveReader archive)
     {
         // A Coop server package holds dozens of modules under engine\Modules; it is one thing, not a pile of mods.
-        if (archive.Entries.Any(e => Depth(e.Path) <= 1 && Path.GetFileName(e.Path).Equals(CoopInstallPlanner.ServerExeName, StringComparison.OrdinalIgnoreCase)))
+        if (archive.Entries.Any(e => Depth(e.Path) <= 1 && CoopInstallPlanner.IsServerExeName(Path.GetFileName(e.Path))))
             return new DropItem(path, DropKind.CoopServer, [], null, null);
 
         var notes = new List<string>();

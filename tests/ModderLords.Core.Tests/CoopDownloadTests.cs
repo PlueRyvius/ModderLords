@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -344,6 +344,23 @@ public sealed class CoopDownloadTests : IDisposable
         Assert.Equal(1000, handler.AskedFrom);
     }
 
+    [Theory]
+    [InlineData("ServerTUI.exe")]            // Coop 0.1.9 and later
+    [InlineData("BannerlordCoopServer.exe")] // Coop 0.1.8 and earlier
+    public void A_server_folder_is_known_by_either_program_name(string exe)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "ml-srvroot-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            Assert.False(CoopInstallPlanner.IsServerRoot(folder));
+            File.WriteAllText(Path.Combine(folder, exe), "MZ");
+            Assert.True(CoopInstallPlanner.IsServerRoot(folder));
+            Assert.True(CoopInstallPlanner.IsServerExeName(exe.ToUpperInvariant()));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     private sealed class SyncProgress(Action<long> report) : IProgress<long>
     {
         public void Report(long value) => report(value);
@@ -474,7 +491,7 @@ public sealed class CoopDownloadTests : IDisposable
         var folder = Path.Combine(_root, "servers", "BannerlordCoop Dedicated Server v0.1.8");
         Assert.True(CoopInstaller.UnpackedSize(ServerFixture) > 0);
         await CoopInstaller.InstallServerAsync(ServerFixture, Latest, folder);
-        Assert.True(File.Exists(Path.Combine(folder, CoopInstallPlanner.ServerExeName)));
+        Assert.True(File.Exists(Path.Combine(folder, CoopInstallPlanner.ServerExeNames[1])));
         Assert.Equal("v0.1.8", CoopInstaller.ServerCoopVersion(folder));
         Assert.False(Directory.Exists(folder + ".modderlords-partial"));
         Assert.Equal([folder], CoopInstaller.KnownServerRoots());

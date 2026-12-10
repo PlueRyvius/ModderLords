@@ -40,7 +40,10 @@ public sealed record ServerPaths(string DedicatedServerRoot, string DataDir, str
     public string ModulesRoot => Path.Combine(EngineRoot, "Modules");
     public string DotnetExe => Path.Combine(EngineRoot, "dotnet", "dotnet.exe");
     public string StarterDll => Path.Combine(ServerBin, "TaleWorlds.Starter.DotNetCore.dll");
-    public string OfficialHostExe => Path.Combine(DedicatedServerRoot, "BannerlordCoopServer.exe");
+    /// <summary>The package's own server program: ServerTUI.exe since Coop 0.1.9, BannerlordCoopServer.exe before.</summary>
+    public string OfficialHostExe => ModderLords.Core.CoopDownload.CoopInstallPlanner.ServerExeNames
+        .Select(n => Path.Combine(DedicatedServerRoot, n)).FirstOrDefault(File.Exists)
+        ?? Path.Combine(DedicatedServerRoot, ModderLords.Core.CoopDownload.CoopInstallPlanner.ServerExeNames[0]);
     public string ServerConfigPath => Path.Combine(DataDir, "server-config.json");
     public string ModConfigPath => Path.Combine(CoopDataDir, "mod-config.json");
     public string SavesDir => Path.Combine(DataDir, "Game Saves");
@@ -89,7 +92,7 @@ public sealed record ServerPaths(string DedicatedServerRoot, string DataDir, str
         foreach (var lib in SteamLibraries())
         {
             var candidate = Path.Combine(lib, "steamapps", "workshop", "content", "261550", CoopWorkshopItemId.ToString(), "DedicatedServer");
-            if (File.Exists(Path.Combine(candidate, "BannerlordCoopServer.exe")))
+            if (ModderLords.Core.CoopDownload.CoopInstallPlanner.IsServerRoot(candidate))
                 yield return candidate;
         }
     }
@@ -110,7 +113,7 @@ public sealed record ServerPaths(string DedicatedServerRoot, string DataDir, str
         foreach (var root in FindWorkshopDedicatedServerRoots()) yield return root;
         foreach (var root in ModderLords.Core.CoopDownload.CoopInstaller.KnownServerRoots()) yield return root;
         var nightly = NightlyInstallerDefaultRoot();
-        if (File.Exists(Path.Combine(nightly, "BannerlordCoopServer.exe"))) yield return nightly;
+        if (ModderLords.Core.CoopDownload.CoopInstallPlanner.IsServerRoot(nightly)) yield return nightly;
     }
 
     /// <summary>

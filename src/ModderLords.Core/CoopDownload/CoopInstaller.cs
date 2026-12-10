@@ -306,9 +306,9 @@ public static class CoopInstaller
         try
         {
             await Task.Run(() => Extract(archivePath, partial, progress, ct), ct);
-            var root = File.Exists(Path.Combine(partial, CoopInstallPlanner.ServerExeName)) ? partial
-                : Directory.GetDirectories(partial) is [var only] && File.Exists(Path.Combine(only, CoopInstallPlanner.ServerExeName)) ? only
-                : throw new InvalidDataException($"{label} does not hold {CoopInstallPlanner.ServerExeName}.");
+            var root = CoopInstallPlanner.IsServerRoot(partial) ? partial
+                : Directory.GetDirectories(partial) is [var only] && CoopInstallPlanner.IsServerRoot(only) ? only
+                : throw new InvalidDataException($"{label} does not hold Coop's server program ({string.Join(" or ", CoopInstallPlanner.ServerExeNames)}).");
             var version = ServerCoopVersion(root);
             if (CoopManifest.ParseVersion(version) is not { } v)
                 throw new InvalidDataException($"{label} does not say which Coop it carries (engine\\Modules\\Coop\\SubModule.xml).");
@@ -342,7 +342,7 @@ public static class CoopInstaller
     public static IReadOnlyList<string> KnownServerRoots() =>
         Load().OrderByDescending(i => i.InstalledUtc)
             .Select(i => i.Root)
-            .Where(r => File.Exists(Path.Combine(r, CoopInstallPlanner.ServerExeName)))
+            .Where(CoopInstallPlanner.IsServerRoot)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
