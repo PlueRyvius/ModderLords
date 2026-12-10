@@ -111,7 +111,7 @@ public sealed class LocalCoopDropTests : IDisposable
         var folder = Path.Combine(_root, "servers", "dropped");
         var version = await CoopInstaller.InstallLocalServerAsync(ServerFixture, folder);
         Assert.Equal("v0.1.8", version);
-        Assert.True(File.Exists(Path.Combine(folder, CoopInstallPlanner.ServerExeName)));
+        Assert.True(File.Exists(Path.Combine(folder, CoopInstallPlanner.ServerExeNames[1])));
         Assert.Equal([folder], CoopInstaller.KnownServerRoots());
     }
 

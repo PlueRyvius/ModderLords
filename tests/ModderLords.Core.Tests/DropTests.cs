@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text;
 using ModderLords.Core.Drops;
 using ModderLords.Core.Modules;
@@ -113,6 +113,7 @@ public sealed class DropTests : IDisposable
         var coop = Zip("coop.zip", ("Coop/SubModule.xml", Manifest("Coop", "v0.1.8")));
         var nightly = Zip("nightly.zip", ("CoopNightly/SubModule.xml", Manifest("CoopNightly", "v0.1.9")));
         var server = Zip("server.zip", ("BannerlordCoopServer/BannerlordCoopServer.exe", "MZ"), ("BannerlordCoopServer/engine/Modules/Native/SubModule.xml", Manifest("Native", "v1.5.7")));
+        var server019 = Zip("server019.zip", ("Server/ServerTUI.exe", "MZ"), ("Server/engine/Modules/Native/SubModule.xml", Manifest("Native", "v1.5.7")));
         var logs = Zip("logs.zip", ("crashes/2026-12-03/rgl_log_123.txt", "x"), ("crashes/2026-12-03/crash_tags.txt", "y"));
         var list = Path.Combine(_root, "modlist-a.json");
         File.WriteAllText(list, """{ "FormatVersion": 2, "ExportedBy": "ModderLords", "Mods": [ { "Id": "ModA", "Version": "v1.0.0" } ] }""");
@@ -127,6 +128,7 @@ public sealed class DropTests : IDisposable
         Assert.Equal(DropKind.CoopClient, DropClassifier.Classify(coop).Kind);
         Assert.Equal(DropKind.CoopClient, DropClassifier.Classify(nightly).Kind);
         Assert.Equal(DropKind.CoopServer, DropClassifier.Classify(server).Kind);
+        Assert.Equal(DropKind.CoopServer, DropClassifier.Classify(server019).Kind);
         Assert.Equal(DropKind.Logs, DropClassifier.Classify(logs).Kind);
         Assert.Equal("ModA", DropClassifier.Classify(list).ModList!.Mods.Single().Id);
         Assert.Equal(DropKind.Unknown, DropClassifier.Classify(notList).Kind);

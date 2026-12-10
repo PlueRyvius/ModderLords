@@ -617,7 +617,7 @@
   "Accept and start the server": "接受并启动服务器",
   "Decline": "拒绝",
   "Scroll to the end of: {0}": "请滚动到以下文件的末尾：{0}",
-  "Coop's server still asked for its terms after you accepted them. Run BannerlordCoopServer.exe once from the server folder to accept them there.": "你接受条款后，Coop 服务器仍然要求接受其条款。请从服务器文件夹运行一次 BannerlordCoopServer.exe，在那里接受条款。",
+  "Coop's server still asked for its terms after you accepted them. Run ServerTUI.exe (BannerlordCoopServer.exe before Coop 0.1.9) once from the server folder to accept them there.": "你接受条款后，Coop 服务器仍然要求接受其条款。请从服务器文件夹运行一次 ServerTUI.exe（Coop 0.1.9 之前为 BannerlordCoopServer.exe），在那里接受条款。",
   "Coop's server needs its terms accepted, but EULA.md or LICENSE.txt could not be read in {0}. Re-download the server package.": "Coop 服务器需要接受其条款，但无法读取 {0} 中的 EULA.md 或 LICENSE.txt。请重新下载服务器包。",
   "Coop's server is waiting for you to accept its terms": "Coop 服务器正在等待你接受其条款",
   "Coop's terms were not accepted, so the server was not started.": "未接受 Coop 的条款，因此服务器未启动。",

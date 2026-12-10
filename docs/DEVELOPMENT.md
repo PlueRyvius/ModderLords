@@ -53,7 +53,7 @@ the project only when it is true. So CI builds the whole app without a Coop inst
 
 ## Verified facts about the official server (2026-09-02, Coop v0.1.4, Bannerlord 1.4.8)
 
-- Package location: `steamapps\workshop\content\261550\3770450698\DedicatedServer`. Contents: `BannerlordCoopServer.exe`
+- Package location: `steamapps\workshop\content\261550\3770450698\DedicatedServer`. Contents: `ServerTUI.exe` (`BannerlordCoopServer.exe` before Coop 0.1.9)
   (console host), `engine\` (headless engine with bundled .NET), `release-info.txt`, `server-data\`.
 - The host starts the engine as: working directory `engine\bin\Win64_Shipping_Server`, command
   `engine\dotnet\dotnet.exe TaleWorlds.Starter.DotNetCore.dll _MODULES_*Native*DedicatedServer.Windows*SandBoxCore*SandBox*Coop*_MODULES_ /dedicatedcustomserver 7210 EU 0`
@@ -253,7 +253,7 @@ Core only; the window, its preview and the other kinds follow in later changes.
   7z are read in one pass; zip and non-solid rar entry by entry. `CoopInstaller` now extracts through it.
 - `Drops/DropClassifier.Classify(path)` says what a drop is without unpacking it: mods (every SubModule.xml up to five
   folders down; one inside a module found already is part of it), a Coop client (`Coop` or `CoopNightly` alone), a
-  Coop server package (`BannerlordCoopServer.exe` at the top or one folder down), a mod list (`ModListFile.Parse`),
+  Coop server package (`ServerTUI.exe` or `BannerlordCoopServer.exe` at the top or one folder down), a mod list (`ModListFile.Parse`),
   `.mlchar`, `.sav`, logs (`rgl_log*`, `crash_tags.txt`, `module_list.txt`, `dump.dmp`, Coop logs), or unknown with
   the reason. `ModuleCatalog.TryParse(XmlDocument, …)` reads a SubModule.xml straight out of the archive.
 - `Drops/ModPackageInstaller.Plan` compares each module with the scan and the store: new, newer, same (same version

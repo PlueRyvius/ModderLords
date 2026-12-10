@@ -29,7 +29,7 @@ public static class ExitCodeExplainer
         // so a host's first launch ends here. Accepting is the host's decision; ModderLords never does it for them.
         6 => "Coop's server needs its EULA accepted before it starts, and it cannot ask while ModderLords runs it. The Host tab shows "
              + "Coop's EULA.md and LICENSE.txt to read and accept. Or read them in the server folder and, if you agree, run "
-             + "BannerlordCoopServer.exe once from that folder and accept there. Then host again.",
+             + "ServerTUI.exe (BannerlordCoopServer.exe before Coop 0.1.9) once from that folder and accept there. Then host again.",
         // From Coop's v1.5.7 server packages (their release-info.txt), which carry War Sails.
         9 => "The save's War Sails mode disagrees with the server: the save was made with War Sails and modOptions.warSails in mod-config.json is off, or the other way round.",
         10 => "War Sails is on, and this Coop build cannot run it. Turn modOptions.warSails off in mod-config.json, or use a tester build.",

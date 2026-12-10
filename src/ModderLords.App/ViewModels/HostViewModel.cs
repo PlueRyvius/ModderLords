@@ -1046,7 +1046,7 @@ public partial class HostViewModel : ObservableObject
         StopCommand.NotifyCanExecuteChanged();
         if (_eulaRefused && eulaAccepted)
             // Coop refused a launch that carried its own acceptance switch; asking again would only loop.
-            AddLine(LogCategory.Error, "[ModderLords] " + Loc.T("Coop's server still asked for its terms after you accepted them. Run BannerlordCoopServer.exe once from the server folder to accept them there."));
+            AddLine(LogCategory.Error, "[ModderLords] " + Loc.T("Coop's server still asked for its terms after you accepted them. Run ServerTUI.exe (BannerlordCoopServer.exe before Coop 0.1.9) once from the server folder to accept them there."));
         return launchProfile;
     }
 

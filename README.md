@@ -933,7 +933,7 @@ save and that setting disagree about War Sails.
 **The server exits with code 6, or a "Bannerlord Coop server terms" window opens.** Coop's server won't start until you
 accept Coop's EULA and license. ModderLords shows both in full; read each to the end, tick the box if you agree, and
 press **Accept and start the server**. Coop remembers it, so this happens once per PC. You can also run
-`BannerlordCoopServer.exe` once from the server folder and accept there.
+`ServerTUI.exe` (`BannerlordCoopServer.exe` before Coop 0.1.9) once from the server folder and accept there.
 
 **The server exits with code 4.** The Coop module inside the server was modified. Verify the workshop item's files in Steam.
 
@@ -954,7 +954,7 @@ types, the mod runs UI code at startup; set its role to **Client only** (`Depend
 off. Mods shipping a `Win64_Shipping_Server` build are the safest.
 
 **"Not launched: UDP port 4200 is already in use" or "an engine ... is already running".** Another server (this tool,
-the official `BannerlordCoopServer.exe`, or an older launcher) is still up. Stop it, or change the join port, then launch again.
+the official `ServerTUI.exe` or `BannerlordCoopServer.exe`, or an older launcher) is still up. Stop it, or change the join port, then launch again.
 
 **Steam re-downloaded the server and my mods vanished.** Click **Re-sync junctions**.
 

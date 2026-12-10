@@ -22,7 +22,15 @@ public static class CoopInstallPlanner
 {
     public const string ClientModuleId = "Coop";
     public const string NightlyModuleId = "CoopNightly";
-    public const string ServerExeName = "BannerlordCoopServer.exe";
+    /// <summary>The server package's own program: ServerTUI.exe since Coop 0.1.9, BannerlordCoopServer.exe before.</summary>
+    public static readonly IReadOnlyList<string> ServerExeNames = ["ServerTUI.exe", "BannerlordCoopServer.exe"];
+
+    /// <summary>Whether <paramref name="fileName"/> is a server package's own program, of any Coop version.</summary>
+    public static bool IsServerExeName(string fileName) =>
+        ServerExeNames.Any(n => n.Equals(fileName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether <paramref name="folder"/> is the top of a Coop server package, of any Coop version.</summary>
+    public static bool IsServerRoot(string folder) => ServerExeNames.Any(n => File.Exists(Path.Combine(folder, n)));
 
     /// <summary>
     /// The offer for <paramref name="latest"/>. A PC with no Coop client and no Coop server at all is offered both
