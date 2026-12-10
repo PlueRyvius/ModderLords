@@ -94,10 +94,12 @@ Press **Report a problem…** on the top bar. It packs the logs that matter into
 form, or sends the zip straight to ModderLords if you choose. [More](#report-a-problem)
 
 ### Change a mod's settings for everyone on my server?
-<!-- help-keywords: mcm, mod settings, settings sync, config, options, same settings -->
+<!-- help-keywords: mcm, mod settings, settings sync, config, options, same settings, retinues settings, settings.ini -->
 
 Turn on **Settings sync** on the **Server** tab, then change the settings on **Mod settings**, live or before the next
-launch. Players get the server's settings when they join. [More](#settings-sync)
+launch. Players get the server's settings when they join. Retinues 2.0's settings are there too, in its own sections;
+Retinues saves them to the server's `Documents\Retinues\settings.ini` and sends them to players itself.
+[More](#settings-sync)
 
 ### Host a world I started in single player?
 <!-- help-keywords: import save, import world, campaign, single player save, seed, modded world, existing save -->
@@ -585,6 +587,12 @@ mid-session are sent out again. Players' own settings files are never written.
 It also finds settings in mods without MCM: plain `Settings`, `Config` or `Options` classes reached through a static
 `Instance`. The **Mod settings** tab is built on the same channel. Edits go to the server, which applies them on its
 next tick and saves them where it can. Edits made while the server is stopped become overrides for the next launch.
+
+A mod whose settings are neither MCM nor plain properties can list them itself with a public static class
+`HostSettings`: `string[] Keys`, `string[] Describe(string key)` (section, name, description, kind, min, max,
+choices, restart), `string Get(string key)` and `string Set(string key, string value)`. Found by reflection and never
+referenced, as Host presets are. The mod saves and syncs these itself, so Settings sync leaves them out of what it
+sends players. Retinues 2.0 uses it.
 
 **Host presets** ride the same channel. A mod offers them with a public static class `HostPresets` (`string[] Names`,
 `string Apply(string name)`), found by reflection and never referenced. The server lists them in `settings.json`; an

@@ -62,7 +62,9 @@ public sealed record ScanResult(
         get
         {
             var values = SettingsValueCount;
-            var own = SettingsClasses.Count > 0 ? $"own settings ({values} value{(values == 1 ? "" : "s")})" : null;
+            var own = SettingsClasses.Any(c => c.EndsWith(AssemblyScan.HostSettingsMarker, StringComparison.Ordinal))
+                ? "own settings (listed by the mod)"
+                : SettingsClasses.Count > 0 ? $"own settings ({values} value{(values == 1 ? "" : "s")})" : null;
             return UsesMcm && own is not null ? "MCM + " + own : UsesMcm ? "MCM" : own ?? (Verdict == ServerVerdict.DataOnly ? "" : "none found");
         }
     }
@@ -138,6 +140,10 @@ public static class AssemblyScan
     ];
     /// <summary>References that no guard can fix: constructing UI objects the server never has.</summary>
     private static readonly string[] HardUiTypes = ["GauntletLayer", "GauntletMovie", "ScreenBase", "MapScreen", "MissionView", "SandBoxViewSubModule"];
+
+    /// <summary>ModderLords.CompatSync.HostSettingsSource.TypeName: a mod's own list of its settings.</summary>
+    internal const string HostSettingsTypeName = "HostSettings";
+    internal const string HostSettingsMarker = "(HostSettings)";
 
     // Mirror of the runtime heuristic in ModderLords.CompatSync.StaticSettingsSource (kept in step by hand).
     private static readonly string[] SettingsNameSuffixes = ["Settings", "Setting", "Config", "Configs", "Configuration", "Options"];
@@ -298,6 +304,14 @@ public static class AssemblyScan
                 {
                     try
                     {
+                        // A HostSettings class (Retinues 2.0): the mod lists its settings itself, at run time.
+                        if (md.GetString(td.Name) == HostSettingsTypeName
+                            && (td.Attributes & TypeAttributes.Public) != 0
+                            && (td.Attributes & (TypeAttributes.Abstract | TypeAttributes.Sealed)) == (TypeAttributes.Abstract | TypeAttributes.Sealed))
+                        {
+                            settingsClasses.Add(full + " " + HostSettingsMarker);
+                            continue;
+                        }
                         var n = SettingsValueCount(md, full, td, defBase, baseFromMcm, defs, reachable);
                         if (n > 0) settingsClasses.Add($"{full} ({n} value{(n == 1 ? "" : "s")})");
                     }

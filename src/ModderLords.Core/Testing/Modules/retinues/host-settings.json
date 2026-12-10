@@ -1,0 +1,38 @@
+{
+  // Retinues 2.0's settings on the host's Mod settings tab. They are neither MCM nor plain properties, so Retinues offers
+  // them through a HostSettings class (fork) that ModderLords reads by reflection. The host changes a toggle, a number
+  // and a choice through the live directory as the tab does; the server takes each, and the player's game follows
+  // through Retinues' own settings sync (ModderLords' sync never sends these objects to players).
+  "api": 2,
+  "name": "host-settings",
+  "mode": "coop",
+  "description": "The Mod settings tab lists Retinues' settings by section; a toggle, a number and a choice set there reach the server and the player's game.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "retinues.ready", "side": "client:1" },
+    // A toggle.
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "SharedSkillPointsPool", "value": "false" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "SharedSkillPointsPool", "expected": "False" } },
+    { "id": "live.set", "side": "server", "as": "pool", "args": { "mod": "Retinues", "key": "SharedSkillPointsPool", "value": "true", "expectChanged": "1" } },
+    { "id": "retinues.option", "side": "server", "args": { "option": "SharedSkillPointsPool", "expected": "True" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "SharedSkillPointsPool", "expected": "True" } },
+    // A number.
+    { "id": "live.set", "side": "server", "as": "rate", "args": { "mod": "Retinues", "key": "SkillPointsGainRate", "value": "2.5", "expectChanged": "1" } },
+    { "id": "retinues.option", "side": "server", "args": { "option": "SkillPointsGainRate", "expected": "2.5" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "SkillPointsGainRate", "expected": "2.5" } },
+    // A choice.
+    { "id": "live.set", "side": "server", "as": "notice", "args": { "mod": "Retinues", "key": "ItemUnlockNotification", "value": "Message", "expectChanged": "1" } },
+    { "id": "retinues.option", "side": "server", "args": { "option": "ItemUnlockNotification", "expected": "Message" } },
+    // A value that is no value: refused, nothing changes.
+    { "id": "live.set", "side": "server", "args": { "mod": "Retinues", "key": "SkillPointsGainRate", "value": "lots", "expectChanged": "0" } },
+    { "id": "retinues.option", "side": "server", "args": { "option": "SkillPointsGainRate", "expected": "2.5" } },
+    // Back to the defaults for the suites after this one.
+    { "id": "live.set", "side": "server", "args": { "mod": "Retinues", "key": "SharedSkillPointsPool", "value": "false" } },
+    { "id": "live.set", "side": "server", "args": { "mod": "Retinues", "key": "SkillPointsGainRate", "value": "1" } },
+    { "id": "live.set", "side": "server", "args": { "mod": "Retinues", "key": "ItemUnlockNotification", "value": "Popup" } },
+    { "id": "retinues.noErrors", "side": "server" },
+    { "id": "retinues.noErrors", "side": "client:1" }
+  ]
+}

@@ -59,6 +59,8 @@ public sealed class AssemblyScanTests
         Assert.Equal("MCM + own settings (3 values)", both.SettingsSummary);
         var data = none with { Verdict = ServerVerdict.DataOnly };
         Assert.Equal("", data.SettingsSummary);
+        var host = none with { SettingsClasses = ["Retinues.Settings.HostSettings (HostSettings)"] };
+        Assert.Equal("own settings (listed by the mod)", host.SettingsSummary);
     }
 
     [Fact]
