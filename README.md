@@ -510,7 +510,7 @@ Stock server modules and Coop itself are never listed.
 | Version | What the mod's `SubModule.xml` says. Bannerlord versions are a prefix letter then numbers only (`v1.2.3`, `e1.4.6`); anything else is read as `a0.0.0` by the game and everything else, so a version that cannot be parsed is shown as written and flagged in Notes. |
 | Role | Host mode only. See below. |
 | Bins | Host mode only. Which builds the mod ships: `server` (made for dedicated servers), `client`, or both. |
-| Compat | Host mode only. The curated verdict from the compatibility database (see below): green **Works**, amber **Needs recipe** (works with Server-only logic and the recorded behaviours), red **Broken**, grey **Unknown**. `· untested version` means your copy is not one of the versions the record was checked with. Hover for notes, tested versions and where the record came from. Empty = no record yet. |
+| Compat | Host mode only. The curated verdict from the compatibility database (see below): green **Works**, amber **Needs recipe** (works with Server-only logic and the recorded behaviours), red **Broken**, grey **Unknown**. `· untested version` means your copy is not one of the versions the record was checked with. Hover for notes, tested versions and where the record came from. With no record, ModderLords' own guess in italics: **Likely works (auto)** for data-only mods and for server-safe code mods whose entry points need no Coop work, otherwise **Unknown (auto)**; hover for the reasons ([how it decides](docs/HOW-IT-WORKS.md#the-automatic-verdict)). Empty while the scan is still running. |
 | Settings | What the Mod settings tab will find for this mod: `MCM`, `own settings (N values)` (a plain settings class found by the scan), both, or `none found`. Hover for the class names. |
 | Locked to host | With Settings sync on: ticked, players get this mod's settings from the server and their own changes are put back; unticked, each player keeps their own. Leave it ticked for mods whose settings change the shared world. |
 | Operation compatibility | Host mode only. What the analysis of the mod's DLLs decided for it (see [operation compatibility](docs/OPERATION-COMPATIBILITY.md)); `Not analyzed` until it has run. |
@@ -1173,7 +1173,13 @@ directly inside the mod and choose who gets each one:
 
 The mod's own files are never changed. The server, or the game, is given the mod through a private folder of links
 that leaves the chosen folders out. The launch log says what was left out, from which copy of the mod, and which
-names matched nothing. Nothing is left out unless you ask: this is a tool for finding out, not a known fix.
+names matched nothing.
+
+A **data-only** mod with no compat record starts with its render-only folders as **Client only**: `EmAssetPackages`,
+`GUI`, `Music`, `SceneEditData`, `TileSets`, `Videos`, `Shaders`, `AssetSources` and `RuntimeDataCache`, the folders
+TaleWorlds' own dedicated server copy of the game goes without. `ModuleData`, `SceneObj`, `DsAssetPackages`, `Prefabs`,
+`Sounds` and everything else stay **Server + Client**. The launch log marks this list `(automatic: …)`. Choose
+**Server + Client** for a folder to give it back. For every other mod nothing is left out unless you ask.
 
 Things to know:
 
