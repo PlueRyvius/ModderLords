@@ -1051,24 +1051,26 @@ public class WorkflowTests
         var vm = fixture.ViewModel(); vm.Rescan();
         var row = vm.Mods.Single(m => m.Id == "FolderMod");
 
+        // A data-only mod with no record starts from the automatic list, which is what a launch would do with it.
         var untouched = vm.ModFolderChoicesFor(row);
         Assert.Equal(["bin", "DsData", "ModuleData", "RuntimeDataCache"], untouched.Rows.Select(r => r.Name));
-        Assert.All(untouched.Rows, r => Assert.Equal(FolderSide.Both, r.Side));
+        Assert.Equal(FolderSide.ClientOnly, untouched.Rows.Single(r => r.Name == "RuntimeDataCache").Side);
+        Assert.All(untouched.Rows.Where(r => r.Name != "RuntimeDataCache"), r => Assert.Equal(FolderSide.Both, r.Side));
         vm.SetModFolders(row, untouched.ServerExcluded, untouched.ClientExcluded);
         Assert.False(vm.IsDirty);
 
         var edited = vm.ModFolderChoicesFor(row);
-        edited.Rows.Single(r => r.Name == "RuntimeDataCache").Choice = ModFolderRow.ClientOnlyLabel;
+        edited.Rows.Single(r => r.Name == "RuntimeDataCache").Choice = ModFolderRow.BothLabel;
         edited.Rows.Single(r => r.Name == "DsData").Choice = ModFolderRow.ServerOnlyLabel;
         vm.SetModFolders(row, edited.ServerExcluded, edited.ClientExcluded);
         Assert.True(vm.IsDirty);
         var stored = vm.Profile.Mods.Single(m => m.Id == "FolderMod");
-        Assert.Equal(["RuntimeDataCache"], stored.ServerExcludedFolders);
+        Assert.Equal([], stored.ServerExcludedFolders); // empty overrules the automatic list
         Assert.Equal(["DsData"], stored.ClientExcludedFolders);
 
         // Opened again, the dialog shows what was stored.
         var reopened = vm.ModFolderChoicesFor(vm.Mods.Single(m => m.Id == "FolderMod"));
-        Assert.Equal(FolderSide.ClientOnly, reopened.Rows.Single(r => r.Name == "RuntimeDataCache").Side);
+        Assert.Equal(FolderSide.Both, reopened.Rows.Single(r => r.Name == "RuntimeDataCache").Side);
         Assert.Equal(FolderSide.ServerOnly, reopened.Rows.Single(r => r.Name == "DsData").Side);
         Assert.Equal(FolderSide.Both, reopened.Rows.Single(r => r.Name == "ModuleData").Side);
     });

@@ -80,8 +80,8 @@ public static class OverlayPlanner
             headlessMapPaths?.TryGetValue(mod.Id, out headlessMapPath);
             if (headlessAssetPath is not null) notes.Add("server simulation assets prepared in the private launch overlay");
             if (headlessMapPath is not null) notes.Add("server map projection prepared in the private launch overlay");
-            var excluded = ResolveExcludedFolders(mod, profileExcludedFolders?.Invoke(mod.Id) ?? record(mod.Id)?.ServerExcludedFolders,
-                headlessMapPath is not null, topLevelFolders, notes);
+            var (requested, auto) = RequestedExclusions(mod, profileExcludedFolders?.Invoke(mod.Id), record(mod.Id), topLevelFolders);
+            var excluded = ResolveExcludedFolders(mod, requested, headlessMapPath is not null, topLevelFolders, notes, auto);
 
             // A direct junction is the whole mod folder or nothing, so leaving a folder out forces a shadow - but only
             // when there is something to leave out. A name that matches no folder must not cost the mod its direct
@@ -124,12 +124,35 @@ public static class OverlayPlanner
     public const string NotLeftOutNote = "not left out on the server (this mod has no such folder): ";
 
     /// <summary>
+    /// The list of folders to leave out, and whether it is the automatic one. The profile's own list wins (an empty one
+    /// included), then the compat record's; only a data-only mod with neither gets
+    /// <see cref="ServerFolderExclusions.AutoForDataOnly"/>. A record with an empty list is still a record: somebody
+    /// tested the mod and the automatic list does not second-guess them.
+    /// </summary>
+    public static (IReadOnlyList<string>? Requested, bool Auto) RequestedExclusions(DiscoveredModule mod,
+        IReadOnlyList<string>? profile, CompatRecord? record, Func<DiscoveredModule, IEnumerable<string>>? topLevelFolders = null)
+    {
+        if (profile is not null) return (profile, false);
+        if (record is not null) return (record.ServerExcludedFolders, false);
+        if (mod.HasCode) return (null, false);
+        try
+        {
+            var auto = ServerFolderExclusions.AutoForDataOnly((topLevelFolders ?? TopLevelFolders)(mod));
+            return auto.Count > 0 ? (auto, true) : (null, false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, false); }
+    }
+
+    /// <summary>Ends the left-out note when the list is the automatic one, so the launch log says where it came from.</summary>
+    public const string AutoNote = " (automatic: a data-only mod's render-only folders; choose Server + Client in Folders: server and client… to keep one)";
+
+    /// <summary>
     /// The folders of this mod that will really be left out, named as they are on disk, plus notes for everything
     /// that was asked for and will not be. <paramref name="requested"/> is already the effective list: the profile's
     /// when it has one (an empty one included), otherwise the compat record's.
     /// </summary>
     private static IReadOnlyList<string> ResolveExcludedFolders(DiscoveredModule mod, IReadOnlyList<string>? requested,
-        bool hasHeadlessMap, Func<DiscoveredModule, IEnumerable<string>> topLevelFolders, List<string> notes)
+        bool hasHeadlessMap, Func<DiscoveredModule, IEnumerable<string>> topLevelFolders, List<string> notes, bool auto = false)
     {
         if (requested is null || requested.Count == 0) return [];
         var (valid, rejected) = ServerFolderExclusions.Split(requested);
@@ -156,12 +179,12 @@ public static class OverlayPlanner
             var actual = onDisk.FirstOrDefault(d => d.Equals(name, StringComparison.OrdinalIgnoreCase));
             if (actual is null) absent.Add(name); else excluded.Add(actual);
         }
-        if (excluded.Count > 0) notes.Add(LeftOutNote + string.Join(", ", excluded));
+        if (excluded.Count > 0) notes.Add(LeftOutNote + string.Join(", ", excluded) + (auto ? AutoNote : ""));
         if (absent.Count > 0) notes.Add(NotLeftOutNote + string.Join(", ", absent));
         return excluded;
     }
 
-    /// <summary>Names of the folders directly inside the mod. Only read for a mod that asks to leave something out.</summary>
+    /// <summary>Names of the folders directly inside the mod.</summary>
     private static IEnumerable<string> TopLevelFolders(DiscoveredModule mod) =>
         Directory.Exists(mod.FolderPath)
             ? Directory.EnumerateDirectories(mod.FolderPath).Select(d => Path.GetFileName(d)!).ToList()
@@ -272,7 +295,7 @@ public static class OverlayPlanner
     /// other would drag DiscoveredModule into what is otherwise a pure XML transform. Change the rule in one, change
     /// it in the other.
     /// </summary>
-    private static IReadOnlyList<string> MissingServerSubmoduleClasses(DiscoveredModule mod, Func<DiscoveredModule, HashSet<string>> typeNames)
+    public static IReadOnlyList<string> MissingServerSubmoduleClasses(DiscoveredModule mod, Func<DiscoveredModule, HashSet<string>> typeNames)
     {
         var subs = mod.Info.SubModules;
         var hasServerVariant = subs.Any(s => DedicatedServerType(s) is { } v && !IsNone(v));

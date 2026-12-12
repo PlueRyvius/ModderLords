@@ -240,14 +240,41 @@ public partial class ModRow : ObservableObject
 
     /// <summary>Curated verdict from the compat database (bundled + local override); refreshed by Rescan and after Record….</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CompatText), nameof(CompatVerdictValue), nameof(CompatTip))]
+    [NotifyPropertyChangedFor(nameof(ShownCompat), nameof(CompatText), nameof(CompatVerdictValue), nameof(CompatTip), nameof(IsAutoCompat))]
     private CompatBadge _compat = CompatBadge.None;
 
-    public string CompatText => Compat.Verdict switch
+    /// <summary>
+    /// The launcher's own verdict for this mod (<see cref="AutoCompat"/>), worked out by the background scan. Shown only
+    /// while <see cref="Compat"/> has no record: a curated record always wins.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownCompat), nameof(CompatText), nameof(CompatVerdictValue), nameof(CompatTip), nameof(IsAutoCompat))]
+    private AutoCompatResult? _autoCompat;
+
+    /// <summary>What the Compat cell shows: the record's badge, or the auto one where there is no record.</summary>
+    public CompatBadge ShownCompat => CompatBadge.WithAuto(Compat, IsMissing ? null : AutoCompat);
+
+    /// <summary>The cell shows the launcher's guess rather than a record; drawn in italics so the two are not confused.</summary>
+    public bool IsAutoCompat => ShownCompat.Source == CompatSource.Auto;
+
+    /// <summary>The signals the background scan gathered for <see cref="AutoCompat"/>, kept so a new crash note can redo the verdict.</summary>
+    internal AutoCompatSignals? AutoSignals { get; set; }
+
+    /// <summary>Works the auto verdict out again from the gathered signals and the current crash note.</summary>
+    internal void RefreshAutoCompat()
     {
-        CompatVerdict.Works => Loc.T("Works"),
-        CompatVerdict.NeedsRecipe => Loc.T("Needs recipe"),
-        CompatVerdict.Broken => Loc.T("Broken"),
+        if (AutoSignals is { } signals && !IsMissing)
+            AutoCompat = ModderLords.Core.Compat.AutoCompat.Judge(Module, signals with { Crash = CrashNote });
+    }
+
+    partial void OnCrashNoteChanged(ModderLords.Core.Reports.CrashModNote? value) => RefreshAutoCompat();
+
+    public string CompatText => ShownCompat switch
+    {
+        { Source: CompatSource.Auto } b => b.LikelyWorks ? Loc.T("Likely works (auto)") : Loc.T("Unknown (auto)"),
+        { Verdict: CompatVerdict.Works } => Loc.T("Works"),
+        { Verdict: CompatVerdict.NeedsRecipe } => Loc.T("Needs recipe"),
+        { Verdict: CompatVerdict.Broken } => Loc.T("Broken"),
         _ => Compat.Source == CompatSource.None ? "" : Loc.T("Unknown"),
     } + (Compat.VersionUntested ? Loc.T(" · untested version") : "");
 
@@ -262,6 +289,12 @@ public partial class ModRow : ObservableObject
         get
         {
             var r = Compat.Record;
+            if (r is null && ShownCompat.Auto is { } auto)
+                return (auto.LikelyWorks
+                           ? "Likely works: worked out by ModderLords from this mod's files, not tested by anyone."
+                           : "Unknown: ModderLords could not tell from this mod's files.")
+                       + "\n" + string.Join("\n", auto.Reasons.Select(x => "• " + x))
+                       + "\nNo record in the compatibility database. A record (Record… or Submit…) replaces this.";
             if (r is null) return "No record in the compatibility database. Use Record… after testing this mod.";
             var lines = new List<string>();
             if (!string.IsNullOrWhiteSpace(r.Notes)) lines.Add(r.Notes);
@@ -1552,7 +1585,7 @@ public partial class MainViewModel : ObservableObject
         reason = "";
         var pm = row.IsGameModule ? null : Profile.Mods.FirstOrDefault(m => m.Id.Equals(row.Id, StringComparison.OrdinalIgnoreCase));
         var effective = db.Find(row.Id);
-        var settings = pm is null ? null : ModSettings.From(pm, effective);
+        var settings = pm is null ? null : ModSettings.From(pm, effective, AutoServerExcluded(row.IsMissing ? null : row.Module, effective));
         var proof = settings is null ? null : CompatProofStore.Find(CompatProofPath, row.Id);
         var proven = proof is not null && proof.Covers(row.Version, CoopVersion, settings!);
         if (!proven && db.SourceOf(row.Id) != CompatSource.Local)
@@ -1727,7 +1760,8 @@ public partial class MainViewModel : ObservableObject
             // The launcher's own modules ride along in the selection without a profile entry; they are not a mod's settings.
             var pm = launched.Mods.FirstOrDefault(m => m.Enabled && m.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
             if (pm is null) continue;
-            proofs.Add(new CompatProof(pm.Id, version, CoopVersion, nowUtc, ModSettings.From(pm, db.Find(id))));
+            var record = db.Find(id);
+            proofs.Add(new CompatProof(pm.Id, version, CoopVersion, nowUtc, ModSettings.From(pm, record, AutoServerExcluded(InstalledModule(id), record))));
         }
         CompatProofStore.Add(CompatProofPath, proofs);
         return proofs.Count;
@@ -1937,10 +1971,21 @@ public partial class MainViewModel : ObservableObject
     internal ModFolderChoices ModFolderChoicesFor(ModRow row)
     {
         var pm = Profile.Mods.FirstOrDefault(m => m.Id.Equals(row.Id, StringComparison.OrdinalIgnoreCase));
+        var record = CompatDb.Current.Find(row.Id);
+        // With no record, a data-only mod's automatic list stands where the record's would: it is what a launch does.
         return new ModFolderChoices(ModFolderChoices.FoldersIn(row.Folder), pm?.ServerExcludedFolders,
-            CompatDb.Current.Find(row.Id)?.ServerExcludedFolders ?? [], pm?.ClientExcludedFolders,
-            CompatDb.Current.Find(row.Id)?.ClientExcludedFolders);
+            (IReadOnlyList<string>?)record?.ServerExcludedFolders ?? AutoServerExcluded(row.Module, record) ?? [], pm?.ClientExcludedFolders,
+            record?.ClientExcludedFolders);
     }
+
+    /// <summary>The automatic "Client only" list for a mod with no record (<see cref="OverlayPlanner.RequestedExclusions"/>); null for none.</summary>
+    internal static IReadOnlyList<string>? AutoServerExcluded(DiscoveredModule? module, CompatRecord? record) =>
+        module is null || record is not null ? null : OverlayPlanner.RequestedExclusions(module, null, null).Requested;
+
+    /// <summary>The installed copy a profile mod launches from, as the Mods tab shows it; null when it is not installed.</summary>
+    private DiscoveredModule? InstalledModule(string id) =>
+        (Mods.FirstOrDefault(r => r.Enabled && !r.IsMissing && r.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+         ?? Mods.FirstOrDefault(r => !r.IsMissing && r.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))?.Module;
 
     /// <summary>
     /// Stores the two lists on the profile entry, not on the row. Rows are thrown away and rebuilt from the profile
@@ -2335,14 +2380,26 @@ public partial class MainViewModel : ObservableObject
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         Task.Run(() =>
         {
+            var scanned = new List<(ModRow Row, AutoCompatSignals Signals)>();
             foreach (var row in rows)
             {
                 if (generation != _scanGeneration) return;
                 ModderLords.Core.Compat.ScanResult scan;
                 try { scan = ModderLords.Core.Compat.AssemblyScan.Scan(row.Module); }
                 catch { continue; }     // a mod removed mid-scan; the next Rescan drops its row anyway
-                dispatcher.BeginInvoke(() => { if (generation == _scanGeneration) row.ApplyScan(scan); });
+                var signals = AutoSignalsFor(row.Module, scan);
+                scanned.Add((row, signals));
+                dispatcher.BeginInvoke(() =>
+                {
+                    if (generation != _scanGeneration) return;
+                    row.ApplyScan(scan);
+                    row.AutoSignals = signals;
+                    row.RefreshAutoCompat();
+                });
             }
+            // The authority classifier last, and only for mods every cheaper check passed: it reads Coop's own code
+            // and the mod's in full, so a large list would otherwise hold up the scan columns.
+            ClassifyAuthorityForAutoCompat(scanned, generation, dispatcher);
             // Only the enabled rows: a blocked assembly in a mod nobody has ticked is not a problem anyone has.
             var blocked = rows.Where(r => r.Enabled)
                 .Select(r => (Row: r, Files: BlockedFiles.Find(r.Module.FolderPath)))
@@ -2356,6 +2413,52 @@ public partial class MainViewModel : ObservableObject
                 CheckCoopOrder();   // the coop-binding check reads the scans, so it only has an answer once they are in
             });
         });
+    }
+
+    /// <summary>The cheap signals for the auto verdict: the scan, and server classes the manifest names but the DLLs lack.</summary>
+    private static AutoCompatSignals AutoSignalsFor(DiscoveredModule module, ModderLords.Core.Compat.ScanResult scan)
+    {
+        IReadOnlyList<string>? missing;
+        try { missing = module.HasCode ? OverlayPlanner.MissingServerSubmoduleClasses(module, ModderLords.Core.Compat.AssemblyScan.ModuleTypeNames) : []; }
+        catch { missing = null; }
+        return new AutoCompatSignals(scan, missing, null, null);
+    }
+
+    /// <summary>
+    /// Runs the authority classifier for the code mods with no record that passed every cheaper check, against the
+    /// installed Coop, and redoes their auto verdict. Without Coop's GameInterface.dll they stay Unknown and say why.
+    /// </summary>
+    private void ClassifyAuthorityForAutoCompat(IReadOnlyList<(ModRow Row, AutoCompatSignals Signals)> scanned, int generation,
+        System.Windows.Threading.Dispatcher dispatcher)
+    {
+        var db = CompatDb.Current;
+        // The signals as this pass gathered them, not read back from the rows: those are set on the UI thread later.
+        var pending = scanned.Where(x => !x.Row.IsGameModule && !x.Row.IsCoop && db.Find(x.Row.Id) is null
+                                         && ModderLords.Core.Compat.AutoCompat.NeedsAuthority(x.Row.Module, x.Signals))
+            .ToList();
+        if (pending.Count == 0) return;
+        ModderLords.Core.Compat.Authority.CoopSinkCatalogue? coop = null;
+        try
+        {
+            if (ModderLords.Core.Compat.Authority.CoopSinks.FindGameInterface(GamePaths.SteamLibraries()) is { } gameInterface)
+                coop = ModderLords.Core.Compat.Authority.CoopSinks.Load(gameInterface);
+        }
+        catch { coop = null; }
+        if (coop is null) return; // they keep "not classified" as their reason
+        foreach (var (row, signals) in pending)
+        {
+            if (generation != _scanGeneration) return;
+            ModderLords.Core.Compat.Authority.AuthorityReport report;
+            try { report = ModderLords.Core.Compat.Authority.AuthorityScan.Classify(ModderLords.Core.Compat.Authority.ModAnalysis.Analyse(row.Module), coop); }
+            catch (Exception ex) { report = new ModderLords.Core.Compat.Authority.AuthorityReport { ModuleId = row.Id, NotAnalysable = true, Notes = { ex.Message } }; }
+            var withAuthority = signals with { Authority = report };
+            dispatcher.BeginInvoke(() =>
+            {
+                if (generation != _scanGeneration) return;
+                row.AutoSignals = withAuthority;
+                row.RefreshAutoCompat();
+            });
+        }
     }
 
     /// <summary>
