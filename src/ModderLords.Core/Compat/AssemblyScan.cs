@@ -39,8 +39,14 @@ public sealed record ScanResult(
     IReadOnlyList<string>? DesktopAssemblies = null,
     /// <summary>Where those references sit, when the scan could place them (<see cref="DesktopSiteScan"/>). Null means
     /// not placed - a hand-built result or a scan that predates this - and is read as the certain-crash case.</summary>
-    DesktopSites? DesktopSites = null)
+    DesktopSites? DesktopSites = null,
+    /// <summary>How the mod writes its own data into the save, one line per way found: calls to
+    /// <c>IDataStore.SyncData</c>, and types deriving from <c>SaveableTypeDefiner</c> by name. Empty or null = none.</summary>
+    IReadOnlyList<string>? SaveData = null)
 {
+    /// <summary>The mod keeps its own data in the save (<see cref="SaveData"/>).</summary>
+    public bool SavesOwnData => SaveData is { Count: > 0 };
+
     public string Summary => Verdict switch
     {
         ServerVerdict.ServerSafe => "server-safe",
@@ -227,6 +233,8 @@ public static class AssemblyScan
         var settingsClasses = new SortedSet<string>(StringComparer.Ordinal);
         var usesMcm = false;
         var coopRefs = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var syncsData = false;
+        var saveDefiners = new SortedSet<string>(StringComparer.Ordinal);
         var notes = new List<string>();
 
         foreach (var dll in dlls)
@@ -296,6 +304,7 @@ public static class AssemblyScan
                 {
                     var b = kv.Value;
                     if (defBase.TryGetValue(b, out var grand)) b = grand;   // one level of mod-internal inheritance
+                    if (kv.Value == "SaveableTypeDefiner" || b == "SaveableTypeDefiner") saveDefiners.Add(kv.Key);
                     if (b == "CampaignBehaviorBase") campaignBehaviors.Add(kv.Key);
                     else if (b is "MissionLogic" or "MissionBehavior" or "MissionNetwork") missionBehaviors.Add(kv.Key);
                 }
@@ -325,6 +334,9 @@ public static class AssemblyScan
                     var tn = md.GetString(parent.Name);
                     var mn = md.GetString(mr.Name);
                     foreach (var (t, m) in GuardedMembers) if (tn == t && mn == m) guarded.Add(tn + "." + mn);
+                    // Every campaign behaviour must override SyncData, and most leave it empty; only a call to the data
+                    // store's SyncData actually writes something into the save.
+                    if (tn == "IDataStore" && mn == "SyncData") syncsData = true;
                 }
             }
             catch (Exception ex) { notes.Add(Path.GetFileName(dll) + ": " + ex.Message); }
@@ -349,7 +361,10 @@ public static class AssemblyScan
         if (hard.Count > 0) notes.Add("constructs UI objects: " + string.Join(", ", hard));
         if (story.Count > 0 && storyModeOptional)
             notes.Add("StoryMode dependency is declared optional; probably fine when the reference is only in StoryMode-specific code paths");
-        return new ScanResult(moduleId, verdict, ui.ToList(), story.ToList(), guarded.ToList(), notes, campaignBehaviors.ToList(), missionBehaviors.ToList(), settingsClasses.ToList(), usesMcm, coopRefs.ToList(), desktop.ToList(), desktopSites);
+        var saveData = new List<string>();
+        if (syncsData) saveData.Add("stores values with IDataStore.SyncData");
+        if (saveDefiners.Count > 0) saveData.Add("defines its own save types (" + string.Join(", ", saveDefiners.Take(3)) + (saveDefiners.Count > 3 ? ", ..." : "") + ")");
+        return new ScanResult(moduleId, verdict, ui.ToList(), story.ToList(), guarded.ToList(), notes, campaignBehaviors.ToList(), missionBehaviors.ToList(), settingsClasses.ToList(), usesMcm, coopRefs.ToList(), desktop.ToList(), desktopSites, saveData);
     }
 
     // ---- settings-shaped classes (metadata only) ----------------------------------------------------------------

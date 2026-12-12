@@ -513,7 +513,7 @@ Stock server modules and Coop itself are never listed.
 | Settings | What the Mod settings tab will find for this mod: `MCM`, `own settings (N values)` (a plain settings class found by the scan), both, or `none found`. Hover for the class names. |
 | Locked to host | With Settings sync on: ticked, players get this mod's settings from the server and their own changes are put back; unticked, each player keeps their own. Leave it ticked for mods whose settings change the shared world. |
 | Source | Where this copy was found (game `Modules`, Workshop, an extra folder), or `MISSING` for a mod in the profile that is not on this PC. |
-| Notes | Host mode only. `version the game cannot read`: the manifest's version is not a form Bannerlord parses. `client-only tags`: its manifest asks servers to skip it (handled by the Server + Client role). `data only`: XML content, no code. |
+| Notes | Host mode only. `version the game cannot read`: the manifest's version is not a form Bannerlord parses. `client-only tags`: its manifest asks servers to skip it (handled by the Server + Client role). `data only`: XML content, no code. `saves its own data`: its code writes data of its own into the save, so removing it from a world that has used it loses that data or can stop the save loading. |
 | Folder | Where the mod lives. A number as the folder name means a Steam Workshop item. |
 
 **Roles** (Host mode only)

@@ -463,7 +463,7 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="{l:T 'Notes'}" x:Name="NotesColumn" Binding="{Binding Notes}" IsReadOnly="True" Width="150">
-                                    <!-- The crash note in full: the cell only has room for "crashed in N mod sets this week". -->
+                                    <!-- The notes in full: the cell only has room for "crashed in N mod sets this week" and "saves its own data". -->
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="ToolTip" Value="{Binding NotesTip}" />
