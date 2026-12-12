@@ -88,10 +88,11 @@ Drop the game's crash folder or log file on the window. ModderLords says what cr
 and how often those mods crashed for others this week. Nothing is sent. [More](#dropping-files)
 
 ### Ask for help with a problem?
-<!-- help-keywords: report, bug, support, issue, github, help, contact -->
+<!-- help-keywords: report, bug, support, issue, github, help, contact, crash, broken, black screen, which mod -->
 
-Press **Report a problem…** on the top bar. It packs the logs that matter into a redacted zip and opens the GitHub bug
-form, or sends the zip straight to ModderLords if you choose. [More](#report-a-problem)
+Press **I have a problem…** on the top bar. It first reads your last game's logs and names the mod most likely behind
+the error, with a button to turn it off. Still stuck? It packs the logs that matter into a redacted zip and opens the
+GitHub bug form, or sends the zip straight to ModderLords if you choose. [More](#i-have-a-problem)
 
 ### Change a mod's settings for everyone on my server?
 <!-- help-keywords: mcm, mod settings, settings sync, config, options, same settings, retinues settings, settings.ini -->
@@ -154,7 +155,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
   not found on their own (a GOG, Xbox or copied install). **Set game folder…** on the bottom bar opens it when the game
   was not found.
 - **Re-sync junctions**: links the server's mods again, after a Workshop update or a Steam re-download of the server.
-- **Help** (F1), **Report a problem…**, **Updates**, and **Dark** / **Light** for the theme.
+- **Help** (F1), **I have a problem…**, **Updates**, and **Dark** / **Light** for the theme.
 - **Launch client**, **Launch server** and **Stop**: start your game, start the server, stop the server. While a
   world is being created, a progress bar on the top bar follows it.
 - The bottom bar has the status line, the server and game folders in use, and the language list.
@@ -397,13 +398,22 @@ player. It only moves gold they have, so it works with cheats off.
 Copies of the hosted save at start, hourly while running, and after stopping. Pick an older one
 on the Saves tab and the next launch loads it.
 
-### Report a problem
-<!-- help-keywords: report, bug, support, zip, logs, send logs, issue -->
+### I have a problem
+<!-- help-keywords: report a problem, report, bug, support, zip, logs, send logs, issue, crash, error, which mod, broken screen, black screen, turn off mod -->
 
-**Report a problem…** on the top bar builds a redacted support zip of the logs that matter and opens the GitHub bug
-form, where you attach it. Or press **Send to ModderLords**: the same zip (never a save) goes privately to the
-maintainer, is deleted after 30 days, and you get an id to quote in your issue. See
-[the support report](#the-support-report).
+**I have a problem…** on the top bar first reads the logs of your last game session on this PC and looks for an error
+thrown by a mod's own code. When it finds one it says which mod, where you were (the party screen, a battle, loading
+a save) and what that kind of error usually means. **Turn off** unticks that mod in this profile and saves it; tick it
+again on the Mods tab to undo. In co-op everyone's mods must match, so the host turns it off too. **Copy details**
+copies what it found.
+
+It reads only this PC's logs. If you play on someone else's server and nothing is found, the error may be on their
+side: ask the host to open **I have a problem…** too. When you host on the same PC as your game, both sides are read.
+
+**Still stuck? Send a report** builds a redacted support zip of the logs that matter, with what was found in
+`triage.txt`, and opens the GitHub bug form, where you attach it. Or press **Send to ModderLords**: the same zip
+(never a save) goes privately to the maintainer, is deleted after 30 days, and you get an id to quote in your issue.
+See [the support report](#the-support-report).
 
 ### Updates
 <!-- help-keywords: update, new version, upgrade, release, skip version -->
@@ -736,7 +746,13 @@ or is older than it. A profile with no verifications is a draft, which only deve
 
 ## The support report
 
-**Report a problem…** gathers the launch plan, profile, module list and the recent logs that matter from the launcher,
+**I have a problem…** first runs the crash triage (`Core/Support/CrashTriage.cs`) on this PC's logs: the newest game
+log (`rgl_log_<pid>.txt`, one per game process) marks when the last session started, and only logs written since
+then are read, so an old error is not blamed. It parses .NET exceptions, collapses repeats, and blames the first one
+whose stack has a mod's own code in it, matched by the DLL names in the mods' `SubModule.xml`; libraries that run
+other mods' code (Harmony, ButterLib, UIExtenderEx, MCM, Coop) are blamed only when no other mod is in the trace. The
+result goes into the bundle as `triage.txt`, and `ModderLords.Cli triage BUNDLE.zip` runs the same on a bundle someone
+sent. The bundle itself gathers the launch plan, profile, module list and the recent logs that matter from the launcher,
 server, game, Coop, crash folder and mods. It redacts them: folder paths, user and PC names, passwords and keys, IP
 addresses and Steam ids. It packs a zip with a manifest of every file and its hash. A save is only added if you pick
 one, and goes in a second zip. Nothing is uploaded unless you say so: you attach the zip to the GitHub form yourself,

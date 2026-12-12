@@ -8,7 +8,7 @@
         <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="{l:T 'Send the logs'}" Command="{Binding SendCrashLogsCommand}" FontWeight="Bold" Margin="8,0,0,0" Padding="10,2"
-                        ToolTip="{l:T 'Upload the redacted Report a problem ZIP for this crash, without any save. Only the ModderLords maintainer can read it; it is deleted after 30 days.'}" />
+                        ToolTip="{l:T 'Upload the redacted I have a problem ZIP for this crash, without any save. Only the ModderLords maintainer can read it; it is deleted after 30 days.'}" />
                 <Button Content="{l:T 'No'}" Command="{Binding DeclineCrashLogsCommand}" Margin="4,0,0,0" Padding="10,2"
                         ToolTip="{l:T 'Send nothing more about this crash'}" />
             </StackPanel>

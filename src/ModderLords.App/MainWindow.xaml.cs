@@ -500,18 +500,29 @@ public partial class MainWindow : Window
 
     /// <summary>Also called by the global UI-exception handler, so an error can lead straight to the same reviewed,
     /// user-initiated workflow. The bundle is built off the UI thread; capturing the current bound state is not.</summary>
+    /// <summary>I have a problem's "Turn off": unticks every ticked copy of the mod and saves the profile.</summary>
+    private bool DisableModFromTriage(string moduleId)
+    {
+        var rows = ViewModel.Mods.Where(r => r.Enabled && r.Id.Equals(moduleId, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (rows.Count == 0) return false;
+        foreach (var row in rows) row.Enabled = false;
+        ViewModel.SaveProfileCommand.Execute(null);
+        ViewModel.Status = Loc.F("{0} turned off by I have a problem.", moduleId);
+        return true;
+    }
+
     public async Task ShowSupportReportAsync()
     {
         SupportReportContext context;
         try { context = SupportReportService.Capture(ViewModel); }
         catch (Exception ex)
         {
-            MessageBox.Show(this, Loc.T("Could not inspect the current diagnostics: ") + ex.Message, Loc.T("Report a problem"),
+            MessageBox.Show(this, Loc.T("Could not inspect the current diagnostics: ") + ex.Message, Loc.T("I have a problem"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
-        var review = new SupportReportWindow(context, SupportUpload.Available) { Owner = this };
+        var review = new SupportReportWindow(context, SupportUpload.Available, DisableModFromTriage, ViewModel.IsHost) { Owner = this };
         if (review.ShowDialog() != true) return;
         if (review.SendChosen)
         {
@@ -560,7 +571,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Report a problem's Send: the same redacted bundle, without a save, uploaded on its own. The player gets the id
+    /// I have a problem's Send: the same redacted bundle, without a save, uploaded on its own. The player gets the id
     /// to quote in a GitHub issue, on the clipboard too, and can open the issue form from here.
     /// </summary>
     private async Task SendSupportReportAsync(SupportReportContext context)

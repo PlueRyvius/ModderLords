@@ -14,8 +14,8 @@
         <!-- Links out, and the way to a person when the help does not answer it. -->
         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <Button DockPanel.Dock="Right" Content="{l:T 'Close'}" IsCancel="True" MinWidth="80" Margin="4,0,0,0" />
-            <Button DockPanel.Dock="Right" Content="{l:T 'Report a problem…'}" Click="ReportProblem_Click" MinWidth="116" Margin="4,0"
-                    ToolTip="{l:T 'Create a private-on-this-PC, redacted support ZIP, then open the public GitHub bug-report form. Nothing is uploaded automatically.'}" />
+            <Button DockPanel.Dock="Right" Content="{l:T 'I have a problem…'}" Click="ReportProblem_Click" MinWidth="116" Margin="4,0"
+                    ToolTip="{l:T 'Find which mod broke your last game from its logs, or send a redacted report. Nothing is uploaded unless you press Send.'}" />
             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource MutedForeground}">
                 <Run Text="{l:T 'Not answered here?'}" />
                 <Hyperlink Click="FullGuide_Click" Foreground="{DynamicResource LogTool}"><Run Text="{l:T 'The full guide on GitHub'}" /></Hyperlink>

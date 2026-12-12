@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -47,8 +47,34 @@ internal sealed class SupportReportContext
     public required IReadOnlyList<SupportCategoryEstimate> Categories { get; init; }
     public required bool ServerRunning { get; init; }
 
+    /// <summary>What the triage found, set by the window once it has run. A bundle made without the window runs it.</summary>
+    public TriageReport? Triage { get; set; }
+
+    /// <summary>Reads the last game session's logs on this PC and names the mod most likely behind an error.</summary>
+    public TriageReport RunTriage()
+    {
+        var modules = CrashTriage.ModulesFrom(CatalogModules.Select(m =>
+            (m.Id, m.Info.SubModules.Select(s => s.DLLName ?? ""))));
+        var files = new List<TriageLogFile>();
+        foreach (var source in Sources.Where(s => s.Category is SupportReportService.GameLogCategory or SupportReportService.ModLogCategory
+                                                  or "Coop server logs" or "engine error logs" or "application errors"))
+        {
+            try
+            {
+                var info = new FileInfo(source.Path);
+                if (info.Exists && info.Extension is ".log" or ".txt")
+                    files.Add(new TriageLogFile(info.FullName, info.CreationTimeUtc, info.LastWriteTimeUtc));
+            }
+            catch { }
+        }
+        return CrashTriage.AnalyzeFiles(CrashTriage.LastSession(files), modules);
+    }
+
     public SupportBundleRequest BuildRequest(SupportSaveInfo? selectedSave)
     {
+        string triageText;
+        try { triageText = CrashTriage.Format(Triage ??= RunTriage()); }
+        catch (Exception ex) { triageText = "Triage failed: " + ex.Message; }
         var modules = CatalogModules.Select(module =>
         {
             ModuleStates.TryGetValue(Normalize(module.FolderPath), out var state);
@@ -62,7 +88,7 @@ internal sealed class SupportReportContext
             Modules = modules,
             EffectiveLoadOrder = LoadOrder,
             TextSources = Sources,
-            GeneratedText = Generated,
+            GeneratedText = [.. Generated, new SupportGeneratedText("triage.txt", triageText, 95)],
             InitialWarnings = Warnings,
             PathTokens = PathTokens,
             KnownSecrets = KnownSecrets,

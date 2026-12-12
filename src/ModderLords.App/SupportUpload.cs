@@ -5,8 +5,8 @@ using ModderLords.Core.Support;
 namespace ModderLords.App;
 
 /// <summary>
-/// Sends the Report a problem ZIP to ModderLords' worker (POST /reports/&lt;id&gt;/bundle or /reports/bundles), only
-/// ever after the player said Yes to that one upload: the crash banner's "Send the logs", or Report a problem's Send.
+/// Sends the I have a problem ZIP to ModderLords' worker (POST /reports/&lt;id&gt;/bundle or /reports/bundles), only
+/// ever after the player said Yes to that one upload: the crash banner's "Send the logs", or I have a problem's Send.
 /// The ZIP is built the same way as the one saved for GitHub, already redacted, but held to the worker's cap and never
 /// with a save. It stays on this PC as well, in the same support folder.
 /// </summary>

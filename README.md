@@ -847,7 +847,7 @@ count for that day, mod set and versions. A server stopped before it was serving
 rather than a mod's (Coop's terms not accepted, a modified Coop, War Sails settings, world creation), send nothing.
 
 **The logs, only if you say so.** After a `crash`, `failed-start` or `game-crash` report is sent, a banner asks _Send
-the logs for this crash too?_ Only **Send the logs** uploads them: the same redacted ZIP that **Report a problem…** makes (see
+the logs for this crash too?_ Only **Send the logs** uploads them: the same redacted ZIP that **I have a problem…** makes (see
 [Reporting a problem](#troubleshooting)), never with a save, at most 10 MB. It goes to the ModderLords maintainer only, is not
 public, and is deleted after 30 days. **No** sends nothing more, and the question is asked again only for the next
 crash. Logs are never sent without that Yes, whatever the checkbox says.
@@ -968,8 +968,9 @@ the game's `Modules` folder or the Workshop can be added there too, under **Extr
 **Help in the app.** Press **Help** on the top bar, or F1, for searchable help on how to do things; F1 opens the
 article for the tab you are on. It is Part 1 of [How ModderLords works](docs/HOW-IT-WORKS.md).
 
-**Reporting a problem.** Click **Report a problem…** at the top of the window. ModderLords shows what it found, then
-creates a redacted support ZIP and opens the GitHub bug-report form with the ZIP selected in Explorer. Drag it into
+**Reporting a problem.** Click **I have a problem…** at the top of the window. ModderLords first reads your last
+game's logs and names the mod most likely behind the error, with a **Turn off** button for it. Under **Still stuck?
+Send a report** it shows what a report would contain, then creates a redacted support ZIP and opens the GitHub bug-report form with the ZIP selected in Explorer. Drag it into
 the form. Nothing is uploaded automatically. GitHub issues and attachments are public, so review the ZIP before
 posting it. Saves are never included unless you choose one, are packaged separately, and cannot be captured while
 the server is running. **Send to ModderLords** instead uploads the same redacted ZIP, never a save, to the
@@ -984,7 +985,7 @@ ModderLords maintainer only; it is not public and is deleted after 30 days. You 
   and relies only on their public interfaces; it contains none of their code.
 - Mods loaded with the **Run** role on a server were mostly written for single player. Many work, some need fixes like
   those CoopModPatch provides. See `ROADMAP.md` for where this is heading.
-- Report problems with **Report a problem…**; its bundle includes the relevant launcher, server and crash logs plus
+- Report problems with **I have a problem…**; its bundle includes the relevant launcher, server and crash logs plus
   the exact mod inventory and redacted configuration.
 
 ## Settings sync (optional, players install one extra mod)

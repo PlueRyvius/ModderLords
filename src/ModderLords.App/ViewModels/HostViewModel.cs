@@ -1452,7 +1452,7 @@ public partial class HostViewModel : ObservableObject
     internal void OfferCrashLogs(string reportId, string what)
     {
         _crashLogsReportId = reportId;
-        CrashLogsOffer = Loc.F("The {0} report was sent. Send the logs for this {0} too? They are the Report a problem ZIP, redacted the same way, without any save. Only the ModderLords maintainer can read them, and they are deleted after 30 days.", what);
+        CrashLogsOffer = Loc.F("The {0} report was sent. Send the logs for this {0} too? They are the I have a problem ZIP, redacted the same way, without any save. Only the ModderLords maintainer can read them, and they are deleted after 30 days.", what);
     }
 
     [RelayCommand(CanExecute = nameof(CanSendCrashLogs))]
