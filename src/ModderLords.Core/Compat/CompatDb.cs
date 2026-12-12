@@ -9,7 +9,11 @@ namespace ModderLords.Core.Compat;
 /// <summary>Curated verdict for one mod under Coop. Unknown = no record.</summary>
 public enum CompatVerdict { Unknown, Works, NeedsRecipe, Broken }
 
-public enum CompatSource { None, Bundled, Local }
+/// <summary>
+/// Where a badge comes from. Auto is not a record: the launcher's own verdict for a mod nobody has recorded
+/// (<see cref="AutoCompat"/>), shown only where there is no Bundled or Local record.
+/// </summary>
+public enum CompatSource { None, Bundled, Local, Auto }
 
 /// <summary>
 /// One curated entry: what is known about a mod on the Coop dedicated server and which launcher defaults to use for it.
@@ -84,6 +88,20 @@ public sealed class CompatRecord
 public sealed record CompatBadge(CompatVerdict Verdict, bool VersionUntested, CompatSource Source, CompatRecord? Record, bool OverBundled = false)
 {
     public static readonly CompatBadge None = new(CompatVerdict.Unknown, false, CompatSource.None, null);
+
+    /// <summary>The launcher's own verdict, for a mod with no record. Null until it has been worked out.</summary>
+    public AutoCompatResult? Auto { get; init; }
+
+    /// <summary>True for "Likely works (auto)". The verdict itself stays Unknown: no record says Works.</summary>
+    public bool LikelyWorks => Source == CompatSource.Auto && Auto is { LikelyWorks: true };
+
+    /// <summary>
+    /// The badge the Mods tab shows: a curated record always wins; with none, the auto verdict when there is one.
+    /// </summary>
+    public static CompatBadge WithAuto(CompatBadge curated, AutoCompatResult? auto) =>
+        curated.Source != CompatSource.None || auto is null
+            ? curated
+            : new CompatBadge(CompatVerdict.Unknown, false, CompatSource.Auto, null) { Auto = auto };
 }
 
 /// <summary>The on-disk shape shared by the bundled file, the local override and export files.</summary>

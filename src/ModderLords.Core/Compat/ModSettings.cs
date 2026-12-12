@@ -19,13 +19,18 @@ public sealed record ModSettings(
     IReadOnlyList<string> ServerExcludedFolders,
     IReadOnlyList<string> ClientExcludedFolders)
 {
-    public static ModSettings From(ProfileMod mod, CompatRecord? record) => new(
+    /// <param name="autoServerExcluded">
+    /// The automatic "Client only" list (<see cref="OverlayPlanner.RequestedExclusions"/>), which applies only when there
+    /// is neither a profile list nor a record. Carried into a submitted record so the record, once it ships, keeps
+    /// leaving out what the tested launch left out.
+    /// </param>
+    public static ModSettings From(ProfileMod mod, CompatRecord? record, IReadOnlyList<string>? autoServerExcluded = null) => new(
         mod.Role,
         mod.ServerAuthoritative,
         // The list only means something while the tick is on; kept out otherwise so toggling the tick off and on
         // around an untouched list is not a different setting.
         mod.ServerAuthoritative ? mod.ClientSideBehaviors.Distinct(StringComparer.Ordinal).OrderBy(b => b, StringComparer.Ordinal).ToList() : [],
-        Folders(mod.ServerExcludedFolders ?? record?.ServerExcludedFolders),
+        Folders(mod.ServerExcludedFolders ?? (record is not null ? record.ServerExcludedFolders : autoServerExcluded)),
         Folders(mod.ClientExcludedFolders ?? record?.ClientExcludedFolders));
 
     /// <summary>Names a launch would honour: what it ignores with a warning has no place in a record sent to everyone.</summary>

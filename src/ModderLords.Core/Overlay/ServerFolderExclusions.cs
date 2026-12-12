@@ -54,6 +54,32 @@ public static class ServerFolderExclusions
         return null;
     }
 
+    /// <summary>
+    /// Folder kinds a data-only mod can leave off the server by default: what TaleWorlds' own dedicated-server copy of
+    /// the game leaves out, plus the editor folders that go with unpacked Assets.
+    ///
+    /// Measured 2026-12-12 against the Coop dedicated server's engine\Modules\Native: it keeps Atmospheres,
+    /// DsAssetPackages, ModuleData, ModuleSounds, NavMeshPrefabs, Prefabs, SceneObj and Sounds, and drops the client
+    /// game's AssetPackages, EmAssetPackages, GUI, Music, SceneEditData, TileSets and Videos. Shaders is render-only
+    /// (the client's Native has none either; mods ship it for their materials). AssetSources and RuntimeDataCache are
+    /// the sources and compiled cache of editor Assets, which the server is never shown.
+    ///
+    /// Not here, on purpose: DsAssetPackages (the pack made for dedicated servers: skeletons, animations, physics),
+    /// ModuleData, SceneObj, Prefabs, NavMeshPrefabs, Atmospheres, Sounds and ModuleSounds, which the server's own
+    /// Native keeps. AssetPackages and Assets are already never shown (<see cref="NeverShownToServer"/>).
+    /// </summary>
+    public static IReadOnlyList<string> RenderOnlyFolders { get; } =
+        ["AssetSources", "RuntimeDataCache", "EmAssetPackages", "GUI", "Music", "SceneEditData", "TileSets", "Videos", "Shaders"];
+
+    /// <summary>
+    /// The default "Client only" list for a data-only mod with no compat record and no choice in the profile: its
+    /// top-level folders that are <see cref="RenderOnlyFolders"/>, named as they are on disk. A mod with code gets
+    /// none: its code may read its own folders, and nothing says which.
+    /// </summary>
+    public static IReadOnlyList<string> AutoForDataOnly(IEnumerable<string> foldersInMod) =>
+        foldersInMod.Where(n => RenderOnlyFolders.Contains(n, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     /// <summary>The names that can be honoured, without repeats, and the ones that cannot.</summary>
     public static (IReadOnlyList<string> Valid, IReadOnlyList<string> Rejected) Split(IEnumerable<string>? names)
     {

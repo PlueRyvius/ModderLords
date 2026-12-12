@@ -452,6 +452,7 @@
                                                             <DataTrigger Binding="{Binding CompatVerdictValue}" Value="{x:Static compat:CompatVerdict.Works}"><Setter Property="Foreground" Value="{DynamicResource SuccessForeground}" /></DataTrigger>
                                                             <DataTrigger Binding="{Binding CompatVerdictValue}" Value="{x:Static compat:CompatVerdict.NeedsRecipe}"><Setter Property="Foreground" Value="{DynamicResource WarningForeground}" /></DataTrigger>
                                                             <DataTrigger Binding="{Binding CompatVerdictValue}" Value="{x:Static compat:CompatVerdict.Broken}"><Setter Property="Foreground" Value="{DynamicResource DangerForeground}" /></DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsAutoCompat}" Value="True"><Setter Property="FontStyle" Value="Italic" /></DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </TextBlock.Style>

@@ -16,11 +16,19 @@ namespace ModderLords.Core.Tests;
 public sealed class ServerFolderExclusionPlannerTests
 {
     /// <summary>A mod that would get a direct junction: no client-only tags, no bins on disk (the path does not exist).</summary>
-    private static DiscoveredModule Mod(string id = "Mod") =>
-        new(id, "v1.0.0", @"X\" + id, ModuleSourceKind.Workshop, new ModuleInfoExtended { Id = id, Name = id });
+    /// <param name="hasCode">False makes it data-only, which with no record and no profile list gets the automatic list.</param>
+    private static DiscoveredModule Mod(string id = "Mod", bool hasCode = false) =>
+        new(id, "v1.0.0", @"X\" + id, ModuleSourceKind.Workshop, new ModuleInfoExtended
+        {
+            Id = id, Name = id,
+            SubModules = hasCode ? [new SubModuleInfoExtended { Name = id, DLLName = id + ".dll", SubModuleClassType = id + ".Sub" }] : [],
+        });
 
     private static OverlayEntry Plan(IReadOnlyList<string>? profile, IReadOnlyList<string>? record, params string[] foldersOnDisk) =>
-        Assert.Single(OverlayPlanner.Plan(@"X\overlay", @"X\engine", [new ModSelection(Mod(), ServerRole.Run)],
+        PlanFor(Mod(), profile, record, foldersOnDisk);
+
+    private static OverlayEntry PlanFor(DiscoveredModule mod, IReadOnlyList<string>? profile, IReadOnlyList<string>? record, params string[] foldersOnDisk) =>
+        Assert.Single(OverlayPlanner.Plan(@"X\overlay", @"X\engine", [new ModSelection(mod, ServerRole.Run)],
             scan: _ => new ScanResult("Mod", ServerVerdict.ServerSafe, [], [], [], [], [], [], [], false),
             record: _ => record is null ? null : new CompatRecord { Id = "Mod", ServerExcludedFolders = record.ToList() },
             typeNames: _ => [],
@@ -28,13 +36,60 @@ public sealed class ServerFolderExclusionPlannerTests
             topLevelFolders: _ => foldersOnDisk).Entries);
 
     [Fact]
-    public void Nothing_asked_for_keeps_the_direct_junction()
+    public void Nothing_asked_for_keeps_a_code_mods_direct_junction()
     {
-        var entry = Plan(profile: null, record: null, "ModuleData", "AssetPackages", "AssetSources", "RuntimeDataCache");
+        var entry = PlanFor(Mod(hasCode: true), profile: null, record: null, "ModuleData", "AssetPackages", "AssetSources", "RuntimeDataCache", "GUI");
 
         Assert.Equal(OverlayKind.DirectJunction, entry.Kind);
         Assert.Empty(entry.ExcludedFolders ?? []);
         Assert.DoesNotContain(entry.Notes, n => n.StartsWith(OverlayPlanner.LeftOutNote));
+    }
+
+    /// <summary>
+    /// A data-only mod nobody has recorded leaves out what TaleWorlds' own dedicated-server copy of Native leaves out,
+    /// and keeps everything that copy keeps: the server still reads its data, scenes and server asset pack.
+    /// </summary>
+    [Fact]
+    public void A_data_only_mod_with_no_record_leaves_its_render_only_folders_off_the_server()
+    {
+        var entry = Plan(profile: null, record: null,
+            "ModuleData", "SceneObj", "DsAssetPackages", "Prefabs", "NavMeshPrefabs", "Atmospheres", "Sounds", "ModuleSounds",
+            "AssetPackages", "EmAssetPackages", "gui", "Music", "SceneEditData", "TileSets", "Videos", "Shaders", "AssetSources", "RuntimeDataCache");
+
+        Assert.Equal(OverlayKind.Shadow, entry.Kind);
+        Assert.Equal(["EmAssetPackages", "gui", "Music", "SceneEditData", "TileSets", "Videos", "Shaders", "AssetSources", "RuntimeDataCache"],
+            entry.ExcludedFolders);
+        Assert.Contains(OverlayPlanner.LeftOutNote + string.Join(", ", entry.ExcludedFolders!) + OverlayPlanner.AutoNote, entry.Notes);
+        Assert.DoesNotContain(entry.Notes, n => n.StartsWith(OverlayPlanner.NotLeftOutNote));
+    }
+
+    [Fact]
+    public void A_data_only_mod_with_nothing_render_only_keeps_its_direct_junction()
+    {
+        var entry = Plan(profile: null, record: null, "ModuleData", "SceneObj", "DsAssetPackages", "AssetPackages");
+
+        Assert.Equal(OverlayKind.DirectJunction, entry.Kind);
+        Assert.Empty(entry.ExcludedFolders ?? []);
+    }
+
+    /// <summary>The automatic list is a default only: a profile's choice, or a record (even one that names nothing), wins.</summary>
+    [Fact]
+    public void A_profile_list_or_any_record_replaces_the_automatic_list()
+    {
+        Assert.Empty(Plan(profile: [], record: null, "ModuleData", "GUI", "EmAssetPackages").ExcludedFolders ?? []);
+        Assert.Equal(["GUI"], Plan(profile: ["GUI"], record: null, "ModuleData", "GUI", "EmAssetPackages").ExcludedFolders);
+        Assert.Empty(Plan(profile: null, record: [], "ModuleData", "GUI", "EmAssetPackages").ExcludedFolders ?? []);
+        Assert.Equal(["EmAssetPackages"], Plan(profile: null, record: ["EmAssetPackages"], "ModuleData", "GUI", "EmAssetPackages").ExcludedFolders);
+    }
+
+    [Fact]
+    public void The_automatic_list_covers_only_render_only_folder_kinds()
+    {
+        Assert.Equal(["EmAssetPackages", "GUI"],
+            ServerFolderExclusions.AutoForDataOnly(["ModuleData", "SceneObj", "DsAssetPackages", "EmAssetPackages", "GUI", "MyOwnFolder", "Sounds"]));
+        foreach (var kept in new[] { "ModuleData", "SceneObj", "DsAssetPackages", "Prefabs", "NavMeshPrefabs", "Atmospheres", "Sounds", "ModuleSounds", "bin" })
+            Assert.DoesNotContain(kept, ServerFolderExclusions.RenderOnlyFolders, StringComparer.OrdinalIgnoreCase);
+        Assert.All(ServerFolderExclusions.RenderOnlyFolders, n => Assert.Null(ServerFolderExclusions.Problem(n)));
     }
 
     /// <summary>
@@ -308,6 +363,35 @@ public sealed class ServerFolderExclusionOverlayTests : IDisposable
         new OverlayApplier().Apply(Plan(mod, [], record: ["RuntimeDataCache"]));
         Assert.True(Junction.PointsTo(link, mod.FolderPath));
         Assert.True(Directory.Exists(Path.Combine(link, "RuntimeDataCache")));
+    }
+
+    [Fact]
+    public void A_data_only_mod_on_disk_reaches_the_server_without_its_render_only_folders()
+    {
+        var folder = Path.Combine(_root, "mods", "Plate");
+        foreach (var dir in new[] { "ModuleData", "DsAssetPackages", "EmAssetPackages", "GUI", "AssetPackages" })
+        {
+            Directory.CreateDirectory(Path.Combine(folder, dir));
+            File.WriteAllText(Path.Combine(folder, dir, "f.txt"), dir);
+        }
+        File.WriteAllText(Path.Combine(folder, "SubModule.xml"), """
+            <?xml version="1.0" encoding="utf-8"?>
+            <Module><Id value="Plate"/><Name value="Plate"/><Version value="v1.0.0"/><SubModules/></Module>
+            """);
+        var mod = ModuleCatalog.TryParse(folder, ModuleSourceKind.Custom, out var problem) ?? throw new Exception(problem);
+        Assert.False(mod.HasCode);
+
+        var plan = OverlayPlanner.Plan(_overlay, _engineModules, [new ModSelection(mod, ServerRole.Run)], record: _ => null);
+        Assert.Equal(["EmAssetPackages", "GUI"], plan.Entries.Single().ExcludedFolders!.OrderBy(n => n));
+        Assert.Empty(new OverlayApplier().Apply(plan).Warnings);
+
+        var seen = Path.Combine(_engineModules, "Plate");
+        Assert.True(File.Exists(Path.Combine(seen, "ModuleData", "f.txt")));
+        Assert.True(File.Exists(Path.Combine(seen, "DsAssetPackages", "f.txt")));
+        Assert.False(Directory.Exists(Path.Combine(seen, "EmAssetPackages")));
+        Assert.False(Directory.Exists(Path.Combine(seen, "GUI")));
+        Assert.False(Directory.Exists(Path.Combine(seen, "AssetPackages")));
+        Assert.True(File.Exists(Path.Combine(folder, "GUI", "f.txt")));
     }
 
     [Fact]

@@ -279,6 +279,29 @@ Each mod on the server has a role:
   only with **Experimental compatibility** on (Server tab, Advanced), and needs Settings sync. See
   [recipes](#recipes-server-only-logic).
 
+### Will this mod work in co-op?
+<!-- help-keywords: compat, compatibility, likely works, unknown, auto, works, broken, needs recipe, verdict, data only -->
+<!-- help-tab: Mods -->
+
+The **Compat** column on **Mods** (Host mode) says what is known about a mod under Coop.
+
+- **Works**, **Needs recipe** or **Broken** come from a record: somebody tested the mod. A record always wins.
+- **Likely works (auto)**, in italics, is ModderLords' own guess for a mod nobody has recorded. It is given only to:
+  - **data-only mods**: items, troops and other XML, with no code to run on the server;
+  - **code mods** whose code uses nothing a dedicated server lacks, and whose entry points need no Coop work (nothing
+    to run on the server only, relay or sync).
+- **Unknown (auto)** means ModderLords could not tell. Hover to see why. Common reasons: the mod's code uses the
+  game's interface, its manifest marks it client-only, or Coop was not found so its code could not be checked.
+- A crash for that mod version in this week's crash reports keeps it at Unknown.
+
+"Likely works" is a guess from the mod's files, not a test. Every player still needs the same version. Once you have
+hosted the mod, **Submit…** sends a real record.
+
+**Folders left off the server.** For a data-only mod with no record, the server is not given the folders TaleWorlds'
+own server copy of the game leaves out: `EmAssetPackages`, `GUI`, `Music`, `SceneEditData`, `TileSets`, `Videos`,
+`Shaders`, `AssetSources` and `RuntimeDataCache`. Players' games keep everything. **Folders: server and client…** shows
+these as **Client only**; choose **Server + Client** to give one back.
+
 ### The two ModderLords modules
 <!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy -->
 
@@ -723,6 +746,42 @@ server or the game). A mod new to a profile takes those defaults; mods already i
   form opens.
 
 The **Supported mods** tab is separate: written descriptions of how each mod is supported, embedded in the app.
+
+### The automatic verdict
+
+A mod with no record gets a verdict of its own (`AutoCompat`, source `Auto`), worked out on the Mods tab's background
+scan. It is never stored and never shown over a record (`CompatBadge.WithAuto`). It reads signals that already exist:
+
+1. `DiscoveredModule.HasCode`. A data-only mod skips the code checks.
+2. The crash counts (`CrashStats.ForMod`). A note for this version keeps the mod Unknown.
+3. The manifest: client-only tags (`HasHeadlessExclusions`), and server submodule classes its DLLs lack
+   (`OverlayPlanner.MissingServerSubmoduleClasses`, the check that makes a launch fall back to Client only).
+4. `AssemblyScan`'s `ServerVerdict`. Only `ServerSafe` passes; `Guarded`, `NeedsReview` (UI, StoryMode or desktop
+   framework references) and an unscanned mod stay Unknown.
+5. The authority classifier (`AuthorityScan.Classify`, against the installed Coop's `GameInterface.dll`), run last and
+   only for code mods that passed 1-4. Any entry point in `ActionNeeded` (ServerOnly, NeedsStateSync, NeedsRelay,
+   PlayerStateUnsynced, LeakingPostfix, Review) keeps the mod Unknown. Without Coop it is not run, and the mod stays
+   Unknown with that reason.
+
+"Likely works" is `CompatVerdict.Unknown` with `Source = Auto`: nothing downstream that reads a record's verdict (the
+role a launch trusts, `VouchedForRunning`) treats it as tested.
+
+### Automatic server folder exclusions
+
+`OverlayPlanner.RequestedExclusions` decides the "Client only" list for each mod: the profile's list when it has one
+(an empty one included), else the compat record's (a record with an empty list included), else, for a **data-only**
+mod only, `ServerFolderExclusions.AutoForDataOnly`: its top-level folders named in `RenderOnlyFolders`. The list
+comes from the Coop dedicated server's own `engine\Modules\Native` (measured 2026-12-12), which keeps `Atmospheres`,
+`DsAssetPackages`, `ModuleData`, `ModuleSounds`, `NavMeshPrefabs`, `Prefabs`, `SceneObj` and `Sounds`, and lacks the
+client's `EmAssetPackages`, `GUI`, `Music`, `SceneEditData`, `TileSets` and `Videos`. `Shaders` (render-only) and
+`AssetSources`/`RuntimeDataCache` (editor sources and cache) are added. `DsAssetPackages` is kept on purpose: it is the
+pack built for dedicated servers. `AssetPackages` and unpacked `Assets` were already never shown
+(`NeverShownToServer`), and `HeadlessAssetProjection` still supplies a projected `DsAssetPackages` where it is used.
+Code mods get no automatic list: their code may read their own folders.
+
+The launch log marks the list with `(automatic: …)`. The folders dialog starts from it as it would from a record's, and
+Submit… writes it into the record it sends, so a record built from a hosted session keeps leaving out what that
+session left out.
 
 ## Verified profiles
 

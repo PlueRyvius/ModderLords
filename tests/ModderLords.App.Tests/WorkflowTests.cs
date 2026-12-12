@@ -584,6 +584,40 @@ public class WorkflowTests
         Assert.False(vm.IsDirty, "a note is not an edit");
     });
 
+    /// <summary>
+    /// A mod nobody has recorded gets the launcher's own verdict once the background scan reaches it: a data-only mod
+    /// "Likely works (auto)", the same mod with a crash note this week "Unknown (auto)", and a record always wins.
+    /// </summary>
+    [Fact]
+    public void A_mod_with_no_record_gets_the_auto_verdict_and_a_record_replaces_it() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        fixture.Module("Diplomacy");
+        fixture.Module("Calm");
+        var vm = fixture.ViewModel();
+        vm.Mode = AppMode.Host;
+        vm.Rescan();
+        var calm = vm.Mods.Single(r => r.Id == "Calm");
+        var diplomacy = vm.Mods.Single(r => r.Id == "Diplomacy");
+        var until = DateTime.UtcNow.AddSeconds(20);
+        while ((calm.AutoCompat is null || diplomacy.AutoCompat is null) && DateTime.UtcNow < until) { Pump(); Thread.Sleep(20); }
+
+        Assert.Equal("Likely works (auto)", calm.CompatText);
+        Assert.True(calm.IsAutoCompat);
+        Assert.Contains("Data only", calm.CompatTip);
+        Assert.Contains("not tested by anyone", calm.CompatTip);
+
+        vm.CrashStats = WeekOfCrashes();
+        Assert.Equal("Unknown (auto)", diplomacy.CompatText);
+        Assert.Contains("Crashed in 9 mod sets this week", diplomacy.CompatTip);
+
+        // A record, even one that knows nothing, is somebody's and wins.
+        calm.Compat = new CompatBadge(CompatVerdict.Broken, false, CompatSource.Local, new CompatRecord { Id = "Calm", Verdict = CompatVerdict.Broken });
+        Assert.Equal("Broken", calm.CompatText);
+        Assert.False(calm.IsAutoCompat);
+        Assert.False(vm.IsDirty, "a verdict is not an edit");
+    });
+
     /// <summary>The mod-set note: only for this exact list, in load order; shown above the Mods list off screen.</summary>
     [Fact]
     public void A_mod_set_that_crashed_this_week_gets_an_advisory_banner() => Sta(() =>
@@ -1051,24 +1085,26 @@ public class WorkflowTests
         var vm = fixture.ViewModel(); vm.Rescan();
         var row = vm.Mods.Single(m => m.Id == "FolderMod");
 
+        // A data-only mod with no record starts from the automatic list, which is what a launch would do with it.
         var untouched = vm.ModFolderChoicesFor(row);
         Assert.Equal(["bin", "DsData", "ModuleData", "RuntimeDataCache"], untouched.Rows.Select(r => r.Name));
-        Assert.All(untouched.Rows, r => Assert.Equal(FolderSide.Both, r.Side));
+        Assert.Equal(FolderSide.ClientOnly, untouched.Rows.Single(r => r.Name == "RuntimeDataCache").Side);
+        Assert.All(untouched.Rows.Where(r => r.Name != "RuntimeDataCache"), r => Assert.Equal(FolderSide.Both, r.Side));
         vm.SetModFolders(row, untouched.ServerExcluded, untouched.ClientExcluded);
         Assert.False(vm.IsDirty);
 
         var edited = vm.ModFolderChoicesFor(row);
-        edited.Rows.Single(r => r.Name == "RuntimeDataCache").Choice = ModFolderRow.ClientOnlyLabel;
+        edited.Rows.Single(r => r.Name == "RuntimeDataCache").Choice = ModFolderRow.BothLabel;
         edited.Rows.Single(r => r.Name == "DsData").Choice = ModFolderRow.ServerOnlyLabel;
         vm.SetModFolders(row, edited.ServerExcluded, edited.ClientExcluded);
         Assert.True(vm.IsDirty);
         var stored = vm.Profile.Mods.Single(m => m.Id == "FolderMod");
-        Assert.Equal(["RuntimeDataCache"], stored.ServerExcludedFolders);
+        Assert.Equal([], stored.ServerExcludedFolders); // empty overrules the automatic list
         Assert.Equal(["DsData"], stored.ClientExcludedFolders);
 
         // Opened again, the dialog shows what was stored.
         var reopened = vm.ModFolderChoicesFor(vm.Mods.Single(m => m.Id == "FolderMod"));
-        Assert.Equal(FolderSide.ClientOnly, reopened.Rows.Single(r => r.Name == "RuntimeDataCache").Side);
+        Assert.Equal(FolderSide.Both, reopened.Rows.Single(r => r.Name == "RuntimeDataCache").Side);
         Assert.Equal(FolderSide.ServerOnly, reopened.Rows.Single(r => r.Name == "DsData").Side);
         Assert.Equal(FolderSide.Both, reopened.Rows.Single(r => r.Name == "ModuleData").Side);
     });
