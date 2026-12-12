@@ -8,7 +8,11 @@ days:
 - the top error signatures (the same exception type and method names), grouped by exception type, with the mods their
   reports most often had and a link to their log bundles;
 - the most common mods, each mod version with its trend, and the most common mod sets with their load order;
-- the ModderLords, Coop and game version spread.
+- the ModderLords, Coop and game version spread;
+- logs players sent with Report a problem's Send, which have no report or signature, so are listed on their own
+  (newest first, with a download link when `ADMIN_TOKEN` is set).
+
+Long lists show their first few rows and fold the rest; a bar under the totals jumps to each section.
 
 Click a mod to see only the reports that had it; *Only this signature* does the same for a signature.
 
