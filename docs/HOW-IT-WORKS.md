@@ -293,6 +293,10 @@ The **Compat** column on **Mods** (Host mode) says what is known about a mod und
 - **Unknown (auto)** means ModderLords could not tell. Hover to see why. Common reasons: the mod's code uses the
   game's interface, its manifest marks it client-only, or Coop was not found so its code could not be checked.
 - A crash for that mod version in this week's crash reports keeps it at Unknown.
+- For a mod with Coop support written for parts of it, the tooltip ends with **Coop support for parts of this mod**:
+  what each part is, where its support comes from (another mod, such as CoopModPatch or TAOM.CoopCompat, or
+  ModderLords itself), whether that mod is installed, and whether the support was made for another version of a mod
+  than yours.
 
 "Likely works" is a guess from the mod's files, not a test. Every player still needs the same version. Once you have
 hosted the mod, **Submit…** sends a real record.
@@ -727,6 +731,9 @@ player. Bellum Civile's player actions are the main case. These **operation cont
   the files loaded. The server and each player's game check the plan against what they actually loaded. Any
   difference turns the contract off, with the reason in the log.
 - **Automatic validated contracts** on the Mods tab turns them all off.
+- The Compat tooltip sums up each contract for a mod (`ContractCoverage`): its provider, whether the provider is
+  installed, and whether a strictly pinned file differs from the copy on this PC. It reads only those files; the launch
+  still decides with the full plan.
 - **Analyze operations…** on the Mods tab shows the analysis behind them, for whoever writes a contract. It is there
   only with **Experimental compatibility** on; a launch runs the analysis by itself when a contract applies.
 
