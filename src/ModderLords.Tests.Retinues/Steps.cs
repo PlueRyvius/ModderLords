@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -106,6 +106,9 @@ public static class Steps
         InGameTests.Register("retinues.watchBroadcasts", StepSide.Server, WatchBroadcasts);
         InGameTests.Register("retinues.applyCost", StepSide.Client, ApplyCost);
         InGameTests.Register("retinues.removeOnServer", StepSide.Server, RemoveOnServer);
+        InGameTests.Register("retinues.aiClanRetinues", StepSide.Server, AIClanRetinues);
+        InGameTests.Register("retinues.renameOnServer", StepSide.Server, RenameOnServer);
+        InGameTests.Register("retinues.allCustomTroops", StepSide.Any, AllCustomTroops);
         InGameTests.Register("retinues.doctrine", StepSide.Any, DoctrineStep);
         InGameTests.Register("retinues.acquireDoctrine", StepSide.Client, AcquireDoctrine);
         InGameTests.Register("retinues.feat", StepSide.Any, FeatStep);
@@ -2371,6 +2374,81 @@ public static class Steps
         troop.Remove();
         yield return ctx.Until(() => parent.UpgradeTargets.All(t => t.StringId != id), $"{id} to be gone from {parent.StringId}'s upgrades", Sync);
         ctx.Report("value", string.Join(",", parent.UpgradeTargets.Select(t => t.StringId)));
+    }
+
+    /// <summary>
+    /// Server: an AI clan (not a player's) of tier 4 or higher that has Retinues' AI clan retinues, so it holds a House
+    /// Champion. Makes them for the first such clan when none has any yet, as the behaviour does on campaign start.
+    /// Reports the clan (<c>clan</c>) and one of its retinues (<c>value</c>), preferring the House Champion.
+    /// </summary>
+    private static IEnumerable<StepWait?> AIClanRetinues(StepContext ctx)
+    {
+        var candidates = WClan.All
+            .Where(c => c?.Base != null && !TroopOwners.IsOwnerClan(c.Base) && !c.IsEliminated && !c.IsBanditFaction && c.Base.Tier >= 4)
+            .OrderBy(c => c.StringId, StringComparer.Ordinal)
+            .ToList();
+        var clan = candidates.FirstOrDefault(c => c.RosterRetinues.Any());
+        if (clan == null)
+        {
+            var behavior = Campaign.Current?.GetCampaignBehavior<AIClanRetinuesBehavior>()
+                ?? throw new StepFailedException("Retinues' AI clan retinue behaviour is not running");
+            clan = candidates.FirstOrDefault() ?? throw new StepFailedException("no AI clan of tier 4 or higher");
+            var ensure = typeof(AIClanRetinuesBehavior).GetMethod("EnsureRetinuesForAIClan", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                ?? throw new StepFailedException("AIClanRetinuesBehavior.EnsureRetinuesForAIClan not found");
+            ensure.Invoke(behavior, new object[] { clan });
+        }
+        var c = clan;
+        yield return ctx.Until(() => c.RosterRetinues.Any(), $"{c.Name} to have retinues", Sync);
+        var pick = c.RosterRetinues.FirstOrDefault(r => r.Tier >= 4) ?? c.RosterRetinues.First();
+        ctx.Report("clan", c.StringId);
+        ctx.Report("names", string.Join(",", c.RosterRetinues.Select(r => r.Name)));
+        ctx.Report("value", pick.StringId);
+    }
+
+    /// <summary>Server: renames a troop (<c>troop</c>, <c>name</c>) without the editor, as the server's own logic changes troops.</summary>
+    private static IEnumerable<StepWait?> RenameOnServer(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        troop.Name = ctx.Arg("name");
+        yield return null;
+        ctx.Report("value", troop.Name);
+    }
+
+    /// <summary>
+    /// Any: every custom troop this game holds in any clan, kingdom or culture (not only players' clans), by id, in
+    /// the canonical form retinues.serialize compares. A compare shows whether a player's game holds the same custom
+    /// troops as the server, including AI clans' retinues. <c>value</c> is a count and digest (the full list is in the
+    /// step's dump); <c>ignore</c> works as in retinues.clanTroops.
+    /// </summary>
+    private static IEnumerable<StepWait?> AllCustomTroops(StepContext ctx)
+    {
+        var ignore = ctx.Arg("ignore", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(a => "/" + a.Trim() + "[").ToArray();
+        string Kept(string canonical) => string.Join("\n", canonical.Split('\n')
+            .Where(line => !ignore.Any(a => line.StartsWith(a, StringComparison.Ordinal))));
+        IEnumerable<IBaseFaction> Factions() => WClan.All.Cast<IBaseFaction>().Concat(WKingdom.All).Concat(WCulture.All).Where(f => f != null);
+        Dictionary<string, string> Read()
+        {
+            var troops = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var f in Factions())
+                foreach (var t in f.Troops)
+                    if (t != null && !t.IsHero && t.IsCustom && !troops.ContainsKey(t.StringId))
+                        troops[t.StringId] = Kept(Canonical(t.SerializeAll()));
+            return new Dictionary<string, string>(troops, StringComparer.Ordinal);
+        }
+        string Text(Dictionary<string, string> troops) => string.Join("\n\n", troops.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => "# " + kv.Key + "\n" + kv.Value));
+        string Digest(string text)
+        {
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(text));
+            return string.Concat(hash.Take(6).Select(b => b.ToString("x2")));
+        }
+        yield return ctx.Settled(() => Digest(Text(Read())), "every custom troop's saved attributes");
+        var all = Read();
+        var text = Text(all);
+        ctx.Dump("troops", text);
+        ctx.Report("count", all.Count.ToString(CultureInfo.InvariantCulture));
+        ctx.Report("ids", string.Join(",", all.Keys.OrderBy(k => k, StringComparer.Ordinal)));
+        ctx.Report("value", $"{all.Count} troops, {Digest(text)}");
     }
 
     // ---- arguments and helpers -----------------------------------------------------------------------------
