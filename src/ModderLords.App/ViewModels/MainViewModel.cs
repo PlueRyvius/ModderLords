@@ -86,6 +86,8 @@ public partial class ModRow : ObservableObject
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(SettingsTip));
         OnPropertyChanged(nameof(HasSettings));
+        OnPropertyChanged(nameof(Notes));
+        OnPropertyChanged(nameof(NotesTip));
     }
 
     /// <summary>The scan found settings for this mod (MCM or its own classes), so the Locked to host tick means something.</summary>
@@ -190,13 +192,24 @@ public partial class ModRow : ObservableObject
     /// </summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Notes), nameof(NotesTip))] private ModderLords.Core.Reports.CrashModNote? _crashNote;
 
-    /// <summary>The crash note in full, for the Notes cell's tooltip; null hides the tooltip.</summary>
-    public string? NotesTip => CrashNote is { } c
-        ? (c.Where is { } where
-            ? Loc.F("Crashed in {0} mod sets this week, mostly in {1}.", c.ModSets, where)
-            : Loc.F("Crashed in {0} mod sets this week.", c.ModSets))
-          + " " + Loc.T("From anonymous crash reports sent by ModderLords hosts. Advisory only: it may be another mod in those sets, and nothing stops you launching.")
-        : null;
+    /// <summary>The notes in full, for the Notes cell's tooltip: the crash note and the save-data note; null hides the tooltip.</summary>
+    public string? NotesTip
+    {
+        get
+        {
+            var crash = CrashNote is { } c
+                ? (c.Where is { } where
+                    ? Loc.F("Crashed in {0} mod sets this week, mostly in {1}.", c.ModSets, where)
+                    : Loc.F("Crashed in {0} mod sets this week.", c.ModSets))
+                  + " " + Loc.T("From anonymous crash reports sent by ModderLords hosts. Advisory only: it may be another mod in those sets, and nothing stops you launching.")
+                : null;
+            var save = !IsMissing && _scan is { SavesOwnData: true } s
+                ? Loc.T("Saves its own data: this mod writes data of its own into the save") + " (" + string.Join("; ", s.SaveData!) + "). "
+                  + Loc.T("Taking it out of a world that has used it loses that data, and a mod that defines its own save types can stop the save from loading. In Coop it is saved with the server's world.")
+                : null;
+            return crash is null && save is null ? null : string.Join("\n\n", new[] { crash, save }.Where(x => x is not null));
+        }
+    }
 
     public string Notes => IsMissing ? "Download then Rescan" : string.Join(", ", new[]
     {
@@ -204,6 +217,7 @@ public partial class ModRow : ObservableObject
         Module.HasUnparsableVersion ? "version the game cannot read" : null,
         Module.HasHeadlessExclusions ? "client-only tags" : null,
         Module.HasCode ? null : "data only",
+        _scan is { SavesOwnData: true } ? "saves its own data" : null,
         Module.HasServerBin ? null : "no server bin",
     }.Where(s => s is not null));
 

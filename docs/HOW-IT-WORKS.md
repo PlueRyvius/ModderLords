@@ -280,7 +280,7 @@ Each mod on the server has a role:
   [recipes](#recipes-server-only-logic).
 
 ### Will this mod work in co-op?
-<!-- help-keywords: compat, compatibility, likely works, unknown, auto, works, broken, needs recipe, verdict, data only -->
+<!-- help-keywords: compat, compatibility, likely works, unknown, auto, works, broken, needs recipe, verdict, data only, saves its own data, save, notes -->
 <!-- help-tab: Mods -->
 
 The **Compat** column on **Mods** (Host mode) says what is known about a mod under Coop.
@@ -300,6 +300,11 @@ The **Compat** column on **Mods** (Host mode) says what is known about a mod und
 
 "Likely works" is a guess from the mod's files, not a test. Every player still needs the same version. Once you have
 hosted the mod, **Submit…** sends a real record.
+
+**Saves its own data.** The **Notes** column says _saves its own data_ for a mod whose code writes data of its own
+into the save (hover for how). Taking such a mod out of a world that has used it loses that data, and a mod that
+defines its own save types can stop the save from loading. In Coop that data lives in the server's world, so decide
+before the first session whether the mod stays.
 
 **Folders left off the server.** For a data-only mod with no record, the server is not given the folders TaleWorlds'
 own server copy of the game leaves out: `EmAssetPackages`, `GUI`, `Music`, `SceneEditData`, `TileSets`, `Videos`,
