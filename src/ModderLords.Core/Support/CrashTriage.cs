@@ -19,6 +19,9 @@ public sealed record TriageError(
     int Count,
     IReadOnlyList<string> TopFrames);
 
+/// <summary>A log file on this PC, with the times that tell which game session wrote it.</summary>
+public sealed record TriageLogFile(string Path, DateTime CreatedUtc, DateTime WrittenUtc);
+
 public sealed record TriageReport(IReadOnlyList<TriageError> Errors, IReadOnlyList<string> FilesRead)
 {
     /// <summary>The earliest error a mod's own code threw; the errors the game throws afterwards are usually fallout.</summary>
@@ -51,11 +54,11 @@ public static partial class CrashTriage
 
     private static readonly Dictionary<string, string> StateNames = new(StringComparer.Ordinal)
     {
-        ["PartyState"] = "the party screen", ["InventoryState"] = "the inventory screen", ["MapState"] = "the campaign map",
-        ["MissionState"] = "a mission (battle, scene or tournament)", ["CharacterDeveloperState"] = "the character screen",
-        ["ClanState"] = "the clan screen", ["KingdomState"] = "the kingdom screen", ["CraftingState"] = "the smithing screen",
-        ["GameLoadingState"] = "loading a save", ["QuestsState"] = "the quests screen", ["EncyclopediaState"] = "the encyclopedia",
-        ["BarterState"] = "a barter", ["ArmyManagementState"] = "army management", ["InitialState"] = "the main menu",
+        ["PartyState"] = "in the party screen", ["InventoryState"] = "in the inventory screen", ["MapState"] = "on the campaign map",
+        ["MissionState"] = "in a mission (battle, scene or tournament)", ["CharacterDeveloperState"] = "in the character screen",
+        ["ClanState"] = "in the clan screen", ["KingdomState"] = "in the kingdom screen", ["CraftingState"] = "in the smithing screen",
+        ["GameLoadingState"] = "while loading a save", ["QuestsState"] = "in the quests screen", ["EncyclopediaState"] = "in the encyclopedia",
+        ["BarterState"] = "in a barter", ["ArmyManagementState"] = "in army management", ["InitialState"] = "in the main menu",
     };
 
     public static TriageReport AnalyzeBundle(string zipOrFolder)
@@ -88,16 +91,20 @@ public static partial class CrashTriage
         : name.Contains("Coop server", StringComparison.OrdinalIgnoreCase) ? 1
         : name.Contains("/mod logs/", StringComparison.OrdinalIgnoreCase) ? 2 : 3;
 
-    public static IReadOnlyList<TriageModule> ReadManifests(IEnumerable<string> manifestTexts)
+    public static IReadOnlyList<TriageModule> ReadManifests(IEnumerable<string> manifestTexts) =>
+        ModulesFrom(manifestTexts.Select(text => (IdRx().Match(text), text))
+            .Where(m => m.Item1.Success)
+            .Select(m => (m.Item1.Groups[1].Value, DllRx().Matches(m.text).Select(d => d.Groups[1].Value))));
+
+    /// <summary>Modules from ids and the DLL names their SubModule.xml lists, as the app's own catalogue has them.</summary>
+    public static IReadOnlyList<TriageModule> ModulesFrom(IEnumerable<(string Id, IEnumerable<string> DllNames)> modules)
     {
         var byId = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var text in manifestTexts)
+        foreach (var (id, dlls) in modules)
         {
-            var id = IdRx().Match(text);
-            if (!id.Success) continue;
-            var roots = byId.TryGetValue(id.Groups[1].Value, out var r) ? r : byId[id.Groups[1].Value] = new(StringComparer.Ordinal);
-            foreach (Match dll in DllRx().Matches(text))
-                roots.Add(Path.GetFileNameWithoutExtension(dll.Groups[1].Value.Trim()));
+            var roots = byId.TryGetValue(id, out var r) ? r : byId[id] = new(StringComparer.Ordinal);
+            foreach (var dll in dlls.Where(d => !string.IsNullOrWhiteSpace(d)))
+                roots.Add(Path.GetFileNameWithoutExtension(dll.Trim()));
         }
         return byId.Select(kv =>
         {
@@ -105,6 +112,59 @@ public static partial class CrashTriage
             return new TriageModule(kv.Key, roots, Frameworks.Contains(kv.Key));
         }).ToList();
     }
+
+    /// <summary>
+    /// The logs of the newest game session on this PC, so an error from days ago is not blamed for today's problem.
+    /// Each game process writes its own <c>rgl_log_&lt;pid&gt;.txt</c>; the newest one marks when the session started.
+    /// <c>Coop_client.log</c> is rewritten at every launch and the newest Coop server log belongs to the last hosting.
+    /// Any other log counts when it was written after the session started.
+    /// </summary>
+    public static IReadOnlyList<string> LastSession(IReadOnlyList<TriageLogFile> files)
+    {
+        static string Name(TriageLogFile f) => System.IO.Path.GetFileName(f.Path);
+        bool IsGameLog(TriageLogFile f) => Name(f).StartsWith("rgl_log_", StringComparison.OrdinalIgnoreCase)
+                                           && !Name(f).StartsWith("rgl_log_errors_", StringComparison.OrdinalIgnoreCase);
+        bool IsServerLog(TriageLogFile f) => Name(f).StartsWith("coop-server-", StringComparison.OrdinalIgnoreCase);
+
+        var game = files.Where(IsGameLog).MaxBy(f => f.WrittenUtc);
+        var server = files.Where(IsServerLog).MaxBy(f => f.WrittenUtc);
+        var anchors = new[] { game, server }.OfType<TriageLogFile>().ToList();
+        if (anchors.Count == 0) return files.Select(f => f.Path).ToList();
+        // A session started when its newest game or server log was created.
+        var start = anchors.Max(f => f.CreatedUtc) - TimeSpan.FromMinutes(2);
+        // The server log may come from an earlier hosting than the game log, and vice versa; keep only the latest.
+        var kept = anchors.Where(f => f.WrittenUtc >= start).Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return files.Where(f => kept.Contains(f.Path) || (!IsGameLog(f) && !IsServerLog(f) && f.WrittenUtc >= start))
+            .Select(f => f.Path).ToList();
+    }
+
+    /// <summary>Reads log files on this PC, including ones a running game still has open.</summary>
+    public static TriageReport AnalyzeFiles(IEnumerable<string> paths, IReadOnlyList<TriageModule> modules) =>
+        Analyze(paths.OrderBy(LocalRank).Select(p => (Path: p, Text: ReadShared(p)))
+            .Where(f => f.Text is not null).Select(f => (f.Path, f.Text!)), modules);
+
+    private static int LocalRank(string path)
+    {
+        var name = Path.GetFileName(path);
+        if (name.StartsWith("rgl_log_", StringComparison.OrdinalIgnoreCase) || name.Equals("Coop_client.log", StringComparison.OrdinalIgnoreCase)) return 0;
+        return name.StartsWith("coop-server-", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+    }
+
+    private static string? ReadShared(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>Where the player was when the error happened, in words ("in the party screen"), or null.</summary>
+    public static string? Activity(string? gameState) =>
+        gameState is null ? null : StateNames.GetValueOrDefault(gameState);
 
     public static TriageReport Analyze(IEnumerable<(string Name, string Text)> logs, IReadOnlyList<TriageModule> modules)
     {
@@ -175,7 +235,7 @@ public static partial class CrashTriage
 
             var (moduleId, blamed) = Blame(inner, modules);
             if (moduleId is null) (moduleId, blamed) = Blame(all, modules);
-            yield return new TriageError(ShortType(type), string.Join(" ", details), moduleId, blamed, state, file, firstLine, 1,
+            yield return new TriageError(ShortType(type), string.Join("; ", details), moduleId, blamed, state, file, firstLine, 1,
                 inner.Concat(all).Distinct().Take(5).ToList());
         }
     }
@@ -267,7 +327,7 @@ public static partial class CrashTriage
         sb.AppendLine($"  error:  {e.Type}{(e.Detail.Length > 0 ? ": " + e.Detail : "")}");
         sb.AppendLine($"  in:     {e.BlamedFrame ?? e.TopFrames.FirstOrDefault() ?? "(no stack trace)"}");
         if (e.GameState is not null)
-            sb.AppendLine($"  during: {StateNames.GetValueOrDefault(e.GameState, e.GameState)}");
+            sb.AppendLine($"  where:  {StateNames.GetValueOrDefault(e.GameState, "in game state " + e.GameState)}");
         sb.AppendLine($"  seen:   {e.Count}x, first at {e.File}:{e.Line}");
     }
 

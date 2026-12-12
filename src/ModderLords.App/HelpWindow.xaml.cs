@@ -23,7 +23,7 @@ public partial class HelpWindow : Window
     private bool _followingLink;
 
     /// <param name="goToTab">Brings the main window's tab (English header) to the front; false when it is hidden.</param>
-    /// <param name="reportProblem">Opens Report a problem on the main window.</param>
+    /// <param name="reportProblem">Opens I have a problem on the main window.</param>
     public HelpWindow(HelpLibrary library, Func<string, bool> goToTab, Action reportProblem)
     {
         InitializeComponent();

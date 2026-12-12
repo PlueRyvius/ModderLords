@@ -135,3 +135,50 @@ public class CrashTriageTests
         w.Write(text);
     }
 }
+
+public class CrashTriageLastSessionTests
+{
+    private static readonly DateTime T = new(2026, 12, 12, 20, 0, 0, DateTimeKind.Utc);
+
+    private static TriageLogFile F(string name, int createdMin, int writtenMin) =>
+        new(@"C:\logs\" + name, T.AddMinutes(createdMin), T.AddMinutes(writtenMin));
+
+    [Fact]
+    public void Keeps_the_newest_game_log_and_logs_written_since_it_started()
+    {
+        var picked = CrashTriage.LastSession(
+        [
+            F("rgl_log_100.txt", -3000, -2900),      // last week's game
+            F("rgl_log_200.txt", 0, 30),             // today's game
+            F("rgl_log_errors_200.txt", 0, 30),
+            F("Coop_client.log", -9000, 30),         // rewritten each launch: creation time is old
+            F("butterlib20261205.txt", -9000, -8000),
+            F("butterlib20261212.txt", -60, 25),
+        ]);
+        Assert.Equal(
+            [@"C:\logs\rgl_log_200.txt", @"C:\logs\rgl_log_errors_200.txt", @"C:\logs\Coop_client.log", @"C:\logs\butterlib20261212.txt"],
+            picked);
+    }
+
+    [Fact]
+    public void Drops_a_server_log_from_an_earlier_hosting()
+    {
+        var picked = CrashTriage.LastSession([F("coop-server-1.log", -500, -400), F("rgl_log_200.txt", 0, 30)]);
+        Assert.Equal([@"C:\logs\rgl_log_200.txt"], picked);
+    }
+
+    [Fact]
+    public void Keeps_both_sides_when_host_and_game_ran_together()
+    {
+        var picked = CrashTriage.LastSession([F("coop-server-1.log", -1, 30), F("rgl_log_200.txt", 0, 30)]);
+        Assert.Equal(2, picked.Count);
+    }
+
+    [Fact]
+    public void Builds_modules_from_the_catalogue()
+    {
+        var modules = CrashTriage.ModulesFrom([("FormationManager", ["FormationManager.dll"]), ("Coop", ["Coop.dll"])]);
+        Assert.Contains("GameInterface", modules.Single(m => m.Id == "Coop").CodeRoots);
+        Assert.True(modules.Single(m => m.Id == "Coop").Framework);
+    }
+}
