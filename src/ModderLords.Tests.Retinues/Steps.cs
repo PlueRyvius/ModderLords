@@ -111,6 +111,8 @@ public static class Steps
         InGameTests.Register("retinues.allCustomTroops", StepSide.Any, AllCustomTroops);
         InGameTests.Register("retinues.joinKingdom", StepSide.Server, JoinKingdom);
         InGameTests.Register("retinues.prisonBreakEnd", StepSide.Client, PrisonBreakEnd);
+        InGameTests.Register("retinues.lockVassalRewards", StepSide.Server, LockVassalRewards);
+        InGameTests.Register("retinues.revealVassalSecrets", StepSide.Client, RevealVassalSecrets);
         InGameTests.Register("retinues.doctrine", StepSide.Any, DoctrineStep);
         InGameTests.Register("retinues.acquireDoctrine", StepSide.Client, AcquireDoctrine);
         InGameTests.Register("retinues.feat", StepSide.Any, FeatStep);
@@ -2486,6 +2488,52 @@ public static class Steps
         TaleWorlds.CampaignSystem.CharacterDevelopment.SkillLevelingManager.OnPrisonBreakEnd(prisoner, true);
         yield return null;
         ctx.Report("value", prisoner.Name.ToString());
+    }
+
+    /// <summary>
+    /// Server: locks every vassal reward item of the first culture that has any (progress 0), so a ruler capture can
+    /// unlock them. Reports the culture (<c>culture</c>) and one of its items (<c>value</c>).
+    /// </summary>
+    private static IEnumerable<StepWait?> LockVassalRewards(StepContext ctx)
+    {
+        var culture = MBObjectManager.Instance.GetObjectTypeList<CultureObject>()
+            .Where(c => c.VassalRewardItems != null && c.VassalRewardItems.Count > 0)
+            .OrderBy(c => c.StringId, StringComparer.Ordinal)
+            .FirstOrDefault(c => c.VassalRewardItems.Any(i => i != null && new WItem(i).IsVassalReward))
+            ?? throw new StepFailedException("no culture has vassal reward items");
+        var items = culture.VassalRewardItems.Where(i => i != null).Select(i => new WItem(i)).Where(w => w.IsVassalReward).ToList();
+        foreach (var w in items)
+            w.UnlockProgress = 0;
+        yield return ctx.Until(() => items.All(w => !w.IsUnlocked), $"{culture.Name}'s vassal rewards to be locked", Sync);
+        ctx.Report("culture", culture.StringId);
+        ctx.Report("value", items[0].StringId);
+    }
+
+    /// <summary>
+    /// Player: unlocks a culture's vassal reward items (<c>culture</c>) as a captured ruler's "reveal the secrets" answer
+    /// does (VassalRewardSecretsPatch.UnlockVassalRewards), on this game; in Coop it also asks the server.
+    /// </summary>
+    private static IEnumerable<StepWait?> RevealVassalSecrets(StepContext ctx)
+    {
+        var id = ctx.Arg("culture");
+        var culture = MBObjectManager.Instance.GetObject<CultureObject>(id) ?? throw new StepFailedException($"no culture '{id}'");
+        var patch = typeof(WItem).Assembly.GetType("Retinues.Behaviors.Unlocks.Patches.VassalRewardSecretsPatch") ?? throw new StepFailedException("VassalRewardSecretsPatch not found");
+        var unlock = patch.GetMethod("UnlockVassalRewards", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+        int count;
+        if (unlock != null)
+            count = ((System.Collections.ICollection)unlock.Invoke(null, new object[] { culture })).Count;
+        else
+        {
+            // Retinues before coop.6: the answer unlocked the items on this game only.
+            count = 0;
+            foreach (var w in culture.VassalRewardItems.Where(i => i != null).Select(i => new WItem(i)).Where(w => w.IsVassalReward && !w.IsUnlocked))
+            {
+                w.Unlock();
+                count++;
+            }
+        }
+        yield return null;
+        ctx.Report("value", count);
     }
 
     // ---- arguments and helpers -----------------------------------------------------------------------------
