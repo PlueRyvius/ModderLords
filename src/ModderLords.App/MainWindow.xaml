@@ -273,7 +273,9 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button Content="{l:T 'Analyze operations…'}" Command="{Binding AnalyzeOperationsCommand}" Margin="8,0,0,0" ToolTip="{l:T 'Inspect operation authority, player interaction, provider contracts, and unresolved replication'}" />
+                            <!-- A tool for writing operation contracts, not for hosts: shown with Experimental compatibility, beside Authority…. -->
+                            <Button Content="{l:T 'Analyze operations…'}" Command="{Binding AnalyzeOperationsCommand}" Margin="8,0,0,0" ToolTip="{l:T 'Inspect operation authority, player interaction, provider contracts, and unresolved replication'}"
+                                    Visibility="{Binding ShowExperimentalCompat, Converter={StaticResource BoolToVis}}" />
                             <CheckBox Visibility="{Binding IsHost, Converter={StaticResource BoolToVis}}" Content="{l:T 'Automatic validated contracts'}" IsChecked="{Binding Profile.AutomaticCompatibility}" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="{l:T 'Only matching contracts that passed offline and integration validation can activate'}" />
                             <Button Content="{l:T 'Use engine order'}" Command="{Binding UseEngineOrderCommand}"
                                     ToolTip="{l:T 'Sort this list into the order the engine actually loads (shown on the right). Only mods that a manifest forces to move are moved; the rest keep the place you gave them.'}" />
@@ -460,11 +462,6 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="{l:T 'Operation compatibility'}" x:Name="ServerVerdictColumn" Binding="{Binding OperationSummary}" IsReadOnly="True" Width="190">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{l:T 'Use Analyze operations for evidence. A recognized provider is not a runtime verification.'}" /></Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
                                 <DataGridTextColumn Header="{l:T 'Notes'}" x:Name="NotesColumn" Binding="{Binding Notes}" IsReadOnly="True" Width="150">
                                     <!-- The crash note in full: the cell only has room for "crashed in N mod sets this week". -->
                                     <DataGridTextColumn.ElementStyle>
