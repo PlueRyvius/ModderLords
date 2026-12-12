@@ -255,8 +255,7 @@ about the players' game, which is the copy the host is handing out.
   logged instead of crashing the app.
 - **Server guards** (the bundled `DedicatedServer.ModderLordsCompat` module): single-player mods that open inquiries or
   screens on the headless server get their pop-ups answered and their screen pushes swallowed instead of crashing.
-  Server-only; players need nothing extra. The Mods tab's **Operation compatibility** column says, per mod, what the
-  analysis of its DLLs found; nothing is executed to compute it.
+  Server-only; players need nothing extra.
 - **Server upkeep and house rules** (Host tab): scheduled restarts with a warning to players, pausing while someone
   joins, and optional rules such as freezing offline players' gold and XP or keeping AI kingdoms from declaring war on
   players.
@@ -485,7 +484,7 @@ only, and so do the coop-only columns of the Mods tab described below.
 ### Mods
 
 
-![The Mods tab with its Kind, Version, Role, Settings, Bins, Compat, Operation compatibility, Notes and Folder columns](docs/images/mods-tab.png)
+![The Mods tab with its Kind, Version, Role, Settings, Bins, Compat, Notes and Folder columns](docs/images/mods-tab.png)
 Every module found on this PC, in three bands:
 
 1. **Frameworks** — mods whose manifest says the game's own modules load *after* them (Harmony, ButterLib,
@@ -513,7 +512,6 @@ Stock server modules and Coop itself are never listed.
 | Compat | Host mode only. The curated verdict from the compatibility database (see below): green **Works**, amber **Needs recipe** (works with Server-only logic and the recorded behaviours), red **Broken**, grey **Unknown**. `· untested version` means your copy is not one of the versions the record was checked with. Hover for notes, tested versions and where the record came from. With no record, ModderLords' own guess in italics: **Likely works (auto)** for data-only mods and for server-safe code mods whose entry points need no Coop work, otherwise **Unknown (auto)**; hover for the reasons ([how it decides](docs/HOW-IT-WORKS.md#the-automatic-verdict)). Empty while the scan is still running. |
 | Settings | What the Mod settings tab will find for this mod: `MCM`, `own settings (N values)` (a plain settings class found by the scan), both, or `none found`. Hover for the class names. |
 | Locked to host | With Settings sync on: ticked, players get this mod's settings from the server and their own changes are put back; unticked, each player keeps their own. Leave it ticked for mods whose settings change the shared world. |
-| Operation compatibility | Host mode only. What the analysis of the mod's DLLs decided for it (see [operation compatibility](docs/OPERATION-COMPATIBILITY.md)); `Not analyzed` until it has run. |
 | Source | Where this copy was found (game `Modules`, Workshop, an extra folder), or `MISSING` for a mod in the profile that is not on this PC. |
 | Notes | Host mode only. `version the game cannot read`: the manifest's version is not a form Bannerlord parses. `client-only tags`: its manifest asks servers to skip it (handled by the Server + Client role). `data only`: XML content, no code. |
 | Folder | Where the mod lives. A number as the folder name means a Steam Workshop item. |
@@ -621,7 +619,7 @@ Under **Advanced** there is one more:
 
 | Setting | Default | What it does, and when to change it |
 |---|---|---|
-| Experimental compatibility | off | Enables the **Server-only logic** column on the Mods tab and opt-in tracing. While it is off, Server-only logic ticks are kept in the profile but ignored at launch, and the launch console says so. It changes how a mod's own code runs and works for some mods only — see [Server-only logic](#server-only-logic-layer-1-needs-settings-sync-on). Applies to the next launch. |
+| Experimental compatibility | off | Enables the **Server-only logic** column on the Mods tab, its **Behaviours…**, **Authority…** and **Analyze operations…** buttons, and opt-in tracing. While it is off, Server-only logic ticks are kept in the profile but ignored at launch, and the launch console says so. It changes how a mod's own code runs and works for some mods only — see [Server-only logic](#server-only-logic-layer-1-needs-settings-sync-on). Applies to the next launch. |
 
 
 ### Host *(Host mode)*
@@ -1034,7 +1032,9 @@ receive the recipe before their campaign loads and their copy of the mod stops r
 the host's copy acts and the results reach players through Coop's normal sync. The **Behaviours** column shows what a
 mod has to gate. Players need `ModderLords.Compat` installed for this (see the section above).
 
-Operation analysis is available through **Analyze operations…** and the CLI. It reports authority, player interaction,
+Operation analysis is a tool for writing operation contracts: **Analyze operations…** on the Mods tab (shown with
+**Experimental compatibility** on) and the CLI's `analyze`. A launch runs it by itself when a validated contract applies,
+so hosts never need to. It reports authority, player interaction,
 provider coverage, replication gaps, and separate offline/runtime verification. Recognition of an installed provider
 is not proof that its patches installed. TAOM Make Camp remains suppressed by its existing provider.
 

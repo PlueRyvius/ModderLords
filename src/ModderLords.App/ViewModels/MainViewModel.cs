@@ -25,7 +25,6 @@ namespace ModderLords.App.ViewModels;
 
 public partial class ModRow : ObservableObject
 {
-    [ObservableProperty] private string _operationSummary = "Not analyzed";
     public required DiscoveredModule Module { get; init; }
     public bool IsMissing { get; init; }
     [ObservableProperty] private bool _enabled;
@@ -2242,7 +2241,11 @@ public partial class MainViewModel : ObservableObject
     public sealed record PreviewResult(ModuleCatalog Catalog, LoadOrder.Result Order, ModuleSelectionResult Modules, IReadOnlyList<string> Messages);
 
     private PreviewResult? _preview;
-    private long _previewRevision;
+
+    /// <summary>
+    /// Opens the operation analysis for the current selection. A tool for writing operation contracts, so the Mods tab
+    /// offers it only with Experimental compatibility on; launches run the analysis themselves when a contract applies.
+    /// </summary>
     [RelayCommand]
     private async Task AnalyzeOperations(CancellationToken cancellationToken)
     {
@@ -2250,18 +2253,9 @@ public partial class MainViewModel : ObservableObject
         {
             CollectProfileFromRows();
             var snapshot = ProfileStore.Snapshot(Profile);
-            var revision = _previewRevision;
             var request = IsHost ? OperationPreparation.Resolve(snapshot) : CreateClientAnalysisRequest(snapshot);
             Status = Loc.T("Analyzing selected operations…");
             var report = await Task.Run(() => OperationAnalysisService.Analyze(request, cancellationToken), cancellationToken);
-            // Details remain tied to the captured request. Do not annotate a newly selected profile with old results.
-            if (Profile.Name == snapshot.Name && revision == _previewRevision)
-                foreach (var row in Mods.Where(r => request.Modules.Any(m => m.Id == r.Module.Id && m.Folder == r.Module.FolderPath)))
-                {
-                    var contracts = report.Plan.Contracts.Where(c => c.Contract.Module == row.Module.Id).ToArray();
-                    row.OperationSummary = contracts.Length > 0 ? string.Join(", ", contracts.Select(c => c.Decision).Distinct())
-                        : $"{report.Operations.Count(o => o.Module == row.Module.Id)} operations; coverage unverified";
-                }
             Status = report.Summary;
             new OperationAnalysisWindow(report) { Owner = Application.Current.MainWindow }.Show();
         }
@@ -2303,8 +2297,6 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void RefreshPreview()
     {
-        _previewRevision++;
-        foreach (var row in Mods) row.OperationSummary = "Not analyzed";
         try
         {
             CollectProfileFromRows();

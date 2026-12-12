@@ -727,6 +727,8 @@ player. Bellum Civile's player actions are the main case. These **operation cont
   the files loaded. The server and each player's game check the plan against what they actually loaded. Any
   difference turns the contract off, with the reason in the log.
 - **Automatic validated contracts** on the Mods tab turns them all off.
+- **Analyze operations…** on the Mods tab shows the analysis behind them, for whoever writes a contract. It is there
+  only with **Experimental compatibility** on; a launch runs the analysis by itself when a contract applies.
 
 This is why parts of Bellum's support need ModderLords' launcher: the plan is what proves both sides run the same
 thing.

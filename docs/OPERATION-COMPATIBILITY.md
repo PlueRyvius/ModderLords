@@ -4,7 +4,7 @@ The launcher and CLI share a read-only .NET 10 analyzer. It reports operations a
 
 ## Use
 
-In the Mods view, choose **Analyze operations**. The report belongs to the captured profile and selected module copies; changing the preview invalidates row summaries. Expand operation evidence in the details window. The automatic compatibility setting defaults on and preserves existing legacy behavior rules.
+Turn on **Experimental compatibility** (Server tab, Advanced), then choose **Analyze operations…** on the Mods tab (Host mode). The report belongs to the captured profile and selected module copies. Expand operation evidence in the details window. The Mods tab no longer has a per-mod column for it: a host's question, whether a mod works, is the Compat column, and a launch runs this analysis by itself when a validated contract applies. The automatic compatibility setting defaults on and preserves existing legacy behavior rules.
 
 CLI examples:
 
