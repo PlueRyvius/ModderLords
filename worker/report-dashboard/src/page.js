@@ -35,7 +35,8 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-
 td.num,th.num{text-align:right}td.wrap{white-space:normal;word-break:break-word;min-width:160px}
 .card{background:var(--surface-2);border-radius:10px;padding:12px;margin:8px 0}code{font:12.5px/1.4 ui-monospace,Consolas,monospace;word-break:break-all}
 ol.frames{margin:6px 0;padding-left:20px}details summary{cursor:pointer;padding:4px 0}svg text{fill:var(--text-2);font-size:11px}
-svg.chart{display:block;max-height:260px}svg .grid{stroke:var(--line)}form{display:flex;gap:8px;flex-wrap:wrap}input{font:inherit;padding:8px;min-width:260px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
+svg.chart{display:block;max-height:260px}nav.jump{position:sticky;top:0;z-index:1;background:var(--surface);padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;gap:12px}
+h2 .count{font-weight:400;color:var(--text-2);font-size:14px}tr:hover td{background:var(--surface-2)}details.more>summary{color:var(--link);font-size:14px}svg .grid{stroke:var(--line)}form{display:flex;gap:8px;flex-wrap:wrap}input{font:inherit;padding:8px;min-width:260px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
 button{font:inherit;padding:8px 14px;border-radius:8px;border:0;background:var(--text);color:var(--surface)}
 ${[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `.k${i}{fill:var(--s${i});background:var(--s${i})}`).join("")}
 `;
@@ -70,7 +71,7 @@ function href(filter, over = {}) {
 }
 
 function kindCells(item, kinds) {
-  return kinds.map((k) => `<td class="num">${item.kinds[k] ? n(item.kinds[k]) : '<span class="muted">0</span>'}</td>`).join("");
+  return kinds.map((k) => `<td class="num">${item.kinds[k] ? n(item.kinds[k]) : ''}</td>`).join("");
 }
 const kindHeads = (kinds) => kinds.map((k) => `<th class="num"><span class="key k${slot(k, kinds)}"></span>${esc(label(k))}</th>`).join("");
 
@@ -122,6 +123,13 @@ ${rows.slice(0, 15).map((v) => `<tr><td>${v.version ? esc(v.version) : '<span cl
 </table></div></div>`;
 }
 
+/** The first `keep` items as they are; the rest behind a "N more" fold. */
+function fold(items, keep, wrap = (x) => x) {
+  if (items.length <= keep) return wrap(items.join(""));
+  return wrap(items.slice(0, keep).join("")) + `<details class="more"><summary>${items.length - keep} more</summary>${wrap(items.slice(keep).join(""))}</details>`;
+}
+const kb = (b) => `${n(Math.max(1, Math.round(b / 1024)))} KB`;
+
 export function dashboardPage(d, opts = {}) {
   const { filter, kinds, hasClean } = d;
   const k = kinds.length ? kinds : ["crash"];
@@ -138,48 +146,61 @@ export function dashboardPage(d, opts = {}) {
   const types = d.types.length > 1 ? `<details><summary>By exception type (${d.types.length})</summary><div class="scroll"><table>
 <tr><th>Type</th>${kindHeads(k)}</tr>${d.types.map((t) => `<tr><td><code>${esc(t.key)}</code></td>${kindCells(t, k)}</tr>`).join("")}</table></div></details>` : "";
 
-  const sigs = d.signatures.map((s) => `<div class="card"><h3><code>${esc(s.type)}</code></h3>
+  const sigList = d.signatures.map((s) => `<div class="card"><h3><code>${esc(s.type)}</code></h3>
 <p class="small">${k.filter((x) => s.kinds[x]).map((x) => `<span class="key k${slot(x, k)}"></span>${esc(label(x))} <b>${n(s.kinds[x])}</b>`).join(" &nbsp;")}
 <span class="muted"> · ${esc(s.first)} to ${esc(s.last)} · ${n(s.sets)} mod set${s.sets === 1 ? "" : "s"}</span></p>
 ${s.frames.length ? `<ol class="frames">${s.frames.map((f) => `<li><code>${esc(f)}</code></li>`).join("")}</ol>` : ""}
 ${s.mods?.length ? `<p class="small">Mods in these reports: ${s.mods.map((m) => `<a href="${href(filter, { mod: m.id })}">${esc(m.id)}</a> <span class="muted">${n(m.n)}/${n(s.events + s.clean)}</span>`).join(", ")}</p>` : ""}
 <p class="bar small"><a class="pill" href="${href(filter, { sig: s.sig })}">Only this signature</a>${opts.bundles ? `<a class="pill" href="/bundles?sig=${esc(s.sig)}">Log bundles</a>` : ""}
-<span class="muted">${esc(s.sig)}</span></p></div>`).join("");
+<span class="muted">${esc(s.sig)}</span></p></div>`);
+  const sigs = sigList.length ? fold(sigList, 5) : "";
 
   const rateHeads = hasClean ? '<th class="num">Clean</th><th class="num">Crash rate</th>' : "";
   const rateCells = (m) => (hasClean ? `<td class="num">${n(m.clean)}</td><td class="num">${pct(m.rate)}</td>` : "");
 
-  const mods = d.mods.length ? `<div class="scroll"><table><tr><th>Mod</th><th class="num">Versions</th>${kindHeads(k)}${rateHeads}</tr>
-${d.mods.map((m) => `<tr><td><a href="${href(filter, { mod: m.id })}">${esc(m.id)}</a></td><td class="num">${n(m.versions)}</td>${kindCells(m, k)}${rateCells(m)}</tr>`).join("")}
-</table></div>` : '<p class="muted">No reports in this window.</p>';
+  const modHead = `<tr><th>Mod</th><th class="num">Versions</th>${kindHeads(k)}${rateHeads}</tr>`;
+  const mods = d.mods.length ? fold(d.mods.map((m) => `<tr><td><a href="${href(filter, { mod: m.id })}">${esc(m.id)}</a></td><td class="num">${n(m.versions)}</td>${kindCells(m, k)}${rateCells(m)}</tr>`), 10, (rows) => `<div class="scroll"><table>${modHead}${rows}</table></div>`) : '<p class="muted">No reports in this window.</p>';
 
-  const modVersions = d.modVersions.length ? `<div class="scroll"><table><tr><th>Mod</th><th>Version</th>${kindHeads(k)}${rateHeads}<th>Over time</th></tr>
-${d.modVersions.map((m) => `<tr><td><a href="${href(filter, { mod: m.id })}">${esc(m.id)}</a></td><td>${esc(m.version ?? "")}</td>${kindCells(m, k)}${rateCells(m)}<td>${sparkline(m.trend)}</td></tr>`).join("")}
-</table></div>` : '<p class="muted">No reports in this window.</p>';
+  const verHead = `<tr><th>Mod</th><th>Version</th>${kindHeads(k)}${rateHeads}<th>Over time</th></tr>`;
+  const modVersions = d.modVersions.length ? fold(d.modVersions.map((m) => `<tr><td><a href="${href(filter, { mod: m.id })}">${esc(m.id)}</a></td><td>${esc(m.version ?? "")}</td>${kindCells(m, k)}${rateCells(m)}<td>${sparkline(m.trend)}</td></tr>`), 10, (rows) => `<div class="scroll"><table>${verHead}${rows}</table></div>`) : '<p class="muted">No reports in this window.</p>';
 
-  const sets = d.modSets.map((s) => `<details class="card"><summary><b>${n(s.events)}</b> report${s.events === 1 ? "" : "s"}
+  const setList = d.modSets.map((s) => `<details class="card"><summary><b>${n(s.events)}</b> report${s.events === 1 ? "" : "s"}
 <span class="small">${k.filter((x) => s.kinds[x]).map((x) => `<span class="key k${slot(x, k)}"></span>${n(s.kinds[x])}`).join(" ")}</span>
 <span class="muted small"> · ${n(s.mods)} mods${hasClean ? ` · ${n(s.clean)} clean · ${pct(s.rate)}` : ""} · <code>${esc(s.modSet)}</code></span></summary>
-<ol class="small">${(s.list ?? []).map((m) => `<li><a href="${href(filter, { mod: m.id })}">${esc(m.id)}</a> <span class="muted">${esc(m.version ?? "")}</span></li>`).join("")}</ol></details>`).join("");
+<ol class="small">${(s.list ?? []).map((m) => `<li><a href="${href(filter, { mod: m.id })}">${esc(m.id)}</a> <span class="muted">${esc(m.version ?? "")}</span></li>`).join("")}</ol></details>`);
+  const sets = setList.length ? fold(setList, 5) : "";
 
-  const mismatches = d.mismatches?.length ? `<h2>Refused joins: mods that differed</h2><div class="scroll"><table>
+  const mismatches = d.mismatches?.length ? `<h2 id="joins">Refused joins: mods that differed</h2><div class="scroll"><table>
 <tr><th>Mod</th><th>Server</th><th>Player</th><th class="num">Reports</th></tr>
 ${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${esc(x.id)}</a></td><td>${x.server ? esc(x.server) : '<span class="muted">not running</span>'}</td>
 <td>${x.client ? esc(x.client) : '<span class="muted">not running</span>'}</td><td class="num">${n(x.n)}</td></tr>`).join("")}</table></div>` : "";
 
-  const body = `<h1>ModderLords crash and desync reports</h1>
+  const problems = d.problems ?? [];
+  const problemRows = problems.map((b) => `<tr><td>${esc(b.uploaded)}</td><td><code>${esc(b.id)}</code></td><td class="num">${kb(b.bytes)}</td>
+<td>${opts.bundles ? `<a href="/bundle/${esc(b.id)}">Download</a>` : '<span class="muted">needs ADMIN_TOKEN</span>'}</td></tr>`);
+  const problemSection = filter.mod || filter.sig ? "" : `<h2 id="problems">Sent from Report a problem <span class="count">${n(problems.length)}</span></h2>
+<p class="muted small">Logs a player sent with Report a problem's Send. They come with no crash report, so they are not under any signature. The player's id is the one Send showed them.</p>
+${problems.length ? fold(problemRows, 10, (rows) => `<div class="scroll"><table><tr><th>Sent</th><th>Id</th><th class="num">Size</th><th></th></tr>${rows}</table></div>`) : '<p class="muted">None in this window.</p>'}`;
+
+  const jump = [filter.mod || filter.sig ? null : ["problems", "Report a problem"], ["time", "Over time"], ["signatures", "Signatures"], ["mods", "Mods"],
+    ["sets", "Mod sets"], d.mismatches?.length ? ["joins", "Refused joins"] : null, ["versions", "Versions"]]
+    .filter(Boolean).map(([id, t]) => `<a href="#${id}">${t}</a>`).join("");
+
+  const body = `<h1>ModderLords reports</h1>
 <nav class="bar">${windows}${chips}<a class="pill" href="/logout">Sign out</a></nav>
 <p class="muted small">From ${esc(d.since)}${filter.mod ? `, reports with ${esc(filter.mod)}` : ""}${filter.sig ? ", one signature" : ""}. Days are UTC, as the reports store them.</p>
 <div class="tiles">${tiles}</div>
-<h2>Over time</h2>${legend(k)}${dailyChart(d.daily, k)}
+<nav class="bar jump">${jump}</nav>
+${problemSection}
+<h2 id="time">Over time</h2>${legend(k)}${dailyChart(d.daily, k)}
 <details><summary class="small">As a table</summary><div class="scroll"><table><tr><th>Day</th>${kindHeads(k)}${hasClean ? '<th class="num">Clean</th>' : ""}</tr>
 ${d.daily.filter((x) => x.events || x.clean).reverse().map((x) => `<tr><td>${esc(x.key)}</td>${kindCells(x, k)}${hasClean ? `<td class="num">${n(x.clean)}</td>` : ""}</tr>`).join("")}</table></div></details>
-<h2>Top signatures</h2>${types}${sigs || '<p class="muted">No signatures in this window.</p>'}
-<h2>Most common mods</h2>${mods}
-<h2>Mods by version</h2>${modVersions}
-<h2>Mod sets</h2><p class="muted small">The same mods at the same versions in the same order are one set.</p>${sets || '<p class="muted">No reports in this window.</p>'}
+<h2 id="signatures">Top signatures <span class="count">${n(d.signatures.length)}</span></h2>${types}${sigs || '<p class="muted">No signatures in this window.</p>'}
+<h2 id="mods">Most common mods</h2>${mods}
+<h3 style="margin-top:16px">By version</h3>${modVersions}
+<h2 id="sets">Mod sets</h2><p class="muted small">The same mods at the same versions in the same order are one set.</p>${sets || '<p class="muted">No reports in this window.</p>'}
 ${mismatches}
-<h2>Versions</h2><div class="tiles" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
+<h2 id="versions">Versions</h2><div class="tiles" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
 ${versionTable("ModderLords", d.versions.modderLords, k, hasClean)}${versionTable("Coop", d.versions.coop, k, hasClean)}${versionTable("Game", d.versions.game, k, hasClean)}</div>
 <p class="muted small">${hasClean ? "Crash rate: the server's crashes and failed starts per clean session, as the app's crash notes count it. " : "Crash rates appear once servers send clean-session counts (1.14.0). "}
 The game's own modules and Coop are left out of the mod lists. Reports hold mod ids and versions, product versions, the kind of event,

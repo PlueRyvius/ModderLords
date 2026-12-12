@@ -125,6 +125,12 @@ export async function load(db, filter, now = Date.now()) {
     cleanQ(`SELECT c.game AS v, SUM(c.sessions) AS n FROM clean_sessions c WHERE ${cwhere} GROUP BY c.game`),
   ]);
 
+  // Report a problem's Send: logs a player sent on their own, with no report and so no signature. Not narrowed by a
+  // mod or a signature filter, which they have neither of.
+  const problems = filter.mod || filter.sig ? [] : (await db.prepare(`SELECT b.id, b.uploaded, b.bytes FROM report_bundles b
+      WHERE b.report_id IS NULL AND b.bytes IS NOT NULL AND b.uploaded >= ? ORDER BY b.uploaded DESC, b.rowid DESC LIMIT 100`)
+    .bind(since).all()).results.map((b) => ({ id: b.id, uploaded: b.uploaded, bytes: Number(b.bytes) || 0 }));
+
   const totals = withClean([pivot(totalRows, () => "all")[0] ?? empty("all")], [["all", Number(cleanTotal[0]?.n) || 0]])[0];
   const hasClean = totals.clean > 0;
 
@@ -210,7 +216,7 @@ export async function load(db, filter, now = Date.now()) {
     cleanMap(clean, (r) => r.v ?? ""), (k) => empty(k, { version: k || null })).sort(byEvents);
   const allItems = [totals, ...modVersions];
   return {
-    filter, since, hasClean, totals, daily,
+    filter, since, hasClean, totals, daily, problems,
     kinds: kindsOf(allItems.concat(daily, signatures)),
     modVersions: modVersions.slice(0, 100), mods: mods.slice(0, 40),
     signatures, types, modSets,
