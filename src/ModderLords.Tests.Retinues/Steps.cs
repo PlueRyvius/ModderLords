@@ -109,6 +109,8 @@ public static class Steps
         InGameTests.Register("retinues.aiClanRetinues", StepSide.Server, AIClanRetinues);
         InGameTests.Register("retinues.renameOnServer", StepSide.Server, RenameOnServer);
         InGameTests.Register("retinues.allCustomTroops", StepSide.Any, AllCustomTroops);
+        InGameTests.Register("retinues.joinKingdom", StepSide.Server, JoinKingdom);
+        InGameTests.Register("retinues.prisonBreakEnd", StepSide.Client, PrisonBreakEnd);
         InGameTests.Register("retinues.doctrine", StepSide.Any, DoctrineStep);
         InGameTests.Register("retinues.acquireDoctrine", StepSide.Client, AcquireDoctrine);
         InGameTests.Register("retinues.feat", StepSide.Any, FeatStep);
@@ -2449,6 +2451,41 @@ public static class Steps
         ctx.Report("count", all.Count.ToString(CultureInfo.InvariantCulture));
         ctx.Report("ids", string.Join(",", all.Keys.OrderBy(k => k, StringComparer.Ordinal)));
         ctx.Report("value", $"{all.Count} troops, {Digest(text)}");
+    }
+
+    /// <summary>
+    /// Server: puts a hero's clan (<c>heroName</c>) in a kingdom (<c>kingdom</c>, else the first one not eliminated) and
+    /// reports a lord of another clan of that kingdom (<c>value</c>): an allied lord, as Rescue Mission counts one.
+    /// </summary>
+    private static IEnumerable<StepWait?> JoinKingdom(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var clan = hero.Clan ?? throw new StepFailedException($"{hero.Name} has no clan");
+        var kingdom = ctx.HasArg("kingdom")
+            ? Kingdom.All.FirstOrDefault(k => k.StringId == ctx.Arg("kingdom")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("kingdom")}'")
+            : Kingdom.All.Where(k => !k.IsEliminated).OrderBy(k => k.StringId, StringComparer.Ordinal).First();
+        if (clan.Kingdom != kingdom)
+            ChangeKingdomAction.ApplyByJoinToKingdom(clan, kingdom, showNotification: false);
+        yield return ctx.Until(() => clan.Kingdom == kingdom, $"{clan.Name} to join {kingdom.Name}", Sync);
+        var lord = kingdom.Clans.Where(c => c != clan && !c.IsEliminated)
+            .SelectMany(c => c.Heroes).Where(h => h.IsLord && h.IsAlive)
+            .OrderBy(h => h.StringId, StringComparer.Ordinal).FirstOrDefault()
+            ?? throw new StepFailedException($"{kingdom.Name} has no lord outside {clan.Name}");
+        ctx.Report("kingdom", kingdom.StringId);
+        ctx.Report("value", lord.StringId);
+    }
+
+    /// <summary>
+    /// Player: ends a prison break of a hero (<c>hero</c>, by id) as succeeded, as the game does when the player frees a
+    /// prisoner from a town's dungeon (SkillLevelingManager.OnPrisonBreakEnd, which Retinues' Rescue Mission patches).
+    /// </summary>
+    private static IEnumerable<StepWait?> PrisonBreakEnd(StepContext ctx)
+    {
+        var id = ctx.Arg("hero");
+        var prisoner = Hero.FindFirst(h => h.StringId == id) ?? throw new StepFailedException($"no hero '{id}' in this game");
+        TaleWorlds.CampaignSystem.CharacterDevelopment.SkillLevelingManager.OnPrisonBreakEnd(prisoner, true);
+        yield return null;
+        ctx.Report("value", prisoner.Name.ToString());
     }
 
     // ---- arguments and helpers -----------------------------------------------------------------------------

@@ -1,0 +1,32 @@
+{
+  // Rescue Mission (Pragmatic Scavengers) counts an allied lord freed by a prison break. The prison break ends on the
+  // player's game; in Coop it must reach the server, which counts it for that player's clan (its own "player clan" is
+  // the server's, never an ally). In single player the same steps must still count it.
+  "api": 2,
+  "name": "rescue",
+  "mode": "both",
+  "description": "A prison break that frees an allied lord counts for Rescue Mission for the player's clan, on the server and the player's game alike.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EnableDoctrines", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EnableDoctrines", "value": "true" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EnableFeatRequirements", "value": "true" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EnableFeatRequirements", "value": "true" } },
+    // The two doctrines before it acquired put Pragmatic Scavengers in progress.
+    { "id": "retinues.doctrine", "side": "game", "args": { "heroName": "$me.heroName", "doctrine": "doc_loot_lions_share", "setAcquired": "true", "expectedAcquired": "true" } },
+    { "id": "retinues.doctrine", "side": "game", "args": { "heroName": "$me.heroName", "doctrine": "doc_loot_battlefield_tithes", "setAcquired": "true", "expectedAcquired": "true" } },
+    { "id": "retinues.feat", "side": "game", "args": { "heroName": "$me.heroName", "feat": "feat_sp_rescue_mission", "set": 0, "expected": 0 } },
+    { "id": "retinues.joinKingdom", "side": "game", "as": "ally", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.prisonBreakEnd", "side": "player", "args": { "hero": "$ally.value" } },
+    { "id": "retinues.feat", "side": "game", "args": { "heroName": "$me.heroName", "feat": "feat_sp_rescue_mission", "expected": "some" } },
+    { "compare": "retinues.feat", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "feat": "feat_sp_rescue_mission", "expected": "some" } },
+    { "id": "game.noErrors", "side": "game" },
+    { "id": "game.noErrors", "side": "player", "mode": "coop" }
+  ]
+}
