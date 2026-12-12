@@ -283,7 +283,21 @@ public partial class ModRow : ObservableObject
     /// </summary>
     public CompatVerdict CompatVerdictValue => Compat.Verdict;
 
-    public string CompatTip
+    /// <summary>
+    /// What the shipped operation contracts say about this mod (<see cref="ContractCoverage"/>), filled by the
+    /// background scan; empty for the many mods no contract covers. Shown under every Compat tooltip.
+    /// </summary>
+    internal IReadOnlyList<string> ContractLines
+    {
+        get => _contractLines;
+        set { _contractLines = value; OnPropertyChanged(nameof(CompatTip)); }
+    }
+    private IReadOnlyList<string> _contractLines = [];
+
+    public string CompatTip => ContractLines.Count == 0 ? CompatTipWithoutContracts
+        : CompatTipWithoutContracts + "\n\nCoop support for parts of this mod:\n" + string.Join("\n", ContractLines.Select(l => "• " + l));
+
+    private string CompatTipWithoutContracts
     {
         get
         {
@@ -2368,6 +2382,9 @@ public partial class MainViewModel : ObservableObject
     {
         var rows = Mods.Where(r => !r.IsMissing).ToList();
         if (rows.Count == 0) return;
+        // For the contract lines: a module by id, the ticked copy first. Read here, on the UI thread, from the rows.
+        var installed = rows.GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => (g.FirstOrDefault(r => r.Enabled) ?? g.First()).Module, StringComparer.OrdinalIgnoreCase);
         var generation = _scanGeneration;
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         Task.Run(() =>
@@ -2381,10 +2398,14 @@ public partial class MainViewModel : ObservableObject
                 catch { continue; }     // a mod removed mid-scan; the next Rescan drops its row anyway
                 var signals = AutoSignalsFor(row.Module, scan);
                 scanned.Add((row, signals));
+                IReadOnlyList<string> contractLines;
+                try { contractLines = ContractCoverage.Describe(row.Module, id => installed.GetValueOrDefault(id)); }
+                catch { contractLines = []; }
                 dispatcher.BeginInvoke(() =>
                 {
                     if (generation != _scanGeneration) return;
                     row.ApplyScan(scan);
+                    row.ContractLines = contractLines;
                     row.AutoSignals = signals;
                     row.RefreshAutoCompat();
                 });
