@@ -1,0 +1,23 @@
+{
+  // AI clans' retinues (House Guard, House Champion, King's Guard) and any other custom troop outside players' clans
+  // live on the server. Players' games must hold them as the server does, including a change the server makes after the
+  // player joined. The compares read every custom troop in every clan, kingdom and culture, not only players'.
+  "api": 2,
+  "name": "npc-troops",
+  "mode": "coop",
+  "description": "An AI clan's House Champion and every other custom troop outside players' clans read the same on the server and the player's game, also after the server renames one mid-session.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.aiClanRetinues", "side": "server", "as": "ai" },
+    { "compare": "retinues.serialize", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "troop": "$ai.value" } },
+    { "compare": "retinues.allCustomTroops", "sides": ["server", "client:1"], "continueOnFail": true },
+    { "id": "retinues.renameOnServer", "side": "server", "args": { "troop": "$ai.value", "name": "Parity Champion" } },
+    { "compare": "retinues.serialize", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "troop": "$ai.value" } },
+    { "compare": "retinues.allCustomTroops", "sides": ["server", "client:1"] },
+    { "id": "game.noErrors", "side": "server" },
+    { "id": "game.noErrors", "side": "client:1" }
+  ]
+}

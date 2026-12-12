@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -106,6 +106,13 @@ public static class Steps
         InGameTests.Register("retinues.watchBroadcasts", StepSide.Server, WatchBroadcasts);
         InGameTests.Register("retinues.applyCost", StepSide.Client, ApplyCost);
         InGameTests.Register("retinues.removeOnServer", StepSide.Server, RemoveOnServer);
+        InGameTests.Register("retinues.aiClanRetinues", StepSide.Server, AIClanRetinues);
+        InGameTests.Register("retinues.renameOnServer", StepSide.Server, RenameOnServer);
+        InGameTests.Register("retinues.allCustomTroops", StepSide.Any, AllCustomTroops);
+        InGameTests.Register("retinues.joinKingdom", StepSide.Server, JoinKingdom);
+        InGameTests.Register("retinues.prisonBreakEnd", StepSide.Client, PrisonBreakEnd);
+        InGameTests.Register("retinues.lockVassalRewards", StepSide.Server, LockVassalRewards);
+        InGameTests.Register("retinues.revealVassalSecrets", StepSide.Client, RevealVassalSecrets);
         InGameTests.Register("retinues.doctrine", StepSide.Any, DoctrineStep);
         InGameTests.Register("retinues.acquireDoctrine", StepSide.Client, AcquireDoctrine);
         InGameTests.Register("retinues.feat", StepSide.Any, FeatStep);
@@ -2371,6 +2378,162 @@ public static class Steps
         troop.Remove();
         yield return ctx.Until(() => parent.UpgradeTargets.All(t => t.StringId != id), $"{id} to be gone from {parent.StringId}'s upgrades", Sync);
         ctx.Report("value", string.Join(",", parent.UpgradeTargets.Select(t => t.StringId)));
+    }
+
+    /// <summary>
+    /// Server: an AI clan (not a player's) of tier 4 or higher that has Retinues' AI clan retinues, so it holds a House
+    /// Champion. Makes them for the first such clan when none has any yet, as the behaviour does on campaign start.
+    /// Reports the clan (<c>clan</c>) and one of its retinues (<c>value</c>), preferring the House Champion.
+    /// </summary>
+    private static IEnumerable<StepWait?> AIClanRetinues(StepContext ctx)
+    {
+        var candidates = WClan.All
+            .Where(c => c?.Base != null && !TroopOwners.IsOwnerClan(c.Base) && !c.IsEliminated && !c.IsBanditFaction && c.Base.Tier >= 4)
+            .OrderBy(c => c.StringId, StringComparer.Ordinal)
+            .ToList();
+        var clan = candidates.FirstOrDefault(c => c.RosterRetinues.Any());
+        if (clan == null)
+        {
+            var behavior = Campaign.Current?.GetCampaignBehavior<AIClanRetinuesBehavior>()
+                ?? throw new StepFailedException("Retinues' AI clan retinue behaviour is not running");
+            clan = candidates.FirstOrDefault() ?? throw new StepFailedException("no AI clan of tier 4 or higher");
+            var ensure = typeof(AIClanRetinuesBehavior).GetMethod("EnsureRetinuesForAIClan", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                ?? throw new StepFailedException("AIClanRetinuesBehavior.EnsureRetinuesForAIClan not found");
+            ensure.Invoke(behavior, new object[] { clan });
+        }
+        var c = clan;
+        yield return ctx.Until(() => c.RosterRetinues.Any(), $"{c.Name} to have retinues", Sync);
+        var pick = c.RosterRetinues.FirstOrDefault(r => r.Tier >= 4) ?? c.RosterRetinues.First();
+        ctx.Report("clan", c.StringId);
+        ctx.Report("names", string.Join(",", c.RosterRetinues.Select(r => r.Name)));
+        ctx.Report("value", pick.StringId);
+    }
+
+    /// <summary>Server: renames a troop (<c>troop</c>, <c>name</c>) without the editor, as the server's own logic changes troops.</summary>
+    private static IEnumerable<StepWait?> RenameOnServer(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        troop.Name = ctx.Arg("name");
+        yield return null;
+        ctx.Report("value", troop.Name);
+    }
+
+    /// <summary>
+    /// Any: every custom troop this game holds in any clan, kingdom or culture (not only players' clans), by id, in
+    /// the canonical form retinues.serialize compares. A compare shows whether a player's game holds the same custom
+    /// troops as the server, including AI clans' retinues. <c>value</c> is a count and digest (the full list is in the
+    /// step's dump); <c>ignore</c> works as in retinues.clanTroops.
+    /// </summary>
+    private static IEnumerable<StepWait?> AllCustomTroops(StepContext ctx)
+    {
+        var ignore = ctx.Arg("ignore", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(a => "/" + a.Trim() + "[").ToArray();
+        string Kept(string canonical) => string.Join("\n", canonical.Split('\n')
+            .Where(line => !ignore.Any(a => line.StartsWith(a, StringComparison.Ordinal))));
+        IEnumerable<IBaseFaction> Factions() => WClan.All.Cast<IBaseFaction>().Concat(WKingdom.All).Concat(WCulture.All).Where(f => f != null);
+        Dictionary<string, string> Read()
+        {
+            var troops = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var f in Factions())
+                foreach (var t in f.Troops)
+                    if (t != null && !t.IsHero && t.IsCustom && !troops.ContainsKey(t.StringId))
+                        troops[t.StringId] = Kept(Canonical(t.SerializeAll()));
+            return new Dictionary<string, string>(troops, StringComparer.Ordinal);
+        }
+        string Text(Dictionary<string, string> troops) => string.Join("\n\n", troops.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => "# " + kv.Key + "\n" + kv.Value));
+        string Digest(string text)
+        {
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(text));
+            return string.Concat(hash.Take(6).Select(b => b.ToString("x2")));
+        }
+        yield return ctx.Settled(() => Digest(Text(Read())), "every custom troop's saved attributes");
+        var all = Read();
+        var text = Text(all);
+        ctx.Dump("troops", text);
+        ctx.Report("count", all.Count.ToString(CultureInfo.InvariantCulture));
+        ctx.Report("ids", string.Join(",", all.Keys.OrderBy(k => k, StringComparer.Ordinal)));
+        ctx.Report("value", $"{all.Count} troops, {Digest(text)}");
+    }
+
+    /// <summary>
+    /// Server: puts a hero's clan (<c>heroName</c>) in a kingdom (<c>kingdom</c>, else the first one not eliminated) and
+    /// reports a lord of another clan of that kingdom (<c>value</c>): an allied lord, as Rescue Mission counts one.
+    /// </summary>
+    private static IEnumerable<StepWait?> JoinKingdom(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var clan = hero.Clan ?? throw new StepFailedException($"{hero.Name} has no clan");
+        var kingdom = ctx.HasArg("kingdom")
+            ? Kingdom.All.FirstOrDefault(k => k.StringId == ctx.Arg("kingdom")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("kingdom")}'")
+            : Kingdom.All.Where(k => !k.IsEliminated).OrderBy(k => k.StringId, StringComparer.Ordinal).First();
+        if (clan.Kingdom != kingdom)
+            ChangeKingdomAction.ApplyByJoinToKingdom(clan, kingdom, showNotification: false);
+        yield return ctx.Until(() => clan.Kingdom == kingdom, $"{clan.Name} to join {kingdom.Name}", Sync);
+        var lord = kingdom.Clans.Where(c => c != clan && !c.IsEliminated)
+            .SelectMany(c => c.Heroes).Where(h => h.IsLord && h.IsAlive)
+            .OrderBy(h => h.StringId, StringComparer.Ordinal).FirstOrDefault()
+            ?? throw new StepFailedException($"{kingdom.Name} has no lord outside {clan.Name}");
+        ctx.Report("kingdom", kingdom.StringId);
+        ctx.Report("value", lord.StringId);
+    }
+
+    /// <summary>
+    /// Player: ends a prison break of a hero (<c>hero</c>, by id) as succeeded, as the game does when the player frees a
+    /// prisoner from a town's dungeon (SkillLevelingManager.OnPrisonBreakEnd, which Retinues' Rescue Mission patches).
+    /// </summary>
+    private static IEnumerable<StepWait?> PrisonBreakEnd(StepContext ctx)
+    {
+        var id = ctx.Arg("hero");
+        var prisoner = Hero.FindFirst(h => h.StringId == id) ?? throw new StepFailedException($"no hero '{id}' in this game");
+        TaleWorlds.CampaignSystem.CharacterDevelopment.SkillLevelingManager.OnPrisonBreakEnd(prisoner, true);
+        yield return null;
+        ctx.Report("value", prisoner.Name.ToString());
+    }
+
+    /// <summary>
+    /// Server: locks every vassal reward item of the first culture that has any (progress 0), so a ruler capture can
+    /// unlock them. Reports the culture (<c>culture</c>) and one of its items (<c>value</c>).
+    /// </summary>
+    private static IEnumerable<StepWait?> LockVassalRewards(StepContext ctx)
+    {
+        var culture = MBObjectManager.Instance.GetObjectTypeList<CultureObject>()
+            .Where(c => c.VassalRewardItems != null && c.VassalRewardItems.Count > 0)
+            .OrderBy(c => c.StringId, StringComparer.Ordinal)
+            .FirstOrDefault(c => c.VassalRewardItems.Any(i => i != null && new WItem(i).IsVassalReward))
+            ?? throw new StepFailedException("no culture has vassal reward items");
+        var items = culture.VassalRewardItems.Where(i => i != null).Select(i => new WItem(i)).Where(w => w.IsVassalReward).ToList();
+        foreach (var w in items)
+            w.UnlockProgress = 0;
+        yield return ctx.Until(() => items.All(w => !w.IsUnlocked), $"{culture.Name}'s vassal rewards to be locked", Sync);
+        ctx.Report("culture", culture.StringId);
+        ctx.Report("value", items[0].StringId);
+    }
+
+    /// <summary>
+    /// Player: unlocks a culture's vassal reward items (<c>culture</c>) as a captured ruler's "reveal the secrets" answer
+    /// does (VassalRewardSecretsPatch.UnlockVassalRewards), on this game; in Coop it also asks the server.
+    /// </summary>
+    private static IEnumerable<StepWait?> RevealVassalSecrets(StepContext ctx)
+    {
+        var id = ctx.Arg("culture");
+        var culture = MBObjectManager.Instance.GetObject<CultureObject>(id) ?? throw new StepFailedException($"no culture '{id}'");
+        var patch = typeof(WItem).Assembly.GetType("Retinues.Behaviors.Unlocks.Patches.VassalRewardSecretsPatch") ?? throw new StepFailedException("VassalRewardSecretsPatch not found");
+        var unlock = patch.GetMethod("UnlockVassalRewards", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+        int count;
+        if (unlock != null)
+            count = ((System.Collections.ICollection)unlock.Invoke(null, new object[] { culture })).Count;
+        else
+        {
+            // Retinues before coop.6: the answer unlocked the items on this game only.
+            count = 0;
+            foreach (var w in culture.VassalRewardItems.Where(i => i != null).Select(i => new WItem(i)).Where(w => w.IsVassalReward && !w.IsUnlocked))
+            {
+                w.Unlock();
+                count++;
+            }
+        }
+        yield return null;
+        ctx.Report("value", count);
     }
 
     // ---- arguments and helpers -----------------------------------------------------------------------------
