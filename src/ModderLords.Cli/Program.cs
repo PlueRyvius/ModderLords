@@ -26,6 +26,7 @@ using ModderLords.Coop.Config;
 //   test     --profile NAME --suite NAME|PATH [--world NAME | --new-world] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check
 //   authority --mod ID [--all] [--json] [--out PATH]
 //   trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]
+//   triage   BUNDLE.zip|FOLDER [--json]
 
 var opts = ParseArgs(args);
 // A game started by an earlier command (launch exits at once) has its intro video put back once no game is running.
@@ -40,7 +41,7 @@ if (opts.ContainsKey("data-dir") && opts.ContainsKey("profile"))
     return 2;
 }
 // Diagnostic invocations must not migrate or touch the user's launcher data.
-if (!opts.ContainsKey("data-dir") && opts.GetValueOrDefault("cmd") != "analyze") DataDirMigration.RunIfNeeded();
+if (!opts.ContainsKey("data-dir") && opts.GetValueOrDefault("cmd") is not ("analyze" or "triage")) DataDirMigration.RunIfNeeded();
 if (!opts.TryGetValue("cmd", out var cmd))
 {
     Console.WriteLine("commands: catalog | sync --mods Id[:Role],... [--remove-all] | launch [--mods ...] [--save NAME] [--port N] [--join-port N] [--region EU] [--dry-run] [--quiet-engine] [--stop-after S]");
@@ -52,7 +53,24 @@ if (!opts.TryGetValue("cmd", out var cmd))
     Console.WriteLine("          saves | import-save --from NAME|PATH [--as NAME] [--overwrite] [--takeover [STEAMID]]   (seed the server with a world the real game built)");
     Console.WriteLine("          authority --mod ID [--all] [--json] [--out PATH]   (which parts of a mod must be server-only, read from its code)");
     Console.WriteLine("          trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]   (verdicts vs what ran; traces from MODDERLORDS_TRACE_MODS)");
+    Console.WriteLine("          triage BUNDLE.zip|FOLDER [--json]   (read a support bundle's logs and name the mod most likely behind an error)");
     return 1;
+}
+
+// Reads a support bundle someone sent; needs no game, server or profile.
+if (cmd == "triage")
+{
+    var bundle = opts.GetValueOrDefault("bundle") ?? args.SkipWhile(a => a != "triage").Skip(1).FirstOrDefault(a => !a.StartsWith("--"));
+    if (bundle is null || !(File.Exists(bundle) || Directory.Exists(bundle)))
+    {
+        Console.Error.WriteLine("triage BUNDLE.zip|FOLDER [--json]   (a support bundle from ModderLords, zipped or extracted)");
+        return 2;
+    }
+    var triage = ModderLords.Core.Support.CrashTriage.AnalyzeBundle(bundle);
+    Console.WriteLine(opts.ContainsKey("json")
+        ? System.Text.Json.JsonSerializer.Serialize(triage, new System.Text.Json.JsonSerializerOptions { WriteIndented = true })
+        : ModderLords.Core.Support.CrashTriage.Format(triage));
+    return 0;
 }
 
 // The player-side launch needs no dedicated server at all, so it runs before the server package is resolved.

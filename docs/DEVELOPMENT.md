@@ -162,6 +162,27 @@ Consequences for whoever edits the file:
   later.
 - **A schema bump strands old launchers on their last good copy**, by design: they refuse the new file and say so once.
 
+## Triage of support bundles (2026-12-12)
+
+`ModderLords.Cli triage BUNDLE.zip|FOLDER [--json]` reads a support bundle someone sent and names the mod most likely
+behind the error. It needs no game, server or profile, and touches no launcher data. Code: `Core/Support/CrashTriage.cs`.
+
+- Every `.log`/`.txt` under `logs/` is parsed for .NET exceptions. For `Outer ---> Inner` the innermost one counts, and the
+  lines after the header (`Parameter name: role`, `Actual value was ...`) are kept as its detail. Stack traces that Coop
+  logs on purpose (`caller=   at System.Environment.GetStackTrace`) are not exceptions and are skipped.
+- A frame is blamed on a module when it starts with one of its DLL names (from `manifests/`), with a few extra namespace
+  roots for Coop and MCM, or when a module id starts with the frame's namespace (`EquipBestItem` for
+  `EquipBestItemReloaded`). Game, runtime and Harmony frames never are. Libraries that run other mods' code (Harmony,
+  ButterLib, UIExtenderEx, MCM, Coop, ModderLords.Compat) are blamed only when no other mod is in the trace.
+- Repeats collapse into one error with a count. The likely cause is the first error a mod's code threw. The game-only
+  errors after it (a half-built screen throwing on every frame) are listed as fallout.
+- `Game State is changing to X` before the error says what the player was doing (party screen, map, a mission).
+- The *why* is a fixed hint per exception type. It cannot tell an old save from a clash with another mod; read the
+  detail line for that (an unknown enum value usually means another mod added it).
+
+First case: FormationManager throwing `ArgumentOutOfRangeException` for troop role `MountedCrossbowman` while the party
+screen was built, followed by 4,759 `NullReferenceException`s from `GauntletPartyScreen.OnFrameTick`.
+
 ## In-app help (2026-12-05)
 
 - **Help** on the top bar, or F1, opens `HelpWindow`: a search box and topic list on the left, the article on the
