@@ -322,11 +322,13 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
     not see another's change, read each side with an expected value: a compare asserts the sides agree.
   - Each game is a whole Bannerlord: a server and two games fit in 64 GB of RAM, but expect a slower PC to struggle.
 - **A field battle in Coop:** `battle.placeEnemy` (server, `heroName`, optional `escort`: that many of the hero's
-  culture's troops join the party first) brings the nearest map bandit party beside the player; `battle.fight`
+  culture's troops join the party first; optional `alone: true` moves other parties near the player out of reach, so
+  no lord or patrol joins the battle) brings the nearest map bandit party beside the player; `battle.fight`
   (player, `enemy`, optional `men` to wait for the escort to sync and `battleSeconds`, default 180) gives the engage
   order a map click gives, picks Attack and Ready, hands the hero (invulnerable) and the troops to the AI, waits for the
   bandits to fall and leaves the encounter; compare `battle.party` on both sides after (`session/battle`). Give the
-  player an escort: a new character alone can take more than eight minutes against a dozen looters.
+  player an escort: a new character alone can take more than eight minutes against a dozen looters. A test that reads
+  what the player's troops earned needs `alone`: an allied lord's army that joins takes every kill.
 - **Pop-ups during a run:** a pop-up with only an "Ok" button is closed as soon as it shows, and so are the known
   question pop-ups listed in `ErrorSteps.KnownPopups` (with their negative button). Every one stays in the messages
   `game.noErrors` reads. A mod pop-up that asks a question and pauses the game needs adding to that list.
