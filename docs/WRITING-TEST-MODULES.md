@@ -324,7 +324,8 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
 - **A field battle in Coop:** `battle.placeEnemy` (server, `heroName`, optional `escort`: that many of the hero's
   culture's troops join the party first; optional `alone: true` moves other parties near the player out of reach, so
   no lord or patrol joins the battle) brings the nearest map bandit party beside the player; `battle.fight`
-  (player, `enemy`, optional `men` to wait for the escort to sync and `battleSeconds`, default 180) gives the engage
+  (player, `enemy`, optional `men` to wait for the escort to sync, `battleSeconds`, default 180, and `lingerSeconds`
+  to stay on the field after winning) gives the engage
   order a map click gives, picks Attack and Ready, hands the hero (invulnerable) and the troops to the AI, waits for the
   bandits to fall and leaves the encounter; compare `battle.party` on both sides after (`session/battle`). Give the
   player an escort: a new character alone can take more than eight minutes against a dozen looters. A test that reads
