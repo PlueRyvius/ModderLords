@@ -964,7 +964,17 @@ public static class InGameTestRun
         foreach (var file in crash.CopyLogs(channel.Folder)) say("[ModderLords] crash log kept: " + file);
         foreach (var file in serverDump.Files()) say($"[ModderLords] server dump kept: {file} (open with dotnet-dump analyze; clrstack -all)");
         say($"[ModderLords] evidence and logs: {channel.Folder}");
-        if ((!options.KeepServer || handOver) && !server.Exited.IsCompleted)
+        if (options.KeepServer && !handOver && !server.Exited.IsCompleted)
+        {
+            // Kept for a person to play on: this process stays and keeps reading the server's output (a pipe nobody
+            // reads fills up and stalls the server), and the server still dies with it. Ends when the server exits;
+            // Ctrl+C (or ending the task) stops the server instead.
+            say($"[ModderLords] suites done ({(testReport?.Passed == true ? "pass" : "not passed")}); the server keeps running until it exits or this is stopped (Ctrl+C)");
+            try { await server.Exited.WaitAsync(cancel); }
+            catch (OperationCanceledException) { }
+            say(server.Exited.IsCompleted ? "[ModderLords] the kept server exited" : "[ModderLords] stopped; stopping the kept server…");
+        }
+        if ((!options.KeepServer || handOver || cancel.IsCancellationRequested) && !server.Exited.IsCompleted)
         {
             say("[ModderLords] stopping the server…");
             await server.StopAsync(TimeSpan.FromSeconds(60));

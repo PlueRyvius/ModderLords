@@ -482,7 +482,14 @@ switch (cmd)
         var report = await runner.RunAsync(args => ClientLaunchSession.Start(client.Plan with { ExtraArguments = args }), smokeCancel.Token);
         Console.WriteLine();
         Console.WriteLine(report.ToText());
-        if (!opts.ContainsKey("keep-server") && !engine.Exited.IsCompleted)
+        if (opts.ContainsKey("keep-server") && !engine.Exited.IsCompleted)
+        {
+            // Stays and keeps reading the server's output (an unread pipe stalls it); the server still dies with us.
+            Console.WriteLine("[ModderLords] the server keeps running until it exits or this is stopped (Ctrl+C)");
+            try { await engine.Exited.WaitAsync(smokeCancel.Token); }
+            catch (OperationCanceledException) { }
+        }
+        if ((!opts.ContainsKey("keep-server") || smokeCancel.IsCancellationRequested) && !engine.Exited.IsCompleted)
         {
             Console.WriteLine("[ModderLords] stopping the server…");
             await engine.StopAsync(TimeSpan.FromSeconds(60));
