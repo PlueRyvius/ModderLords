@@ -462,6 +462,10 @@ folders, three of them went into the server's list for a profile that had them o
 ModderLords.Cli test --profile "My Host" --suite stash [--world NAME | --new-world] [--keep-client] [--keep-server]
 ```
 
+`--keep-server` leaves the server running for a person to play on after the suites: the CLI stays, keeps reading the
+server's output (an unread output pipe stalls it) and ends when the server exits; Ctrl+C, or ending the CLI, stops
+the server too. `--keep-client` leaves the game open.
+
 1. The suite is loaded (built-in name, or a path to a `.json` file) and checked; a mistake stops here.
 2. With a world (`--world`, or the suite's `"world"`, which wins), `<data>\test-worlds\NAME.sav` (and its Coop session file) is
    copied over the server's `mltest-NAME` save (the last run's copy is deleted, not kept), and the server loads that.
