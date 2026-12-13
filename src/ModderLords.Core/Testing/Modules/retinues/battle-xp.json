@@ -30,11 +30,12 @@
     { "id": "settlement.leave", "side": "client:1" },
     { "id": "retinues.addTroops", "side": "server", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 20 } },
     { "id": "retinues.skillPointXp", "side": "server", "as": "before", "args": { "troop": "$troops.basicRoot" } },
-    { "id": "battle.placeEnemy", "side": "server", "as": "enemy", "args": { "heroName": "$me.heroName" } },
+    { "id": "battle.placeEnemy", "side": "server", "as": "enemy", "args": { "heroName": "$me.heroName", "alone": true } },
     { "id": "battle.fight", "side": "client:1", "as": "fight", "timeoutSeconds": 900, "args": { "enemy": "$enemy.value", "battleSeconds": 480, "men": 21 } },
+    // The troops' own (vanilla) XP on each side: where the battle's XP landed. The server's is awaited (up to 30 s), as it
+    // settles the battle a moment after the player leaves it. Allies joining took every kill, hence "alone" above.
+    { "id": "retinues.partyXp", "side": "server", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "min": 1 }, "continueOnFail": true },
     { "id": "game.pause", "side": "server" },
-    // The troops' own (vanilla) XP on each side: where the battle's XP landed.
-    { "id": "retinues.partyXp", "side": "server", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot" }, "continueOnFail": true },
     { "id": "retinues.partyXp", "side": "client:1", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot" }, "continueOnFail": true },
     { "id": "retinues.skillPointXp", "side": "client:1", "args": { "troop": "$troops.basicRoot" }, "continueOnFail": true },
     { "id": "retinues.skillPointXp", "side": "server", "as": "after", "args": { "troop": "$troops.basicRoot", "abovePoints": "$before.points", "aboveXp": "$before.value" }, "continueOnFail": true },

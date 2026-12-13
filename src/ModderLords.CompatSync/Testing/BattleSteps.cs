@@ -33,7 +33,9 @@ internal static class BattleSteps
 
     /// <summary>
     /// Server: the nearest bandit party the world made (looters first; no party built by code) is put beside the
-    /// party of hero <c>heroName</c> and held there. Reports <c>value</c>, the bandits' party id, and <c>men</c>.
+    /// party of hero <c>heroName</c> and held there. Reports <c>value</c>, the bandits' party id, and <c>men</c>. With
+    /// <c>alone</c> true, other parties near the player that could join the battle (lords, caravans, patrols) are moved
+    /// out of reach first, so only the player's party fights the bandits; reports <c>movedAway</c>.
     /// </summary>
     private static IEnumerable<StepWait?> PlaceEnemy(StepContext ctx)
     {
@@ -67,6 +69,25 @@ internal static class BattleSteps
             .FirstOrDefault();
         ctx.Assert(enemy != null, "there is no bandit party on the map to fight");
         ctx.Log($"bandits {enemy!.StringId} ({enemy.ActualClan?.StringId}), {enemy.MemberRoster.TotalHealthyCount} men, {enemy.Position.Distance(here):F1} away");
+        if (ctx.Arg("alone", "false") == "true")
+        {
+            // A battle near a town draws in whoever is close: when an allied lord's army joined, its men took every kill
+            // and the player's troops got no XP (battle-xp, 2026-12-12).
+            var moved = new List<string>();
+            foreach (var other in MobileParty.All.Where(p => p != party && p != enemy && p.IsActive && p.CurrentSettlement == null
+                         && p.MapEvent == null && !p.IsBandit && p.Position.Distance(here) < JoinReach).ToList())
+            {
+                var from = here.ToVec2();
+                var off = other.Position.ToVec2() - from;
+                var dir = off.Length > 0.01f ? off.Normalized() : new TaleWorlds.Library.Vec2(1f, 0f);
+                other.Position = new CampaignVec2(from + dir * (JoinReach * 2.5f), true);
+                other.Ai.SetDoNotMakeNewDecisions(true);
+                SetMoveHold(other);
+                moved.Add(other.StringId);
+            }
+            ctx.Log(moved.Count == 0 ? "no other party within reach" : $"moved away: {string.Join(", ", moved)}");
+            ctx.Report("movedAway", moved.Count);
+        }
         // Beside the player, standing still: the player attacks them, not the other way round.
         enemy.Position = here;
         enemy.Ai.SetDoNotMakeNewDecisions(true);
@@ -75,6 +96,9 @@ internal static class BattleSteps
         ctx.Report("men", enemy.MemberRoster.TotalHealthyCount);
         ctx.Report("value", enemy.StringId);
     }
+
+    /// <summary>How near a party must be to join a battle that starts beside the player, with room to spare.</summary>
+    private const float JoinReach = 12f;
 
     private static void SetMoveHold(MobileParty party)
     {
@@ -88,7 +112,7 @@ internal static class BattleSteps
     /// Player: attacks bandit party <c>enemy</c> as a player does: the engage order a click on it gives, the bandits'
     /// opening words skipped as a player's "fight" answer skips them, Attack in the encounter menu, Ready at deployment.
     /// In the battle the hero is made invulnerable and the AI fights for both armies until the bandits are down
-    /// (<c>battleSeconds</c>, default 180). Then the player leaves the battle and the encounter. Reports <c>kills</c>
+    /// (<c>battleSeconds</c>, default 180). With <c>lingerSeconds</c> it stays on the field that long after winning. Then the player leaves the battle and the encounter. Reports <c>kills</c>
     /// and <c>value</c> ("won" or "left with N bandits standing").
     /// </summary>
     private static IEnumerable<StepWait?> Fight(StepContext ctx)
@@ -163,13 +187,24 @@ internal static class BattleSteps
         ctx.Log(mission.MissionResult is { } result
             ? $"battle result: {result.BattleState}, player victory {result.PlayerVictory}"
             : "battle result: none");
+        // A player often stays on the field a while after winning; lingerSeconds does the same before leaving.
+        var linger = ctx.ArgInt("lingerSeconds", 0);
+        if (linger > 0)
+        {
+            var until = DateTime.UtcNow.AddSeconds(linger);
+            ctx.Log($"staying on the field {linger} s after the battle");
+            yield return ctx.Until(() => DateTime.UtcNow >= until, "the time on the field", TimeSpan.FromSeconds(linger + 30));
+        }
         // Then the encounter's result menus.
         mission.EndMission();
         yield return ctx.Until(() => Mission.Current == null, "the battle to close", TimeSpan.FromSeconds(90));
         // Leave as a player does: once the encounter menu has been up a moment, and once per try. In Coop the battle's
         // end is still arriving from the server when the menu first opens, and leaving at once (or on every tick) can
-        // throw inside the game's leave (IndexOutOfRangeException in MenuHelper.EncounterLeaveConsequence, Retinues
-        // feats, run 20261202-021633). A throw is retried a few seconds later, up to three times.
+        // throw inside the game's leave (IndexOutOfRangeException in MenuHelper.EncounterLeaveConsequence, run
+        // 20261202-021633). A throw is retried a few seconds later, up to three times. Staying on the field after the
+        // win throws every time (lingerSeconds): Coop closes the encounter ~2 s after the result and the world runs on,
+        // and this step runs Leave's consequence directly on that closed encounter. A person clicking Leave then is
+        // fine (checked by hand on 2026-12-12), so it is this step's shortcut, not a bug players meet.
         DateTime? menuSince = null;
         var nextLeave = DateTime.MinValue;
         var failedLeaves = 0;
@@ -186,9 +221,13 @@ internal static class BattleSteps
             {
                 Campaign.Current.GameMenuManager.RunConsequencesOfMenuOption(Campaign.Current.CurrentMenuContext!, leave);
             }
-            catch (Exception ex) when (++failedLeaves < 3)
+            catch (Exception ex)
             {
-                ctx.Log($"leaving the encounter threw, trying again: {ex.GetBaseException().GetType().Name}: {ex.GetBaseException().Message}");
+                // The top of the stack names the mod or game code that threw, which the message alone does not.
+                var inner = ex.GetBaseException();
+                var frames = string.Join(" | ", (inner.StackTrace ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(6));
+                ctx.Log($"leaving the encounter threw: {inner.GetType().Name}: {inner.Message} at {frames}");
+                if (++failedLeaves >= 3) throw;
             }
             return false;
         }, "the encounter to end and the map to return", TimeSpan.FromMinutes(2));
