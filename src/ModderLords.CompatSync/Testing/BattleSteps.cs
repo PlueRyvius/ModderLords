@@ -200,8 +200,11 @@ internal static class BattleSteps
         yield return ctx.Until(() => Mission.Current == null, "the battle to close", TimeSpan.FromSeconds(90));
         // Leave as a player does: once the encounter menu has been up a moment, and once per try. In Coop the battle's
         // end is still arriving from the server when the menu first opens, and leaving at once (or on every tick) can
-        // throw inside the game's leave (IndexOutOfRangeException in MenuHelper.EncounterLeaveConsequence, Retinues
-        // feats, run 20261202-021633). A throw is retried a few seconds later, up to three times.
+        // throw inside the game's leave (IndexOutOfRangeException in MenuHelper.EncounterLeaveConsequence, run
+        // 20261202-021633). A throw is retried a few seconds later, up to three times. Staying on the field after the
+        // win throws every time (lingerSeconds): Coop closes the encounter ~2 s after the result and the world runs on,
+        // and this step runs Leave's consequence directly on that closed encounter. A person clicking Leave then is
+        // fine (checked by hand on 2026-12-12), so it is this step's shortcut, not a bug players meet.
         DateTime? menuSince = null;
         var nextLeave = DateTime.MinValue;
         var failedLeaves = 0;
