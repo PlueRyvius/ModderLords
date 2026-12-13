@@ -112,7 +112,7 @@ internal static class BattleSteps
     /// Player: attacks bandit party <c>enemy</c> as a player does: the engage order a click on it gives, the bandits'
     /// opening words skipped as a player's "fight" answer skips them, Attack in the encounter menu, Ready at deployment.
     /// In the battle the hero is made invulnerable and the AI fights for both armies until the bandits are down
-    /// (<c>battleSeconds</c>, default 180). Then the player leaves the battle and the encounter. Reports <c>kills</c>
+    /// (<c>battleSeconds</c>, default 180). With <c>lingerSeconds</c> it stays on the field that long after winning. Then the player leaves the battle and the encounter. Reports <c>kills</c>
     /// and <c>value</c> ("won" or "left with N bandits standing").
     /// </summary>
     private static IEnumerable<StepWait?> Fight(StepContext ctx)
@@ -187,6 +187,14 @@ internal static class BattleSteps
         ctx.Log(mission.MissionResult is { } result
             ? $"battle result: {result.BattleState}, player victory {result.PlayerVictory}"
             : "battle result: none");
+        // A player often stays on the field a while after winning; lingerSeconds does the same before leaving.
+        var linger = ctx.ArgInt("lingerSeconds", 0);
+        if (linger > 0)
+        {
+            var until = DateTime.UtcNow.AddSeconds(linger);
+            ctx.Log($"staying on the field {linger} s after the battle");
+            yield return ctx.Until(() => DateTime.UtcNow >= until, "the time on the field", TimeSpan.FromSeconds(linger + 30));
+        }
         // Then the encounter's result menus.
         mission.EndMission();
         yield return ctx.Until(() => Mission.Current == null, "the battle to close", TimeSpan.FromSeconds(90));
