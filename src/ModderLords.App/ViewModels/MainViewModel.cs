@@ -204,8 +204,8 @@ public partial class ModRow : ObservableObject
                   + " " + Loc.T("From anonymous crash reports sent by ModderLords hosts. Advisory only: it may be another mod in those sets, and nothing stops you launching.")
                 : null;
             var save = !IsMissing && _scan is { SavesOwnData: true } s
-                ? Loc.T("Saves its own data: this mod writes data of its own into the save") + " (" + string.Join("; ", s.SaveData!) + "). "
-                  + Loc.T("Taking it out of a world that has used it loses that data, and a mod that defines its own save types can stop the save from loading. In Coop it is saved with the server's world.")
+                ? Loc.T("Saves its own data: this mod") + " " + string.Join(Loc.T(" and "), s.SaveData!) + ".\n"
+                  + Loc.T("Removing it from a world that has used it loses that data, and can stop the save from loading. In Coop, that data is in the server's world.")
                 : null;
             return crash is null && save is null ? null : string.Join("\n\n", new[] { crash, save }.Where(x => x is not null));
         }

@@ -362,8 +362,10 @@ public static class AssemblyScan
         if (story.Count > 0 && storyModeOptional)
             notes.Add("StoryMode dependency is declared optional; probably fine when the reference is only in StoryMode-specific code paths");
         var saveData = new List<string>();
-        if (syncsData) saveData.Add("stores values with IDataStore.SyncData");
-        if (saveDefiners.Count > 0) saveData.Add("defines its own save types (" + string.Join(", ", saveDefiners.Take(3)) + (saveDefiners.Count > 3 ? ", ..." : "") + ")");
+        if (syncsData) saveData.Add("writes values into the save");
+        // Short names: the namespaces only made the tooltip long.
+        var definerNames = saveDefiners.Select(d => d[(d.LastIndexOf('.') + 1)..]).Distinct().ToList();
+        if (definerNames.Count > 0) saveData.Add("adds its own kinds of saved objects (" + string.Join(", ", definerNames.Take(3)) + (definerNames.Count > 3 ? ", ..." : "") + ")");
         return new ScanResult(moduleId, verdict, ui.ToList(), story.ToList(), guarded.ToList(), notes, campaignBehaviors.ToList(), missionBehaviors.ToList(), settingsClasses.ToList(), usesMcm, coopRefs.ToList(), desktop.ToList(), desktopSites, saveData);
     }
 

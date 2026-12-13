@@ -79,7 +79,7 @@ public sealed class SaveDataScanTests : IDisposable
             }
             """);
         Assert.True(r.SavesOwnData);
-        Assert.Equal(["stores values with IDataStore.SyncData"], r.SaveData);
+        Assert.Equal(["writes values into the save"], r.SaveData);
     }
 
     [Fact]
@@ -88,6 +88,6 @@ public sealed class SaveDataScanTests : IDisposable
         var r = Scan("""
             namespace Mod { public class Types : TaleWorlds.SaveSystem.SaveableTypeDefiner { public Types() : base(4_100_000) { } } }
             """);
-        Assert.Equal(["defines its own save types (Mod.Types)"], r.SaveData);
+        Assert.Equal(["adds its own kinds of saved objects (Types)"], r.SaveData);
     }
 }
