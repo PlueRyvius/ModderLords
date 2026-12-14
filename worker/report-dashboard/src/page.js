@@ -2,6 +2,7 @@
 // are the hover tooltips, and every chart has its numbers in a table beside it.
 
 import { DAYS, KIND_ORDER } from "./data.js";
+import { meaningOf } from "./exitcodes.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -182,7 +183,15 @@ ${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${es
 <p class="muted small">Logs a player sent with Report a problem's Send. They come with no crash report, so they are not under any signature. The player's id is the one Send showed them.</p>
 ${problems.length ? fold(problemRows, 10, (rows) => `<div class="scroll"><table><tr><th>Sent</th><th>Id</th><th class="num">Size</th><th></th></tr>${rows}</table></div>`) : '<p class="muted">None in this window.</p>'}`;
 
-  const jump = [filter.mod || filter.sig ? null : ["problems", "Report a problem"], ["time", "Over time"], ["signatures", "Signatures"], ["mods", "Mods"],
+  const exitKinds = k.filter((x) => ["crash", "failed-start", "game-crash"].includes(x));
+  const exitList = (d.exitCodes ?? []).map((e) => {
+    const m = meaningOf(e.code);
+    return `<tr><td><code>${esc(e.code)}</code></td><td class="wrap">${m ? `<b>${esc(m[0])}</b><br><span class="small">${esc(m[1])}</span>` : '<span class="muted">Not one the page knows.</span>'}</td>${kindCells(e, exitKinds)}</tr>`;
+  });
+  const exitSection = exitList.length ? `<h2 id="exits">Exit codes</h2><p class="muted small">How crashes, failed starts and game crashes ended. A code with no stack trace means the log bundle is the only lead.</p>
+${fold(exitList, 8, (rows) => `<div class="scroll"><table><tr><th>Code</th><th>What it means</th>${kindHeads(exitKinds)}</tr>${rows}</table></div>`)}` : "";
+
+  const jump = [filter.mod || filter.sig ? null : ["problems", "Report a problem"], ["time", "Over time"], exitList.length ? ["exits", "Exit codes"] : null, ["signatures", "Signatures"], ["mods", "Mods"],
     ["sets", "Mod sets"], d.mismatches?.length ? ["joins", "Refused joins"] : null, ["versions", "Versions"]]
     .filter(Boolean).map(([id, t]) => `<a href="#${id}">${t}</a>`).join("");
 
@@ -195,6 +204,7 @@ ${problemSection}
 <h2 id="time">Over time</h2>${legend(k)}${dailyChart(d.daily, k)}
 <details><summary class="small">As a table</summary><div class="scroll"><table><tr><th>Day</th>${kindHeads(k)}${hasClean ? '<th class="num">Clean</th>' : ""}</tr>
 ${d.daily.filter((x) => x.events || x.clean).reverse().map((x) => `<tr><td>${esc(x.key)}</td>${kindCells(x, k)}${hasClean ? `<td class="num">${n(x.clean)}</td>` : ""}</tr>`).join("")}</table></div></details>
+${exitSection}
 <h2 id="signatures">Top signatures <span class="count">${n(d.signatures.length)}</span></h2>${types}${sigs || '<p class="muted">No signatures in this window.</p>'}
 <h2 id="mods">Most common mods</h2>${mods}
 <h3 style="margin-top:16px">By version</h3>${modVersions}

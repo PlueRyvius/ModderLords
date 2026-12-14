@@ -257,3 +257,20 @@ test("logs sent from Report a problem have their own list, since they have no re
   assert.match(text, /href="\/bundle\/2e8k-xgvk-ex6y-46te"/);
   assert.match(text, /616 KB/);
 });
+
+test("exit codes are grouped and explained, whether the reason gives them in hex or not", async () => {
+  const { codeOf, meaningOf } = await import("../src/exitcodes.js");
+  assert.equal(codeOf("exit 0xC0000005", -1073741819), "0xC0000005");
+  assert.equal(codeOf("native exception 0xc0000005", 1), "0xC0000005");
+  assert.equal(codeOf(null, -532462766), "0xE0434352");
+  assert.equal(codeOf("exit 5", 5), "5");
+  assert.equal(meaningOf("0xC0000005")[0], "Access violation");
+  const db = d1();
+  const a = add(db, { kind: "failed-start", sig: null }), b = add(db, { kind: "game-crash", sig: null }), c = add(db, { kind: "desync" });
+  db.raw.prepare("UPDATE reports SET reason = 'exit 0xC0000005', exit_code = -1073741819 WHERE id = ?").run(a);
+  db.raw.prepare("UPDATE reports SET reason = 'native exception 0xC0000005', exit_code = 1 WHERE id = ?").run(b);
+  const d = await load(db, { days: 7, mod: null, sig: null }, NOW);
+  assert.deepEqual(d.exitCodes.map((e) => [e.code, e.events]), [["0xC0000005", 2]]);
+  const text = await (await get(env(db), "/", { Cookie: await cookie() })).text();
+  assert.match(text, /Access violation/);
+});

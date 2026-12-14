@@ -16,6 +16,8 @@ export const RATED = ["crash", "failed-start"];
 /** Modules every server runs; left out of the mod lists, as the intake's summary does, since they would top them. */
 export const OFFICIAL = ["Native", "SandBoxCore", "Sandbox", "StoryMode", "CustomBattle", "BirthAndDeath", "NavalDLC", "Multiplayer", "Coop", "DedicatedCustomServerHelper"];
 
+import { codeOf } from "./exitcodes.js";
+
 export const DAYS = [7, 30, 90, 365];
 const MAX_ID = 100;
 
@@ -131,6 +133,11 @@ export async function load(db, filter, now = Date.now()) {
       WHERE b.report_id IS NULL AND b.bytes IS NOT NULL AND b.uploaded >= ? ORDER BY b.uploaded DESC, b.rowid DESC LIMIT 100`)
     .bind(since).all()).results.map((b) => ({ id: b.id, uploaded: b.uploaded, bytes: Number(b.bytes) || 0 }));
 
+  // Exit codes of what crashed: the server's crashes and failed starts and the player's game crashes.
+  const exitRows = await all(`SELECT r.reason, r.exit_code AS code, r.kind, COUNT(*) AS n FROM reports r
+      WHERE ${where} AND r.kind IN ('crash', 'failed-start', 'game-crash') GROUP BY r.reason, r.exit_code, r.kind`);
+  const exitCodes = pivot(exitRows, (r) => codeOf(r.reason, r.code)).map((e) => ({ ...e, code: e.key })).sort(byEvents);
+
   const totals = withClean([pivot(totalRows, () => "all")[0] ?? empty("all")], [["all", Number(cleanTotal[0]?.n) || 0]])[0];
   const hasClean = totals.clean > 0;
 
@@ -216,7 +223,7 @@ export async function load(db, filter, now = Date.now()) {
     cleanMap(clean, (r) => r.v ?? ""), (k) => empty(k, { version: k || null })).sort(byEvents);
   const allItems = [totals, ...modVersions];
   return {
-    filter, since, hasClean, totals, daily, problems,
+    filter, since, hasClean, totals, daily, problems, exitCodes,
     kinds: kindsOf(allItems.concat(daily, signatures)),
     modVersions: modVersions.slice(0, 100), mods: mods.slice(0, 40),
     signatures, types, modSets,
