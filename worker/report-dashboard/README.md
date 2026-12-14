@@ -8,6 +8,7 @@ days:
 - the top error signatures (the same exception type and method names), grouped by exception type, with the mods their
   reports most often had and a link to their log bundles;
 - the most common mods, each mod version with its trend, and the most common mod sets with their load order;
+- exit codes of crashes, failed starts and game crashes, each with what it means (`src/exitcodes.js`);
 - the ModderLords, Coop and game version spread;
 - logs players sent with Report a problem's Send, which have no report or signature, so are listed on their own
   (newest first, with a download link when `ADMIN_TOKEN` is set).
