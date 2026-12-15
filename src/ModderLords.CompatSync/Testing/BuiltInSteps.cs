@@ -50,6 +50,9 @@ internal static class BuiltInSteps
         InGameTests.Register("hero.marry", StepSide.Server, Marry);
         InGameTests.Register("hero.kill", StepSide.Server, Kill);
         InGameTests.Register("rules.set", StepSide.Server, RuleSet);
+        InGameTests.Register("game.console", StepSide.Any, ConsoleStep);
+        InGameTests.Register("game.sawLog", StepSide.Any, SawLog);
+        InGameTests.Register("hero.pick", StepSide.Server, PickLord);
         InGameTests.Register("party.addItem", StepSide.Server, AddItem);
         InGameTests.Register("party.itemCount", StepSide.Any, PartyItemCount);
         InGameTests.Register("stash.count", StepSide.Any, StashCount);
@@ -430,6 +433,7 @@ internal static class BuiltInSteps
         ctx.Assert(wanderer.Clan == hero.Clan && wanderer.PartyBelongedTo == party, $"{wanderer.StringId} did not join {hero.StringId}'s clan and party");
         ctx.Log($"{wanderer.StringId} '{HeroNames.Plain(wanderer)}' joined {hero.StringId}'s clan and party");
         ctx.Report("hero", wanderer.StringId);
+        ctx.Report("target", "hero:" + wanderer.StringId);
         ctx.Report("value", HeroNames.Plain(wanderer) ?? wanderer.StringId);
         yield break;
     }
@@ -509,6 +513,50 @@ internal static class BuiltInSteps
         ctx.Report("before", Text(property.GetValue(null)));
         property.SetValue(null, value);
         ctx.Report("value", Text(value));
+        yield break;
+    }
+
+    /// <summary>
+    /// Runs a console command in this game: <c>command</c> (e.g. modderlords.give) with arguments <c>a1</c> to <c>a8</c>,
+    /// each split on spaces as the console does (an argument can be a $ref, which only stands as a whole value). With
+    /// <c>expect</c>, the output must contain it; an admin command's reply must not say "ok":false. Reports the output.
+    /// </summary>
+    private static IEnumerable<StepWait?> ConsoleStep(StepContext ctx)
+    {
+        var args = Enumerable.Range(1, 8).Where(i => ctx.HasArg("a" + i))
+            .SelectMany(i => ctx.Arg("a" + i).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)).ToArray();
+        var output = RunConsole(ctx, ctx.Arg("command"), args);
+        ctx.Assert(output.IndexOf("\"ok\":false", StringComparison.Ordinal) < 0, "the command failed: " + output);
+        if (ctx.HasArg("expect"))
+            ctx.Assert(output.IndexOf(ctx.Arg("expect"), StringComparison.OrdinalIgnoreCase) >= 0, $"the output does not contain '{ctx.Arg("expect")}': {output}");
+        ctx.Report("value", output);
+        yield break;
+    }
+
+    /// <summary>Waits for a line containing <c>text</c> in this game's ModderLords.Compat log (the last 2000 lines).</summary>
+    private static IEnumerable<StepWait?> SawLog(StepContext ctx)
+    {
+        var text = ctx.Arg("text");
+        string? found = null;
+        yield return ctx.Until(() => (found = ModderLords.CompatSync.Log.FindRecent(text)) != null,
+            $"a ModderLords.Compat log line containing '{text}'", TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 30)));
+        ctx.Report("value", found);
+    }
+
+    /// <summary>
+    /// Server: an adult, living lord of the sex in <c>sex</c> (male or female) who leads no clan or party, is no
+    /// prisoner, and is not <c>notHero</c>. Reports their id (<c>hero</c>), the admin commands' <c>target</c> (hero:id) and name.
+    /// </summary>
+    private static IEnumerable<StepWait?> PickLord(StepContext ctx)
+    {
+        var female = string.Equals(ctx.Arg("sex", "male"), "female", StringComparison.OrdinalIgnoreCase);
+        var not = ctx.Arg("notHero", "");
+        var hero = Hero.AllAliveHeroes.Where(h => h.IsLord && h.IsFemale == female && !h.IsChild && h.IsActive && h.StringId != not
+                && h.Clan != null && h.Clan.Leader != h && h.PartyBelongedTo == null && !h.IsPrisoner && !h.IsHumanPlayerCharacter)
+            .OrderBy(h => h.StringId, StringComparer.Ordinal).FirstOrDefault() ?? throw new StepFailedException("no such lord");
+        ctx.Report("hero", hero.StringId);
+        ctx.Report("target", "hero:" + hero.StringId);
+        ctx.Report("value", HeroNames.Plain(hero) ?? hero.StringId);
         yield break;
     }
 

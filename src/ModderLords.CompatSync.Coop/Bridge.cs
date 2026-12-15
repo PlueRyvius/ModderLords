@@ -59,6 +59,7 @@ public static class Bridge
         Steps.Run("NetMeter.ServerTick", () => NetMeter.ServerTick());
         Steps.Run("SessionCheck.ClientTick", () => SessionCheck.ClientTick());
         Steps.Run("Admin.FamilyAdmin.ClientTick", () => Admin.FamilyAdmin.ClientTick());
+        Steps.Run("GiveGoldCommand.ClientTick", () => GiveGoldCommand.ClientTick());
         if (!StandaloneBellum.Present)
         {
             Steps.Run("BellumClientKingdoms.EnsureInstalled", () => BellumClientKingdoms.EnsureInstalled());

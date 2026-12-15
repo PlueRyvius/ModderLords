@@ -86,6 +86,7 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
         private void Handle(MessagePayload<NetworkAnnouncement> payload)
         {
             var text = payload.What.Text;
+            Log.Info("announcement from the server: " + text);
             GameThread.RunSafe(() => InformationManager.DisplayMessage(new InformationMessage("[Server] " + text, Colors.Yellow)),
                 false, "ModderLords announcement");
         }

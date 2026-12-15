@@ -168,7 +168,11 @@ namespace ModderLords.CompatSync.Coop.Admin
             foreach (var (heroId, oldId, tries) in work)
             {
                 if (Hero.Find(heroId) is not { } hero || Hero.Find(oldId) is not { } old) continue;
-                if (hero.Father != old && hero.Mother != old) RemoveChild(old, hero);
+                if (hero.Father != old && hero.Mother != old)
+                {
+                    RemoveChild(old, hero);
+                    Log.Info($"family: took {hero.StringId} off {old.StringId}'s children, after the server's parent change");
+                }
                 else if (tries < 20) lock (Pending) Pending.Add((heroId, oldId, tries + 1));
             }
         }

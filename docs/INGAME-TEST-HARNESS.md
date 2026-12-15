@@ -661,8 +661,12 @@ option does; on v1.5.7 a new character starts inside a town),
 character screen does there), `hero.hasPerk`, `hero.maxHitPoints`, `hero.age` (a hero's age in game days; `expected` with
 `toleranceDays`, or `atLeast` plus optional `plusDays`), `hero.addCompanion` and `hero.marry` (server: a free
 wanderer joins the hero's clan and party; the hero marries a lord who leads no clan or party, who moves into the
-hero's clan; each reports the new hero's id as `hero`), `hero.kill` (server: murders a hero who is not a player's
-and leads no clan, with the game's own `KillCharacterAction`), `rules.set` (server: sets a ModderLords gameplay rule, on or
+hero's clan; each reports the new hero's id as `hero` and, for the admin commands, `target` (`hero:<id>`)),
+`hero.pick` (server: a living adult lord of `sex` who leads no clan or party, not `notHero`; reports `hero` and
+`target`), `hero.kill` (server: murders a hero who is not a player's and leads no clan, with the game's own
+`KillCharacterAction`), `game.console` (any side: runs console `command` with arguments `a1` to `a8`, each split on
+spaces and each may be a `$ref`; fails on an admin reply with `"ok":false`, or when the output lacks `expect`),
+`rules.set` (server: sets a ModderLords gameplay rule, on or
 off, e.g. `BothPerks`, or to a choice's name, e.g. `OfflineAging` `Self`; reports the rule's `before` value, to put it
 back), `party.addItem`, `party.itemCount`, `stash.count`, and
 `stash.deposit` / `stash.reopen` (both open the stash as the town menu does, so the party must be in the town).
@@ -710,7 +714,9 @@ Parity steps (`ParitySteps.cs`), for what quietly differs between the sides:
   (`game-log-tail-<side>.txt`) are kept as evidence only, since vanilla's asserts make the error log too noisy to fail
   on. `game.showMessage` (`text`) shows a message as a mod does, to check this step itself. `game.sawMessage`
   (`text`) waits until a message or pop-up containing `text` has been shown at any time in the run, for a mod that must
-  tell the player something ("that is off in co-op"); one shown while the game joined counts.
+  tell the player something ("that is off in co-op"); one shown while the game joined counts. `game.sawLog` (`text`)
+  waits for a line containing `text` among the last 2000 of this side's ModderLords.Compat log, for a handler that
+  shows nothing on screen.
 - Pop-ups during a run: a one-button pop-up (a notice) is closed as soon as it is the one on screen, whichever of its
   two buttons is the one shown (Retinues' "Version Change" notice shows only its negative button). The run also looks
   at the pop-up on screen each tick, not only those its listener heard: `InformationManager.Clear()` drops the

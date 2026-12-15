@@ -26,6 +26,23 @@ namespace ModderLords.CompatSync.Coop
         /// <summary>Set by the client handler while connected.</summary>
         internal static Action<string, int>? Send;
 
+        private static bool _registered;
+
+        /// <summary>
+        /// A player's game, every tick: registers this module's console commands once. The game collects console
+        /// commands at start, before this adapter assembly is loaded, so modderlords.give was never typeable on a
+        /// player's game (the server does the same in PlayerAdmin.ServerTick).
+        /// </summary>
+        internal static void ClientTick()
+        {
+            if (_registered || Send is null) return;
+            _registered = true;
+            if (!CommandLineFunctionality.HasFunctionForCommand(Admin.AdminWire.CommandGroup + ".give"))
+                CommandLineFunctionality.CollectCommandLineFunctions();
+            if (CommandLineFunctionality.HasFunctionForCommand(Admin.AdminWire.CommandGroup + ".give")) Log.Info("console command modderlords.give ready");
+            else Log.Warn("console command modderlords.give could not be registered");
+        }
+
         [CommandLineFunctionality.CommandLineArgumentFunction("give", Admin.AdminWire.CommandGroup)]
         public static string Give(List<string> args)
         {
@@ -65,7 +82,10 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             broker.Subscribe<NetworkGiveGoldNotice>(HandleNotice);
             Current = this;
             GiveGoldCommand.Send = (name, amount) =>
+            {
+                Log.Info($"give gold: asking the server to give {amount} to {name}");
                 network.SendAll(new NetworkGiveGold { Recipient = name, Amount = amount, ProtocolVersion = ProtocolVersion });
+            };
         }
 
         public void Dispose()
@@ -79,11 +99,17 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
         private void HandleNotice(MessagePayload<NetworkGiveGoldNotice> payload)
         {
             var msg = payload.What;
+            Log.Info($"give gold: the server says ({(msg.Ok ? "done" : "refused")}): {msg.Message}");
             GameThread.RunSafe(() => InformationManager.DisplayMessage(
                 new InformationMessage(msg.Message, msg.Ok ? Colors.Green : Colors.Yellow)), false, "ModderLords give gold notice");
         }
     }
+}
 
+// Coop builds a handler only on the side its namespace names: this one sat in the client namespace until #484, so it was
+// built on players' games and never on the server, and no gift was ever made.
+namespace Coop.Core.Server.Services.ModderLordsCompat.Handlers
+{
     /// <summary>
     /// Server: moves gold between two players' heroes with Hero.ChangeHeroGold, which Coop replicates to every client.
     /// Refuses anything the giver cannot afford.
@@ -94,6 +120,9 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
         private readonly INetwork network;
         private readonly bool active;
 
+        /// <summary>Kept alive here: Coop's broker holds subscribers weakly.</summary>
+        public static GiveGoldServerHandler? Current { get; private set; }
+
         public GiveGoldServerHandler(IMessageBroker broker, INetwork network)
         {
             this.broker = broker;
@@ -101,21 +130,28 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             if (!CoopProbe.Present) return;
             active = true;
             broker.Subscribe<NetworkGiveGold>(HandleGive);
+            Current = this;
+            Log.Info("give gold (server) armed");
         }
 
         public void Dispose()
         {
             if (!active) return;
             broker.Unsubscribe<NetworkGiveGold>(HandleGive);
+            if (ReferenceEquals(Current, this)) Current = null;
         }
 
-        private void Notify(NetPeer peer, bool ok, string message) =>
-            network.Send(peer, new NetworkGiveGoldNotice { Ok = ok, Message = message, ProtocolVersion = GiveGoldClientHandler.ProtocolVersion });
+        private void Notify(NetPeer peer, bool ok, string message)
+        {
+            Log.Info($"give gold: telling peer {peer.Id} ({(ok ? "done" : "refused")}): {message}");
+            network.Send(peer, new NetworkGiveGoldNotice { Ok = ok, Message = message, ProtocolVersion = global::Coop.Core.Client.Services.ModderLordsCompat.Handlers.GiveGoldClientHandler.ProtocolVersion });
+        }
 
         private void HandleGive(MessagePayload<NetworkGiveGold> payload)
         {
-            if (payload.Who is not NetPeer peer) return;
             var msg = payload.What;
+            Log.Info($"give gold: request for {msg.Amount} to {msg.Recipient} from {payload.Who}");
+            if (payload.Who is not NetPeer peer) return;
             if (!ContainerProvider.TryResolve<IPlayerManager>(out var players) || !players.TryGetPlayer(peer, out var player) || player is null)
             {
                 Notify(peer, false, "The server does not know you yet; try again in a moment.");

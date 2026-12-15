@@ -1,0 +1,40 @@
+{
+  // The four player-side handlers that Coop's broker dropped while they subscribed static methods (PR #483): each is
+  // driven through the real command and checked where the player sees it.
+  // - Gold gift: client:1 types modderlords.give for client:2's hero; the giver and the receiver each get a notice.
+  // - Announcement: the server's modderlords.announce shows "[Server] ..." on both players' screens.
+  // - Parent change: client:2's new companion gets a father, then another; client:2's game takes the companion off the
+  //   first father's children.
+  // - Revive: the companion is killed and revived with modderlords.revive; client:2's game rebuilds them.
+  "api": 2,
+  "name": "player-messages",
+  "mode": "coop",
+  "description": "Gold-gift notices, host announcements, parent changes and revives reach the players' games.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$one.heroName", "amount": 500 } },
+    { "id": "game.console", "side": "client:1", "args": { "command": "modderlords.give", "a1": "$two.heroName", "a2": "100", "expect": "Asking the server" } },
+    { "id": "game.sawMessage", "side": "client:1", "args": { "text": "You gave 100 gold to", "timeoutSeconds": 60 } },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "gave you 100 gold", "timeoutSeconds": 60 } },
+
+    { "id": "game.console", "side": "server", "args": { "command": "modderlords.announce", "a1": "t1", "a2": "4861726e65737320616e6e6f756e63656d656e7420343833" } },
+    { "id": "game.sawMessage", "side": "client:1", "args": { "text": "[Server] Harness announcement 483", "timeoutSeconds": 60 } },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "[Server] Harness announcement 483", "timeoutSeconds": 60 } },
+
+    { "id": "hero.addCompanion", "side": "server", "as": "comp", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.pick", "side": "server", "as": "dad1", "args": { "sex": "male" } },
+    { "id": "hero.pick", "side": "server", "as": "dad2", "args": { "sex": "male", "notHero": "$dad1.hero" } },
+    { "id": "game.console", "side": "server", "args": { "command": "modderlords.family", "a1": "t2", "a2": "$comp.target", "a3": "father", "a4": "$dad1.target" } },
+    { "id": "game.console", "side": "server", "args": { "command": "modderlords.family", "a1": "t3", "a2": "$comp.target", "a3": "father", "a4": "$dad2.target" } },
+    { "id": "game.sawLog", "side": "client:2", "args": { "text": "family: took", "timeoutSeconds": 90 } },
+
+    { "id": "hero.kill", "side": "server", "args": { "hero": "$comp.hero" } },
+    { "id": "game.console", "side": "server", "args": { "command": "modderlords.revive", "a1": "t4", "a2": "$comp.target" } },
+    { "id": "game.sawLog", "side": "client:2", "args": { "text": "revive: rebuilt", "timeoutSeconds": 60 } },
+
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}
