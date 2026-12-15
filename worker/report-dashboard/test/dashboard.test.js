@@ -211,8 +211,9 @@ test("bundles go through the worker with the admin token, which the browser neve
   const db = d1();
   const calls = [];
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url, init) => {
-    calls.push({ url: String(url), auth: init.headers.Authorization });
+  globalThis.fetch = async (req) => {
+    const url = req.url;
+    calls.push({ url: String(url), auth: req.headers.get("Authorization") });
     if (String(url).includes("/reports/bundles")) return Response.json({ keptDays: 30, bundles: [{ id: "17", uploaded: "2026-12-01", bytes: 4096,
       report: { kind: "crash", signature: { hash: "aaaaaaaaaaaaaaaa", type: "System.<b>Bad</b>", frames: [] }, versions: { modderLords: "1.14.0" }, mods: 12 } }, { id: "../x" }] });
     return new Response("log", { headers: { "Content-Type": "application/zip" } });
@@ -273,4 +274,19 @@ test("exit codes are grouped and explained, whether the reason gives them in hex
   assert.deepEqual(d.exitCodes.map((e) => [e.code, e.events]), [["0xC0000005", 2]]);
   const text = await (await get(env(db), "/", { Cookie: await cookie() })).text();
   assert.match(text, /Access violation/);
+});
+
+test("with the INTAKE service binding, bundle calls go through it, not through a workers.dev fetch", async () => {
+  const seen = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("used the public fetch"); };
+  try {
+    const e = env(d1(), { ADMIN_TOKEN: "admin-secret", INTAKE_URL: "https://intake.example",
+      INTAKE: { fetch: async (req) => { seen.push([req.url, req.headers.get("Authorization")]); return new Response("zip", { headers: { "Content-Type": "application/zip" } }); } } });
+    const file = await get(e, "/bundle/av8h-kqz8-fqzq-mv7h", { Cookie: await cookie() });
+    assert.equal(file.status, 200);
+    assert.deepEqual(seen, [["https://intake.example/reports/av8h-kqz8-fqzq-mv7h/bundle", "Bearer admin-secret"]]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
