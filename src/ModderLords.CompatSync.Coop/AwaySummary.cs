@@ -352,18 +352,20 @@ public static class AwaySummary
 
     // ---- the player's game ------------------------------------------------------------------------------------
 
-    private static (float Days, List<string> Lines)? _pending;
+    /// <summary>Set from the network thread, taken on the game thread: one reference, so it is never seen half-written.</summary>
+    private static volatile Tuple<float, List<string>>? _pending;
     /// <summary>Set by the client handler: tells the server the pop-up is up.</summary>
     internal static Action? SendShown;
 
     /// <summary>A player's game: the summary the server sent, shown once the campaign map is up.</summary>
-    internal static void Received(float days, List<string> lines) => _pending = (days, lines);
+    internal static void Received(float days, List<string> lines) => _pending = Tuple.Create(days, lines);
 
     private static void ClientTick()
     {
-        if (_pending is not { } summary) return;
+        if (_pending is not { } received) return;
         if (Campaign.Current == null || GameStateManager.Current?.ActiveState is not MapState) return;
         _pending = null;
+        var summary = (Days: received.Item1, Lines: received.Item2);
         var span = summary.Days < 1 ? "less than a day" : summary.Days < 1.5 ? "1 day" : $"{Math.Round(summary.Days):0} days";
         var title = $"While you were away ({span})";
         InformationManager.ShowInquiry(new InquiryData(title, string.Join("\n", summary.Lines), true, false, "OK", "", null, null), true);
