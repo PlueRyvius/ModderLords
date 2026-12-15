@@ -6,6 +6,13 @@ compatibility_date = "2026-10-01"
 [vars]
 INTAKE_URL = "https://modderlords-compat-intake.modderlords.workers.dev"
 
+# The compat-intake worker itself, for the log-bundle endpoints. A worker cannot fetch another worker of the same
+# account by its workers.dev address (Cloudflare answers 404, error 1042), so the calls go through this binding;
+# INTAKE_URL only names the paths.
+[[services]]
+binding = "INTAKE"
+service = "modderlords-compat-intake"
+
 # The compat-intake worker's reports database (worker/compat-intake/wrangler.toml, binding REPORTS). This worker only
 # reads it.
 [[d1_databases]]

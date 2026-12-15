@@ -3,7 +3,9 @@
 //
 // Bindings (wrangler.toml):
 //   REPORTS          the intake's D1 database, read only (this worker runs SELECTs and nothing else)
-//   INTAKE_URL       the intake worker, for the admin log-bundle endpoints
+//   INTAKE           service binding to the intake worker, for the admin log-bundle endpoints (a workers.dev fetch
+//                    between two workers of one account is refused with a 404)
+//   INTAKE_URL       the intake's address; with INTAKE bound it only builds the URLs
 //   DASHBOARD_TOKEN  secret: what the maintainer types to sign in (at least 24 characters)
 //   ADMIN_TOKEN      secret, optional: the intake's admin token, so the dashboard can list and fetch log bundles. It
 //                    stays in this worker; the browser only ever sees the dashboard's own links.
@@ -83,10 +85,11 @@ export default {
 
 async function intake(env, path) {
   if (!env.ADMIN_TOKEN || !env.INTAKE_URL) return { ok: false, status: 501 };
+  const request = new Request(new URL(path, env.INTAKE_URL), {
+    headers: { Authorization: `Bearer ${env.ADMIN_TOKEN}`, "User-Agent": "modderlords-report-dashboard" },
+  });
   try {
-    return await fetch(new URL(path, env.INTAKE_URL), {
-      headers: { Authorization: `Bearer ${env.ADMIN_TOKEN}`, "User-Agent": "modderlords-report-dashboard" },
-    });
+    return await (env.INTAKE ? env.INTAKE.fetch(request) : fetch(request));
   } catch {
     return { ok: false, status: 502 };
   }
