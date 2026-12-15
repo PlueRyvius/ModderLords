@@ -46,6 +46,12 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
     /// <summary>Client: sends gold gifts typed in the console and shows the server's answers.</summary>
     public sealed class GiveGoldClientHandler : IHandler
     {
+        /// <summary>
+        /// Coop's broker holds subscribers by a weak reference to their target and drops one whose target is gone; a
+        /// static method has none, so it was dropped at the first message. The live handler is kept here.
+        /// </summary>
+        public static GiveGoldClientHandler? Current { get; private set; }
+
         public const int ProtocolVersion = 1;
 
         private readonly IMessageBroker broker;
@@ -57,6 +63,7 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             if (!CoopProbe.Present) return;
             active = true;
             broker.Subscribe<NetworkGiveGoldNotice>(HandleNotice);
+            Current = this;
             GiveGoldCommand.Send = (name, amount) =>
                 network.SendAll(new NetworkGiveGold { Recipient = name, Amount = amount, ProtocolVersion = ProtocolVersion });
         }
@@ -66,9 +73,10 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             if (!active) return;
             GiveGoldCommand.Send = null;
             broker.Unsubscribe<NetworkGiveGoldNotice>(HandleNotice);
+            if (ReferenceEquals(Current, this)) Current = null;
         }
 
-        private static void HandleNotice(MessagePayload<NetworkGiveGoldNotice> payload)
+        private void HandleNotice(MessagePayload<NetworkGiveGoldNotice> payload)
         {
             var msg = payload.What;
             GameThread.RunSafe(() => InformationManager.DisplayMessage(
