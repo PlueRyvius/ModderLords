@@ -271,6 +271,12 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
     /// <summary>Client: takes a hero off their old parent's children once Coop has synced the new parent.</summary>
     public sealed class FamilyClientHandler : IHandler
     {
+        /// <summary>
+        /// Coop's broker holds subscribers by a weak reference to their target and drops one whose target is gone; a
+        /// static method has none, so it was dropped at the first message. The live handler is kept here.
+        /// </summary>
+        public static FamilyClientHandler? Current { get; private set; }
+
         private readonly IMessageBroker broker;
         private readonly bool active;
 
@@ -280,14 +286,16 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             if (!CoopProbe.Present) return;
             active = true;
             broker.Subscribe<NetworkParentsChanged>(Handle);
+            Current = this;
         }
 
         public void Dispose()
         {
             if (active) broker.Unsubscribe<NetworkParentsChanged>(Handle);
+            if (ReferenceEquals(Current, this)) Current = null;
         }
 
-        private static void Handle(MessagePayload<NetworkParentsChanged> payload)
+        private void Handle(MessagePayload<NetworkParentsChanged> payload)
         {
             if (payload.What.OldParentId.Length == 0) return;
             // Done from the adapter tick, on the game thread, once Coop's sync of the new parent has landed.

@@ -59,6 +59,12 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
     /// <summary>Client: shows host announcements on screen.</summary>
     public sealed class AnnounceClientHandler : IHandler
     {
+        /// <summary>
+        /// Coop's broker holds subscribers by a weak reference to their target and drops one whose target is gone; a
+        /// static method has none, so it was dropped at the first message. The live handler is kept here.
+        /// </summary>
+        public static AnnounceClientHandler? Current { get; private set; }
+
         private readonly IMessageBroker broker;
         private readonly bool active;
 
@@ -68,14 +74,16 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             if (!CoopProbe.Present) return;
             active = true;
             broker.Subscribe<NetworkAnnouncement>(Handle);
+            Current = this;
         }
 
         public void Dispose()
         {
             if (active) broker.Unsubscribe<NetworkAnnouncement>(Handle);
+            if (ReferenceEquals(Current, this)) Current = null;
         }
 
-        private static void Handle(MessagePayload<NetworkAnnouncement> payload)
+        private void Handle(MessagePayload<NetworkAnnouncement> payload)
         {
             var text = payload.What.Text;
             GameThread.RunSafe(() => InformationManager.DisplayMessage(new InformationMessage("[Server] " + text, Colors.Yellow)),

@@ -156,6 +156,12 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
     /// <summary>Client: rebuilds a revived hero's skills, traits and equipment, as the server does.</summary>
     public sealed class ReviveClientHandler : IHandler
     {
+        /// <summary>
+        /// Coop's broker holds subscribers by a weak reference to their target and drops one whose target is gone; a
+        /// static method has none, so it was dropped at the first message. The live handler is kept here.
+        /// </summary>
+        public static ReviveClientHandler? Current { get; private set; }
+
         private readonly IMessageBroker broker;
         private readonly bool active;
 
@@ -165,14 +171,16 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             if (!CoopProbe.Present) return;
             active = true;
             broker.Subscribe<NetworkHeroRevived>(Handle);
+            Current = this;
         }
 
         public void Dispose()
         {
             if (active) broker.Unsubscribe<NetworkHeroRevived>(Handle);
+            if (ReferenceEquals(Current, this)) Current = null;
         }
 
-        private static void Handle(MessagePayload<NetworkHeroRevived> payload)
+        private void Handle(MessagePayload<NetworkHeroRevived> payload)
         {
             var id = payload.What.HeroId;
             GameThread.RunSafe(() =>
