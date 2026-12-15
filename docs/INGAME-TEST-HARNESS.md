@@ -666,6 +666,10 @@ hero's clan; each reports the new hero's id as `hero` and, for the admin command
 `target`), `hero.kill` (server: murders a hero who is not a player's and leads no clan, with the game's own
 `KillCharacterAction`), `game.console` (any side: runs console `command` with arguments `a1` to `a8`, each split on
 spaces and each may be a `$ref`; fails on an admin reply with `"ok":false`, or when the output lacks `expect`),
+`clan.giveTown` (server: gives the hero's clan a town no player's clan holds; reports `settlement`),
+`clan.joinKingdom` (server: the hero's clan joins `kingdom`, default the first by id; reports `kingdom`),
+`faction.declareWar` / `faction.makePeace` (server: a kingdom, `enemy` or the first at peace, declares war on the hero's
+kingdom or clan, and makes peace with it; the war reports `enemy`),
 `rules.set` (server: sets a ModderLords gameplay rule, on or
 off, e.g. `BothPerks`, or to a choice's name, e.g. `OfflineAging` `Self`; reports the rule's `before` value, to put it
 back), `party.addItem`, `party.itemCount`, `stash.count`, and
@@ -716,7 +720,10 @@ Parity steps (`ParitySteps.cs`), for what quietly differs between the sides:
   (`text`) waits until a message or pop-up containing `text` has been shown at any time in the run, for a mod that must
   tell the player something ("that is off in co-op"); one shown while the game joined counts. `game.sawLog` (`text`)
   waits for a line containing `text` among the last 2000 of this side's ModderLords.Compat log, for a handler that
-  shows nothing on screen.
+  shows nothing on screen. `game.holdPopup` (`title`) leaves a notice whose title starts with `title` open instead of
+  closing it (below), and `game.closePopup` (`title`) answers it once it is on screen and stops holding it.
+  `game.screenshot` (`name`, `delaySeconds` default 3) saves the game's screen as `evidence/shots/<name>.bmp`: with
+  them, a suite shows a person what a pop-up looks like (the `away` module's away-story and away-quiet do).
 - Pop-ups during a run: a one-button pop-up (a notice) is closed as soon as it is the one on screen, whichever of its
   two buttons is the one shown (Retinues' "Version Change" notice shows only its negative button). The run also looks
   at the pop-up on screen each tick, not only those its listener heard: `InformationManager.Clear()` drops the

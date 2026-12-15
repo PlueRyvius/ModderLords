@@ -352,8 +352,10 @@ ModderLords adds its compat module right after it, and installs it on players' g
     server notes what happens to them, each with its in-game date: their clan's towns and castles lost, taken or
     besieged, villages raided, caravans destroyed; their kingdom's wars, peace, votes and new ruler, and clans joining
     or leaving it; births, deaths, marriages and captivity in their family and clan (companions included). When they
-    are back on the map they get one pop-up, "While you were away", newest first. A long list scrolls, and **OK**
-    closes it at once. The same notice goes to the message log. Nothing happened, no pop-up.
+    are back on the map they get one pop-up, "While you were away": how long they were gone, then the list, newest
+    first. A long list scrolls, and **OK** closes it at once. The same notice goes to the message log. After a day or
+    more away with nothing to tell, the pop-up says "Nothing affected you."; after a shorter absence with nothing to
+    tell, such as a dropped connection, there is none.
   - **Protect player kingdoms from AI wars**: AI kingdoms never target a kingdom a player belongs to. A war that
     starts anyway is ended with peace. Optionally the same for rebellions. Wars a player starts are allowed.
   - **Heroes get both perks of a pair**: taking a perk also gives the other perk of its pair, to players' heroes and
@@ -731,7 +733,9 @@ General co-op fixes that are not tied to one mod live here too:
   the server starts counts as away from then. When a player's game reaches the map (`CampaignReady`) it sends
   `NetworkRequestAwaySummary`; the server answers with `NetworkAwaySummary` (days away and the lines, newest first),
   the game shows the vanilla text pop-up (its text scrolls above a fixed OK button) once the map state is up, then
-  sends `NetworkAwaySummaryShown` and the server forgets the lines.
+  sends `NetworkAwaySummaryShown` and the server forgets the lines. A summary with no lines is sent too, once the
+  player was away at least a game day; a shorter one is forgotten when asked for, and one never asked for is
+  forgotten 10 minutes after the player is back, so it never dates their next absence.
 
 ### Admin commands
 

@@ -1,0 +1,37 @@
+{
+  // The "While you were away" summary with a lot in it. client:2 leaves; over a few days its clan is given a town and
+  // joins a kingdom, a kingdom declares war on it, a companion dies, and the war ends in peace. When client:2 joins again
+  // its pop-up must list each, and it is held open for a screenshot (evidence/shots/away-story.bmp).
+  "api": 2,
+  "name": "away-story",
+  "mode": "coop",
+  "description": "A player away while their clan gained a town, joined a kingdom, went to war, lost a companion and made peace is told all of it in the \"While you were away\" pop-up.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "rules.set", "side": "server", "as": "rule", "args": { "rule": "AwaySummary", "value": "true" } },
+    { "id": "hero.addCompanion", "side": "server", "as": "comp", "args": { "heroName": "$two.heroName" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 120, "args": { "days": 1, "realSeconds": 40 } },
+    { "id": "clan.giveTown", "side": "server", "as": "town", "args": { "heroName": "$two.heroName" } },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 120, "args": { "days": 1, "realSeconds": 40 } },
+    { "id": "clan.joinKingdom", "side": "server", "as": "kingdom", "args": { "heroName": "$two.heroName" } },
+    { "id": "faction.declareWar", "side": "server", "as": "war", "args": { "heroName": "$two.heroName" } },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 120, "args": { "days": 1, "realSeconds": 40 } },
+    { "id": "hero.kill", "side": "server", "args": { "hero": "$comp.hero" } },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 120, "args": { "days": 1, "realSeconds": 40 } },
+    { "id": "faction.makePeace", "side": "server", "args": { "heroName": "$two.heroName", "enemy": "$war.enemy" } },
+    { "id": "game.holdPopup", "side": "client:2", "args": { "title": "While you were away" } },
+    { "id": "coop.join", "side": "client:2", "timeoutSeconds": 420 },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "While you were away (", "timeoutSeconds": 120 } },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "Your clan now holds", "timeoutSeconds": 10 } },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "declared war on", "timeoutSeconds": 10 } },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "Your companion", "timeoutSeconds": 10 } },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "made peace", "timeoutSeconds": 10 } },
+    { "id": "game.screenshot", "side": "client:2", "args": { "name": "away-story" } },
+    { "id": "game.closePopup", "side": "client:2", "args": { "title": "While you were away" } },
+    { "id": "rules.set", "side": "server", "as": "restore", "args": { "rule": "AwaySummary", "value": "$rule.before" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}

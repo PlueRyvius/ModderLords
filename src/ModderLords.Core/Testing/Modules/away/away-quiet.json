@@ -1,0 +1,25 @@
+{
+  // The "While you were away" summary after a quiet absence. client:2 leaves, a day and a half passes with nothing that
+  // concerns it, and when it joins again its game must still show the pop-up, saying nothing affected it. The pop-up is
+  // held open for a screenshot (evidence/shots/away-quiet.bmp).
+  "api": 2,
+  "name": "away-quiet",
+  "mode": "coop",
+  "description": "A player away for more than a day with nothing to tell still gets the \"While you were away\" pop-up, saying nothing affected them.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "rules.set", "side": "server", "as": "rule", "args": { "rule": "AwaySummary", "value": "true" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 180, "args": { "days": 2, "realSeconds": 80 } },
+    { "id": "game.holdPopup", "side": "client:2", "args": { "title": "While you were away" } },
+    { "id": "coop.join", "side": "client:2", "timeoutSeconds": 420 },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "While you were away (", "timeoutSeconds": 120 } },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "Nothing affected you", "timeoutSeconds": 10 } },
+    { "id": "game.screenshot", "side": "client:2", "args": { "name": "away-quiet" } },
+    { "id": "game.closePopup", "side": "client:2", "args": { "title": "While you were away" } },
+    { "id": "rules.set", "side": "server", "as": "restore", "args": { "rule": "AwaySummary", "value": "$rule.before" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}

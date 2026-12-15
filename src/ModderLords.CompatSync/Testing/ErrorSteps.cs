@@ -28,6 +28,47 @@ internal static class ErrorSteps
         InGameTests.Register("game.noErrors", StepSide.Any, NoErrors);
         InGameTests.Register("game.showMessage", StepSide.Any, ShowMessage);
         InGameTests.Register("game.sawMessage", StepSide.Any, SawMessage);
+        InGameTests.Register("game.holdPopup", StepSide.Client, HoldPopup);
+        InGameTests.Register("game.closePopup", StepSide.Client, ClosePopup);
+    }
+
+    /// <summary>Titles (their start) of pop-ups a run leaves open, for a screenshot: see <c>game.holdPopup</c>.</summary>
+    private static readonly List<string> Held = new List<string>();
+
+    private static bool IsHeld(InquiryData data)
+    {
+        lock (Gate) return Held.Any(t => (data.TitleText ?? "").StartsWith(t, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// A player's game: a notice whose title starts with <c>title</c> is left open instead of closed as the player would,
+    /// until <c>game.closePopup</c>; for a screenshot of it (<c>game.screenshot</c>).
+    /// </summary>
+    private static IEnumerable<StepWait?> HoldPopup(StepContext ctx)
+    {
+        var title = ctx.Arg("title");
+        lock (Gate) if (!Held.Contains(title)) Held.Add(title);
+        yield break;
+    }
+
+    /// <summary>
+    /// A player's game: waits up to <c>timeoutSeconds</c> (default 30) for a held pop-up whose title starts with
+    /// <c>title</c> to be on screen, answers it, and stops holding it. Reports its title.
+    /// </summary>
+    private static IEnumerable<StepWait?> ClosePopup(StepContext ctx)
+    {
+        var title = ctx.Arg("title");
+        InquiryData? shown = null;
+        yield return ctx.Until(() =>
+        {
+            shown = ActiveField.Value?.GetValue(null) as InquiryData;
+            return shown != null && (shown.TitleText ?? "").StartsWith(title, StringComparison.OrdinalIgnoreCase);
+        }, $"a pop-up titled '{title}' on screen", TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 30)));
+        lock (Gate) { Held.Remove(title); Pending.Remove(shown!); }
+        InformationManager.HideInquiry();
+        if (shown!.IsNegativeOptionShown && shown.NegativeAction != null) shown.NegativeAction();
+        else shown.AffirmativeAction?.Invoke();
+        ctx.Report("value", shown.TitleText);
     }
 
     /// <summary>
@@ -87,7 +128,7 @@ internal static class ErrorSteps
     private static void OnInquiry(InquiryData data, bool pause, bool prioritize)
     {
         Add("pop-up", $"{data?.TitleText}: {data?.Text}");
-        if (data != null && (IsKnown(data) || IsNotice(data)))
+        if (data != null && (IsKnown(data) || IsNotice(data)) && !IsHeld(data))
             lock (Gate) Pending.Add(data);
     }
 
@@ -153,7 +194,7 @@ internal static class ErrorSteps
                 if (data == null) return;
                 if (!Pending.Remove(data))
                 {
-                    if (!IsKnown(data) && !IsNotice(data)) return;
+                    if ((!IsKnown(data) && !IsNotice(data)) || IsHeld(data)) return;
                     Add("pop-up", $"{data.TitleText}: {data.Text}");
                 }
             }
