@@ -1,0 +1,5 @@
+{
+  "id": "away",
+  "title": "While you were away",
+  "description": "Coop with two players' games on this PC: a player who leaves is shown what happened to their clan when they come back. Starts a second game, so a run picks it only when asked (--modules away)."
+}

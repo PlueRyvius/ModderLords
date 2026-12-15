@@ -1,0 +1,105 @@
+using System;
+using System.Collections.Generic;
+using Common;
+using Common.Messaging;
+using Common.Network;
+using GameInterface;
+using GameInterface.Services.GameState.Messages;
+using GameInterface.Services.Players;
+using LiteNetLib;
+using ModderLords.CompatSync;
+using ModderLords.CompatSync.Coop;
+using ModderLords.CompatSync.Messages;
+
+// Coop discovers handlers by namespace prefix; see ServerSettingsHandler.
+namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
+{
+    /// <summary>Player's game: asks for its away summary once the campaign is ready, and hands it to <see cref="AwaySummary"/> to show.</summary>
+    public sealed class AwaySummaryClientHandler : IHandler
+    {
+        public const int ProtocolVersion = 1;
+
+        private readonly IMessageBroker broker;
+        private readonly INetwork network;
+        private readonly bool active;
+
+        public AwaySummaryClientHandler(IMessageBroker broker, INetwork network)
+        {
+            this.broker = broker;
+            this.network = network;
+            if (!CoopProbe.Present) return;
+            active = true;
+            broker.Subscribe<CampaignReady>(HandleCampaignReady);
+            broker.Subscribe<NetworkAwaySummary>(HandleSummary);
+            AwaySummary.SendShown = () => network.SendAll(new NetworkAwaySummaryShown { ProtocolVersion = ProtocolVersion });
+        }
+
+        public void Dispose()
+        {
+            if (!active) return;
+            broker.Unsubscribe<CampaignReady>(HandleCampaignReady);
+            broker.Unsubscribe<NetworkAwaySummary>(HandleSummary);
+            AwaySummary.SendShown = null;
+        }
+
+        private void HandleCampaignReady(MessagePayload<CampaignReady> payload) =>
+            network.SendAll(new NetworkRequestAwaySummary { ProtocolVersion = ProtocolVersion });
+
+        private static void HandleSummary(MessagePayload<NetworkAwaySummary> payload)
+        {
+            var msg = payload.What;
+            if (msg.Lines is not { Count: > 0 } lines) return;
+            Log.Info($"away summary: received {lines.Count} line(s)");
+            AwaySummary.Received(msg.Days, lines);
+        }
+    }
+}
+
+namespace Coop.Core.Server.Services.ModderLordsCompat.Handlers
+{
+    /// <summary>Server: answers a returning player's request with what happened while they were away (<see cref="AwaySummary"/>).</summary>
+    public sealed class AwaySummaryServerHandler : IHandler
+    {
+        private readonly IMessageBroker broker;
+        private readonly INetwork network;
+        private readonly bool active;
+
+        public AwaySummaryServerHandler(IMessageBroker broker, INetwork network)
+        {
+            this.broker = broker;
+            this.network = network;
+            if (!CoopProbe.Present) return;
+            active = true;
+            broker.Subscribe<NetworkRequestAwaySummary>(HandleRequest);
+            broker.Subscribe<NetworkAwaySummaryShown>(HandleShown);
+        }
+
+        public void Dispose()
+        {
+            if (!active) return;
+            broker.Unsubscribe<NetworkRequestAwaySummary>(HandleRequest);
+            broker.Unsubscribe<NetworkAwaySummaryShown>(HandleShown);
+        }
+
+        private static string? ControllerOf(object? who) =>
+            who is NetPeer peer && ContainerProvider.TryResolve<IPlayerManager>(out var players) && players.TryGetPlayer(peer, out var player) && player is not null
+                ? player.ControllerId : null;
+
+        private void HandleRequest(MessagePayload<NetworkRequestAwaySummary> payload)
+        {
+            if (payload.Who is not NetPeer peer || ControllerOf(peer) is not { } id) return;
+            GameThread.RunSafe(() =>
+            {
+                if (AwaySummary.For(id) is not { } summary) return;
+                Log.Info($"away summary: sending {summary.Lines.Count} line(s) to {id}");
+                network.Send(peer, new NetworkAwaySummary { Days = summary.Days, Lines = summary.Lines, ProtocolVersion = global::Coop.Core.Client.Services.ModderLordsCompat.Handlers.AwaySummaryClientHandler.ProtocolVersion });
+            }, false, "ModderLords away summary");
+        }
+
+        private void HandleShown(MessagePayload<NetworkAwaySummaryShown> payload)
+        {
+            if (ControllerOf(payload.Who) is not { } id) return;
+            GameThread.RunSafe(() => AwaySummary.Shown(id), false, "ModderLords away summary shown");
+        }
+    }
+}

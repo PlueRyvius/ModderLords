@@ -28,6 +28,12 @@ public static class ModderLordsSettings
     public static OfflineAgingScope OfflineAging { get; set; }
 
     /// <summary>
+    /// A player who comes back gets a pop-up of what happened to them while they were offline: their fiefs, their
+    /// kingdom's wars, peace and votes, births, deaths, marriages and captivity in their family and clan (<see cref="AwaySummary"/>).
+    /// </summary>
+    public static bool AwaySummary { get; set; } = true;
+
+    /// <summary>
     /// AI kingdoms never declare war on a kingdom a player belongs to. Wars a player's kingdom declares, wars a
     /// player's own actions cause (hostility, crime) and, unless <see cref="ProtectFromRebellions"/>, rebellions are
     /// still allowed.
