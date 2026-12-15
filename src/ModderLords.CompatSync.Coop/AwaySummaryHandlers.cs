@@ -56,7 +56,8 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
         private void HandleSummary(MessagePayload<NetworkAwaySummary> payload)
         {
             var msg = payload.What;
-            if (msg.Lines is not { Count: > 0 } lines) return;
+            // No lines is a summary too: away for a while, and nothing affected them.
+            var lines = msg.Lines ?? new List<string>();
             Log.Info($"away summary: received {lines.Count} line(s)");
             AwaySummary.Received(msg.Days, lines);
         }

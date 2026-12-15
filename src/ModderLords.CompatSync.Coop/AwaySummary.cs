@@ -24,7 +24,8 @@ namespace ModderLords.CompatSync.Coop;
 /// them (their fiefs, wars and peace of their kingdom or clan, its votes and ruler, births, deaths, marriages and
 /// captivity in their family and clan, sieges, raids, lost caravans) are written down as lines with the in-game date.
 /// When the player's game is back on the map it asks for them (<see cref="Messages.NetworkRequestAwaySummary"/>) and
-/// shows them in one pop-up, newest first; the server forgets them once the game says the pop-up is up.
+/// shows them in one pop-up, newest first, after how long they were away; the server forgets them once the game says the
+/// pop-up is up. A player away for a day or more with nothing to tell gets the pop-up too, saying nothing affected them.
 /// <para>The lines are kept in a file under the server's user folder, one per campaign (its unique id), so a restart
 /// keeps them. A player offline when the server starts is counted as away from then.</para>
 /// </summary>
@@ -46,6 +47,15 @@ public static class AwaySummary
     private static Dictionary<string, Away> _away = new Dictionary<string, Away>();
     /// <summary>Offline players' heroes at the last tick, by Coop controller id.</summary>
     private static Dictionary<string, Hero> _offline = new Dictionary<string, Hero>();
+    /// <summary>When each player with a summary was first seen back online (real time; not saved).</summary>
+    private static Dictionary<string, DateTime> _backAt = new Dictionary<string, DateTime>();
+    /// <summary>
+    /// How long a summary with nothing in it is kept for a player who is back, for their game to ask for it. One whose
+    /// game never asks (the setting off, or a game without the adapter) must not date their next absence from this one.
+    /// </summary>
+    private static readonly TimeSpan EmptyKeptFor = TimeSpan.FromMinutes(10);
+    /// <summary>A summary with nothing in it is shown only after this long away (in-game days): not after a dropped connection.</summary>
+    internal const double EmptyShownAfterDays = 1;
     private static Campaign? _campaign;
     private static string? _file;
     private static bool _dirty;
@@ -81,10 +91,14 @@ public static class AwaySummary
                 var online = players.TryGetPeer(p.ControllerId, out var peer) && peer is not null && players.IsConnected(p);
                 if (online)
                 {
-                    // Back, with nothing to tell: nothing to keep.
-                    if (_away.TryGetValue(p.ControllerId, out var a) && a.Lines.Count == 0) { _away.Remove(p.ControllerId); _dirty = true; }
+                    if (!_away.TryGetValue(p.ControllerId, out var a)) { _backAt.Remove(p.ControllerId); continue; }
+                    var nowUtc = DateTime.UtcNow;
+                    if (!_backAt.TryGetValue(p.ControllerId, out var back)) _backAt[p.ControllerId] = back = nowUtc;
+                    // Back with nothing to tell, and their game has had its chance to ask: nothing to keep.
+                    if (a.Lines.Count == 0 && nowUtc - back > EmptyKeptFor) { _away.Remove(p.ControllerId); _backAt.Remove(p.ControllerId); _dirty = true; }
                     continue;
                 }
+                _backAt.Remove(p.ControllerId);
                 offline[p.ControllerId] = hero;
                 if (!_away.ContainsKey(p.ControllerId)) { _away[p.ControllerId] = new Away { SinceDays = now }; _dirty = true; }
             }
@@ -92,17 +106,27 @@ public static class AwaySummary
         if (_dirty) Save();
     }
 
-    /// <summary>The summary for a player who is back, or null when nothing happened. Kept until <see cref="Shown"/>.</summary>
+    /// <summary>
+    /// The summary for a player who is back, or null when there is none to show: never away, or away for less than
+    /// <see cref="EmptyShownAfterDays"/> with nothing to tell. Kept until <see cref="Shown"/>.
+    /// </summary>
     internal static (float Days, List<string> Lines)? For(string controllerId)
     {
-        if (!ModderLordsSettings.AwaySummary || !_away.TryGetValue(controllerId, out var away) || away.Lines.Count == 0) return null;
+        if (!ModderLordsSettings.AwaySummary || !_away.TryGetValue(controllerId, out var away)) return null;
         var days = (float)Math.Max(0, CampaignTime.Now.ToDays - away.SinceDays);
+        if (away.Lines.Count == 0 && days < EmptyShownAfterDays)
+        {
+            // Nothing to tell after a short absence: forget it now, so the next one is counted from when it starts.
+            _away.Remove(controllerId); _backAt.Remove(controllerId); _dirty = true; Save();
+            return null;
+        }
         return (days, Enumerable.Reverse(away.Lines).ToList());
     }
 
     /// <summary>The player's game shows the summary: forget it.</summary>
     internal static void Shown(string controllerId)
     {
+        _backAt.Remove(controllerId);
         if (_away.Remove(controllerId)) { _dirty = true; Save(); }
     }
 
@@ -366,11 +390,20 @@ public static class AwaySummary
         if (Campaign.Current == null || GameStateManager.Current?.ActiveState is not MapState) return;
         _pending = null;
         var summary = (Days: received.Item1, Lines: received.Item2);
-        var span = summary.Days < 1 ? "less than a day" : summary.Days < 1.5 ? "1 day" : $"{Math.Round(summary.Days):0} days";
+        var span = Span(summary.Days);
         var title = $"While you were away ({span})";
-        InformationManager.ShowInquiry(new InquiryData(title, string.Join("\n", summary.Lines), true, false, "OK", "", null, null), true);
-        InformationManager.DisplayMessage(new InformationMessage($"While you were away: {summary.Lines.Count} event(s). The list is on screen."));
+        InformationManager.ShowInquiry(new InquiryData(title, Body(summary.Days, summary.Lines), true, false, "OK", "", null, null), true);
+        InformationManager.DisplayMessage(new InformationMessage(summary.Lines.Count == 0
+            ? $"You were away for {span}. Nothing affected you."
+            : $"While you were away: {summary.Lines.Count} event(s). The list is on screen."));
         Log.Info($"away summary: shown {summary.Lines.Count} line(s) after {span} away");
         SendShown?.Invoke();
     }
+
+    /// <summary>"less than a day", "1 day" or "7 days".</summary>
+    internal static string Span(float days) => days < 1 ? "less than a day" : days < 1.5 ? "1 day" : $"{Math.Round(days):0} days";
+
+    /// <summary>The pop-up's text: how long the player was away, then what happened, or that nothing affected them.</summary>
+    internal static string Body(float days, IReadOnlyList<string> lines) =>
+        $"You were away for {Span(days)}.\n\n" + (lines.Count == 0 ? "Nothing affected you." : string.Join("\n", lines));
 }

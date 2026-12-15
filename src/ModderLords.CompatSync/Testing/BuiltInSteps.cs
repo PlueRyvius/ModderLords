@@ -53,6 +53,11 @@ internal static class BuiltInSteps
         InGameTests.Register("game.console", StepSide.Any, ConsoleStep);
         InGameTests.Register("game.sawLog", StepSide.Any, SawLog);
         InGameTests.Register("hero.pick", StepSide.Server, PickLord);
+        InGameTests.Register("clan.giveTown", StepSide.Server, GiveTown);
+        InGameTests.Register("clan.joinKingdom", StepSide.Server, JoinKingdom);
+        InGameTests.Register("faction.declareWar", StepSide.Server, DeclareWar);
+        InGameTests.Register("faction.makePeace", StepSide.Server, MakePeace);
+        InGameTests.Register("game.screenshot", StepSide.Client, Screenshot);
         InGameTests.Register("party.addItem", StepSide.Server, AddItem);
         InGameTests.Register("party.itemCount", StepSide.Any, PartyItemCount);
         InGameTests.Register("stash.count", StepSide.Any, StashCount);
@@ -767,4 +772,104 @@ internal static class BuiltInSteps
 
     /// <summary>The <c>heroName</c> / <c>hero</c> argument's hero, for steps in other files (<see cref="ParitySteps"/>).</summary>
     internal static Hero FindHero(StepContext ctx) => HeroArg(ctx);
+
+    // ---- world events for a hero's clan (the away summary's suites) ---------------------------------------------
+
+    /// <summary>
+    /// Server: gives the hero's clan a town that no player's clan holds, with the game's own ChangeOwnerOfSettlementAction.
+    /// Reports the town's id (<c>settlement</c>) and name.
+    /// </summary>
+    private static IEnumerable<StepWait?> GiveTown(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        ctx.Assert(hero.Clan != null, $"{hero.StringId} has no clan");
+        var town = Settlement.All.Where(t => t.IsTown && t.OwnerClan != null && t.OwnerClan != hero.Clan
+                && !t.OwnerClan.Heroes.Any(h => h.IsHumanPlayerCharacter) && t.SiegeEvent == null)
+            .OrderBy(t => t.StringId, StringComparer.Ordinal).FirstOrDefault() ?? throw new StepFailedException("no town to give");
+        var from = town.OwnerClan;
+        ChangeOwnerOfSettlementAction.ApplyByDefault(hero, town);
+        ctx.Assert(town.OwnerClan == hero.Clan, $"{town.StringId} did not go to {hero.Clan!.StringId}");
+        ctx.Log($"{town.StringId} '{town.Name}' went from {from?.StringId} to {hero.Clan!.StringId}");
+        ctx.Report("settlement", town.StringId);
+        ctx.Report("value", town.Name?.ToString() ?? town.StringId);
+        yield break;
+    }
+
+    /// <summary>
+    /// Server: the hero's clan joins a kingdom (<c>kingdom</c>: its id; default the first one by id), with the game's own
+    /// ChangeKingdomAction. Reports the kingdom's id (<c>kingdom</c>) and name.
+    /// </summary>
+    private static IEnumerable<StepWait?> JoinKingdom(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var clan = hero.Clan ?? throw new StepFailedException($"{hero.StringId} has no clan");
+        var kingdom = (ctx.HasArg("kingdom")
+            ? Kingdom.All.FirstOrDefault(k => k.StringId == ctx.Arg("kingdom"))
+            : Kingdom.All.Where(k => !k.IsEliminated && k != clan.Kingdom).OrderBy(k => k.StringId, StringComparer.Ordinal).FirstOrDefault())
+            ?? throw new StepFailedException("no kingdom to join");
+        if (clan.Kingdom != kingdom) ChangeKingdomAction.ApplyByJoinToKingdom(clan, kingdom);
+        ctx.Assert(clan.Kingdom == kingdom, $"{clan.StringId} did not join {kingdom.StringId}");
+        ctx.Log($"{clan.StringId} joined {kingdom.StringId}");
+        ctx.Report("kingdom", kingdom.StringId);
+        ctx.Report("value", kingdom.Name?.ToString() ?? kingdom.StringId);
+        yield break;
+    }
+
+    /// <summary>The hero's side: their kingdom, else their clan.</summary>
+    private static IFaction SideOf(Hero hero) =>
+        (IFaction?)hero.Clan?.Kingdom ?? hero.Clan ?? throw new StepFailedException($"{hero.StringId} has no clan");
+
+    /// <summary>
+    /// Server: a kingdom at peace with the hero's side declares war on it (<c>enemy</c>: a kingdom id; default the first
+    /// one by id), with the game's own DeclareWarAction. Reports the enemy's id (<c>enemy</c>) and name.
+    /// </summary>
+    private static IEnumerable<StepWait?> DeclareWar(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var side = SideOf(hero);
+        var enemy = (ctx.HasArg("enemy")
+            ? Kingdom.All.FirstOrDefault(k => k.StringId == ctx.Arg("enemy"))
+            : Kingdom.All.Where(k => !k.IsEliminated && k != side && !k.IsAtWarWith(side)).OrderBy(k => k.StringId, StringComparer.Ordinal).FirstOrDefault())
+            ?? throw new StepFailedException("no kingdom at peace with " + side.StringId);
+        if (!enemy.IsAtWarWith(side)) DeclareWarAction.ApplyByDefault(enemy, side);
+        ctx.Assert(enemy.IsAtWarWith(side), $"{enemy.StringId} is not at war with {side.StringId}");
+        ctx.Log($"{enemy.StringId} declared war on {side.StringId}");
+        ctx.Report("enemy", enemy.StringId);
+        ctx.Report("value", enemy.Name?.ToString() ?? enemy.StringId);
+        yield break;
+    }
+
+    /// <summary>Server: the hero's side makes peace with <c>enemy</c> (a kingdom id), with the game's own MakePeaceAction.</summary>
+    private static IEnumerable<StepWait?> MakePeace(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var side = SideOf(hero);
+        var id = ctx.Arg("enemy");
+        var enemy = Kingdom.All.FirstOrDefault(k => k.StringId == id) ?? throw new StepFailedException($"no kingdom '{id}'");
+        if (enemy.IsAtWarWith(side)) MakePeaceAction.Apply(side, enemy);
+        ctx.Assert(!enemy.IsAtWarWith(side), $"{enemy.StringId} is still at war with {side.StringId}");
+        ctx.Log($"{side.StringId} made peace with {enemy.StringId}");
+        ctx.Report("value", enemy.Name?.ToString() ?? enemy.StringId);
+        yield break;
+    }
+
+    /// <summary>
+    /// A player's game: after <c>delaySeconds</c> (default 3, for a pop-up to finish opening), saves a screenshot of the
+    /// game as <c>evidence/shots/&lt;name&gt;.bmp</c> in the run folder. Reports its path.
+    /// </summary>
+    private static IEnumerable<StepWait?> Screenshot(StepContext ctx)
+    {
+        var name = ctx.Arg("name");
+        ctx.Assert(name.Length > 0 && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0, $"'{name}' is not a file name");
+        var wait = DateTime.UtcNow.AddSeconds(ctx.ArgInt("delaySeconds", 3));
+        yield return ctx.Until(() => DateTime.UtcNow >= wait, "the delay before the screenshot", TimeSpan.FromSeconds(120));
+        var folder = Path.Combine(string.IsNullOrEmpty(ctx.RunFolder) ? Path.GetTempPath() : ctx.RunFolder, "evidence", "shots");
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, name + ".bmp");
+        if (File.Exists(path)) File.Delete(path);
+        TaleWorlds.Engine.Utilities.TakeScreenshot(path);
+        yield return ctx.Until(() => File.Exists(path) && new FileInfo(path).Length > 0, "the screenshot file", TimeSpan.FromSeconds(20));
+        ctx.Log("screenshot: " + path);
+        ctx.Report("value", path);
+    }
 }
