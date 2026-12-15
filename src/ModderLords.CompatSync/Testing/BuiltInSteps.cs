@@ -435,12 +435,22 @@ internal static class BuiltInSteps
 
     /// <summary>
     /// Server: marries the hero to an unmarried adult of the other sex who leads no clan and no party, with the game's
-    /// own MarriageAction, which moves the spouse into the hero's clan. Reports the spouse's id (<c>hero</c>) and name.
+    /// own MarriageAction, which moves the spouse into the hero's clan. A hero already married to someone of their own
+    /// clan (a player's hero keeps its world between runs) keeps that spouse. Reports the spouse's id (<c>hero</c>) and
+    /// name.
     /// </summary>
     private static IEnumerable<StepWait?> Marry(StepContext ctx)
     {
         var hero = HeroArg(ctx);
-        ctx.Assert(hero.Spouse == null, $"{hero.StringId} is already married");
+        if (hero.Spouse is { } married)
+        {
+            ctx.Assert(married.IsAlive && married.Clan == hero.Clan, $"{hero.StringId} is already married to {married.StringId}, of another clan");
+            ctx.Log($"{hero.StringId} is already married to {married.StringId} '{HeroNames.Plain(married)}' of their clan; keeping them");
+            ctx.Report("hero", married.StringId);
+            ctx.Report("clan", married.Clan?.StringId ?? "");
+            ctx.Report("value", HeroNames.Plain(married) ?? married.StringId);
+            yield break;
+        }
         var spouse = Hero.AllAliveHeroes.Where(h => h.IsLord && h != hero && h.IsFemale != hero.IsFemale && h.Spouse == null
                 && !h.IsChild && h.Age < 40 && h.Clan != null && h.Clan != hero.Clan && h.Clan.Leader != h
                 && h.PartyBelongedTo == null && !h.IsPrisoner && h.IsActive)
