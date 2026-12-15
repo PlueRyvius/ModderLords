@@ -19,6 +19,12 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
     {
         public const int ProtocolVersion = 1;
 
+        /// <summary>
+        /// Coop's broker holds its subscribers weakly and drops one whose target is gone ("Dropping dead subscriber",
+        /// run away1), so the live handler is kept here and subscribes instance methods.
+        /// </summary>
+        public static AwaySummaryClientHandler? Current { get; private set; }
+
         private readonly IMessageBroker broker;
         private readonly INetwork network;
         private readonly bool active;
@@ -32,6 +38,7 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             broker.Subscribe<CampaignReady>(HandleCampaignReady);
             broker.Subscribe<NetworkAwaySummary>(HandleSummary);
             AwaySummary.SendShown = () => network.SendAll(new NetworkAwaySummaryShown { ProtocolVersion = ProtocolVersion });
+            Current = this;
         }
 
         public void Dispose()
@@ -40,12 +47,13 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             broker.Unsubscribe<CampaignReady>(HandleCampaignReady);
             broker.Unsubscribe<NetworkAwaySummary>(HandleSummary);
             AwaySummary.SendShown = null;
+            if (ReferenceEquals(Current, this)) Current = null;
         }
 
         private void HandleCampaignReady(MessagePayload<CampaignReady> payload) =>
             network.SendAll(new NetworkRequestAwaySummary { ProtocolVersion = ProtocolVersion });
 
-        private static void HandleSummary(MessagePayload<NetworkAwaySummary> payload)
+        private void HandleSummary(MessagePayload<NetworkAwaySummary> payload)
         {
             var msg = payload.What;
             if (msg.Lines is not { Count: > 0 } lines) return;
@@ -64,6 +72,9 @@ namespace Coop.Core.Server.Services.ModderLordsCompat.Handlers
         private readonly INetwork network;
         private readonly bool active;
 
+        /// <summary>Kept alive here: Coop's broker holds subscribers weakly (see the client handler).</summary>
+        public static AwaySummaryServerHandler? Current { get; private set; }
+
         public AwaySummaryServerHandler(IMessageBroker broker, INetwork network)
         {
             this.broker = broker;
@@ -72,6 +83,7 @@ namespace Coop.Core.Server.Services.ModderLordsCompat.Handlers
             active = true;
             broker.Subscribe<NetworkRequestAwaySummary>(HandleRequest);
             broker.Subscribe<NetworkAwaySummaryShown>(HandleShown);
+            Current = this;
         }
 
         public void Dispose()
@@ -79,6 +91,7 @@ namespace Coop.Core.Server.Services.ModderLordsCompat.Handlers
             if (!active) return;
             broker.Unsubscribe<NetworkRequestAwaySummary>(HandleRequest);
             broker.Unsubscribe<NetworkAwaySummaryShown>(HandleShown);
+            if (ReferenceEquals(Current, this)) Current = null;
         }
 
         private static string? ControllerOf(object? who) =>
