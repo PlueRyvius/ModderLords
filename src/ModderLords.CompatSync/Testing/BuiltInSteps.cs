@@ -46,6 +46,8 @@ internal static class BuiltInSteps
         InGameTests.Register("hero.hasPerk", StepSide.Any, HasPerk);
         InGameTests.Register("hero.maxHitPoints", StepSide.Any, MaxHitPoints);
         InGameTests.Register("hero.age", StepSide.Any, HeroAge);
+        InGameTests.Register("hero.addCompanion", StepSide.Server, AddCompanion);
+        InGameTests.Register("hero.marry", StepSide.Server, Marry);
         InGameTests.Register("rules.set", StepSide.Server, RuleSet);
         InGameTests.Register("party.addItem", StepSide.Server, AddItem);
         InGameTests.Register("party.itemCount", StepSide.Any, PartyItemCount);
@@ -407,6 +409,49 @@ internal static class BuiltInSteps
         }
         ctx.Report("years", hero.Age.ToString("F2", inv));
         ctx.Report("value", Days().ToString("F2", inv));
+    }
+
+    /// <summary>
+    /// Server: hires a free wanderer as a companion of the hero's clan and puts them in the hero's party, as the tavern's
+    /// hire does (AddCompanionAction, AddHeroToPartyAction). Reports the companion's id (<c>hero</c>, for later steps'
+    /// <c>hero</c> argument) and name.
+    /// </summary>
+    private static IEnumerable<StepWait?> AddCompanion(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var party = hero.PartyBelongedTo ?? throw new StepFailedException($"{hero.StringId} is in no party");
+        ctx.Assert(hero.Clan != null, $"{hero.StringId} has no clan");
+        var wanderer = Hero.AllAliveHeroes.Where(h => h.IsWanderer && h.CompanionOf == null && h.PartyBelongedTo == null && !h.IsPrisoner)
+            .OrderBy(h => h.StringId, StringComparer.Ordinal).FirstOrDefault() ?? throw new StepFailedException("no free wanderer");
+        if (!wanderer.IsActive) wanderer.ChangeState(Hero.CharacterStates.Active);
+        AddCompanionAction.Apply(hero.Clan!, wanderer);
+        AddHeroToPartyAction.Apply(wanderer, party);
+        ctx.Assert(wanderer.Clan == hero.Clan && wanderer.PartyBelongedTo == party, $"{wanderer.StringId} did not join {hero.StringId}'s clan and party");
+        ctx.Log($"{wanderer.StringId} '{HeroNames.Plain(wanderer)}' joined {hero.StringId}'s clan and party");
+        ctx.Report("hero", wanderer.StringId);
+        ctx.Report("value", HeroNames.Plain(wanderer) ?? wanderer.StringId);
+        yield break;
+    }
+
+    /// <summary>
+    /// Server: marries the hero to an unmarried adult of the other sex who leads no clan and no party, with the game's
+    /// own MarriageAction, which moves the spouse into the hero's clan. Reports the spouse's id (<c>hero</c>) and name.
+    /// </summary>
+    private static IEnumerable<StepWait?> Marry(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        ctx.Assert(hero.Spouse == null, $"{hero.StringId} is already married");
+        var spouse = Hero.AllAliveHeroes.Where(h => h.IsLord && h != hero && h.IsFemale != hero.IsFemale && h.Spouse == null
+                && !h.IsChild && h.Age < 40 && h.Clan != null && h.Clan != hero.Clan && h.Clan.Leader != h
+                && h.PartyBelongedTo == null && !h.IsPrisoner && h.IsActive)
+            .OrderBy(h => h.StringId, StringComparer.Ordinal).FirstOrDefault() ?? throw new StepFailedException("no one free to marry");
+        MarriageAction.Apply(hero, spouse, false);
+        ctx.Assert(hero.Spouse == spouse, $"{hero.StringId} did not marry {spouse.StringId}");
+        ctx.Log($"{hero.StringId} married {spouse.StringId} '{HeroNames.Plain(spouse)}', now of clan {spouse.Clan?.StringId}");
+        ctx.Report("hero", spouse.StringId);
+        ctx.Report("clan", spouse.Clan?.StringId ?? "");
+        ctx.Report("value", HeroNames.Plain(spouse) ?? spouse.StringId);
+        yield break;
     }
 
     /// <summary>

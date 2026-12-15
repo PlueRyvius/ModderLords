@@ -1,0 +1,64 @@
+{
+  // The scopes of "Stop aging while offline" (OfflineAging) other than Self. client:2's hero marries (the spouse moves
+  // into their clan, and is in no party) and hires a companion (clan and party). For each scope client:2 leaves, the
+  // server lets 3 game days pass, and the suite checks who aged, then client:2 joins again:
+  //   Family: the hero and the spouse are held; the companion ages.
+  //   Party:  the hero and the companion are held; the spouse ages.
+  //   Clan:   all three are held.
+  // A held age may be up to a day behind while the player is away (the shift is applied once a game day). The rule is
+  // put back as it was.
+  "api": 2,
+  "name": "offline-aging-scopes",
+  "mode": "coop",
+  "description": "Family, Party and Clan scopes of offline aging: an offline player's spouse, companion and clan are held or age as each scope says.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "hero.marry", "side": "server", "as": "spouse", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.addCompanion", "side": "server", "as": "comp", "args": { "heroName": "$two.heroName" } },
+    { "id": "rules.set", "side": "server", "as": "rule", "args": { "rule": "OfflineAging", "value": "Family" } },
+
+    { "id": "hero.age", "side": "server", "as": "famTwo", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.age", "side": "server", "as": "famSpouse", "args": { "hero": "$spouse.hero" } },
+    { "id": "hero.age", "side": "server", "as": "famComp", "args": { "hero": "$comp.hero" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 3, "realSeconds": 280 } },
+    { "id": "hero.age", "side": "server", "as": "famTwoAway", "args": { "heroName": "$two.heroName", "expected": "$famTwo.value" } },
+    { "id": "hero.age", "side": "server", "as": "famSpouseAway", "args": { "hero": "$spouse.hero", "expected": "$famSpouse.value" } },
+    { "id": "hero.age", "side": "server", "as": "famCompAway", "args": { "hero": "$comp.hero", "atLeast": "$famComp.value", "plusDays": 2.5 } },
+    { "id": "coop.join", "side": "client:2", "timeoutSeconds": 420 },
+
+    { "id": "rules.set", "side": "server", "args": { "rule": "OfflineAging", "value": "Party" } },
+    { "id": "hero.age", "side": "server", "as": "partyTwo", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.age", "side": "server", "as": "partySpouse", "args": { "hero": "$spouse.hero" } },
+    { "id": "hero.age", "side": "server", "as": "partyComp", "args": { "hero": "$comp.hero" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 3, "realSeconds": 280 } },
+    { "id": "hero.age", "side": "server", "as": "partyTwoAway", "args": { "heroName": "$two.heroName", "expected": "$partyTwo.value" } },
+    { "id": "hero.age", "side": "server", "as": "partyCompAway", "args": { "hero": "$comp.hero", "expected": "$partyComp.value" } },
+    { "id": "hero.age", "side": "server", "as": "partySpouseAway", "args": { "hero": "$spouse.hero", "atLeast": "$partySpouse.value", "plusDays": 2.5 } },
+    { "id": "coop.join", "side": "client:2", "timeoutSeconds": 420 },
+
+    { "id": "rules.set", "side": "server", "args": { "rule": "OfflineAging", "value": "Clan" } },
+    { "id": "hero.age", "side": "server", "as": "clanTwo", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.age", "side": "server", "as": "clanSpouse", "args": { "hero": "$spouse.hero" } },
+    { "id": "hero.age", "side": "server", "as": "clanComp", "args": { "hero": "$comp.hero" } },
+    { "id": "hero.age", "side": "server", "as": "clanOne", "args": { "heroName": "$one.heroName" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 3, "realSeconds": 280 } },
+    { "id": "hero.age", "side": "server", "as": "clanTwoAway", "args": { "heroName": "$two.heroName", "expected": "$clanTwo.value" } },
+    { "id": "hero.age", "side": "server", "as": "clanSpouseAway", "args": { "hero": "$spouse.hero", "expected": "$clanSpouse.value" } },
+    { "id": "hero.age", "side": "server", "as": "clanCompAway", "args": { "hero": "$comp.hero", "expected": "$clanComp.value" } },
+    // client:1 stayed on: their hero ages.
+    { "id": "hero.age", "side": "server", "as": "clanOneAged", "args": { "heroName": "$one.heroName", "atLeast": "$clanOne.value", "plusDays": 2.5 } },
+    { "id": "coop.join", "side": "client:2", "timeoutSeconds": 420 },
+    // Back online: the spouse and companion are given what was still owed, and client:2 sees the same ages.
+    { "id": "hero.age", "side": "server", "as": "clanSpouseBack", "args": { "hero": "$spouse.hero", "expected": "$clanSpouse.value", "toleranceDays": 0.1 } },
+    { "id": "hero.age", "side": "server", "as": "clanTwoBack", "args": { "heroName": "$two.heroName", "expected": "$clanTwo.value", "toleranceDays": 0.1 } },
+    { "id": "hero.age", "side": "client:2", "args": { "heroName": "$two.heroName", "expected": "$clanTwoBack.value", "toleranceDays": 0.5 } },
+
+    { "id": "rules.set", "side": "server", "args": { "rule": "OfflineAging", "value": "$rule.before" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}
