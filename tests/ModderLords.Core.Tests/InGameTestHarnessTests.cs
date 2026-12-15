@@ -92,10 +92,10 @@ public class TestPlanTests
         var plan = TestSuites.Load("away/away-summary");
         Assert.Equal(2, plan.Clients);
         Assert.Equal(SuiteMode.Coop, plan.Mode);
-        // The marriage happens between client:2 leaving and joining again, and the pop-up is checked on client:2.
+        // The death happens between client:2 leaving and joining again, and the pop-up is checked on client:2.
         var ids = plan.Steps.Select(s => (s.Id, s.Side)).ToList();
-        Assert.True(ids.IndexOf(("coop.leave", "client:2")) < ids.IndexOf(("hero.marry", "server")));
-        Assert.True(ids.IndexOf(("hero.marry", "server")) < ids.IndexOf(("coop.join", "client:2")));
+        Assert.True(ids.IndexOf(("coop.leave", "client:2")) < ids.IndexOf(("hero.kill", "server")));
+        Assert.True(ids.IndexOf(("hero.kill", "server")) < ids.IndexOf(("coop.join", "client:2")));
         Assert.Contains(plan.Steps, s => s.Id == "game.sawMessage" && s.Side == "client:2");
         var mods = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, new List<string>()), p => p.Module == "away");

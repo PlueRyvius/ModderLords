@@ -48,6 +48,7 @@ internal static class BuiltInSteps
         InGameTests.Register("hero.age", StepSide.Any, HeroAge);
         InGameTests.Register("hero.addCompanion", StepSide.Server, AddCompanion);
         InGameTests.Register("hero.marry", StepSide.Server, Marry);
+        InGameTests.Register("hero.kill", StepSide.Server, Kill);
         InGameTests.Register("rules.set", StepSide.Server, RuleSet);
         InGameTests.Register("party.addItem", StepSide.Server, AddItem);
         InGameTests.Register("party.itemCount", StepSide.Any, PartyItemCount);
@@ -461,6 +462,22 @@ internal static class BuiltInSteps
         ctx.Report("hero", spouse.StringId);
         ctx.Report("clan", spouse.Clan?.StringId ?? "");
         ctx.Report("value", HeroNames.Plain(spouse) ?? spouse.StringId);
+        yield break;
+    }
+
+    /// <summary>
+    /// Server: kills the hero with the game's own KillCharacterAction (murder, no killer, no notification), which Coop
+    /// sends to every player. Never a player's own hero. Reports the hero's name.
+    /// </summary>
+    private static IEnumerable<StepWait?> Kill(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        ctx.Assert(hero.IsAlive, $"{hero.StringId} is already dead");
+        ctx.Assert(!hero.IsHumanPlayerCharacter && hero.Clan?.Leader != hero, $"{hero.StringId} is a player's hero or leads a clan; not killing them");
+        KillCharacterAction.ApplyByMurder(hero, null, false);
+        ctx.Assert(!hero.IsAlive, $"{hero.StringId} did not die");
+        ctx.Log($"{hero.StringId} '{HeroNames.Plain(hero)}' died");
+        ctx.Report("value", HeroNames.Plain(hero) ?? hero.StringId);
         yield break;
     }
 
