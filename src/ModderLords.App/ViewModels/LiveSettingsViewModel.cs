@@ -235,6 +235,8 @@ public partial class LiveSettingsViewModel : ObservableObject
     /// <summary>ModderLordsSettings.OfflineAging, by the scope's name (Off, Self, Family, Party, Clan).</summary>
     [ObservableProperty] private string _offlineAging = "Off";
     [ObservableProperty] private bool _protectPlayerKingdoms;
+    /// <summary>ModderLordsSettings.AwaySummary: on unless the host turned it off.</summary>
+    [ObservableProperty] private bool _awaySummary = true;
     [ObservableProperty] private bool _protectFromRebellions;
     [ObservableProperty] private bool _bothPerks;
     [ObservableProperty] private string _hostOptionsReport = "";
@@ -258,6 +260,8 @@ public partial class LiveSettingsViewModel : ObservableObject
         FreezeOfflinePlayers = Read(nameof(FreezeOfflinePlayers));
         var aging = _overrides.Get(OwnSettingsId, nameof(OfflineAging)) ?? server?.FirstOrDefault(x => x.Id == nameof(OfflineAging))?.Value;
         OfflineAging = OfflineAgingChoices.FirstOrDefault(c => string.Equals(c.Value, aging, StringComparison.OrdinalIgnoreCase))?.Value ?? "Off";
+        var away = _overrides.Get(OwnSettingsId, nameof(AwaySummary)) ?? server?.FirstOrDefault(x => x.Id == nameof(AwaySummary))?.Value;
+        AwaySummary = !string.Equals(away, "false", StringComparison.OrdinalIgnoreCase);
         ProtectPlayerKingdoms = Read(nameof(ProtectPlayerKingdoms));
         ProtectFromRebellions = Read(nameof(ProtectFromRebellions));
         BothPerks = Read(nameof(BothPerks));
@@ -271,6 +275,7 @@ public partial class LiveSettingsViewModel : ObservableObject
         {
             [nameof(FreezeOfflinePlayers)] = FreezeOfflinePlayers ? "true" : "false",
             [nameof(OfflineAging)] = OfflineAging,
+            [nameof(AwaySummary)] = AwaySummary ? "true" : "false",
             [nameof(ProtectPlayerKingdoms)] = ProtectPlayerKingdoms ? "true" : "false",
             [nameof(ProtectFromRebellions)] = ProtectFromRebellions ? "true" : "false",
             [nameof(BothPerks)] = BothPerks ? "true" : "false",

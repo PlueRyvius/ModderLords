@@ -55,7 +55,7 @@ public class TestPlanTests
     {
         var modules = TestSuites.Modules();
         Assert.Equal("core", modules[0].Id);
-        Assert.Equal(["core", "aging", "bellum", "parity", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "world"], modules.Select(m => m.Id));
+        Assert.Equal(["core", "aging", "away", "bellum", "parity", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "world"], modules.Select(m => m.Id));
         // The smithing module (Modular Smithing 2): a new world (armor), an ongoing one (upgrade), and the manual
         // suite that keeps the upgrade world.
         var smithing = TestSuites.Module("smithing")!;
@@ -84,6 +84,22 @@ public class TestPlanTests
         var mods = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, notes), p => p.Module == "aging");
         Assert.Contains(SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, [], modules: ["aging"]), p => p.Name == "offline-aging");
+    }
+
+    [Fact]
+    public void The_away_summary_suite_is_a_two_player_suite_that_runs_only_when_picked()
+    {
+        var plan = TestSuites.Load("away/away-summary");
+        Assert.Equal(2, plan.Clients);
+        Assert.Equal(SuiteMode.Coop, plan.Mode);
+        // The death happens between client:2 leaving and joining again, and the pop-up is checked on client:2.
+        var ids = plan.Steps.Select(s => (s.Id, s.Side)).ToList();
+        Assert.True(ids.IndexOf(("coop.leave", "client:2")) < ids.IndexOf(("hero.kill", "server")));
+        Assert.True(ids.IndexOf(("hero.kill", "server")) < ids.IndexOf(("coop.join", "client:2")));
+        Assert.Contains(plan.Steps, s => s.Id == "game.sawMessage" && s.Side == "client:2");
+        var mods = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, new List<string>()), p => p.Module == "away");
+        Assert.Contains(SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, [], modules: ["away"]), p => p.Name == "away-summary");
     }
 
     [Fact]

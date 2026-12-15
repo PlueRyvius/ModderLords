@@ -247,3 +247,31 @@ public sealed class NetworkParentsChanged : IEvent
     [ProtoMember(2)] public string OldParentId { get; set; } = "";
     [ProtoMember(3)] public int ProtocolVersion { get; set; }
 }
+
+/// <summary>Client -> server: this player's game is on the map; send what happened to them while they were away.</summary>
+[ProtoContract(SkipConstructor = true)]
+public sealed class NetworkRequestAwaySummary : ICommand
+{
+    [ProtoMember(1)] public int ProtocolVersion { get; set; }
+}
+
+/// <summary>
+/// Server -> one client: what happened to this player's hero, family, clan, fiefs and kingdom while they were offline
+/// (see AwaySummary). Sent only when something did.
+/// </summary>
+[ProtoContract(SkipConstructor = true)]
+public sealed class NetworkAwaySummary : IEvent
+{
+    /// <summary>Game days the player was away (counted while the campaign ran).</summary>
+    [ProtoMember(1)] public float Days { get; set; }
+    /// <summary>One line per event, newest first, each starting with its in-game date.</summary>
+    [ProtoMember(2)] public List<string>? Lines { get; set; }
+    [ProtoMember(3)] public int ProtocolVersion { get; set; }
+}
+
+/// <summary>Client -> server: the summary is on screen; the server forgets it.</summary>
+[ProtoContract(SkipConstructor = true)]
+public sealed class NetworkAwaySummaryShown : ICommand
+{
+    [ProtoMember(1)] public int ProtocolVersion { get; set; }
+}

@@ -1,0 +1,26 @@
+{
+  // The "While you were away" summary (AwaySummary). client:2 leaves; while it is offline the server gives its clan a
+  // companion and then kills that companion, a day apart. When client:2 joins again its game must show the pop-up
+  // with the death in it. The rule is put back as it was.
+  "api": 2,
+  "name": "away-summary",
+  "mode": "coop",
+  "description": "A player who was offline while a companion of their clan died is told so in a \"While you were away\" pop-up when they join again.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "rules.set", "side": "server", "as": "rule", "args": { "rule": "AwaySummary", "value": "true" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 120, "args": { "days": 1, "realSeconds": 40 } },
+    { "id": "hero.addCompanion", "side": "server", "as": "comp", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.kill", "side": "server", "args": { "hero": "$comp.hero" } },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 120, "args": { "days": 1, "realSeconds": 40 } },
+    { "id": "coop.join", "side": "client:2", "timeoutSeconds": 420 },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "While you were away (", "timeoutSeconds": 120 } },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": "Your companion", "timeoutSeconds": 10 } },
+    { "id": "game.sawMessage", "side": "client:2", "args": { "text": " died", "timeoutSeconds": 10 } },
+    { "id": "rules.set", "side": "server", "as": "restore", "args": { "rule": "AwaySummary", "value": "$rule.before" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}

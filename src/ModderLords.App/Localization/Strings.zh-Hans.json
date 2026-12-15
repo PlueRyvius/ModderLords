@@ -183,6 +183,8 @@
   "Freeze offline players' gold and XP": "冻结离线玩家的金币和经验",
   "While a player is offline their hero gains and loses no gold and gains no skill XP: caravans, workshops and fiefs stop paying them and trading stops raising Trade. Edits from the Characters tab still apply.": "玩家离线期间，其英雄不会获得或损失金币，也不会获得技能经验：商队、作坊和封地停止向其支付收入，交易也不再提升交易技能。在\"角色\"选项卡中的编辑仍然生效。",
   "Stop aging while offline": "离线时停止衰老",
+  "Show returning players what happened while they were away": "向回来的玩家显示他们离开期间发生的事",
+  "While a player is offline, the server notes what happens to them: fiefs lost, taken or besieged, villages raided, caravans lost, their kingdom's wars, peace and votes, clans joining or leaving, and births, deaths, marriages and captivity in their family and clan. When they come back they get one pop-up with the list, newest first, which they can close at once. The notes are kept in the server's user folder until the player has seen them.": "玩家离线时，服务器会记下与其相关的事：封地失去、被夺或被围，村庄被劫掠，商队覆灭，所属王国的战争、和平与投票，家族加入或离开王国，以及其家人和家族中的出生、死亡、婚姻与被俘。玩家回来后会看到一个弹窗，按从新到旧列出这些事，可以随时直接关闭。这些记录保存在服务器的用户文件夹中，直到玩家看过为止。",
   "While a player is offline, the heroes you choose here do not age: their birthday moves forward with the campaign, so their age, face and old-age risk stay as they left them. Everyone else ages as usual. Nothing extra is saved; turning it off (or removing ModderLords.Compat) just lets them age again from where they are.": "玩家离线期间，此处选择的英雄不会变老：他们的生日随战役时间向后推移，因此年龄、容貌和老死风险保持离开时的状态。其他人照常变老。不会额外保存任何数据；关闭此项（或移除 ModderLords.Compat）后，他们只是从当前状态重新开始变老。",
   "Off: everyone ages": "关闭：所有人照常变老",
   "Their own hero": "仅玩家自己的英雄",

@@ -331,7 +331,7 @@ ModderLords adds its compat module right after it, and installs it on players' g
 
 ## The Host tab
 <!-- help-tab: Host -->
-<!-- help-keywords: pause, speed, time, restart, upkeep, gameplay rules, presets, freeze, protect kingdoms, perks, age, aging, old age, offline -->
+<!-- help-keywords: pause, speed, time, restart, upkeep, gameplay rules, presets, freeze, protect kingdoms, perks, age, aging, old age, offline, away, while you were away, summary, news, rejoin -->
 
 - **Campaign time**: Pause, 1x and 2x buttons that work while the server runs. **Pause while a player is joining**
   holds the world still from the moment someone connects until they reach the map, then goes back to the speed it
@@ -348,6 +348,12 @@ ModderLords adds its compat module right after it, and installs it on players' g
     the heroes in their party, or their whole clan (companions included). Off by default. Everyone else ages as
     usual, and a hero that an online player would also hold (two players in one clan) keeps aging. Nothing extra is
     saved: turning it off, or playing the save without ModderLords, just lets them age again from where they are.
+  - **Show returning players what happened while they were away** (on by default): while a player is offline, the
+    server notes what happens to them, each with its in-game date: their clan's towns and castles lost, taken or
+    besieged, villages raided, caravans destroyed; their kingdom's wars, peace, votes and new ruler, and clans joining
+    or leaving it; births, deaths, marriages and captivity in their family and clan (companions included). When they
+    are back on the map they get one pop-up, "While you were away", newest first. A long list scrolls, and **OK**
+    closes it at once. The same notice goes to the message log. Nothing happened, no pop-up.
   - **Protect player kingdoms from AI wars**: AI kingdoms never target a kingdom a player belongs to. A war that
     starts anyway is ended with peace. Optionally the same for rebellions. Wars a player starts are allowed.
   - **Heroes get both perks of a pair**: taking a perk also gives the other perk of its pair, to players' heroes and
@@ -716,6 +722,15 @@ General co-op fixes that are not tied to one mod live here too:
   that passed, with the game's own `Hero.SetBirthDay`, which Coop sends to every player. The shift is collected and
   applied once a game day, and at once when a hero stops being held, so a returning player gets every hour back. It
   saves nothing of its own; a restart loses at most the part of a day not yet applied.
+- **Away summary** (`AwaySummary`) backs **Show returning players what happened while they were away**. The server
+  listens to campaign events (settlement owner changed, war, peace, kingdom decision, clan changed kingdom, ruling
+  clan, hero killed, birth, marriage, prisoner taken and released, siege started, village looted, party destroyed) and
+  writes a line for every offline player the event concerns. Lines are kept per Coop controller id in
+  `ModderLords\away\<campaign id>.json` under the server's user folder, so a restart keeps them; a player offline when
+  the server starts counts as away from then. When a player's game reaches the map (`CampaignReady`) it sends
+  `NetworkRequestAwaySummary`; the server answers with `NetworkAwaySummary` (days away and the lines, newest first),
+  the game shows the vanilla text pop-up (its text scrolls above a fixed OK button) once the map state is up, then
+  sends `NetworkAwaySummaryShown` and the server forgets the lines.
 
 ### Admin commands
 

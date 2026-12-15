@@ -32,6 +32,7 @@ public static class Bridge
         Steps.Run("EncounterOptionGate.Tick", () => EncounterOptionGate.Tick());
         Steps.Run("OfflineFreeze.Tick", () => OfflineFreeze.Tick());
         Steps.Run("OfflineAging.Tick", () => OfflineAging.Tick());
+        Steps.Run("AwaySummary.Tick", () => AwaySummary.Tick());
         Steps.Run("PlayerKingdomProtection.Tick", () => PlayerKingdomProtection.Tick());
         Steps.Run("BothPerks.Tick", () => BothPerks.Tick());
         Steps.Run("BattleScenePick.EnsureInstalled", () => BattleScenePick.EnsureInstalled());
