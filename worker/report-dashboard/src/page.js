@@ -177,11 +177,19 @@ ${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${es
 <td>${x.client ? esc(x.client) : '<span class="muted">not running</span>'}</td><td class="num">${n(x.n)}</td></tr>`).join("")}</table></div>` : "";
 
   const problems = d.problems ?? [];
-  const problemRows = problems.map((b) => `<tr><td>${esc(b.uploaded)}</td><td><code>${esc(b.id)}</code></td><td class="num">${kb(b.bytes)}</td>
-<td>${opts.bundles ? `<a href="/bundle/${esc(b.id)}">Download</a>` : '<span class="muted">needs ADMIN_TOKEN</span>'}</td></tr>`);
+  const problemRows = problems.map((b) => {
+    const s = b.summary ?? {};
+    const setup = [s.mode, s.modderLords && `ModderLords ${s.modderLords}`, s.game && `game ${s.game}`, s.coop && `Coop ${s.coop}`,
+      typeof s.mods === "number" ? `${s.mods} mods` : null].filter((x) => typeof x === "string" && x).map(esc).join(" · ");
+    const what = [s.lastLaunch ? `<b>Last launch:</b> ${esc(s.lastLaunch)}` : "", typeof s.warnings === "number" && s.warnings ? `${n(s.warnings)} warning${s.warnings === 1 ? "" : "s"} before it` : "",
+      s.triage ? esc(s.triage) : ""].filter(Boolean).join("<br>");
+    return `<tr><td>${esc(b.uploaded)}</td><td><code>${esc(b.id)}</code><br><span class="muted small">${kb(b.bytes)}</span></td>
+<td class="wrap small">${setup || '<span class="muted">No summary (sent before summaries)</span>'}${what ? `<br><span class="muted">${what}</span>` : ""}</td>
+<td>${opts.bundles ? `<a href="/bundle/${esc(b.id)}">Download</a>` : '<span class="muted">needs ADMIN_TOKEN</span>'}</td></tr>`;
+  });
   const problemSection = filter.mod || filter.sig ? "" : `<h2 id="problems">Sent from Report a problem <span class="count">${n(problems.length)}</span></h2>
 <p class="muted small">Logs a player sent with Report a problem's Send. They come with no crash report, so they are not under any signature. The player's id is the one Send showed them.</p>
-${problems.length ? fold(problemRows, 10, (rows) => `<div class="scroll"><table><tr><th>Sent</th><th>Id</th><th class="num">Size</th><th></th></tr>${rows}</table></div>`) : '<p class="muted">None in this window.</p>'}`;
+${problems.length ? fold(problemRows, 10, (rows) => `<div class="scroll"><table><tr><th>Sent</th><th>Id</th><th>What it is</th><th></th></tr>${rows}</table></div>`) : '<p class="muted">None in this window.</p>'}`;
 
   const exitKinds = k.filter((x) => ["crash", "failed-start", "game-crash"].includes(x));
   const exitList = (d.exitCodes ?? []).map((e) => {

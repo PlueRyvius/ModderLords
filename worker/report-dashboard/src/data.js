@@ -129,9 +129,9 @@ export async function load(db, filter, now = Date.now()) {
 
   // Report a problem's Send: logs a player sent on their own, with no report and so no signature. Not narrowed by a
   // mod or a signature filter, which they have neither of.
-  const problems = filter.mod || filter.sig ? [] : (await db.prepare(`SELECT b.id, b.uploaded, b.bytes FROM report_bundles b
-      WHERE b.report_id IS NULL AND b.bytes IS NOT NULL AND b.uploaded >= ? ORDER BY b.uploaded DESC, b.rowid DESC LIMIT 100`)
-    .bind(since).all()).results.map((b) => ({ id: b.id, uploaded: b.uploaded, bytes: Number(b.bytes) || 0 }));
+  const problems = filter.mod || filter.sig ? [] : (await db.prepare(`SELECT b.id, b.uploaded, b.bytes, s.summary FROM report_bundles b
+      LEFT JOIN bundle_summaries s ON s.id = b.id WHERE b.report_id IS NULL AND b.bytes IS NOT NULL AND b.uploaded >= ? ORDER BY b.uploaded DESC, b.rowid DESC LIMIT 100`)
+    .bind(since).all()).results.map((b) => ({ id: b.id, uploaded: b.uploaded, bytes: Number(b.bytes) || 0, summary: parseSummary(b.summary) }));
 
   // Exit codes of what crashed: the server's crashes and failed starts and the player's game crashes.
   const exitRows = await all(`SELECT r.reason, r.exit_code AS code, r.kind, COUNT(*) AS n FROM reports r
@@ -230,6 +230,16 @@ export async function load(db, filter, now = Date.now()) {
     versions: { modderLords: versions(mlRows, cleanMl), coop: versions(coopRows, cleanCoop), game: versions(gameRows, cleanGame) },
     mismatches: mismatchRows.map((x) => ({ id: x.id, server: x.server, client: x.client, n: Number(x.n) || 0 })),
   };
+}
+
+/** A bundle's summary as the intake stored it, or null. */
+function parseSummary(json) {
+  try {
+    const s = JSON.parse(json ?? "null");
+    return s && typeof s === "object" && !Array.isArray(s) ? s : null;
+  } catch {
+    return null;
+  }
 }
 
 function safeFrames(json) {

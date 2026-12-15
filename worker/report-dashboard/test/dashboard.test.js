@@ -248,6 +248,7 @@ test("logs sent from Report a problem have their own list, since they have no re
   const crash = add(db, {});
   db.raw.prepare("INSERT INTO report_bundles VALUES ('with-a-report', ?, ?, 2048, ?)").run(crash, day(0), day(0));
   db.raw.prepare("INSERT INTO report_bundles VALUES ('2e8k-xgvk-ex6y-46te', NULL, ?, 630778, ?)").run(day(1), day(1));
+  db.raw.prepare("INSERT INTO bundle_summaries VALUES ('2e8k-xgvk-ex6y-46te', ?)").run(JSON.stringify({ mode: "Host", game: "v1.5.7", mods: 44, warnings: 6, lastLaunch: "Engine exited <b>badly</b>" }));
   db.raw.prepare("INSERT INTO report_bundles VALUES ('never-sent', NULL, ?, NULL, NULL)").run(day(0));
   db.raw.prepare("INSERT INTO report_bundles VALUES ('too-old', NULL, ?, 100, ?)").run(day(40), day(40));
   const d = await load(db, { days: 30, mod: null, sig: null }, NOW);
@@ -257,6 +258,9 @@ test("logs sent from Report a problem have their own list, since they have no re
   assert.match(text, /Sent from Report a problem/);
   assert.match(text, /href="\/bundle\/2e8k-xgvk-ex6y-46te"/);
   assert.match(text, /616 KB/);
+  assert.match(text, /Host · game v1\.5\.7 · 44 mods/);
+  assert.match(text, /Engine exited &lt;b&gt;badly&lt;\/b&gt;/);
+  assert.match(text, /6 warnings before it/);
 });
 
 test("exit codes are grouped and explained, whether the reason gives them in hex or not", async () => {

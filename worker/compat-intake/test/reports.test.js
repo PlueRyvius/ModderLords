@@ -399,3 +399,50 @@ test("the public counts are served from the edge cache when there is one", async
     assert.ok(!(await (await publicStats(e)).json()).mods.some((m) => m.id === "Second"), "the cached copy, until it expires");
   } finally { delete globalThis.caches; }
 });
+
+// A real ZIP: stored and deflated entries, with a central directory, as the app's bundles are.
+async function realZip(files) {
+  const { deflateRawSync } = await import("node:zlib");
+  const enc = new TextEncoder();
+  const locals = [], centrals = [];
+  let offset = 0;
+  for (const [i, [name, text]] of Object.entries(files).entries()) {
+    const data = enc.encode(text), nameBytes = enc.encode(name), method = i % 2 ? 8 : 0;
+    const body = method ? new Uint8Array(deflateRawSync(data)) : data;
+    const local = new Uint8Array(30 + nameBytes.length + body.length), lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(8, method, true); lv.setUint32(18, body.length, true); lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true); local.set(nameBytes, 30); local.set(body, 30 + nameBytes.length);
+    const central = new Uint8Array(46 + nameBytes.length), cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(10, method, true); cv.setUint32(20, body.length, true); cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true); cv.setUint32(42, offset, true); central.set(nameBytes, 46);
+    locals.push(local); centrals.push(central); offset += local.length;
+  }
+  const cdSize = centrals.reduce((a, c) => a + c.length, 0);
+  const end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, centrals.length, true); ev.setUint16(10, centrals.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+  return new Uint8Array(Buffer.concat([...locals, ...centrals, end]));
+}
+
+test("a ZIP sent on its own gets a summary read from it, deleted with it; one that cannot be read still uploads", async () => {
+  const e = env();
+  const body = await realZip({
+    "environment.json": JSON.stringify({ Mode: "Host", ModderLordsVersion: "1.20.0", BannerlordVersion: "v1.5.7", CoopVersion: "v0.1.10" }),
+    "modules.json": JSON.stringify({ EffectiveLoadOrder: ["Native", "Sandbox", "Diplomacy"] }),
+    "triage.txt": "No .NET exceptions found in 11 log file(s).\nmore",
+    "logs/ModderLords launch logs/launch-1.log": "10:00:00.000 Milestone  [ModderLords] Engine exited with 0: fine",
+    "logs/ModderLords launch logs/launch-2.log": "14:08:46.159 Warning    [ModderLords] 6 warning(s) were raised before this launch; x\n14:08:46.159 Milestone  [ModderLords] Engine exited with -532462766: .NET unhandled exception (0xE0434352).",
+  });
+  const { id } = await (await upload(e, "/reports/bundles", body)).json();
+  const row = e.REPORTS.raw.prepare("SELECT summary FROM bundle_summaries WHERE id = ?").get(id);
+  assert.deepEqual(JSON.parse(row.summary), { mode: "Host", modderLords: "1.20.0", game: "v1.5.7", coop: "v0.1.10", mods: 3,
+    triage: "No .NET exceptions found in 11 log file(s).", launches: 2, lastLaunch: "Engine exited with -532462766: .NET unhandled exception (0xE0434352).", warnings: 6 });
+
+  const plain = await upload(e, "/reports/bundles", zip(), { ip: "5.6.7.8" });
+  assert.equal(plain.status, 201);
+  assert.equal(e.REPORTS.raw.prepare("SELECT COUNT(*) AS n FROM bundle_summaries").get().n, 1);
+
+  e.REPORTS.raw.prepare("UPDATE report_bundles SET uploaded = '2000-01-01'").run();
+  await admin(e, "/reports/bundles");
+  assert.equal(e.REPORTS.raw.prepare("SELECT COUNT(*) AS n FROM bundle_summaries").get().n, 0);
+});

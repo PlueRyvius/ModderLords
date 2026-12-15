@@ -69,6 +69,14 @@ CREATE TABLE IF NOT EXISTS report_bundles (
 );
 CREATE INDEX IF NOT EXISTS report_bundles_uploaded ON report_bundles(uploaded);
 
+-- What the intake read out of each ZIP as it arrived (src/bundle-summary.js): mode, versions, mod count and how the
+-- last launch ended, as JSON, so the dashboard can say what a send is about without downloading it. Deleted with its
+-- bundle. Safe to run again.
+CREATE TABLE IF NOT EXISTS bundle_summaries (
+  id TEXT PRIMARY KEY REFERENCES report_bundles(id),
+  summary TEXT NOT NULL
+);
+
 -- Which mods differed when a server refused a player (kind join-refused): the mod id, the server's version and the
 -- player's (NULL when that side does not run the mod, or Coop did not say). Safe to run again.
 CREATE TABLE IF NOT EXISTS report_mismatches (

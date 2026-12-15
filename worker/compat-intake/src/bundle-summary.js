@@ -1,0 +1,81 @@
+// A short summary of a log ZIP, read from the ZIP as it arrives, so the maintainer can see what a Report a problem
+// send is about without downloading it: the mode and versions, how many mods, and how the last launch ended. It only
+// reads files the app wrote into the ZIP, already redacted, and it works for every app version that sends one.
+//
+// Reading a ZIP: the end-of-central-directory record gives the central directory; each entry there gives its name,
+// method (0 stored, 8 deflate), sizes and where its local header is. Deflate is inflated with DecompressionStream.
+
+const MAX_FILE = 1024 * 1024;
+const LAUNCH_LOGS = "logs/ModderLords launch logs/";
+const clip = (s, n) => (typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, n) || null : null);
+
+/** The ZIP's entries: name to { method, compressed, size, offset }. Empty when it is not a ZIP this can read. */
+export function entries(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  }
+  const out = new Map();
+  if (end < 0) return out;
+  const count = v.getUint16(end + 10, true);
+  let p = v.getUint32(end + 16, true);
+  const decoder = new TextDecoder();
+  for (let i = 0; i < count && p + 46 <= bytes.length; i++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    const nameLen = v.getUint16(p + 28, true), extraLen = v.getUint16(p + 30, true), commentLen = v.getUint16(p + 32, true);
+    const name = decoder.decode(bytes.subarray(p + 46, p + 46 + nameLen)).replace(/\\/g, "/");
+    out.set(name, { method: v.getUint16(p + 10, true), compressed: v.getUint32(p + 20, true), size: v.getUint32(p + 24, true), offset: v.getUint32(p + 42, true) });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
+
+/** One entry's text, or null when it is missing, too large or cannot be read. */
+export async function readText(bytes, entry) {
+  if (!entry || entry.size > MAX_FILE) return null;
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const at = entry.offset;
+  if (at + 30 > bytes.length || v.getUint32(at, true) !== 0x04034b50) return null;
+  const start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+  const raw = bytes.subarray(start, start + entry.compressed);
+  try {
+    if (entry.method === 0) return new TextDecoder().decode(raw);
+    if (entry.method !== 8) return null;
+    const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).text();
+  } catch {
+    return null;
+  }
+}
+
+/** The summary of a ZIP, or null when nothing in it could be read. Never throws. */
+export async function summarize(bytes) {
+  try {
+    const list = entries(bytes);
+    if (!list.size) return null;
+    const json = async (name) => { try { return JSON.parse((await readText(bytes, list.get(name))) ?? "null"); } catch { return null; } };
+    const env = (await json("environment.json")) ?? {};
+    const modules = await json("modules.json");
+    const triage = await readText(bytes, list.get("triage.txt"));
+    const launches = [...list.keys()].filter((n) => n.startsWith(LAUNCH_LOGS)).sort();
+    const launch = launches.length ? await readText(bytes, list.get(launches.at(-1))) : null;
+    const lines = launch ? launch.split(/\r?\n/) : [];
+    const milestone = lines.filter((l) => /\bMilestone\b/.test(l)).at(-1);
+    const warned = launch && /(\d+) warning\(s\) were raised before this launch/.exec(launch);
+    const summary = {
+      mode: clip(env.Mode, 20),
+      modderLords: clip(env.ModderLordsVersion, 40),
+      game: clip(env.BannerlordVersion, 40),
+      coop: clip(env.CoopVersion, 40),
+      mods: Array.isArray(modules?.EffectiveLoadOrder) ? modules.EffectiveLoadOrder.length : null,
+      triage: clip(triage?.split(/\r?\n/)[0], 200),
+      launches: launches.length,
+      lastLaunch: clip(milestone?.replace(/^[\d:.]+\s+Milestone\s+(\[ModderLords\]\s*)?/, ""), 400),
+      warnings: warned ? Number(warned[1]) : null,
+    };
+    return Object.values(summary).some((x) => x != null && x !== 0) ? summary : null;
+  } catch {
+    return null;
+  }
+}
