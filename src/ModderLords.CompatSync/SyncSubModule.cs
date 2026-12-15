@@ -224,9 +224,26 @@ public static class Log
         catch { return "client"; }
     }
 
+    /// <summary>The last lines written, oldest first, for the test step game.sawLog.</summary>
+    private static readonly System.Collections.Generic.Queue<string> Recent = new System.Collections.Generic.Queue<string>();
+
+    /// <summary>The first of the last 2000 lines that contains <paramref name="text"/> (case ignored), or null.</summary>
+    public static string? FindRecent(string text)
+    {
+        lock (Gate)
+            foreach (var l in Recent)
+                if (l.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) return l;
+        return null;
+    }
+
     private static void Write(string line)
     {
         Console.WriteLine(line);
+        lock (Gate)
+        {
+            Recent.Enqueue(line);
+            while (Recent.Count > 2000) Recent.Dequeue();
+        }
         try
         {
             lock (Gate)

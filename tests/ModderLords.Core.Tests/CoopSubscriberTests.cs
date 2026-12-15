@@ -39,4 +39,37 @@ public sealed class CoopSubscriberTests
         Assert.Contains("AwaySummaryHandlers.cs: HandleSummary", handlers);
         Assert.Empty(statics);
     }
+
+    /// <summary>
+    /// Coop builds a handler only on the side its namespace names (Coop.Core.Server.* or Coop.Core.Client.*). The gold
+    /// gift's server handler sat in the client namespace, so it was never built on the server.
+    /// </summary>
+    [Fact]
+    public void Each_handler_is_in_its_sides_namespace()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "ModderLords.slnx"))) dir = dir.Parent;
+        Assert.True(dir is not null, "could not find the repository root from " + AppContext.BaseDirectory);
+        var source = Path.Combine(dir!.FullName, "src", "ModderLords.CompatSync.Coop");
+        var token = new Regex(@"^\s*namespace\s+(?<ns>[\w.]+)|\bclass\s+(?<cls>\w+(?:Server|Client)Handler)\b", RegexOptions.Multiline);
+
+        var wrong = new List<string>();
+        var seen = 0;
+        foreach (var file in Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)) continue;
+            var ns = "";
+            foreach (Match m in token.Matches(File.ReadAllText(file)))
+            {
+                if (m.Groups["ns"].Success) { ns = m.Groups["ns"].Value; continue; }
+                var cls = m.Groups["cls"].Value;
+                seen++;
+                var side = cls.EndsWith("ServerHandler", StringComparison.Ordinal) ? "Coop.Core.Server." : "Coop.Core.Client.";
+                if (!ns.StartsWith(side, StringComparison.Ordinal)) wrong.Add($"{Path.GetFileName(file)}: {cls} is in {ns}");
+            }
+        }
+
+        Assert.True(seen > 10, $"found only {seen} handlers");
+        Assert.Empty(wrong);
+    }
 }

@@ -433,7 +433,8 @@ Features that fit on no single tab.
 <!-- help-keywords: gold, money, give, transfer gold, console command -->
 
 A player can type `modderlords.give <player> <amount>` in their own console to hand gold to another
-player. It only moves gold they have, so it works with cheats off.
+player. It only moves gold they have, so it works with cheats off. Both players get a message saying how much was
+given.
 
 ### Save backups
 <!-- help-keywords: backup, restore, older save, rollback, revert -->

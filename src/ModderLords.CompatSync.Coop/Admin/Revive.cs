@@ -38,9 +38,22 @@ namespace ModderLords.CompatSync.Coop.Admin
         private static readonly FieldInfo? TraitStore = AccessTools.Field(typeof(Hero), "_heroTraits");
         private static readonly FieldInfo? PerkStore = AccessTools.Field(typeof(Hero), "_heroPerks");
         private static readonly FieldInfo? AttributeStore = AccessTools.Field(typeof(Hero), "_characterAttributes");
-        private static readonly FieldInfo? BattleEquipment = AccessTools.Field(typeof(Hero), "_battleEquipment");
-        private static readonly FieldInfo? CivilianEquipment = AccessTools.Field(typeof(Hero), "_civilianEquipment");
-        private static readonly FieldInfo? StealthEquipment = AccessTools.Field(typeof(Hero), "_stealthEquipment");
+        // Fields on v1.4.8, private auto-properties on v1.5.7 (EtherCat run msg4 refused every revive), so either is used.
+        private static readonly MemberInfo? BattleEquipment = FieldOrProperty("_battleEquipment");
+        private static readonly MemberInfo? CivilianEquipment = FieldOrProperty("_civilianEquipment");
+        private static readonly MemberInfo? StealthEquipment = FieldOrProperty("_stealthEquipment");
+
+        private static MemberInfo? FieldOrProperty(string name) =>
+            (MemberInfo?)AccessTools.Field(typeof(Hero), name) ?? AccessTools.Property(typeof(Hero), name);
+
+        private static object? Get(MemberInfo member, Hero hero) =>
+            member is FieldInfo f ? f.GetValue(hero) : ((PropertyInfo)member).GetValue(hero, null);
+
+        private static void Set(MemberInfo member, Hero hero, object value)
+        {
+            if (member is FieldInfo f) f.SetValue(hero, value);
+            else ((PropertyInfo)member).SetValue(hero, value, null);
+        }
         private static readonly PropertyInfo? DeathMark = AccessTools.Property(typeof(Hero), nameof(Hero.DeathMark));
         private static readonly ConstructorInfo? NewDeveloper = AccessTools.Constructor(typeof(HeroDeveloper), new[] { typeof(Hero) });
         // v1.4.8 has InitializeHeroDeveloper(); v1.5.7 added an optional bool (developCharacterStats = true). A direct
@@ -81,9 +94,9 @@ namespace ModderLords.CompatSync.Coop.Admin
 
             // The template's first sets, so the server and every client end up with the same clothes.
             var source = hero.Template ?? hero.CharacterObject;
-            if (BattleEquipment!.GetValue(hero) is null && source?.FirstBattleEquipment is { } battle) BattleEquipment.SetValue(hero, battle.Clone());
-            if (CivilianEquipment!.GetValue(hero) is null && source?.FirstCivilianEquipment is { } civilian) CivilianEquipment.SetValue(hero, civilian.Clone());
-            if (StealthEquipment?.GetValue(hero) is null && source?.FirstStealthEquipment is { } stealth) StealthEquipment?.SetValue(hero, stealth.Clone());
+            if (Get(BattleEquipment!, hero) is null && source?.FirstBattleEquipment is { } battle) Set(BattleEquipment!, hero, battle.Clone());
+            if (Get(CivilianEquipment!, hero) is null && source?.FirstCivilianEquipment is { } civilian) Set(CivilianEquipment!, hero, civilian.Clone());
+            if (StealthEquipment is { } stealthMember && Get(stealthMember, hero) is null && source?.FirstStealthEquipment is { } stealth) Set(stealthMember, hero, stealth.Clone());
             DeathMark!.SetValue(hero, KillCharacterAction.KillCharacterActionDetail.None);
         }
 
@@ -187,7 +200,9 @@ namespace Coop.Core.Client.Services.ModderLordsCompat.Handlers
             {
                 if (Campaign.Current is null || HeroRevival.Missing() is not null) return;
                 if (Hero.Find(id) is not { } hero) { Log.Warn("revive: no hero " + id + " on this game"); return; }
-                HeroRevival.Rebuild(hero);
+                // A local rebuild, mirroring the server's: inside an allowed scope Coop applies it without logging every
+                // store and skill as a client change to a managed object (EtherCat run msg5 logged dozens of ERR lines).
+                using (new global::Common.Util.AllowedThread()) HeroRevival.Rebuild(hero);
                 Log.Info("revive: rebuilt " + hero.Name + " for the server's revive");
             }, false, "ModderLords revive");
         }
