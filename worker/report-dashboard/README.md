@@ -11,7 +11,8 @@ days:
 - exit codes of crashes, failed starts and game crashes, each with what it means (`src/exitcodes.js`);
 - the ModderLords, Coop and game version spread;
 - logs players sent with Report a problem's Send, which have no report or signature, so are listed on their own
-  (newest first, with a download link when `ADMIN_TOKEN` is set).
+  (newest first, with a download link when `ADMIN_TOKEN` is set) and the summary the intake read from each ZIP: mode,
+  versions, mod count and how the last launch ended.
 
 Long lists show their first few rows and fold the rest; a bar under the totals jumps to each section.
 

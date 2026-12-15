@@ -36,6 +36,8 @@
 //   GET  /reports/bundles        maintainer only: the stored ZIPs, newest first; ?sig=<hash> for one error signature
 //   GET  /reports/<id>/bundle    maintainer only: download one
 
+import { summarize } from "./bundle-summary.js";
+
 export const SCHEMA = 1;
 export const KINDS = ["crash", "desync", "failed-start", "clean", "game-crash", "join-refused"];
 /** The kinds the app offers to send logs for; only these get an id back. */
@@ -423,6 +425,12 @@ async function uploadBundle(request, env, who, id, reply) {
   await bucket.put(objectKey(key), body, { httpMetadata: { contentType: "application/zip" }, customMetadata: { uploaded: day } });
   if (id) await db.prepare("UPDATE report_bundles SET bytes = ?, uploaded = ? WHERE id = ?").bind(body.length, day, id).run();
   else await db.prepare("INSERT INTO report_bundles (id, report_id, received, bytes, uploaded) VALUES (?, NULL, ?, ?, ?)").bind(key, day, body.length, day).run();
+  // A summary for the dashboard. Best effort: an upload never fails because its ZIP could not be read.
+  const summary = await summarize(body);
+  if (summary) {
+    await db.prepare("INSERT OR REPLACE INTO bundle_summaries (id, summary) VALUES (?, ?)").bind(key, JSON.stringify(summary)).run()
+      .catch(() => {});
+  }
   return reply(201, { id: key, report: reportId != null });
 }
 
@@ -470,7 +478,8 @@ async function prune(env) {
   const old = await db.prepare("SELECT id FROM report_bundles WHERE bytes IS NOT NULL AND uploaded < ? LIMIT 1000").bind(daysAgo(BUNDLE_DAYS)).all();
   if (old.results.length) {
     if (env.BUNDLES) await env.BUNDLES.delete(old.results.map((r) => objectKey(r.id)));
-    await db.batch(old.results.map((r) => db.prepare("DELETE FROM report_bundles WHERE id = ?").bind(r.id)));
+    await db.batch(old.results.flatMap((r) => [db.prepare("DELETE FROM bundle_summaries WHERE id = ?").bind(r.id),
+      db.prepare("DELETE FROM report_bundles WHERE id = ?").bind(r.id)]));
   }
   await db.prepare("DELETE FROM report_bundles WHERE bytes IS NULL AND received < ?").bind(daysAgo(ATTACH_DAYS + 1)).run();
 }
