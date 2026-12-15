@@ -45,6 +45,9 @@ internal static class BuiltInSteps
         InGameTests.Register("hero.addPerk", StepSide.Server, AddPerk);
         InGameTests.Register("hero.hasPerk", StepSide.Any, HasPerk);
         InGameTests.Register("hero.maxHitPoints", StepSide.Any, MaxHitPoints);
+        InGameTests.Register("hero.age", StepSide.Any, HeroAge);
+        InGameTests.Register("hero.addCompanion", StepSide.Server, AddCompanion);
+        InGameTests.Register("hero.marry", StepSide.Server, Marry);
         InGameTests.Register("rules.set", StepSide.Server, RuleSet);
         InGameTests.Register("party.addItem", StepSide.Server, AddItem);
         InGameTests.Register("party.itemCount", StepSide.Any, PartyItemCount);
@@ -382,8 +385,89 @@ internal static class BuiltInSteps
     }
 
     /// <summary>
-    /// Server: turns one of ModderLords' gameplay rules on or off (<c>rule</c>: a ModderLordsSettings property, e.g.
-    /// BothPerks; <c>value</c>: true/false), as the App's Apply does. Reflection: this assembly has no Coop reference.
+    /// Any side: a hero's age in game days (<c>value</c>; <c>years</c> too). With <c>expected</c> (days) waits until the
+    /// age is within <c>toleranceDays</c> (default 1.5) of it; with <c>atLeast</c> (days, plus <c>plusDays</c>), until it is at least that.
+    /// Days, not years: a Bannerlord year is 84 days, so a few days' aging hides in a rounded year.
+    /// </summary>
+    private static IEnumerable<StepWait?> HeroAge(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        double Days() => (CampaignTime.Now - hero.BirthDay).ToDays;
+        double Num(string arg) => double.Parse(ctx.Arg(arg), System.Globalization.NumberStyles.Float, inv);
+        if (ctx.HasArg("expected"))
+        {
+            var want = Num("expected");
+            var tolerance = ctx.HasArg("toleranceDays") ? Num("toleranceDays") : 1.5;
+            yield return ctx.Until(() => Math.Abs(Days() - want) <= tolerance,
+                $"{hero.StringId}'s age to be {want.ToString("F1", inv)} days (+/- {tolerance.ToString(inv)}); it is {Days().ToString("F1", inv)}", Sync);
+        }
+        if (ctx.HasArg("atLeast"))
+        {
+            var min = Num("atLeast") + (ctx.HasArg("plusDays") ? Num("plusDays") : 0);
+            yield return ctx.Until(() => Days() >= min, $"{hero.StringId}'s age to reach {min.ToString("F1", inv)} days; it is {Days().ToString("F1", inv)}", Sync);
+        }
+        ctx.Report("years", hero.Age.ToString("F2", inv));
+        ctx.Report("value", Days().ToString("F2", inv));
+    }
+
+    /// <summary>
+    /// Server: hires a free wanderer as a companion of the hero's clan and puts them in the hero's party, as the tavern's
+    /// hire does (AddCompanionAction, AddHeroToPartyAction). Reports the companion's id (<c>hero</c>, for later steps'
+    /// <c>hero</c> argument) and name.
+    /// </summary>
+    private static IEnumerable<StepWait?> AddCompanion(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var party = hero.PartyBelongedTo ?? throw new StepFailedException($"{hero.StringId} is in no party");
+        ctx.Assert(hero.Clan != null, $"{hero.StringId} has no clan");
+        var wanderer = Hero.AllAliveHeroes.Where(h => h.IsWanderer && h.CompanionOf == null && h.PartyBelongedTo == null && !h.IsPrisoner)
+            .OrderBy(h => h.StringId, StringComparer.Ordinal).FirstOrDefault() ?? throw new StepFailedException("no free wanderer");
+        if (!wanderer.IsActive) wanderer.ChangeState(Hero.CharacterStates.Active);
+        AddCompanionAction.Apply(hero.Clan!, wanderer);
+        AddHeroToPartyAction.Apply(wanderer, party);
+        ctx.Assert(wanderer.Clan == hero.Clan && wanderer.PartyBelongedTo == party, $"{wanderer.StringId} did not join {hero.StringId}'s clan and party");
+        ctx.Log($"{wanderer.StringId} '{HeroNames.Plain(wanderer)}' joined {hero.StringId}'s clan and party");
+        ctx.Report("hero", wanderer.StringId);
+        ctx.Report("value", HeroNames.Plain(wanderer) ?? wanderer.StringId);
+        yield break;
+    }
+
+    /// <summary>
+    /// Server: marries the hero to an unmarried adult of the other sex who leads no clan and no party, with the game's
+    /// own MarriageAction, which moves the spouse into the hero's clan. A hero already married to someone of their own
+    /// clan (a player's hero keeps its world between runs) keeps that spouse. Reports the spouse's id (<c>hero</c>) and
+    /// name.
+    /// </summary>
+    private static IEnumerable<StepWait?> Marry(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        if (hero.Spouse is { } married)
+        {
+            ctx.Assert(married.IsAlive && married.Clan == hero.Clan, $"{hero.StringId} is already married to {married.StringId}, of another clan");
+            ctx.Log($"{hero.StringId} is already married to {married.StringId} '{HeroNames.Plain(married)}' of their clan; keeping them");
+            ctx.Report("hero", married.StringId);
+            ctx.Report("clan", married.Clan?.StringId ?? "");
+            ctx.Report("value", HeroNames.Plain(married) ?? married.StringId);
+            yield break;
+        }
+        var spouse = Hero.AllAliveHeroes.Where(h => h.IsLord && h != hero && h.IsFemale != hero.IsFemale && h.Spouse == null
+                && !h.IsChild && h.Age < 40 && h.Clan != null && h.Clan != hero.Clan && h.Clan.Leader != h
+                && h.PartyBelongedTo == null && !h.IsPrisoner && h.IsActive)
+            .OrderBy(h => h.StringId, StringComparer.Ordinal).FirstOrDefault() ?? throw new StepFailedException("no one free to marry");
+        MarriageAction.Apply(hero, spouse, false);
+        ctx.Assert(hero.Spouse == spouse, $"{hero.StringId} did not marry {spouse.StringId}");
+        ctx.Log($"{hero.StringId} married {spouse.StringId} '{HeroNames.Plain(spouse)}', now of clan {spouse.Clan?.StringId}");
+        ctx.Report("hero", spouse.StringId);
+        ctx.Report("clan", spouse.Clan?.StringId ?? "");
+        ctx.Report("value", HeroNames.Plain(spouse) ?? spouse.StringId);
+        yield break;
+    }
+
+    /// <summary>
+    /// Server: sets one of ModderLords' gameplay rules (<c>rule</c>: a ModderLordsSettings property, e.g. BothPerks;
+    /// <c>value</c>: true/false, or a choice's name for a choice rule such as OfflineAging), as the App's Apply does.
+    /// Reflection: this assembly has no Coop reference.
     /// </summary>
     private static IEnumerable<StepWait?> RuleSet(StepContext ctx)
     {
@@ -392,12 +476,22 @@ internal static class BuiltInSteps
             .Select(a => a.GetType("ModderLords.CompatSync.Coop.ModderLordsSettings", false))
             .FirstOrDefault(t => t != null) ?? throw new StepFailedException("ModderLordsSettings is not loaded in this game (ModderLords.CompatSync.Coop)");
         var property = settings.GetProperty(name, BindingFlags.Public | BindingFlags.Static);
-        ctx.Assert(property != null && property.PropertyType == typeof(bool), $"ModderLordsSettings has no bool rule '{name}'");
-        var value = string.Equals(ctx.Arg("value"), "true", StringComparison.OrdinalIgnoreCase);
+        ctx.Assert(property != null && (property.PropertyType == typeof(bool) || property.PropertyType.IsEnum), $"ModderLordsSettings has no rule '{name}'");
+        var type = property!.PropertyType;
+        string Text(object? v) => v is bool b ? (b ? "true" : "false") : v?.ToString() ?? "";
+        object value;
+        if (type == typeof(bool)) value = string.Equals(ctx.Arg("value"), "true", StringComparison.OrdinalIgnoreCase);
+        else
+        {
+            var names = Enum.GetNames(type);
+            var match = names.FirstOrDefault(n => string.Equals(n, ctx.Arg("value"), StringComparison.OrdinalIgnoreCase));
+            ctx.Assert(match != null, $"'{ctx.Arg("value")}' is not one of {name}'s choices: {string.Join(", ", names)}");
+            value = Enum.Parse(type, match!);
+        }
         // What it was, so a suite on a shared world can put it back for the suites after it.
-        ctx.Report("before", (bool)property!.GetValue(null)! ? "true" : "false");
+        ctx.Report("before", Text(property.GetValue(null)));
         property.SetValue(null, value);
-        ctx.Report("value", value ? "true" : "false");
+        ctx.Report("value", Text(value));
         yield break;
     }
 

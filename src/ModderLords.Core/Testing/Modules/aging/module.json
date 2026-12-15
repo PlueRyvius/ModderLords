@@ -1,0 +1,5 @@
+{
+  "id": "aging",
+  "title": "Stop aging while offline",
+  "description": "Coop with two players' games on this PC: with the offline-aging rule on, a player who leaves does not age while the other plays on. Starts a second game, so a run picks it only when asked (--modules aging)."
+}

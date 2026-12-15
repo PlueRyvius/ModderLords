@@ -257,8 +257,8 @@ about the players' game, which is the copy the host is handing out.
   screens on the headless server get their pop-ups answered and their screen pushes swallowed instead of crashing.
   Server-only; players need nothing extra.
 - **Server upkeep and house rules** (Host tab): scheduled restarts with a warning to players, pausing while someone
-  joins, and optional rules such as freezing offline players' gold and XP or keeping AI kingdoms from declaring war on
-  players.
+  joins, and optional rules such as freezing offline players' gold and XP, stopping offline players' heroes (and, if you
+  choose, their family, party or clan) from aging, or keeping AI kingdoms from declaring war on players.
 
 ---
 
@@ -632,7 +632,8 @@ How the server runs once it is up. Everything here is saved with the profile.
   friends can copy it into their game.
 - **Campaign time**: pause the running server, and **Pause while a player is joining** holds it at Pause from the
   moment a player connects until they reach the map.
-- **Gameplay rules** (need Settings sync): freeze offline players' gold and XP; protect player kingdoms from AI wars,
+- **Gameplay rules** (need Settings sync): freeze offline players' gold and XP; stop aging while offline (off, own
+  hero, family, party or whole clan); protect player kingdoms from AI wars,
   and optionally from rebellions; heroes get both perks of a pair. **Apply** sends them to a running server at once.
 - **Mod presets** (need Settings sync and a running server): mods that offer their host settings presets list them
   here, one button each. Retinues 2.0 offers Default, Freeform and Realistic; in Coop its players' own preset buttons

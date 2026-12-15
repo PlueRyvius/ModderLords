@@ -202,6 +202,9 @@ public sealed class HostPresetSetVm
     public List<HostPresetVm> Presets { get; } = new();
 }
 
+/// <summary>One choice of the Host tab's offline-aging list.</summary>
+public sealed record OfflineAgingChoice(string Value, string Label);
+
 public partial class LiveSettingsViewModel : ObservableObject
 {
     private LiveSettingsClient? _client;
@@ -229,10 +232,22 @@ public partial class LiveSettingsViewModel : ObservableObject
     public const string OwnSettingsId = "static:ModderLords.CompatSync.Coop:ModderLords.CompatSync.Coop.ModderLordsSettings";
 
     [ObservableProperty] private bool _freezeOfflinePlayers;
+    /// <summary>ModderLordsSettings.OfflineAging, by the scope's name (Off, Self, Family, Party, Clan).</summary>
+    [ObservableProperty] private string _offlineAging = "Off";
     [ObservableProperty] private bool _protectPlayerKingdoms;
     [ObservableProperty] private bool _protectFromRebellions;
     [ObservableProperty] private bool _bothPerks;
     [ObservableProperty] private string _hostOptionsReport = "";
+
+    /// <summary>The choices for <see cref="OfflineAging"/>; Value is the server's enum name.</summary>
+    public IReadOnlyList<OfflineAgingChoice> OfflineAgingChoices { get; } = new[]
+    {
+        new OfflineAgingChoice("Off", Loc.T("Off: everyone ages")),
+        new OfflineAgingChoice("Self", Loc.T("Their own hero")),
+        new OfflineAgingChoice("Family", Loc.T("Their hero, spouse and children")),
+        new OfflineAgingChoice("Party", Loc.T("Their hero and the heroes in their party")),
+        new OfflineAgingChoice("Clan", Loc.T("Their hero and their whole clan")),
+    };
 
     /// <summary>Server value, else stored override, else off.</summary>
     private void LoadOwnOptions(LiveSettingsDocument? doc)
@@ -241,6 +256,8 @@ public partial class LiveSettingsViewModel : ObservableObject
         bool Read(string id) =>
             string.Equals(_overrides.Get(OwnSettingsId, id) ?? server?.FirstOrDefault(x => x.Id == id)?.Value, "true", StringComparison.OrdinalIgnoreCase);
         FreezeOfflinePlayers = Read(nameof(FreezeOfflinePlayers));
+        var aging = _overrides.Get(OwnSettingsId, nameof(OfflineAging)) ?? server?.FirstOrDefault(x => x.Id == nameof(OfflineAging))?.Value;
+        OfflineAging = OfflineAgingChoices.FirstOrDefault(c => string.Equals(c.Value, aging, StringComparison.OrdinalIgnoreCase))?.Value ?? "Off";
         ProtectPlayerKingdoms = Read(nameof(ProtectPlayerKingdoms));
         ProtectFromRebellions = Read(nameof(ProtectFromRebellions));
         BothPerks = Read(nameof(BothPerks));
@@ -253,6 +270,7 @@ public partial class LiveSettingsViewModel : ObservableObject
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [nameof(FreezeOfflinePlayers)] = FreezeOfflinePlayers ? "true" : "false",
+            [nameof(OfflineAging)] = OfflineAging,
             [nameof(ProtectPlayerKingdoms)] = ProtectPlayerKingdoms ? "true" : "false",
             [nameof(ProtectFromRebellions)] = ProtectFromRebellions ? "true" : "false",
             [nameof(BothPerks)] = BothPerks ? "true" : "false",

@@ -1,0 +1,22 @@
+{
+  // Second half: a new server loads the world offline-aging-save kept, with client:2's player still away. Nothing of
+  // offline aging's is saved but the birthday, so the held age must be there after the load, and stay held while
+  // more days pass (Coop's saved player list still names the player, now offline). client:1's hero keeps aging.
+  "api": 2,
+  "name": "offline-aging-reload",
+  "mode": "coop",
+  "after": "offline-aging-save",
+  "description": "After a save and reload, an offline player's held age is still held, and stays held as more days pass.",
+  "steps": [
+    { "id": "rules.set", "side": "server", "args": { "rule": "OfflineAging", "value": "Self" } },
+    { "id": "hero.age", "side": "server", "as": "loaded", "args": { "heroName": "$offline-aging-save/two.heroName", "expected": "$offline-aging-save/before.value" } },
+    { "id": "hero.age", "side": "server", "as": "oneBefore", "args": { "heroName": "$offline-aging-save/one.heroName" } },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 3, "realSeconds": 280 } },
+    // Held from the age it loaded with: the save can be up to a day ahead of it (the part of a day not yet applied when
+    // the world was saved is not kept), and a held age can be up to a day behind while the player is away.
+    { "id": "hero.age", "side": "server", "args": { "heroName": "$offline-aging-save/two.heroName", "expected": "$loaded.value", "toleranceDays": 1.05 } },
+    { "id": "hero.age", "side": "server", "args": { "heroName": "$offline-aging-save/one.heroName", "atLeast": "$oneBefore.value", "plusDays": 2.5 } },
+    { "id": "rules.set", "side": "server", "args": { "rule": "OfflineAging", "value": "Off" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

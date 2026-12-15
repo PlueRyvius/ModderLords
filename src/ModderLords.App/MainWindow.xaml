@@ -703,6 +703,13 @@
                             <TextBlock Text="{l:T 'Gameplay rules'}" FontWeight="Bold" FontSize="14" Margin="0,0,0,6" />
                             <CheckBox Content="{l:T 'Freeze offline players\&#x27; gold and XP'}" IsChecked="{Binding LiveSettings.FreezeOfflinePlayers}" Margin="0,2"
                                       ToolTip="{l:T 'While a player is offline their hero gains and loses no gold and gains no skill XP: caravans, workshops and fiefs stop paying them and trading stops raising Trade. Edits from the Characters tab still apply.'}" />
+                            <DockPanel Margin="0,4,0,2">
+                                <TextBlock Text="{l:T 'Stop aging while offline'}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                           ToolTip="{l:T 'While a player is offline, the heroes you choose here do not age: their birthday moves forward with the campaign, so their age, face and old-age risk stay as they left them. Everyone else ages as usual. Nothing extra is saved; turning it off (or removing ModderLords.Compat) just lets them age again from where they are.'}" />
+                                <ComboBox ItemsSource="{Binding LiveSettings.OfflineAgingChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                          SelectedValue="{Binding LiveSettings.OfflineAging}" MinWidth="220" HorizontalAlignment="Left"
+                                          ToolTip="{l:T 'While a player is offline, the heroes you choose here do not age: their birthday moves forward with the campaign, so their age, face and old-age risk stay as they left them. Everyone else ages as usual. Nothing extra is saved; turning it off (or removing ModderLords.Compat) just lets them age again from where they are.'}" />
+                            </DockPanel>
                             <CheckBox Content="{l:T 'Protect player kingdoms from AI wars'}" IsChecked="{Binding LiveSettings.ProtectPlayerKingdoms}" Margin="0,2"
                                       ToolTip="{l:T 'AI kingdoms never pick a kingdom a player belongs to as a war target, and any war that still starts against one is ended with peace on the next tick. Wars a player\&#x27;s kingdom declares, and wars caused by a player\&#x27;s own hostility or crime, are allowed.'}" />
                             <CheckBox Content="{l:T 'Also protect them from rebellions'}" IsChecked="{Binding LiveSettings.ProtectFromRebellions}" Margin="20,2,0,2"

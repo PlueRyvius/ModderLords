@@ -1,0 +1,19 @@
+{
+  // First half of a save and reload of offline aging (scope Self): client:2 leaves, 3 game days pass with its age
+  // held, and the server's shutdown save is kept as a test world. offline-aging-reload checks the next launch.
+  "api": 2,
+  "name": "offline-aging-save",
+  "mode": "coop",
+  "description": "Offline aging (Self) holds an offline player's age, and the world is saved with that player still away.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "rules.set", "side": "server", "args": { "rule": "OfflineAging", "value": "Self" } },
+    { "id": "hero.age", "side": "server", "as": "before", "args": { "heroName": "$two.heroName" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 3, "realSeconds": 280 } },
+    { "id": "hero.age", "side": "server", "as": "held", "args": { "heroName": "$two.heroName", "expected": "$before.value" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "coop.saveWorld", "side": "server", "timeoutSeconds": 600, "args": { "world": "aging-offline" } }
+  ]
+}

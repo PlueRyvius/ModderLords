@@ -22,6 +22,12 @@ public static class ModderLordsSettings
     public static bool FreezeOfflinePlayers { get; set; }
 
     /// <summary>
+    /// While a player is offline, the heroes in this scope do not age (<see cref="OfflineAging"/>): their birthday moves
+    /// forward with the campaign. Off: everyone ages as usual.
+    /// </summary>
+    public static OfflineAgingScope OfflineAging { get; set; }
+
+    /// <summary>
     /// AI kingdoms never declare war on a kingdom a player belongs to. Wars a player's kingdom declares, wars a
     /// player's own actions cause (hostility, crime) and, unless <see cref="ProtectFromRebellions"/>, rebellions are
     /// still allowed.

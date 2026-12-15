@@ -658,8 +658,12 @@ arriving there does), `settlement.leave` (the player's party leaves the settleme
 option does; on v1.5.7 a new character starts inside a town),
 `party.settlement`, `hero.addGold`, `hero.gold`, `hero.adminLevel` (server: the character editor's
 `modderlords.edit … level=N` command; `by: N` raises the level from where it is), `hero.level`, `hero.addPerk` (server: `HeroDeveloper.AddPerk`, as Coop's
-character screen does there), `hero.hasPerk`, `hero.maxHitPoints`, `rules.set` (server: turns a ModderLords gameplay
-rule on or off, e.g. `BothPerks`; reports the rule's `before` value, to put it back), `party.addItem`, `party.itemCount`, `stash.count`, and
+character screen does there), `hero.hasPerk`, `hero.maxHitPoints`, `hero.age` (a hero's age in game days; `expected` with
+`toleranceDays`, or `atLeast` plus optional `plusDays`), `hero.addCompanion` and `hero.marry` (server: a free
+wanderer joins the hero's clan and party; the hero marries a lord who leads no clan or party, who moves into the
+hero's clan; each reports the new hero's id as `hero`), `rules.set` (server: sets a ModderLords gameplay rule, on or
+off, e.g. `BothPerks`, or to a choice's name, e.g. `OfflineAging` `Self`; reports the rule's `before` value, to put it
+back), `party.addItem`, `party.itemCount`, `stash.count`, and
 `stash.deposit` / `stash.reopen` (both open the stash as the town menu does, so the party must be in the town).
 `game.whoAmI` also takes an optional `heroName` and fails if the hero is someone else.
 
