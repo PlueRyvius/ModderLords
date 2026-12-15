@@ -55,7 +55,7 @@ public class TestPlanTests
     {
         var modules = TestSuites.Modules();
         Assert.Equal("core", modules[0].Id);
-        Assert.Equal(["core", "bellum", "parity", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "world"], modules.Select(m => m.Id));
+        Assert.Equal(["core", "aging", "bellum", "parity", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "world"], modules.Select(m => m.Id));
         // The smithing module (Modular Smithing 2): a new world (armor), an ongoing one (upgrade), and the manual
         // suite that keeps the upgrade world.
         var smithing = TestSuites.Module("smithing")!;
@@ -69,6 +69,21 @@ public class TestPlanTests
         Assert.Equal("sync", TestSuites.Load("sync/hero-level").Module);
         Assert.Equal("hero-level", TestSuites.Load("hero-level").Name);
         Assert.Contains("sync/sync-basics", TestSuites.Names());
+    }
+
+    [Fact]
+    public void The_offline_aging_suite_is_a_two_player_suite_that_runs_only_when_picked()
+    {
+        var plan = TestSuites.Load("aging/offline-aging");
+        Assert.Equal(2, plan.Clients);
+        Assert.Equal(SuiteMode.Coop, plan.Mode);
+        // client:2 leaves and joins again inside the suite, while the server lets time pass.
+        Assert.Contains(plan.Steps, s => s.Id == "coop.leave" && s.Side == "client:2");
+        Assert.Contains(plan.Steps, s => s.Id == "coop.join" && s.Side == "client:2");
+        var notes = new List<string>();
+        var mods = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, notes), p => p.Module == "aging");
+        Assert.Contains(SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, [], modules: ["aging"]), p => p.Name == "offline-aging");
     }
 
     [Fact]

@@ -1,0 +1,27 @@
+{
+  // The "Stop aging while offline" rule (OfflineAging), scope Self. client:2 leaves; with client:1 still on, the
+  // server lets 10 game days pass. client:2's hero must not age (the server moves its birthday forward, at most a day
+  // behind while it is offline), client:1's hero ages as usual, and after client:2 joins again both sides agree on its
+  // age. A Bannerlord year is 84 days, so ages are compared in days. The rule is put back as it was.
+  "api": 2,
+  "name": "offline-aging",
+  "mode": "coop",
+  "description": "With offline aging held for players' own heroes, a player who leaves does not age while another plays on, the one who stays ages, and the age the returning player sees matches the server's.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "rules.set", "side": "server", "as": "rule", "args": { "rule": "OfflineAging", "value": "Self" } },
+    { "id": "hero.age", "side": "server", "as": "oneBefore", "args": { "heroName": "$one.heroName" } },
+    { "id": "hero.age", "side": "server", "as": "twoBefore", "args": { "heroName": "$two.heroName" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 420, "args": { "days": 10, "realSeconds": 400 } },
+    { "id": "hero.age", "side": "server", "as": "twoAway", "args": { "heroName": "$two.heroName", "expected": "$twoBefore.value" } },
+    { "id": "hero.age", "side": "server", "as": "oneAged", "args": { "heroName": "$one.heroName", "atLeast": "$oneBefore.value", "plusDays": 9 } },
+    { "id": "coop.join", "side": "client:2", "timeoutSeconds": 420 },
+    { "id": "hero.age", "side": "server", "as": "twoBack", "args": { "heroName": "$two.heroName", "expected": "$twoBefore.value" } },
+    { "id": "hero.age", "side": "client:2", "args": { "heroName": "$two.heroName", "expected": "$twoBack.value", "toleranceDays": 0.5 } },
+    { "id": "rules.set", "side": "server", "as": "restore", "args": { "rule": "OfflineAging", "value": "$rule.before" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}

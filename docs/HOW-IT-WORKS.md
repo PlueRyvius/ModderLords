@@ -331,7 +331,7 @@ ModderLords adds its compat module right after it, and installs it on players' g
 
 ## The Host tab
 <!-- help-tab: Host -->
-<!-- help-keywords: pause, speed, time, restart, upkeep, gameplay rules, presets, freeze, protect kingdoms, perks -->
+<!-- help-keywords: pause, speed, time, restart, upkeep, gameplay rules, presets, freeze, protect kingdoms, perks, age, aging, old age, offline -->
 
 - **Campaign time**: Pause, 1x and 2x buttons that work while the server runs. **Pause while a player is joining**
   holds the world still from the moment someone connects until they reach the map, then goes back to the speed it
@@ -343,6 +343,11 @@ ModderLords adds its compat module right after it, and installs it on players' g
 - **Gameplay rules** (need Settings sync):
   - **Freeze offline players' gold and XP**: an offline player's caravans, workshops and fiefs stop paying them, and
     trading stops raising their Trade skill.
+  - **Stop aging while offline**: while a player is offline, the heroes you pick here do not age, so their age, face
+    and old-age risk stay as they left them. Pick their own hero, their hero with spouse and children, their hero and
+    the heroes in their party, or their whole clan (companions included). Off by default. Everyone else ages as
+    usual, and a hero that an online player would also hold (two players in one clan) keeps aging. Nothing extra is
+    saved: turning it off, or playing the save without ModderLords, just lets them age again from where they are.
   - **Protect player kingdoms from AI wars**: AI kingdoms never target a kingdom a player belongs to. A war that
     starts anyway is ended with peace. Optionally the same for rebellions. Wars a player starts are allowed.
   - **Heroes get both perks of a pair**: taking a perk also gives the other perk of its pair, to players' heroes and
@@ -706,6 +711,11 @@ General co-op fixes that are not tied to one mod live here too:
   stashes and counted delivery quests twice.
 - **Client optional mods** are left out of Coop's join check.
 - **Offline freeze** and **player kingdom protection** back the Host tab's gameplay rules.
+- **Offline aging** (`OfflineAging`, server only) backs **Stop aging while offline**. The game works a hero's age out
+  from the birthday (now minus `BirthDay`), so the server moves the birthday of each held hero forward by the time
+  that passed, with the game's own `Hero.SetBirthDay`, which Coop sends to every player. The shift is collected and
+  applied once a game day, and at once when a hero stops being held, so a returning player gets every hour back. It
+  saves nothing of its own; a restart loses at most the part of a day not yet applied.
 
 ### Admin commands
 
