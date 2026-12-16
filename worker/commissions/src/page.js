@@ -93,6 +93,7 @@ ${msg}
 <li>Chip in on Buy Me a Coffee and put the mod's name in your message. Backers get no early access or extras: everyone gets the same free patch.</li>
 <li>Once it is funded I build it, test it in a real Coop game, and release it free.</li>
 <li>Small fixes are free when I can get to them. If a game or Coop update means heavy rework, it may need funding again.</li>
+<li>Prices are based on the AI usage it takes to complete the patch.</li>
 </ol></div>
 <form class="stack" method="post" action="/request">
 <h2>Request a mod</h2>
