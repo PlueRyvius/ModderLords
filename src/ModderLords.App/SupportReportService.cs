@@ -92,7 +92,7 @@ internal sealed class SupportReportContext
             EffectiveLoadOrder = LoadOrder,
             TextSources = Sources,
             GeneratedText = [.. Generated, new SupportGeneratedText("triage.txt", triageText, 95),
-                .. DescriptionText(Description)],
+                .. DescriptionText(Description), .. LobbyText()],
             InitialWarnings = Warnings,
             PathTokens = PathTokens,
             KnownSecrets = KnownSecrets,
@@ -113,6 +113,25 @@ internal sealed class SupportReportContext
     }
 
     public const int MaxDescriptionLength = 4000;
+
+    /// <summary>
+    /// server-session.txt: a code for the Steam lobby this PC hosted or joined, so the dashboard can tie a player's
+    /// report to the host's. Server logs newest first; Coop_client.log is the player's game.
+    /// </summary>
+    private IEnumerable<SupportGeneratedText> LobbyText()
+    {
+        string? text = null;
+        try
+        {
+            var server = Sources.Where(s => s.Category == "Coop server logs").Select(s => s.Path)
+                .OrderByDescending(p => File.Exists(p) ? File.GetLastWriteTimeUtc(p) : DateTime.MinValue);
+            var client = Sources.Where(s => Path.GetFileName(s.Path).Equals("Coop_client.log", StringComparison.OrdinalIgnoreCase))
+                .Select(s => s.Path);
+            text = LobbyLink.Describe(server, client);
+        }
+        catch { }
+        if (text is not null) yield return new SupportGeneratedText(LobbyLink.ArchiveName, text, 99, true);
+    }
 
     private static string Normalize(string path)
     {

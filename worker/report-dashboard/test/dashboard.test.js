@@ -250,9 +250,16 @@ test("logs sent from Report a problem have their own list, since they have no re
   db.raw.prepare("INSERT INTO report_bundles VALUES ('2e8k-xgvk-ex6y-46te', NULL, ?, 630778, ?)").run(day(1), day(1));
   db.raw.prepare("INSERT INTO bundle_summaries VALUES ('2e8k-xgvk-ex6y-46te', ?)").run(JSON.stringify({ description: "Party names <i>wrong</i>", mode: "Host", game: "v1.5.7", mods: 44, warnings: 6, lastLaunch: "Engine exited <b>badly</b>" }));
   db.raw.prepare("INSERT INTO report_bundles VALUES ('never-sent', NULL, ?, NULL, NULL)").run(day(0));
+  // A player's send and the host's from the same Steam lobby link to each other; one from another lobby does not.
+  db.raw.prepare("INSERT INTO report_bundles VALUES ('host-send', NULL, ?, 100, ?)").run(day(2), day(2));
+  db.raw.prepare("INSERT INTO bundle_summaries VALUES ('host-send', ?)").run(JSON.stringify({ mode: "Host", hostedLobby: "aaaaaaaaaaaa", joinedLobby: null }));
+  db.raw.prepare("INSERT INTO report_bundles VALUES ('player-send', NULL, ?, 100, ?)").run(day(2), day(2));
+  db.raw.prepare("INSERT INTO bundle_summaries VALUES ('player-send', ?)").run(JSON.stringify({ mode: "Player", joinedLobby: "aaaaaaaaaaaa" }));
+  db.raw.prepare("INSERT INTO report_bundles VALUES ('other-send', NULL, ?, 100, ?)").run(day(2), day(2));
+  db.raw.prepare("INSERT INTO bundle_summaries VALUES ('other-send', ?)").run(JSON.stringify({ mode: "Player", joinedLobby: "bbbbbbbbbbbb" }));
   db.raw.prepare("INSERT INTO report_bundles VALUES ('too-old', NULL, ?, 100, ?)").run(day(40), day(40));
   const d = await load(db, { days: 30, mod: null, sig: null }, NOW);
-  assert.deepEqual(d.problems.map((b) => [b.id, b.bytes]), [["2e8k-xgvk-ex6y-46te", 630778]]);
+  assert.deepEqual(d.problems.map((b) => [b.id, b.bytes]), [["2e8k-xgvk-ex6y-46te", 630778], ["other-send", 100], ["player-send", 100], ["host-send", 100]]);
   assert.deepEqual((await load(db, { days: 30, mod: "Diplomacy", sig: null }, NOW)).problems, []);
   const text = await (await get(env(db, { ADMIN_TOKEN: "x" }), "/", { Cookie: await cookie() })).text();
   assert.match(text, /Sent from I have a problem/);
@@ -262,6 +269,10 @@ test("logs sent from Report a problem have their own list, since they have no re
   assert.match(text, /Host · game v1\.5\.7 · 44 mods/);
   assert.match(text, /Engine exited &lt;b&gt;badly&lt;\/b&gt;/);
   assert.match(text, /6 warnings before it/);
+  const row = (id) => new RegExp(`<tr id="send-${id}">[\\s\\S]*?</tr>`).exec(text)?.[0] ?? "";
+  assert.match(row("player-send"), /Same server run as<\/b> <a href="#send-host-send"><code>host-send<\/code><\/a> \(host\)/);
+  assert.match(row("host-send"), /Same server run as<\/b> <a href="#send-player-send"><code>player-send<\/code><\/a> \(player\)/);
+  assert.doesNotMatch(row("other-send"), /Same server run/);
 });
 
 test("exit codes are grouped and explained, whether the reason gives them in hex or not", async () => {
