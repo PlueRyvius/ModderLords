@@ -1,6 +1,6 @@
 {
   "id": "the-armor",
   "title": "The Armor",
-  "description": "The Armor's pieces, binding and lock, death meter and tiers, battle powers, the grove site and its duel, and its state surviving a save and reload. The mod's own armor.* console commands drive it, through console.run.",
+  "description": "The Armor's pieces, binding and lock, death meter and tiers, battle powers, the grove site and its duel, map fragments (found, revealing, stolen, AI hunters), and its state surviving a save and reload. The mod's own armor.* console commands drive it, through console.run.",
   "requires": [ { "id": "TheArmor" } ]
 }

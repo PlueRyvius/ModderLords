@@ -1,0 +1,21 @@
+{
+  // Fragments are loot: a bandit party carrying two grove fragments is beaten, and the player's party has them.
+  "api": 2,
+  "name": "steal",
+  "mode": "singleplayer",
+  "description": "A bandit party carrying two grove fragments is beaten in a field battle, and the player's party carries them after.",
+  "requires": [ { "id": "TheArmor" } ],
+  "steps": [
+    { "id": "game.whoAmI", "side": "game", "as": "me" },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset" } },
+    // No chance drops: the count must come from the beaten party alone.
+    { "id": "console.run", "side": "game", "args": { "command": "armor.tune", "args": "bandit 0" } },
+    { "id": "settlement.leave", "side": "game" },
+    { "id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": { "heroName": "$me.heroName", "escort": 20 } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.give_fragments", "args": "grove 2 party:@nearest-bandit", "expect": "has 2 grove" } },
+    { "id": "battle.fight", "side": "game", "as": "fight", "timeoutSeconds": 900, "args": { "enemy": "$enemy.value", "battleSeconds": 480, "men": 21 } },
+    { "id": "game.pause", "side": "game" },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "fragments.player_party.grove", "expected": "2", "untilSeconds": 20 } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}
