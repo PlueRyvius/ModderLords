@@ -1,0 +1,66 @@
+# Commissions board
+
+A public page of the mods being funded for a free Bannerlord Coop patch. Players chip in on Buy Me a Coffee; when a mod
+reaches its goal the patch is built and released free. Goals cover AI compute, not the maintainer's time.
+
+- `/`: the board. Each mod shows its goal, amount raised, backers and status (Funding, In progress, Released), with a
+  "Chip in" or "Download free" button. Filter with `?status=funding|in_progress|released`.
+- `/request` (POST): the public request form. Requests are never shown publicly.
+- `/admin`: the maintainer's page. Read and delete requests, put one on the board (as **Hidden**, so nothing is public
+  before the mod's author agrees), add or edit mods, and add payments.
+
+Totals are entered by hand on the admin page: one form per payment. Backers put the mod's name in their Buy Me a
+Coffee message.
+
+## Security
+
+- **Admin** is behind one secret, `ADMIN_TOKEN` (24+ characters). The cookie holds an HMAC, never the token, lasts 30
+  days and is `SameSite=Strict`. For a second lock, put **Cloudflare Access** on `/admin*` (below).
+- **Forms from other sites are refused** (`Sec-Fetch-Site`, else `Origin`).
+- **Everything shown is escaped** and every SQL value bound. Links must be `http(s)`. Pages forbid framing; admin pages
+  run no script, and the public page runs only Turnstile's.
+- **Spam**: Cloudflare Turnstile, a hidden field bots fill, and a rate limit of 3 requests an hour per IP and 50 a day
+  in all. The limit stores a salted hash of the IP, never the IP.
+- On the free Workers plan, heavy traffic is cut off at the limits; it does not run up a bill.
+
+## Setting it up (maintainer, once)
+
+From this folder, signed in to Cloudflare (`npx wrangler login`).
+
+1. Make the database, paste its id into `wrangler.toml`, and create the tables:
+
+   ```bash
+   npx wrangler d1 create modderlords-commissions
+   npx wrangler d1 execute modderlords-commissions --remote --file=schema.sql
+   ```
+
+2. In `wrangler.toml`, set `SUPPORT_URL` to your Buy Me a Coffee page.
+3. Turnstile: in the Cloudflare dashboard, *Turnstile > Add widget*, hostname `modderlords-commissions.<you>.workers.dev`
+   (and your own domain later). Put the **site key** in `TURNSTILE_SITE_KEY` in `wrangler.toml`.
+4. Secrets. Make each long random value with:
+
+   ```powershell
+   -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 40 | % { [char]$_ })
+   ```
+
+   ```bash
+   npx wrangler secret put ADMIN_TOKEN
+   npx wrangler secret put IP_SALT
+   npx wrangler secret put TURNSTILE_SECRET
+   ```
+
+5. Deploy: `npm run deploy`.
+6. Optional, recommended: *Zero Trust > Access > Applications > Add* a self-hosted app for
+   `modderlords-commissions.<you>.workers.dev/admin*`, allowing only your email.
+
+A custom domain later: *Workers & Pages > modderlords-commissions > Settings > Domains & Routes*, then add it to the
+Turnstile widget's hostnames.
+
+## Local
+
+```bash
+npx wrangler d1 execute modderlords-commissions --local --file=schema.sql
+npx wrangler dev
+```
+
+Put `ADMIN_TOKEN` and `IP_SALT` in `.dev.vars` (ignored by git). Tests: `npm test`.
