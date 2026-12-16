@@ -361,12 +361,24 @@ internal static class BuiltInSteps
     /// <summary>
     /// Server: opens a perk for a hero with HeroDeveloper.AddPerk, the call Coop's character-screen handler makes on the
     /// server when a player confirms a perk. Reports the hero's max hit points after it.
+    /// A player can only pick a perk they have the skill for, and the game drops any other perk when it loads a save
+    /// (Hero.AfterLoad), as a rejoining player's game does. So a hero below the perk's skill first gets that skill
+    /// raised to it, with HeroDeveloper.ChangeSkillLevel, which Coop sends to every player. Reports the levels added as
+    /// <c>skillRaised</c>.
     /// </summary>
     private static IEnumerable<StepWait?> AddPerk(StepContext ctx)
     {
         var hero = HeroArg(ctx);
         var perk = PerkArg(ctx);
         ctx.Assert(!hero.GetPerkValue(perk), $"{hero.StringId} already has {perk.StringId}; pick another so the step changes something");
+        var raise = (int)Math.Ceiling(perk.RequiredSkillValue) - hero.GetSkillValue(perk.Skill);
+        if (raise > 0)
+        {
+            hero.HeroDeveloper.ChangeSkillLevel(perk.Skill, raise, false);
+            var needed = (int)Math.Ceiling(perk.RequiredSkillValue);
+            yield return ctx.Settled(() => hero.GetSkillValue(perk.Skill) >= needed ? "true" : "false", $"{hero.StringId}'s {perk.Skill.StringId} to reach {needed}", "true", timeout: Sync);
+        }
+        ctx.Report("skillRaised", Math.Max(0, raise));
         hero.HeroDeveloper.AddPerk(perk);
         yield return ctx.Settled(() => hero.GetPerkValue(perk) ? "true" : "false", $"{hero.StringId} to have {perk.StringId}", "true", timeout: Sync);
         ctx.Report("maxHitPoints", hero.MaxHitPoints);

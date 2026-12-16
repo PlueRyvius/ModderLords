@@ -658,7 +658,8 @@ arriving there does), `settlement.leave` (the player's party leaves the settleme
 option does; on v1.5.7 a new character starts inside a town),
 `party.settlement`, `hero.addGold`, `hero.gold`, `hero.adminLevel` (server: the character editor's
 `modderlords.edit … level=N` command; `by: N` raises the level from where it is), `hero.level`, `hero.addPerk` (server: `HeroDeveloper.AddPerk`, as Coop's
-character screen does there), `hero.hasPerk`, `hero.maxHitPoints`, `hero.age` (a hero's age in game days; `expected` with
+character screen does there; a hero below the perk's skill is first raised to it, since the game drops a perk the hero
+lacks the skill for when it loads a save, as a rejoining player's game does), `hero.hasPerk`, `hero.maxHitPoints`, `hero.age` (a hero's age in game days; `expected` with
 `toleranceDays`, or `atLeast` plus optional `plusDays`), `hero.addCompanion` and `hero.marry` (server: a free
 wanderer joins the hero's clan and party; the hero marries a lord who leads no clan or party, who moves into the
 hero's clan; each reports the new hero's id as `hero` and, for the admin commands, `target` (`hero:<id>`)),
