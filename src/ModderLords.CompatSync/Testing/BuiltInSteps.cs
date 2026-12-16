@@ -582,29 +582,45 @@ internal static class BuiltInSteps
     /// Any side: runs a console command (<c>command</c>, with <c>args</c> split on spaces) and reports its output as
     /// <c>value</c>. With <c>field</c>, <c>value</c> is that key read from JSON output (<c>a.b</c> reads key <c>b</c>
     /// inside <c>a</c>, the first match). <c>expect</c> must appear in the output, <c>notExpect</c> must not;
-    /// <c>expected</c> is the exact <c>value</c>. A mod's own commands become test steps this way, with no step DLL.
+    /// <c>expected</c> is the exact <c>value</c>. With <c>untilSeconds</c> it runs the command again each frame until
+    /// the checks pass, for up to that long. A mod's own commands become test steps this way, with no step DLL.
     /// </summary>
     private static IEnumerable<StepWait?> ConsoleRun(StepContext ctx)
     {
         var command = ctx.Arg("command");
         var args = ctx.HasArg("args") ? ctx.Arg("args").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
-        var output = RunConsole(ctx, command, args);
-        var value = output.Trim();
-        if (ctx.HasArg("field"))
+        ctx.Assert(TaleWorlds.Library.CommandLineFunctionality.HasFunctionForCommand(command), $"the console command {command} is not registered in this game");
+        string output = "", value = "";
+        string? Check()
         {
-            var found = JsonField(output, ctx.Arg("field"));
-            ctx.Assert(found != null, $"{command}'s output has no field {ctx.Arg("field")}: {output}");
-            value = found!;
+            output = TaleWorlds.Library.CommandLineFunctionality.CallFunction(command, args.ToList(), out _) ?? "";
+            value = output.Trim();
+            if (ctx.HasArg("field"))
+            {
+                var found = JsonField(output, ctx.Arg("field"));
+                if (found == null) return $"{command}'s output has no field {ctx.Arg("field")}: {output}";
+                value = found;
+            }
+            if (ctx.HasArg("expect") && output.IndexOf(ctx.Arg("expect"), StringComparison.Ordinal) < 0)
+                return $"{command} said \"{output}\", expected it to contain \"{ctx.Arg("expect")}\"";
+            if (ctx.HasArg("notExpect") && output.IndexOf(ctx.Arg("notExpect"), StringComparison.Ordinal) >= 0)
+                return $"{command} said \"{output}\", expected no \"{ctx.Arg("notExpect")}\"";
+            if (ctx.HasArg("expected") && value != ctx.Arg("expected"))
+                return $"{command}: {ctx.Arg("field", "output")} is {value}, expected {ctx.Arg("expected")}";
+            return null;
         }
-        if (ctx.HasArg("expect"))
-            ctx.Assert(output.IndexOf(ctx.Arg("expect"), StringComparison.Ordinal) >= 0, $"{command} said \"{output}\", expected it to contain \"{ctx.Arg("expect")}\"");
-        if (ctx.HasArg("notExpect"))
-            ctx.Assert(output.IndexOf(ctx.Arg("notExpect"), StringComparison.Ordinal) < 0, $"{command} said \"{output}\", expected no \"{ctx.Arg("notExpect")}\"");
-        if (ctx.HasArg("expected"))
-            ctx.Assert(value == ctx.Arg("expected"), $"{command}: {ctx.Arg("field", "output")} is {value}, expected {ctx.Arg("expected")}");
+        // untilSeconds: run the command again each frame until its checks pass (a mission loading, a menu opening).
+        if (ctx.HasArg("untilSeconds"))
+        {
+            string? last = null;
+            yield return ctx.Until(() => (last = Check()) == null, $"{command} {string.Join(" ", args)} to pass ({last})",
+                TimeSpan.FromSeconds(ctx.ArgInt("untilSeconds")));
+        }
+        var problem = Check();
+        ctx.Log($"{command} {string.Join(" ", args)} -> {output}");
+        ctx.Assert(problem == null, problem ?? "");
         ctx.Report("output", output);
         ctx.Report("value", value);
-        yield break;
     }
 
     /// <summary>A key's value in flat JSON text (strings unquoted), the path's segments matched in order; null when absent.</summary>
