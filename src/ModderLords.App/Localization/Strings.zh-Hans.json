@@ -129,9 +129,7 @@
   "Messages": "消息",
   "Saves": "存档",
   "Save to host:": "要托管的存档：",
-  "Pick one below, or type a new name to start from default_new_game.sav — which is a vanilla world, with none of this profile's mods in it.": "在下方选择一个，或输入新名称以从 default_new_game.sav 开始——这是一个原版世界，不包含此配置的任何模组。",
   "Import a world from the game": "从游戏导入世界",
-  "To host a campaign you started yourself: start Bannerlord with this profile's mods (Launch client), begin the campaign and save it, then import that save here. For a fresh world with the mods in it, tick Generate a new world with the active mods on the Server tab instead.": "要托管你自己开始的战役：用此配置的模组启动 Bannerlord（启动客户端），开始战役并存档，然后在此导入该存档。若要一个包含这些模组的全新世界，请改为在“服务器”标签页勾选“使用当前模组生成新世界”。",
   "Refresh": "刷新",
   "Import selected": "导入所选",
   "Character": "角色",
@@ -763,5 +761,10 @@
   "Not on Steam: players join by IP address, with the join port forwarded on your router.": "不使用 Steam：玩家通过 IP 地址加入，需要在路由器上转发加入端口。",
   "Your Steam friends see the server in Coop's server browser and join without port forwarding. Others join by IP address.": "你的 Steam 好友能在 Coop 服务器浏览器中看到此服务器，无需端口转发即可加入。其他人通过 IP 地址加入。",
   "The server is hidden from Coop's server browser, so nobody finds it there: give players its address to join.": "此服务器在 Coop 服务器浏览器中隐藏，没有人能在那里找到它：请把地址告诉玩家以便加入。",
-  "Anyone sees the server in Coop's server browser and joins without port forwarding.": "任何人都能在 Coop 服务器浏览器中看到此服务器，无需端口转发即可加入。"
+  "Anyone sees the server in Coop's server browser and joins without port forwarding.": "任何人都能在 Coop 服务器浏览器中看到此服务器，无需端口转发即可加入。",
+  "Create new world": "创建新世界",
+  "Make a new world and host it: choose its name, whether it has your mods and War Sails, and the difficulty. The save the profile used before stays on the Saves tab.": "创建一个新世界并托管它：选择名称、是否包含你的模组和 War Sails，以及难度。此配置之前使用的存档仍保留在“存档”选项卡中。",
+  "Host the save picked on the Saves tab (the last world you hosted). With no save yet, asks for a new world first.": "托管在“存档”选项卡中选中的存档（即你上次托管的世界）。如果还没有存档，会先询问新世界的设置。",
+  "Launch server hosts the save picked here. For a new world, use Create new world beside Launch server.": "“启动服务器”会托管这里选中的存档。要新建世界，请使用“启动服务器”旁边的“创建新世界”。",
+  "To host a campaign you started yourself: start Bannerlord with this profile's mods (Launch client), begin the campaign and save it, then import that save here. For a fresh world with the mods in it, use Create new world instead.": "要托管你自己开始的战役：用此配置的模组启动 Bannerlord（启动客户端），开始战役并存档，然后在此导入该存档。如需包含模组的全新世界，请改用“创建新世界”。"
 }

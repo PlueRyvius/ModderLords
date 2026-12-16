@@ -120,7 +120,7 @@ public partial class UpdateViewModel : ObservableObject
     private async Task UpdateNow()
     {
         if (Available is not { } release || IsBusy) return;
-        if (_main.Host is { } host && (host.IsRunning || host.LaunchCommand.IsRunning))
+        if (_main.Host is { } host && (host.IsRunning || host.IsLaunching))
         {
             MessageBox.Show(Loc.T("Stop the server before updating. Updating restarts ModderLords."), Loc.T("Update"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;

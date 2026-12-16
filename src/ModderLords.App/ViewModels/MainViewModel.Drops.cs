@@ -263,7 +263,7 @@ public partial class MainViewModel
             : Loc.F("Unpacking the dedicated server… {0} MB", n >> 20));
         var version = await CoopInstaller.InstallLocalServerAsync(item.Path, folder, progress);
         Messages.Add(Loc.F("Installed the Coop {0} dedicated server into {1}", version, folder));
-        if (IsHost && Host is { } host && !host.IsRunning && !host.LaunchCommand.IsRunning)
+        if (IsHost && Host is { } host && !host.IsRunning && !host.IsLaunching)
         {
             ApplyFolders(Profile.GameRoot, folder, Profile.CustomModRoots);
             if (SaveProfileCommand.CanExecute(null)) SaveProfileCommand.Execute(null);

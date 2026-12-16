@@ -64,7 +64,12 @@
                             </Style>
                         </Button.Style>
                     </Button>
+                    <!-- Launch server loads the profile's save; Create new world always asks for a new one (the New world box). -->
+                    <Button Content="{l:T 'Create new world'}" Command="{Binding Host.CreateNewWorldCommand}" Margin="4,0,4,0"
+                            ToolTip="{l:T 'Make a new world and host it: choose its name, whether it has your mods and War Sails, and the difficulty. The save the profile used before stays on the Saves tab.'}"
+                            Visibility="{Binding IsHost, Converter={StaticResource BoolToVis}}" />
                     <Button Content="{l:T 'Launch server'}" Command="{Binding Host.LaunchCommand}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}"
+                            ToolTip="{l:T 'Host the save picked on the Saves tab (the last world you hosted). With no save yet, asks for a new world first.'}"
                             Visibility="{Binding IsHost, Converter={StaticResource BoolToVis}}" />
                     <Button Content="{l:T 'Stop'}" Command="{Binding Host.StopCommand}" Background="{DynamicResource DangerBackground}"
                             Visibility="{Binding IsHost, Converter={StaticResource BoolToVis}}" />
@@ -500,14 +505,14 @@
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
                         <TextBlock Text="{l:T 'Save to host:'}" VerticalAlignment="Center" />
                         <TextBox Width="260" Margin="6,0" Text="{Binding Profile.SaveName, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource MutedForeground}" Text="{l:T 'Pick one below, or type a new name to start from default_new_game.sav — which is a vanilla world, with none of this profile\&#x27;s mods in it.'}" />
+                        <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource MutedForeground}" Text="{l:T 'Launch server hosts the save picked here. For a new world, use Create new world beside Launch server.'}" />
                     </StackPanel>
                     <!-- Seeding from the game: the server can only ever create a vanilla world, so a world containing
                          this profile's mods has to be started in Bannerlord itself and brought across. -->
                     <Expander DockPanel.Dock="Bottom" Header="{l:T 'Import a world from the game'}" Margin="0,6,0,0">
                         <DockPanel Margin="0,6,0,0">
                             <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource MutedForeground}"
-                                       Text="{l:T 'To host a campaign you started yourself: start Bannerlord with this profile\&#x27;s mods (Launch client), begin the campaign and save it, then import that save here. For a fresh world with the mods in it, tick Generate a new world with the active mods on the Server tab instead.'}" />
+                                       Text="{l:T 'To host a campaign you started yourself: start Bannerlord with this profile\&#x27;s mods (Launch client), begin the campaign and save it, then import that save here. For a fresh world with the mods in it, use Create new world instead.'}" />
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
                                 <Button Content="{l:T 'Refresh'}" Command="{Binding RefreshClientSavesCommand}" Padding="10,3" />
                                 <Button Content="{l:T 'Import selected'}" Command="{Binding ImportClientSaveCommand}" Margin="6,0,0,0" Padding="10,3" />
