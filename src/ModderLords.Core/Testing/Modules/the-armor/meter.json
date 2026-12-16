@@ -1,0 +1,21 @@
+{
+  // The death meter: deaths raise the tier at its thresholds, and the invasion meter fills at 100,000.
+  "api": 2,
+  "name": "meter",
+  "mode": "singleplayer",
+  "world": "shared",
+  "description": "Deaths fed to a bound Armor raise its tier at 500 and 2,500, and 100,000 deaths fill the invasion meter.",
+  "requires": [ { "id": "TheArmor" } ],
+  "steps": [
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.bind", "args": "force", "expect": "bound to" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.add_deaths", "args": "499", "expect": "tier=0" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.add_deaths", "args": "1", "expect": "tier=1" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.set_deaths", "args": "2500", "expect": "tier=2" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.set_deaths", "args": "100000" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "invasionMeter", "expected": "1" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "tier", "expected": "5" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.unbind" } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  // Binding: a hero missing pieces cannot bind; with all five in the party it binds and wears them all. The lock puts
+  // a piece taken off back in its slot, and the piece leaves the party's inventory.
+  "api": 2,
+  "name": "binding",
+  "mode": "singleplayer",
+  "world": "shared",
+  "description": "The Armor binds only with all five pieces, then wears them; a piece taken off goes back on when the lock runs.",
+  "requires": [ { "id": "TheArmor" } ],
+  "steps": [
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.grant_piece", "args": "helm", "expect": "gave helm" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.bind", "expect": "missing: chest" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "bound", "expected": "false" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.grant_piece", "args": "chest", "expect": "gave chest" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.grant_piece", "args": "shoulders" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.grant_piece", "args": "gloves" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.grant_piece", "args": "boots" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.bind", "expect": "bound to" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "bound", "expected": "true" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "bearerId", "expected": "main_hero" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "\"holder\":\"worn:main_hero\"", "notExpect": "\"holder\":\"party:" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.take_off", "args": "helm", "expect": "took the helm off" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "{\"piece\":\"helm\",\"holder\":\"party:" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.relock" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "{\"piece\":\"helm\",\"holder\":\"worn:main_hero\"}" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.unbind", "expect": "unbound" } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}

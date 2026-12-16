@@ -29,6 +29,7 @@ internal static class BuiltInSteps
     internal static void Register()
     {
         InGameTests.Register("game.onMap", StepSide.Any, OnMap);
+        InGameTests.Register("console.run", StepSide.Any, ConsoleRun);
         InGameTests.Register("game.pause", StepSide.Server, Pause);
         InGameTests.Register("game.whoAmI", StepSide.Client, WhoAmI);
         InGameTests.Register("game.coopLog", StepSide.Any, CoopLog);
@@ -575,6 +576,51 @@ internal static class BuiltInSteps
         ctx.Report("target", "hero:" + hero.StringId);
         ctx.Report("value", HeroNames.Plain(hero) ?? hero.StringId);
         yield break;
+    }
+
+    /// <summary>
+    /// Any side: runs a console command (<c>command</c>, with <c>args</c> split on spaces) and reports its output as
+    /// <c>value</c>. With <c>field</c>, <c>value</c> is that key read from JSON output (<c>a.b</c> reads key <c>b</c>
+    /// inside <c>a</c>, the first match). <c>expect</c> must appear in the output, <c>notExpect</c> must not;
+    /// <c>expected</c> is the exact <c>value</c>. A mod's own commands become test steps this way, with no step DLL.
+    /// </summary>
+    private static IEnumerable<StepWait?> ConsoleRun(StepContext ctx)
+    {
+        var command = ctx.Arg("command");
+        var args = ctx.HasArg("args") ? ctx.Arg("args").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+        var output = RunConsole(ctx, command, args);
+        var value = output.Trim();
+        if (ctx.HasArg("field"))
+        {
+            var found = JsonField(output, ctx.Arg("field"));
+            ctx.Assert(found != null, $"{command}'s output has no field {ctx.Arg("field")}: {output}");
+            value = found!;
+        }
+        if (ctx.HasArg("expect"))
+            ctx.Assert(output.IndexOf(ctx.Arg("expect"), StringComparison.Ordinal) >= 0, $"{command} said \"{output}\", expected it to contain \"{ctx.Arg("expect")}\"");
+        if (ctx.HasArg("notExpect"))
+            ctx.Assert(output.IndexOf(ctx.Arg("notExpect"), StringComparison.Ordinal) < 0, $"{command} said \"{output}\", expected no \"{ctx.Arg("notExpect")}\"");
+        if (ctx.HasArg("expected"))
+            ctx.Assert(value == ctx.Arg("expected"), $"{command}: {ctx.Arg("field", "output")} is {value}, expected {ctx.Arg("expected")}");
+        ctx.Report("output", output);
+        ctx.Report("value", value);
+        yield break;
+    }
+
+    /// <summary>A key's value in flat JSON text (strings unquoted), the path's segments matched in order; null when absent.</summary>
+    internal static string? JsonField(string json, string path)
+    {
+        var at = 0;
+        string? last = null;
+        foreach (var key in path.Split('.'))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(json.Substring(at),
+                "\"" + System.Text.RegularExpressions.Regex.Escape(key) + "\"\\s*:\\s*(\"(?<s>(?:[^\"\\\\]|\\\\.)*)\"|(?<v>[^,}\\]\\s]+))");
+            if (!m.Success) return null;
+            last = m.Groups["s"].Success ? m.Groups["s"].Value : m.Groups["v"].Value;
+            at += m.Index + m.Length - (m.Groups["v"].Success ? m.Groups["v"].Length : m.Groups["s"].Length + 2);
+        }
+        return last;
     }
 
     /// <summary>Runs a console command in this game (Coop's and ModderLords' commands register there) and logs its output.</summary>

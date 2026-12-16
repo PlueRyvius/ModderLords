@@ -1,0 +1,24 @@
+{
+  // The Armor's state is saved with the campaign: bearer, deaths and counters come back after a save and reload.
+  "api": 2,
+  "name": "save",
+  "mode": "singleplayer",
+  "continuity": true,
+  "description": "A bound Armor with 777 deaths is still bound to the same hero with 777 deaths after a save and reload.",
+  "requires": [ { "id": "TheArmor" } ],
+  "steps": [
+    { "id": "console.run", "side": "game", "args": { "command": "armor.grant_piece", "args": "all" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.bind", "expect": "bound to" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.set_deaths", "args": "777" } },
+    { "id": "console.run", "side": "game", "as": "before", "args": { "command": "armor.health" } },
+    { "id": "game.save", "side": "game", "args": { "name": "mltest-the-armor" } },
+    { "id": "game.toMainMenu", "side": "game", "timeoutSeconds": 300 },
+    { "id": "game.loadSave", "side": "game", "timeoutSeconds": 900, "args": { "name": "mltest-the-armor" } },
+    { "id": "game.pause", "side": "game" },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.health", "expected": "$before.value" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "deaths", "expected": "777" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "bearerId", "expected": "main_hero" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "{\"piece\":\"boots\",\"holder\":\"worn:main_hero\"}" } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}

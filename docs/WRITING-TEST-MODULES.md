@@ -130,6 +130,9 @@ the API is there and the approach is sound, but no step does it yet: prove it wi
   runs any `[CommandLineArgumentFunction]` command, as the developer console would: the game's `campaign.*` cheats,
   Coop's `coop.debug.*`, a mod's own. *Proven* (`party.toTownGate` runs `coop.debug.mobile_party.move_to_settlement`;
   `hero.adminLevel` runs ModderLords' `modderlords.edit`).
+- **A mod's own console commands as steps:** `console.run` runs any command and checks its output (`expect`,
+  `notExpect`), or one key of JSON output (`field`, `expected`). A mod built with test commands (a state dump as JSON,
+  commands that set its state) needs no step DLL. *Proven* (`the-armor`, The Armor's `armor.*` commands).
 
 ### Creating things and starting fights
 

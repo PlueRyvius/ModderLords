@@ -1,0 +1,23 @@
+{
+  // A field battle with the Armor bound at tier 2: the death meter counts the battle and its deaths. The hero fights
+  // under AI control (battle.fight), so how often the bearer is hit varies; thorns and crush-through counts are logged,
+  // not asserted.
+  "api": 2,
+  "name": "battle",
+  "mode": "singleplayer",
+  "description": "A bound bearer's party beats a map bandit party; the battle is counted and the death meter grows.",
+  "requires": [ { "id": "TheArmor" } ],
+  "steps": [
+    { "id": "game.whoAmI", "side": "game", "as": "me" },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.bind", "args": "force", "expect": "bound to" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.set_deaths", "args": "2500" } },
+    { "id": "settlement.leave", "side": "game" },
+    { "id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": { "heroName": "$me.heroName", "escort": 20 } },
+    { "id": "battle.fight", "side": "game", "as": "fight", "timeoutSeconds": 900, "args": { "enemy": "$enemy.value", "battleSeconds": 480, "men": 21 } },
+    { "id": "game.pause", "side": "game" },
+    { "id": "console.run", "side": "game", "as": "after", "args": { "command": "armor.state", "field": "counters.battles", "expected": "1" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "notExpect": "\"deaths\":2500," } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}
