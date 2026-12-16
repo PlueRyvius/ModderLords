@@ -531,7 +531,9 @@ function New-Context([string]$SelectedCase, [string]$SelectedName) {
         'Version' { if ($OrderPolicy -eq 'Computed') { $false } else { [bool]$profile.ManualLoadOrder } }
         default { $OrderPolicy -eq 'Manual' }
     }
-    $distanceCache = [bool]$profile.UseModDistanceCache
+    # Newer releases decide the map-mod distance cache themselves and ignore the switch; older ones need it, and
+    # it does nothing without a map mod, so it is always passed.
+    $distanceCache = $true
     $bundleRoot = $Payload -eq 'Release' ? $release : $null
     $recipe = if ($SelectedCase -eq 'Vanilla') { 'Vanilla' } else { 'TaomFull' }
     $context = @{

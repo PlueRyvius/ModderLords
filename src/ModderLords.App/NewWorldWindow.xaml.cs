@@ -17,16 +17,20 @@ public partial class NewWorldWindow : Window
     private readonly NewWorldChoices.Current _current;
     private readonly Func<string, bool> _saveExists;
 
+    /// <summary>A Steam visibility with the words the box shows for it.</summary>
+    private sealed record VisibilityChoice(ServerVisibility Value, string Label);
+
     /// <summary>What the host picked; set when the window closes with Create.</summary>
     public NewWorldChoices.Answer? Answer { get; private set; }
 
-    /// <summary>The host asked to see the Gameplay tab instead of launching.</summary>
-    public bool ReviewGameplayRequested { get; private set; }
+    /// <summary>The tab the host asked to see instead of launching (English header), or null.</summary>
+    public string? ReviewTab { get; private set; }
 
     public NewWorldWindow(NewWorldChoices.Current current, Func<string, bool> saveExists,
         IReadOnlyList<GameplayPresetChoice> presets, string difficultySummary, IReadOnlyList<ServerVisibility> visibilities)
     {
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height * 0.95;
         _current = current;
         _saveExists = saveExists;
         NameBox.Text = current.SaveName;
@@ -48,11 +52,19 @@ public partial class NewWorldWindow : Window
         ServerNameBox.Text = server.ServerName;
         PasswordBox.Text = server.Password;
         SteamBox.IsChecked = server.Steam;
-        VisibilityBox.ItemsSource = visibilities;
-        VisibilityBox.SelectedItem = server.Visibility;
+        // Said as who sees it: "None" next to a ticked Steam box read as a contradiction.
+        var choices = visibilities.Select(v => new VisibilityChoice(v, v switch
+        {
+            ServerVisibility.Public => Loc.T("everyone"),
+            ServerVisibility.FriendsOnly => Loc.T("my Steam friends"),
+            _ => Loc.T("nobody (hidden)"),
+        })).ToList();
+        VisibilityBox.ItemsSource = choices;
+        VisibilityBox.SelectedItem = choices.FirstOrDefault(c => c.Value == server.Visibility);
         SyncBox.IsChecked = server.SettingsSync;
         GuardsBox.IsChecked = server.CompatGuards;
-        CacheBox.IsChecked = server.UseModDistanceCache;
+        // The Mod settings tab is open only with Settings sync on, as the profile has it now.
+        ModSettingsLink.Visibility = server.SettingsSync ? Visibility.Visible : Visibility.Collapsed;
 
         Loaded += (_, _) => { NameBox.Focus(); NameBox.SelectAll(); };
         Update();
@@ -61,17 +73,25 @@ public partial class NewWorldWindow : Window
     private NewWorldChoices.Answer Picked() => new(NameBox.Text, GenerateBox.IsChecked == true, WarSailsBox.IsChecked == true,
         (PresetBox.SelectedItem as GameplayPresetChoice)?.Name ?? _current.DifficultyPreset,
         new NewWorldChoices.ServerChoices(ServerNameBox.Text, PasswordBox.Text, SteamBox.IsChecked == true,
-            VisibilityBox.SelectedItem is ServerVisibility v ? v : _current.ServerNow.Visibility,
-            SyncBox.IsChecked == true, GuardsBox.IsChecked == true, CacheBox.IsChecked == true));
+            VisibilityBox.SelectedItem is VisibilityChoice v ? v.Value : _current.ServerNow.Visibility,
+            SyncBox.IsChecked == true, GuardsBox.IsChecked == true));
 
     private void Changed(object sender, RoutedEventArgs e) => Update();
 
     private void Update()
     {
         // Events fire while InitializeComponent is still building the controls.
-        if (CreateButton is null || ProblemText is null || GenerateText is null || WarSailsText is null || CacheBox is null
-            || VisibilityBox is null || SyncBox is null || GuardsBox is null || ServerNameBox is null || PasswordBox is null) return;
+        if (CreateButton is null || ProblemText is null || GenerateText is null || WarSailsText is null || SetupText is null || ModSettingsPanel is null
+            || VisibilityBox is null || SyncBox is null || GuardsBox is null || ServerNameBox is null || PasswordBox is null || SteamText is null) return;
         VisibilityBox.IsEnabled = SteamBox.IsChecked == true;
+        SteamText.Text = SteamBox.IsChecked != true
+            ? Loc.T("Not on Steam: players join by IP address, with the join port forwarded on your router.")
+            : (VisibilityBox.SelectedItem as VisibilityChoice)?.Value switch
+            {
+                ServerVisibility.FriendsOnly => Loc.T("Your Steam friends see the server in Coop's server browser and join without port forwarding. Others join by IP address."),
+                ServerVisibility.None => Loc.T("The server is hidden from Coop's server browser, so nobody finds it there: give players its address to join."),
+                _ => Loc.T("Anyone sees the server in Coop's server browser and joins without port forwarding."),
+            };
         var answer = Picked();
         var mods = _current.ModCount;
         GenerateText.Text =
@@ -79,6 +99,11 @@ public partial class NewWorldWindow : Window
             : !_current.HasMods ? Loc.T("No mods are enabled, so this is a Bannerlord world without mods.")
             : answer.GenerateWithMods ? Loc.F("On: the engine runs once with your {0} mod(s) loaded and makes the world from them before the server starts. This takes a few extra minutes, longer with heavy mods.", mods)
             : Loc.F("Off: the world is a copy of Coop's vanilla world, so it has none of your {0} mod(s) in it. Mods that set up the campaign when it starts will be missing from it.", mods);
+        // What a generated world misses, said only when the world is generated: a copy of the template runs no mod code.
+        var generates = NewWorldChoices.Generates(_current, answer);
+        SetupText.Text = _current.SkippedSetup.Count == 0 ? "" : Loc.F("{0}: Dependency-only on the Mods tab, so their code won't run while the world is made, and anything they set up when a campaign starts will be missing from it. Give them another role if that matters.", string.Join(", ", _current.SkippedSetup));
+        SetupText.Visibility = generates && _current.SkippedSetup.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ModSettingsPanel.Visibility = generates ? Visibility.Visible : Visibility.Collapsed;
         WarSailsText.Text = NewWorldChoices.OffersWarSails(_current)
             ? Loc.T("The world remembers this, and Coop will not load it with War Sails the other way round. Players join with War Sails on when this is on, and off when it is off.")
             : Loc.T("This Coop server cannot run War Sails, so the world is made without it.");
@@ -98,9 +123,13 @@ public partial class NewWorldWindow : Window
         DialogResult = true;
     }
 
-    private void ReviewGameplay(object sender, RoutedEventArgs e)
+    private void ReviewGameplay(object sender, RoutedEventArgs e) => Review("Gameplay");
+
+    private void ReviewModSettings(object sender, RoutedEventArgs e) => Review("Mod settings");
+
+    private void Review(string tab)
     {
-        ReviewGameplayRequested = true;
+        ReviewTab = tab;
         DialogResult = false;
     }
 }

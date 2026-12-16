@@ -216,7 +216,7 @@ The logs are read on this PC only and nothing is sent; **Copy** puts the summary
 to it unticked.
 
 ## Hosting
-<!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join -->
+<!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join, map mod, distance cache -->
 
 1. Tick the server's mods on **Mods** and save.
 2. Pick or name a world on **Saves**.
@@ -231,8 +231,11 @@ to it unticked.
 ModderLords never copies or edits your mods. It links them into the server, so Workshop updates arrive by
 themselves. The banner tells you when a mod updated, because the server needs a restart and players need the update too.
 
+A mod that replaces the campaign map (TAOM_Map, Europe1100) needs nothing set: the launch uses the map's own settlement
+distance cache by itself and says so in the log. [More](../README.md#hosting-a-map-replacing-mod)
+
 ### A new world
-<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, difficulty, preset, vanilla world, no mods in save, mods missing, generate, create world, default_new_game, settings sync, server guards, password, server name, steam -->
+<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, difficulty, preset, vanilla world, no mods in save, mods missing, generate, create world, default_new_game, settings sync, server guards, password, server name, steam, mod settings, mcm, dependency-only -->
 
 A world remembers some things from the day it is made: whether your mods were loaded when the campaign was made, and
 whether War Sails was on. Neither can be changed later. So when **Launch server** is about to make a new world (no
@@ -243,7 +246,11 @@ save name yet, or a name with no save on disk), a **New world** box shows these 
 - **Make the world with your mods (recommended)**: the Server tab's **Generate a new world with the active mods**.
   Off, the world is a copy of Coop's vanilla world and has none of your mods in it. On, the engine runs once with your
   mods loaded and makes the world from them, which takes a few extra minutes. TAOM worlds are always made this way;
-  with no mods enabled there is nothing to choose.
+  with no mods enabled there is nothing to choose. When the world is made this way the box also says:
+  - which mods are **Dependency-only** on the Mods tab (apart from libraries such as Harmony and ButterLib). Their code
+    doesn't run while the world is made, so anything they set up when a campaign starts is missing from it for good.
+  - that some mods read their settings only when a campaign starts, with **Review mod settings** (when Settings sync
+    is on), which closes the box, launches nothing and opens the Mod settings tab.
 - **Make the world with War Sails**: `modOptions.warSails` in `mod-config.json` (off by default). Shown only when the
   installed Coop server can run War Sails. A world copied from Coop's vanilla world gets War Sails from Coop's War
   Sails template (`default_new_game_warsails.sav`); a server with no such template needs **Make the world with your
@@ -252,8 +259,8 @@ save name yet, or a name with no save on disk), a **New world** box shows these 
   server start, so this one can be changed later. **Review Gameplay settings** closes the box, launches nothing and
   opens the Gameplay tab.
 - **Server**: the Server tab settings a new host should decide on before the first launch: **Server name**,
-  **Password**, **List on Steam** and its visibility, **Settings sync** (players install ModderLords.Compat too),
-  **Server guards** and **Use a map mod's distance cache**. These can be changed later on the Server tab. When the
+  **Password**, **Advertise on Steam** and who sees it (everyone, your Steam friends, or nobody), **Settings sync** (players install ModderLords.Compat too),
+  and **Server guards**. These can be changed later on the Server tab. When the
   profile has TAOM, Living Economy, Fourberie or Client optional mods, Create stays disabled until Settings sync is
   ticked, because the launch would stop without it.
 
@@ -653,7 +660,9 @@ the app's process, so it can never keep running headless after ModderLords close
 
 **Map mods** need one exception: the server's settlement distance cache path is hardcoded to the vanilla file, so a
 map mod's own cache is swapped in, with a permanent backup of the original. That is the only file ModderLords ever
-writes inside the server package. [Why](../README.md#hosting-a-map-replacing-mod).
+writes inside the server package. It is decided on every launch, not set: `DistanceCacheOverride.Needed` is true when
+an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_distance_cache_Default.bin`, and
+`Sync` puts SandBox's original back on the first launch without one. [Why](../README.md#hosting-a-map-replacing-mod).
 
 ## Inside ModderLords.Compat
 

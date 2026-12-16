@@ -131,10 +131,11 @@ ModderLords finds automatically, or download it from [bannerlordcoop.com](https:
 ---
 ## Hosting a map-replacing mod
 
-A mod that replaces the campaign map — TAOM_Map, Europe1100, any total conversion — needs one setting changed, and
-without it the server cannot load the world at all.
-
-**Tick "Use a map mod's distance cache" on the Server tab** (CLI: `--mod-distance-cache`).
+A mod that replaces the campaign map — TAOM_Map, Europe1100, any total conversion — needs its own settlement distance
+cache on the server, and without it the server cannot load the world at all. **ModderLords does this by itself**: when
+an enabled mod ships `ModuleData\DistanceCaches\settlements_distance_cache_Default.bin`, the launch uses that file, and
+the launch log says so. There is nothing to tick. (Up to 1.21.0 this was the Server tab's "Use a map mod's distance
+cache"; the CLI still accepts `--mod-distance-cache` and ignores it.)
 
 ### Why
 
@@ -145,22 +146,15 @@ hashing one throws inside `NavigationCache.Deserialize`. The campaign then re-en
 measured run sat for 2h15m without passing 81 seconds of progress, reloading the map 159,872 times. There is no error
 screen and the server looks busy the whole time.
 
-Ticking the box replaces that one file with the cache your map mod ships.
+So the launcher replaces that one file with the cache your map mod ships.
 
 ### What it does to your install
 
-This is **the only file the launcher ever writes inside the DedicatedServer package**, which is why it is off by
-default rather than automatic. Before touching anything it takes a keep-forever backup of the original beside it
-(`settlements_distance_cache_Default.bin.modderlords-original`), and unticking the box puts the original back. Nothing
-else in the server folder is modified.
-
-### You will be stopped if you forget
-
-The launcher checks before starting. If a selected mod ships its own distance cache and the box is off, the launch is
-refused up front with the reason and the fix, rather than hanging for hours:
-
-> *…ships its own settlement distance cache, so it replaces the campaign map, but this profile has "Use a map mod's
-> distance cache" off. The server would read SandBox's vanilla cache against that map and crash while loading it.*
+This is **the only file the launcher ever writes inside the DedicatedServer package**. It is replaced only while a
+map mod is enabled. Before touching anything the launcher takes a keep-forever backup of the original beside it
+(`settlements_distance_cache_Default.bin.modderlords-original`), and the first launch without a map mod puts the
+original back. Nothing else in the server folder is modified. If two enabled mods ship a cache, the one last in load
+order wins, and the launch log says which.
 
 ### Field battles
 
@@ -584,7 +578,7 @@ Typing a name that does not exist makes a new world. Before launching, a **New w
 the save name, **Make the world with your mods** (the Server tab's **Generate a new world with the active mods**),
 **Make the world with War Sails** (`modOptions.warSails`, when the Coop server can run it), the difficulty preset
 with a link to the Gameplay tab, and the main Server tab settings (server name, password, Steam, Settings sync, Server
-guards, the map-mod distance cache). **Create and launch** saves the choices; **Cancel** launches nothing. Left off, the
+guards). **Create and launch** saves the choices; **Cancel** launches nothing. Left off, the
 world is copied from the official `default_new_game.sav` (or `default_new_game_warsails.sav` with War Sails on) and is
 a **vanilla** world without your mods. When the selected
 modules include TAOM, TAOM_Map and LOTRLOME_Armory and the name is new, the launcher creates that campaign in a
@@ -597,10 +591,10 @@ From the command line it is `import-save --from NAME --takeover [STEAMID]`.
 
 ### Server *(Host mode)*
 
-![The Server tab: join port, password, Steam discoverability and visibility, autosave, server guards, settings sync, the map-mod distance cache, the stall warning, log file, engine port and the trace switches](docs/images/server-tab.png)
+![The Server tab: join port, password, Steam discoverability and visibility, autosave, server guards, settings sync, the stall warning, log file, engine port and the trace switches](docs/images/server-tab.png)
 
 Everything here is saved in the profile. The **New world** box a launch shows before making a new save also offers
-the server name, password, Steam, Server guards, Settings sync and the map-mod distance cache. The connection settings are written into `server-config.json` at launch, with
+the server name, password, Steam, Server guards and Settings sync. The connection settings are written into `server-config.json` at launch, with
 a backup of the previous file under `config-backups`; the rest change how the launcher prepares and watches the server.
 
 | Setting | Default | What it does, and when to change it |
@@ -612,7 +606,6 @@ a backup of the previous file under `config-backups`; the rest change how the la
 | Autosave minutes | 5 | How often the server autosaves. `0` disables it — don't, unless you are testing. |
 | **Server guards** (Compat module) | **on** | Loads the launcher's `DedicatedServer.ModderLordsCompat` module, which answers inquiries and swallows screen pushes so single-player mods do not crash the headless host. Server-side only; players need nothing. Leave it on — turn it off only to prove a crash is not caused by the guards. |
 | **Settings sync** (ModderLords.Compat) | **off** | Pushes the server's MCM settings to joining players, and enables the [Mod settings](#mod-settings-host-side-live-or-offline) tab. It adds the shared `ModderLords.Compat` module to the server **and to the player mod list**, so every player must install and enable it — see [Settings sync](#settings-sync-optional-players-install-one-extra-mod). Turn it on when you want mod settings decided by the host rather than by each player's local file. |
-| **Use a map mod's distance cache** | **off** | Required for any mod that replaces the campaign map. See [Hosting a map-replacing mod](#hosting-a-map-replacing-mod) — leave it off otherwise. |
 | **Generate a new world with the active mods** | **off** | Also set by the **New world** box that a launch shows before making a new save. Only applies when a **new** save has to be made. On, the launcher runs the engine once with your mods loaded and generates the campaign from them; off, it copies the vanilla `default_new_game.sav`, which lists only Native, SandBoxCore, Sandbox and Coop — so the world will not contain your mods, and the launch says so. An existing save is always loaded untouched, whatever this is set to. Generating costs one extra engine run before the server starts (up to 15 minutes with heavy mods). |
 | **Bannerlord.Harmony / ButterLib / MBOptionScreen role** | **Client only** (`DependencyOnly`) | The launcher refuses to start if any of these is set to Server + Client (`Run`) or Mod decides (`AsShipped`). They are client-side infrastructure and need Mono.Cecil and the MonoMod assemblies, which the DedicatedServer package does not ship; the engine dies during assembly load about five seconds in. If you need a mod whose setup runs through Harmony at campaign creation, build that campaign in the real game and bring it over with **Import client save**. |
 | **Warn if loading stalls** (seconds) | empty (5 minutes) | How long the launch console waits with no loading progress before saying so. `0` turns the warning off. Heavy mods can legitimately load for a very long time — TAOM's authors quote up to two hours — so raise it or set `0` for those rather than being nagged. |

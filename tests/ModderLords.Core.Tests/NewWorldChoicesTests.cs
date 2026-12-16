@@ -1,5 +1,6 @@
 using ModderLords.Coop.Launch;
 using ModderLords.Coop.Saves;
+using ModderLords.Core.Overlay;
 using ModderLords.Core.Profiles;
 using static ModderLords.Coop.Launch.NewWorldChoices;
 
@@ -163,6 +164,19 @@ public class NewWorldChoicesTests : IDisposable
         var now = Now() with { Server = Defaults, SyncNeededBy = needs };
         Assert.Contains("Settings sync", Problem(now, Pick() with { Server = Defaults with { SettingsSync = false } }, NoSaves));
         Assert.Null(Problem(now, Pick() with { Server = Defaults with { SettingsSync = true } }, NoSaves));
+    }
+
+    [Fact]
+    public void DependencyOnlyModsLoseTheirCampaignSetupButLibrariesDoNot()
+    {
+        var mods = new[]
+        {
+            new ProfileMod { Id = "Bannerlord.Harmony", Role = ServerRole.DependencyOnly },
+            new ProfileMod { Id = "Bannerlord.UIExtenderEx", Role = ServerRole.DependencyOnly },
+            new ProfileMod { Id = "RBMCampaign", Role = ServerRole.DependencyOnly },
+            new ProfileMod { Id = "Diplomacy", Role = ServerRole.Run },
+        };
+        Assert.Equal(["RBMCampaign"], SetupSkippedFor(mods));
     }
 
     [Fact]

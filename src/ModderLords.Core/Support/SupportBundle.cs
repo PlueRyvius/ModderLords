@@ -345,7 +345,6 @@ public static class SupportBundleBuilder
         profile.AutomaticCompatibility,
         profile.ManualLoadOrder,
         profile.StallWarningSeconds,
-        profile.UseModDistanceCache,
         profile.GenerateWorldWithActiveMods,
         Server = new
         {

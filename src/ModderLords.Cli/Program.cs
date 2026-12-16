@@ -16,7 +16,7 @@ using ModderLords.Coop.Config;
 //   catalog  [--root <DedicatedServer>] [--source <dir>]...
 //   sync     --mods Id[:Run|DependencyOnly|AsShipped],...  [--remove-all]
 //   launch   [--mods ...] [--save NAME] [--port 7210] [--join-port 4200] [--region EU] [--dry-run] [--quiet-engine] [--stop-after SECONDS]
-//            [--manual-order] [--stall-seconds N|off] [--mod-distance-cache]
+//            [--manual-order] [--stall-seconds N|off]
 //            [--create-world NAME] [--create-world-timeout SECONDS]
 //            [--data-dir PATH] [--coop-data-dir PATH] [--world-log PATH] [--bundle-root PATH]
 //   saves
@@ -610,13 +610,6 @@ switch (cmd)
             policy: opts.ContainsKey("manual-order") ? LoadOrder.OrderPolicy.Manual : LoadOrder.OrderPolicy.Suggest);
         foreach (var i in order.Issues) Console.WriteLine("[ModderLords] order: " + i);
 
-        // Same refusal as LaunchSession.Prepare, before the overlay or the server package is touched: a map mod's own
-        // distance cache without --mod-distance-cache means the server loads SandBox's vanilla cache and crashes.
-        if (DistanceCacheOverride.PreflightProblem(selections.Select(x => x.Module), opts.ContainsKey("mod-distance-cache")) is { } cacheProblem)
-        {
-            if (!opts.ContainsKey("dry-run")) { Console.Error.WriteLine("[ModderLords] " + cacheProblem); return 2; }
-            Console.WriteLine("[ModderLords] WARNING " + cacheProblem);
-        }
 
         // Overlay first (it decides the junction paths the hook's search dirs point at), then the plan.
         OverlayPlan? overlayPlan = null;
@@ -709,11 +702,12 @@ switch (cmd)
             Visibility = diagnosticData is null ? null : ModderLords.Core.Profiles.ServerVisibility.None,
             ExtraEnvironment = extraEnv,
         };
-        // Off unless asked for: this is the one thing the launcher writes inside the DedicatedServer package.
-        // Called both ways so --no-mod-distance-cache (or simply omitting the flag) restores SandBox's original.
+        // Decided by the mods, as in LaunchSession.Prepare: on while a selected mod replaces the campaign map, and
+        // called both ways so a launch without one restores SandBox's original. --mod-distance-cache is still accepted
+        // and changes nothing.
+        var cacheModules = selections.Select(x => x.Module).ToList();
         if (!opts.ContainsKey("dry-run"))
-            foreach (var m in DistanceCacheOverride.Sync(paths, selections.Select(x => x.Module).ToList(),
-                         opts.ContainsKey("mod-distance-cache")).Messages)
+            foreach (var m in DistanceCacheOverride.Sync(paths, cacheModules, DistanceCacheOverride.Needed(cacheModules)).Messages)
                 Console.WriteLine("[ModderLords] " + m);
 
         // Pre-flight: the world about to be loaded vs the modules about to load it. This ad-hoc --mods path is the one

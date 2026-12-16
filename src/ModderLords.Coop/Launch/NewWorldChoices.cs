@@ -1,5 +1,6 @@
 using ModderLords.Coop.Config;
 using ModderLords.Coop.Saves;
+using ModderLords.Core.Overlay;
 using ModderLords.Core.Profiles;
 
 namespace ModderLords.Coop.Launch;
@@ -11,7 +12,7 @@ namespace ModderLords.Coop.Launch;
 /// seeing a choice (a player's report, 2026-12: "the save didn't have the DLC or other custom settings").
 /// <para>
 /// It also shows the Server tab settings a new host decides on before a first launch (server name, password, Steam,
-/// Settings sync, Server guards, the map-mod distance cache), because a host who doesn't read the hints never opens
+/// Settings sync, Server guards), because a host who doesn't read the hints never opens
 /// that tab. Those can be changed later; they are here so they are seen.
 /// </para>
 /// <para>
@@ -33,10 +34,12 @@ public static class NewWorldChoices
     /// <param name="DifficultyPreset">The preset the difficulty values match, or <see cref="DifficultyPresets.Custom"/>.</param>
     /// <param name="Server">The profile's Server tab settings shown in the box.</param>
     /// <param name="SyncNeededBy">What in the profile needs Settings sync on (<see cref="SyncNeededFor"/>).</param>
+    /// <param name="SetupSkipped">Mods whose campaign-start setup won't run in a generated world (<see cref="SetupSkippedFor"/>).</param>
     public sealed record Current(string SaveName, int ModCount, bool IsTaom, bool GenerateWithMods, bool WarSailsOn,
         bool BuildCanRunWarSails, bool HasWarSailsTemplate, string DifficultyPreset, ServerChoices? Server = null,
-        IReadOnlyList<string>? SyncNeededBy = null)
+        IReadOnlyList<string>? SyncNeededBy = null, IReadOnlyList<string>? SetupSkipped = null)
     {
+        public IReadOnlyList<string> SkippedSetup => SetupSkipped ?? [];
         public bool HasMods => ModCount > 0;
         public ServerChoices ServerNow => Server ?? ServerChoices.From(new Profile());
         public IReadOnlyList<string> SyncNeeds => SyncNeededBy ?? [];
@@ -44,10 +47,10 @@ public static class NewWorldChoices
 
     /// <summary>The Server tab settings the box shows, as the profile stores them.</summary>
     public sealed record ServerChoices(string ServerName, string Password, bool Steam, ServerVisibility Visibility,
-        bool SettingsSync, bool CompatGuards, bool UseModDistanceCache)
+        bool SettingsSync, bool CompatGuards)
     {
         public static ServerChoices From(Profile p) => new(p.Server.ServerName, p.Server.Password, p.Server.Steam,
-            p.Server.Visibility, p.SettingsSync, p.CompatGuards, p.UseModDistanceCache);
+            p.Server.Visibility, p.SettingsSync, p.CompatGuards);
 
         /// <summary>Writes these into <paramref name="p"/>, as the Server tab's bindings do.</summary>
         public void ApplyTo(Profile p)
@@ -58,12 +61,24 @@ public static class NewWorldChoices
             p.Server.Visibility = Visibility;
             p.SettingsSync = SettingsSync;
             p.CompatGuards = CompatGuards;
-            p.UseModDistanceCache = UseModDistanceCache;
         }
     }
 
     /// <summary>What the host picked. <paramref name="DifficultyPreset"/> Custom keeps the values as they are.</summary>
     public sealed record Answer(string SaveName, bool GenerateWithMods, bool WarSails, string DifficultyPreset, ServerChoices? Server = null);
+
+    /// <summary>Libraries with nothing to set up in a campaign: Dependency-only is their normal role, not a loss.</summary>
+    private static readonly HashSet<string> Libraries = new(StringComparer.OrdinalIgnoreCase)
+        { "Bannerlord.Harmony", "Bannerlord.ButterLib", "Bannerlord.MBOptionScreen", "Bannerlord.UIExtenderEx" };
+
+    /// <summary>
+    /// Mods set to Dependency-only, apart from the libraries every modded server loads that way: their code doesn't run
+    /// on the server, so it doesn't run while a world is generated either, and whatever they would set up when a
+    /// campaign starts is missing from it for good. The launch log said so in a note; the box says it before the world
+    /// is made, while it can still be changed on the Mods tab.
+    /// </summary>
+    public static IReadOnlyList<string> SetupSkippedFor(IEnumerable<ProfileMod> enabled) =>
+        enabled.Where(m => m.Role == ServerRole.DependencyOnly && !Libraries.Contains(m.Id)).Select(m => m.Id).ToList();
 
     /// <summary>
     /// What in a profile needs Settings sync on, by name: mods whose co-op support is in the ModderLords.Compat module

@@ -700,7 +700,8 @@ public partial class HostViewModel : ObservableObject
                 LaunchSession.WarSailsOn(paths), SaveWarSailsCheck.BuildCanRun(paths), SavePreparer.FindTemplate(paths, warSails: true) is not null,
                 settings.Count == 0 ? DifficultyPresets.Custom : DifficultyPresets.Detect(Value),
                 NewWorldChoices.ServerChoices.From(launchProfile),
-                NewWorldChoices.SyncNeededFor(ids, launchProfile.EnabledMods.Any(m => m.Role == ServerRole.ClientOptional)));
+                NewWorldChoices.SyncNeededFor(ids, launchProfile.EnabledMods.Any(m => m.Role == ServerRole.ClientOptional)),
+                NewWorldChoices.SetupSkippedFor(launchProfile.EnabledMods));
             var birth = Value("difficulty.birthAndDeath");
             var text = (birth is null ? "" : Loc.F("Aging, births and natural deaths: {0}. ", birth == "true" ? Loc.T("on") : Loc.T("off")))
                 + Loc.T("Coop applies the difficulty at every server start, so you can change it later on the Gameplay tab. Fast forward, cheats, battle size and Coop's other options are there too.");
@@ -710,10 +711,10 @@ public partial class HostViewModel : ObservableObject
         var window = new NewWorldWindow(current, name => SavePreparer.Exists(paths, name), GameplayPresets, summary, Visibilities) { Owner = Application.Current.MainWindow };
         if (window.ShowDialog() != true || window.Answer is not { } answer)
         {
-            if (window.ReviewGameplayRequested)
+            if (window.ReviewTab is { } tab)
             {
-                LoadGameplay();
-                (Application.Current.MainWindow as MainWindow)?.GoToTab("Gameplay");
+                if (tab == "Gameplay") LoadGameplay();
+                (Application.Current.MainWindow as MainWindow)?.GoToTab(tab);
             }
             AddLine(LogCategory.Tool, "[ModderLords] new world: cancelled; nothing was launched");
             return false;
@@ -747,7 +748,7 @@ public partial class HostViewModel : ObservableObject
             (generated ? $"made with {current.ModCount} mod(s)" : current.HasMods ? "copied from Coop's vanilla world, without the mods" : "a world without mods") +
             (current.BuildCanRunWarSails ? $", War Sails {(answer.WarSails ? "on" : "off")}" : "") + $", difficulty {answer.DifficultyPreset}");
         if (changes.Server is { } s) AddLine(LogCategory.Tool, $"[ModderLords] new world: server settings saved to the profile (Settings sync {(s.SettingsSync ? "on" : "off")}, " +
-            $"Server guards {(s.CompatGuards ? "on" : "off")}, Steam {(s.Steam ? s.Visibility.ToString() : "off")}, map distance cache {(s.UseModDistanceCache ? "on" : "off")})");
+            $"Server guards {(s.CompatGuards ? "on" : "off")}, Steam {(s.Steam ? s.Visibility.ToString() : "off")})");
         foreach (var (path, raw) in changes.ModConfig) AddLine(LogCategory.Tool, $"[ModderLords] new world: set {path} = {raw} in mod-config.json");
         return true;
     }
