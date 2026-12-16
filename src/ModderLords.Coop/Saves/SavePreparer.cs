@@ -28,12 +28,29 @@ public static class SavePreparer
 
     public sealed record Result(string SavePath, bool CreatedFromTemplate, string? TemplateUsed);
 
-    /// <summary>Returns the template path in the data dir, falling back to the one shipped in the package.</summary>
-    public static string? FindTemplate(ServerPaths paths)
+    /// <summary>
+    /// Coop's template for a world made with War Sails: its header lists NavalDLC, where <see cref="TemplateFileName"/>
+    /// lists Native;SandBoxCore;Sandbox;Coop only. Coop packages that can run War Sails ship both.
+    /// </summary>
+    public const string WarSailsTemplateFileName = SaveHeaderReader.TemplateSaveName + "_warsails.sav";
+
+    /// <summary>
+    /// The template a new world is copied from, for the server's current <c>modOptions.warSails</c>: in the data dir,
+    /// or the one shipped in the package. See <see cref="FindTemplate(ServerPaths, bool)"/>.
+    /// </summary>
+    public static string? FindTemplate(ServerPaths paths) => FindTemplate(paths, LaunchSession.WarSailsOn(paths));
+
+    /// <summary>
+    /// Returns the template path in the data dir, falling back to the one shipped in the package. With War Sails on,
+    /// only the War Sails template will do: a save copied from the plain one has no NavalDLC in its header, and Coop
+    /// stops a server whose save and setting disagree with exit code 9. Null when there is none.
+    /// </summary>
+    public static string? FindTemplate(ServerPaths paths, bool warSails)
     {
-        var inData = Path.Combine(paths.SavesDir, TemplateFileName);
+        var name = warSails ? WarSailsTemplateFileName : TemplateFileName;
+        var inData = Path.Combine(paths.SavesDir, name);
         if (File.Exists(inData)) return inData;
-        var inPackage = Path.Combine(paths.DedicatedServerRoot, "server-data", "Game Saves", TemplateFileName);
+        var inPackage = Path.Combine(paths.DedicatedServerRoot, "server-data", "Game Saves", name);
         return File.Exists(inPackage) ? inPackage : null;
     }
 
@@ -48,8 +65,12 @@ public static class SavePreparer
         var target = SavePath(paths, saveName);
         if (File.Exists(target)) return new Result(target, false, null);
 
-        var template = FindTemplate(paths) ?? throw new FileNotFoundException(
-            $"No {TemplateFileName} found in '{paths.SavesDir}' or the server package; cannot bootstrap a new world.");
+        var warSails = LaunchSession.WarSailsOn(paths);
+        var template = FindTemplate(paths, warSails) ?? throw new FileNotFoundException(warSails
+            ? $"War Sails is on (modOptions.warSails in mod-config.json), and there is no {WarSailsTemplateFileName} in '{paths.SavesDir}' " +
+              $"or the server package. A world copied from {TemplateFileName} has no War Sails, and Coop would stop the server with exit code 9. " +
+              "Tick \"Generate a new world with the active mods\" on the Server tab, or turn War Sails off."
+            : $"No {TemplateFileName} found in '{paths.SavesDir}' or the server package; cannot bootstrap a new world.");
         Directory.CreateDirectory(paths.SavesDir);
         var tmp = target + ".modderlords-tmp";
         File.Copy(template, tmp, overwrite: true);

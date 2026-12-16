@@ -69,6 +69,12 @@ to get them. [More](#share-codes)
 Tick the server's mods, pick a world on **Saves**, and press **Launch server**. Then send players your list from
 **Share**. [More](#hosting)
 
+### Start a new world with my mods and War Sails?
+<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, difficulty, vanilla world, no mods in save, generate, create world -->
+
+Press **Launch server** with a save name that doesn't exist yet. A **New world** box asks how to make it. Tick **Make
+the world with your mods**, and **Make the world with War Sails** if you want it. [More](#a-new-world)
+
 ### Play on the server I host, on the same PC?
 <!-- help-keywords: join, launch client, own server, same pc, connect -->
 
@@ -224,6 +230,36 @@ to it unticked.
 
 ModderLords never copies or edits your mods. It links them into the server, so Workshop updates arrive by
 themselves. The banner tells you when a mod updated, because the server needs a restart and players need the update too.
+
+### A new world
+<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, difficulty, preset, vanilla world, no mods in save, mods missing, generate, create world, default_new_game, settings sync, server guards, password, server name, steam -->
+
+A world remembers some things from the day it is made: whether your mods were loaded when the campaign was made, and
+whether War Sails was on. Neither can be changed later. So when **Launch server** is about to make a new world (no
+save name yet, or a name with no save on disk), a **New world** box shows these first:
+
+- **Save name**: the new world's name. With no name yet it offers `world_` and the date. A name that is already a
+  save is refused: pick that save on **Saves** to load it.
+- **Make the world with your mods (recommended)**: the Server tab's **Generate a new world with the active mods**.
+  Off, the world is a copy of Coop's vanilla world and has none of your mods in it. On, the engine runs once with your
+  mods loaded and makes the world from them, which takes a few extra minutes. TAOM worlds are always made this way;
+  with no mods enabled there is nothing to choose.
+- **Make the world with War Sails**: `modOptions.warSails` in `mod-config.json` (off by default). Shown only when the
+  installed Coop server can run War Sails. A world copied from Coop's vanilla world gets War Sails from Coop's War
+  Sails template (`default_new_game_warsails.sav`); a server with no such template needs **Make the world with your
+  mods** for it, and the box says so.
+- **Difficulty**: the Gameplay tab's presets (Freebooter, Warrior, Bannerlord). Coop applies difficulty at every
+  server start, so this one can be changed later. **Review Gameplay settings** closes the box, launches nothing and
+  opens the Gameplay tab.
+- **Server**: the Server tab settings a new host should decide on before the first launch: **Server name**,
+  **Password**, **List on Steam** and its visibility, **Settings sync** (players install ModderLords.Compat too),
+  **Server guards** and **Use a map mod's distance cache**. These can be changed later on the Server tab. When the
+  profile has TAOM, Living Economy, Fourberie or Client optional mods, Create stays disabled until Settings sync is
+  ticked, because the launch would stop without it.
+
+**Create and launch** saves the choices to the profile and `mod-config.json`, the same as changing them on the Server
+and Gameplay tabs, and launches. **Cancel** launches nothing and changes nothing. A save that already exists is loaded
+as it is and the box doesn't show.
 
 ### Keeping your single-player character
 <!-- help-tab: Saves -->
@@ -587,6 +623,12 @@ Two things happen before the game starts, so it reaches the main menu with nobod
 
 ### The server
 
+Before preparing, the Host tab's **New world** box (`NewWorldChoices`, `NewWorldWindow`) runs when the save name is
+empty or not on disk. `NewWorldChoices` is the decision without WPF: `Asks` (when it shows), `Problem` (what keeps
+Create disabled) and `ChangesFor` (the profile's save name and `GenerateWorldWithActiveMods`, and the `mod-config.json`
+keys to set through `ModConfig.Apply`, only keys the file has, plus `ServerChoices`, the Server tab settings it shows). It is skipped for the relaunch after accepting Coop's
+terms and for scheduled restarts. The CLI and the test harness don't show it.
+
 `LaunchSession.Prepare` turns a profile into a launch plan:
 
 1. **Select** the modules and resolve the load order. On the server Coop always loads last, as the official host does.
@@ -597,7 +639,10 @@ Two things happen before the game starts, so it reaches the main menu with nobod
 3. **Overlay**: a mod whose manifest says "client only" gets a shadow copy of its `SubModule.xml` so the headless
    server accepts it. Folders a profile keeps off the server ("Folders: server and client") are left out the same way.
    The mod's own files are never changed.
-4. **Write config**: `server-config.json`, with a backup each time.
+4. **Write config**: `server-config.json`, with a backup each time. A named save that is not on disk yet and is not
+   being generated is copied from Coop's template: `default_new_game.sav`, or `default_new_game_warsails.sav` when
+   `modOptions.warSails` is on (`SavePreparer.FindTemplate`). With War Sails on and no War Sails template the launch
+   stops and says why, since the plain template has no NavalDLC and Coop would stop with exit code 9.
 5. **Write the recipe** (below) into the bundled `ModderLords.Compat`.
 6. **Start the engine** with `ModderLords.Hook` as a .NET startup hook. The engine looks up every DLL by bare name, so
    the hook resolves each mod's own libraries, and the client-only UI assemblies some mods reference.

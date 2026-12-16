@@ -489,7 +489,7 @@ public partial class MainWindow : Window
     private string? CurrentTabName() =>
         Tabs.SelectedItem is TabItem { Header: string header } ? Help.HelpLibrary.TabNames.FirstOrDefault(n => Loc.T(n) == header) : null;
 
-    private bool GoToTab(string english)
+    internal bool GoToTab(string english)
     {
         var tab = Tabs.Items.OfType<TabItem>().FirstOrDefault(t => t.Header is string h && h == Loc.T(english));
         if (tab is null || tab.Visibility != Visibility.Visible || !tab.IsEnabled) return false;
