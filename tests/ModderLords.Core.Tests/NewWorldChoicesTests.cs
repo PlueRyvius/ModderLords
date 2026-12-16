@@ -92,6 +92,33 @@ public class NewWorldChoicesTests : IDisposable
         Assert.Equal([("modOptions.warSails", "false")], ChangesFor(Now(warSails: true), Pick(warSails: false), AllKeys).ModConfig);
     }
 
+    // Coop's server package ships War Sails whether or not the host owns it; a host without it could not join the world.
+    [Fact]
+    public void WarSailsStartsOffWhenTheHostsGameLacksIt()
+    {
+        Assert.True(StartsWithWarSails(Now(warSails: true) with { HostHasWarSails = true }));
+        Assert.True(StartsWithWarSails(Now(warSails: true)), "no game folder known: keep the server's setting");
+        Assert.False(StartsWithWarSails(Now(warSails: true) with { HostHasWarSails = false }));
+        Assert.False(StartsWithWarSails(Now(warSails: false) with { HostHasWarSails = true }));
+        Assert.False(StartsWithWarSails(Now(warSails: true, canRun: false)));
+    }
+
+    [Fact]
+    public void LeavingWarSailsOffForAHostWithoutItTurnsItOff() =>
+        Assert.Equal([("modOptions.warSails", "false")],
+            ChangesFor(Now(warSails: true) with { HostHasWarSails = false }, Pick(warSails: false), AllKeys).ModConfig);
+
+    [Fact]
+    public void TheGameHasWarSailsWhenItsModuleFolderIsThere()
+    {
+        Assert.Null(GameHasWarSails(null));
+        Assert.Null(GameHasWarSails(Path.Combine(_root, "no-such-game")));
+        Directory.CreateDirectory(Path.Combine(_root, "Modules", "Native"));
+        Assert.False(GameHasWarSails(_root));
+        Directory.CreateDirectory(Path.Combine(_root, "Modules", "NavalDLC"));
+        Assert.True(GameHasWarSails(_root));
+    }
+
     [Fact]
     public void WarSailsIsLeftAloneWhenTheBuildCannotRunIt() =>
         Assert.Empty(ChangesFor(Now(canRun: false), Pick(warSails: true), AllKeys).ModConfig);

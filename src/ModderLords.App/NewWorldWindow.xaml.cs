@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using ModderLords.App.Localization;
 using ModderLords.App.ViewModels;
 using ModderLords.Coop.Config;
@@ -39,7 +40,7 @@ public partial class NewWorldWindow : Window
         GenerateBox.IsEnabled = current.HasMods && !current.IsTaom;
         GenerateBox.Visibility = current.HasMods || current.IsTaom ? Visibility.Visible : Visibility.Collapsed;
 
-        WarSailsBox.IsChecked = current.BuildCanRunWarSails && current.WarSailsOn;
+        WarSailsBox.IsChecked = NewWorldChoices.StartsWithWarSails(current);
         WarSailsBox.Visibility = NewWorldChoices.OffersWarSails(current) ? Visibility.Visible : Visibility.Collapsed;
 
         // Custom is offered only when the values are custom now: it means "keep them as they are".
@@ -104,9 +105,12 @@ public partial class NewWorldWindow : Window
         SetupText.Text = _current.SkippedSetup.Count == 0 ? "" : Loc.F("{0}: Dependency-only on the Mods tab, so their code won't run while the world is made, and anything they set up when a campaign starts will be missing from it. Give them another role if that matters.", string.Join(", ", _current.SkippedSetup));
         SetupText.Visibility = generates && _current.SkippedSetup.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ModSettingsPanel.Visibility = generates ? Visibility.Visible : Visibility.Collapsed;
-        WarSailsText.Text = NewWorldChoices.OffersWarSails(_current)
-            ? Loc.T("The world remembers this, and Coop will not load it with War Sails the other way round. Players join with War Sails on when this is on, and off when it is off.")
-            : Loc.T("This Coop server cannot run War Sails, so the world is made without it.");
+        WarSailsText.Text = !NewWorldChoices.OffersWarSails(_current)
+            ? Loc.T("This Coop server cannot run War Sails, so the world is made without it.")
+            : _current.HostHasWarSails == false
+                ? Loc.T("Your game doesn't have War Sails, so you couldn't join a world made with it. Every player needs the DLC. Tick it only to host for players who own it.")
+                : Loc.T("The world remembers this, and Coop will not load it with War Sails the other way round. Players join with War Sails on when this is on, and off when it is off.");
+        WarSailsText.Foreground = (Brush)FindResource(_current.HostHasWarSails == false && WarSailsBox.IsChecked == true ? "WarningForeground" : "MutedForeground");
 
         var problem = NewWorldChoices.Problem(_current, answer, _saveExists);
         var syncNeeds = string.Join(", ", _current.SyncNeeds.Select(Loc.T));

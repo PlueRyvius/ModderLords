@@ -766,5 +766,6 @@
   "Make a new world and host it: choose its name, whether it has your mods and War Sails, and the difficulty. The save the profile used before stays on the Saves tab.": "创建一个新世界并托管它：选择名称、是否包含你的模组和 War Sails，以及难度。此配置之前使用的存档仍保留在“存档”选项卡中。",
   "Host the save picked on the Saves tab (the last world you hosted). With no save yet, asks for a new world first.": "托管在“存档”选项卡中选中的存档（即你上次托管的世界）。如果还没有存档，会先询问新世界的设置。",
   "Launch server hosts the save picked here. For a new world, use Create new world beside Launch server.": "“启动服务器”会托管这里选中的存档。要新建世界，请使用“启动服务器”旁边的“创建新世界”。",
-  "To host a campaign you started yourself: start Bannerlord with this profile's mods (Launch client), begin the campaign and save it, then import that save here. For a fresh world with the mods in it, use Create new world instead.": "要托管你自己开始的战役：用此配置的模组启动 Bannerlord（启动客户端），开始战役并存档，然后在此导入该存档。如需包含模组的全新世界，请改用“创建新世界”。"
+  "To host a campaign you started yourself: start Bannerlord with this profile's mods (Launch client), begin the campaign and save it, then import that save here. For a fresh world with the mods in it, use Create new world instead.": "要托管你自己开始的战役：用此配置的模组启动 Bannerlord（启动客户端），开始战役并存档，然后在此导入该存档。如需包含模组的全新世界，请改用“创建新世界”。",
+  "Your game doesn't have War Sails, so you couldn't join a world made with it. Every player needs the DLC. Tick it only to host for players who own it.": "你的游戏没有 War Sails，所以你无法加入用它创建的世界。每位玩家都需要这个 DLC。只有在为拥有它的玩家托管时才勾选。"
 }

@@ -35,9 +35,11 @@ public static class NewWorldChoices
     /// <param name="Server">The profile's Server tab settings shown in the box.</param>
     /// <param name="SyncNeededBy">What in the profile needs Settings sync on (<see cref="SyncNeededFor"/>).</param>
     /// <param name="SetupSkipped">Mods whose campaign-start setup won't run in a generated world (<see cref="SetupSkippedFor"/>).</param>
+    /// <param name="HostHasWarSails">The host's own game has War Sails installed (<see cref="GameHasWarSails"/>); null when
+    /// the game folder is not known.</param>
     public sealed record Current(string SaveName, int ModCount, bool IsTaom, bool GenerateWithMods, bool WarSailsOn,
         bool BuildCanRunWarSails, bool HasWarSailsTemplate, string DifficultyPreset, ServerChoices? Server = null,
-        IReadOnlyList<string>? SyncNeededBy = null, IReadOnlyList<string>? SetupSkipped = null)
+        IReadOnlyList<string>? SyncNeededBy = null, IReadOnlyList<string>? SetupSkipped = null, bool? HostHasWarSails = null)
     {
         public IReadOnlyList<string> SkippedSetup => SetupSkipped ?? [];
         public bool HasMods => ModCount > 0;
@@ -116,6 +118,20 @@ public static class NewWorldChoices
 
     /// <summary>Whether the box offers War Sails at all: only when this Coop build can run it.</summary>
     public static bool OffersWarSails(Current current) => current.BuildCanRunWarSails;
+
+    /// <summary>
+    /// Whether the box starts with War Sails ticked: when the server has it on, unless the host's own game lacks it.
+    /// Coop's server package ships War Sails whether or not anyone owns it, so a host without the DLC would otherwise
+    /// make a world they cannot join.
+    /// </summary>
+    public static bool StartsWithWarSails(Current current) =>
+        current.BuildCanRunWarSails && current.WarSailsOn && current.HostHasWarSails != false;
+
+    /// <summary>Whether the host's game (its root folder) has War Sails installed; null when there is no game folder.
+    /// Steam installs the DLC's module folder only for an owner.</summary>
+    public static bool? GameHasWarSails(string? gameRoot) =>
+        string.IsNullOrEmpty(gameRoot) || !Directory.Exists(gameRoot) ? null
+            : Directory.Exists(Path.Combine(gameRoot, "Modules", SaveWarSailsCheck.WarSailsModuleId));
 
     /// <summary>
     /// Why Create cannot go ahead with <paramref name="answer"/>, or null when it can. The box shows this and keeps

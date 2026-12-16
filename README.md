@@ -577,7 +577,8 @@ player file loads without one, and players make new characters.
 **Launch server** hosts the save picked here. **Create new world**, beside it, makes a new one (so does Launch server
 when the profile has no save yet). Before launching, a **New world** box shows what the world keeps:
 the save name, **Make the world with your mods** (the Server tab's **Generate a new world with the active mods**),
-**Make the world with War Sails** (`modOptions.warSails`, when the Coop server can run it), the difficulty preset
+**Make the world with War Sails** (`modOptions.warSails`, when the Coop server can run it; unticked when your own game
+has no War Sails, since every player needs it), the difficulty preset
 with a link to the Gameplay tab, and the main Server tab settings (server name, password, Steam, Settings sync, Server
 guards). **Create and launch** saves the choices; **Cancel** launches nothing. Left off, the
 world is copied from the official `default_new_game.sav` (or `default_new_game_warsails.sav` with War Sails on) and is
