@@ -88,11 +88,12 @@ Drop the game's crash folder or log file on the window. ModderLords says what cr
 and how often those mods crashed for others this week. Nothing is sent. [More](#dropping-files)
 
 ### Ask for help with a problem?
-<!-- help-keywords: report, bug, support, issue, github, help, contact, crash, broken, black screen, which mod -->
+<!-- help-keywords: report, bug, support, issue, github, help, contact, crash, broken, black screen, which mod, describe, something weird -->
 
 Press **I have a problem…** on the top bar. It first reads your last game's logs and names the mod most likely behind
-the error, with a button to turn it off. Still stuck? It packs the logs that matter into a redacted zip and opens the
-GitHub bug form, or sends the zip straight to ModderLords if you choose. [More](#i-have-a-problem)
+the error, with a button to turn it off. Still stuck, or it wasn't a crash? Describe what happened, and it packs your
+words and the logs that matter into a redacted zip and opens the GitHub bug form, or sends the zip straight to
+ModderLords if you choose. [More](#i-have-a-problem)
 
 ### Change a mod's settings for everyone on my server?
 <!-- help-keywords: mcm, mod settings, settings sync, config, options, same settings, retinues settings, settings.ini -->
@@ -445,7 +446,7 @@ Copies of the hosted save at start, hourly while running, and after stopping. Pi
 on the Saves tab and the next launch loads it.
 
 ### I have a problem
-<!-- help-keywords: report a problem, report, bug, support, zip, logs, send logs, issue, crash, error, which mod, broken screen, black screen, turn off mod -->
+<!-- help-keywords: report a problem, report, bug, support, zip, logs, send logs, issue, crash, error, which mod, broken screen, black screen, turn off mod, describe, description, not a crash, something weird -->
 
 **I have a problem…** on the top bar first reads the logs of your last game session on this PC and looks for an error
 thrown by a mod's own code. When it finds one it says which mod, where you were (the party screen, a battle, loading
@@ -456,7 +457,12 @@ copies what it found.
 It reads only this PC's logs. If you play on someone else's server and nothing is found, the error may be on their
 side: ask the host to open **I have a problem…** too. When you host on the same PC as your game, both sides are read.
 
-**Still stuck? Send a report** builds a redacted support zip of the logs that matter, with what was found in
+**Still stuck? Send a report** starts with **Describe what happened**: type what you saw, where in the game and what
+you were doing, such as "party names show the wrong text after loading a save". It is optional, but it is the only
+way to report something that went wrong without an error in the logs. It opens by itself when no error was found.
+Your words go into the zip as `description.txt`, redacted like the logs.
+
+The report builds a redacted support zip of the logs that matter, with your description and what was found in
 `triage.txt`, and opens the GitHub bug form, where you attach it. Or press **Send to ModderLords**: the same zip
 (never a save) goes privately to the maintainer, is deleted after 30 days, and you get an id to quote in your issue.
 See [the support report](#the-support-report).
@@ -854,7 +860,8 @@ log (`rgl_log_<pid>.txt`, one per game process) marks when the last session star
 then are read, so an old error is not blamed. It parses .NET exceptions, collapses repeats, and blames the first one
 whose stack has a mod's own code in it, matched by the DLL names in the mods' `SubModule.xml`; libraries that run
 other mods' code (Harmony, ButterLib, UIExtenderEx, MCM, Coop) are blamed only when no other mod is in the trace. The
-result goes into the bundle as `triage.txt`, and `ModderLords.Cli triage BUNDLE.zip` runs the same on a bundle someone
+result goes into the bundle as `triage.txt`, and the player's own words from **Describe what happened** as
+`description.txt` (trimmed to 4,000 characters, redacted like the rest). `ModderLords.Cli triage BUNDLE.zip` runs the same on a bundle someone
 sent. The bundle itself gathers the launch plan, profile, module list and the recent logs that matter from the launcher,
 server, game, Coop, crash folder and mods. It redacts them: folder paths, user and PC names, passwords and keys, IP
 addresses and Steam ids. It packs a zip with a manifest of every file and its hash. A save is only added if you pick

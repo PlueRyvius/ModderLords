@@ -36,7 +36,13 @@
 
             <Expander x:Name="ReportExpander" Header="{l:T 'Still stuck? Send a report'}" FontWeight="Bold">
             <StackPanel TextElement.FontWeight="Normal" Margin="0,8,0,0">
-            <TextBlock Margin="0,6,0,12" TextWrapping="Wrap"
+            <TextBlock Text="{l:T 'Describe what happened'}" FontWeight="Bold" Margin="0,6,0,3" />
+            <TextBlock Margin="0,0,0,5" TextWrapping="Wrap" Foreground="{DynamicResource MutedForeground}"
+                       Text="{l:T 'Optional, but it helps most when nothing crashed: what you saw, where in the game, and what you were doing. For example: party names show the wrong text after loading a save.'}" />
+            <TextBox x:Name="DescriptionBox" MinHeight="70" MaxHeight="160" AcceptsReturn="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto" MaxLength="4000" Margin="0,0,0,12"
+                     AutomationProperties.Name="{l:T 'Describe what happened'}" />
+            <TextBlock Margin="0,0,0,12" TextWrapping="Wrap"
                        Text="{l:T 'ModderLords will make a redacted ZIP on this computer, open the GitHub report form, and select the ZIP in Explorer so you can drag it into the form. Nothing is uploaded automatically.'}" />
             <TextBlock x:Name="SendNote" Margin="0,0,0,12" TextWrapping="Wrap"
                        Text="{l:T 'Or press Send to ModderLords: the same ZIP, never a save, goes to the ModderLords maintainer only (not public), is deleted after 30 days, and you get an id to quote in a GitHub issue.'}" />
