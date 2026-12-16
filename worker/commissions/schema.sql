@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS mods (
   raised_cents INTEGER NOT NULL DEFAULT 0 CHECK (raised_cents >= 0),
   backers INTEGER NOT NULL DEFAULT 0 CHECK (backers >= 0),
   status TEXT NOT NULL DEFAULT 'funding' CHECK (status IN ('funding', 'in_progress', 'released', 'hidden')),
+  author_status TEXT NOT NULL DEFAULT 'not_told' CHECK (author_status IN ('not_told', 'told', 'agreed', 'objected')),
+                                   -- admin only; 'objected' forces status 'hidden'
   note TEXT,                       -- a short public line, e.g. "Author said yes"
   release_link TEXT,               -- where the free patch is, once released
   updated TEXT NOT NULL

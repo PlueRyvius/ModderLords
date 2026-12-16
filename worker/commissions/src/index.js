@@ -32,12 +32,12 @@ const admin = (status, body, extra = {}) =>
 const redirect = (to, extra = {}) => new Response(null, { status: 303, headers: { ...BASE, Location: to, ...extra } });
 
 const MESSAGES = {
-  sent: { text: "Thanks! Your request is in. I'll look at it and ask the mod's author before it goes on the board." },
+  sent: { text: "Thanks! Your request is in. I'll look at it and let the mod's author know." },
   limit: { text: "Too many requests just now. Please try again later.", bad: true },
   invalid: { text: "Please give the mod's name.", bad: true },
   check: { text: "The human check did not pass. Please try again.", bad: true },
 };
-const DONE = { saved: "Saved.", paid: "Payment added.", deleted: "Deleted.", promoted: "Added to the board as hidden. Set its status (and a goal, if you want one) when the author agrees.", bad: "That did not look right; nothing changed." };
+const DONE = { saved: "Saved.", paid: "Payment added.", deleted: "Deleted.", promoted: "Added to the board as hidden. Tell the author, then set its status (and a goal, if you want one).", bad: "That did not look right; nothing changed." };
 
 /** A POST from another site is refused. Browsers say so in Sec-Fetch-Site; older ones only send Origin. */
 function fromHere(request, url) {
@@ -94,11 +94,11 @@ function modFrom(form) {
   const raised = data.parseMoney(form.get("raised") ?? "0");
   const backers = intIn(form.get("backers") ?? "0");
   const name = data.clean(form.get("name"), data.LIMITS.name);
-  const size = form.get("size"), status = form.get("status");
-  if (!name || goal === null || raised === null || backers === null || !data.SIZES.includes(size) || !data.STATUSES.includes(status)) return null;
+  const size = form.get("size"), status = form.get("status"), author = form.get("author_status") ?? "not_told";
+  if (!name || goal === null || raised === null || backers === null || !data.SIZES.includes(size) || !data.STATUSES.includes(status) || !data.AUTHOR_STATUSES.includes(author)) return null;
   const id = form.get("id") ? intIn(form.get("id")) : null;
   return {
-    id, name, size, status, goal_cents: goal, raised_cents: raised, backers,
+    id, name, size, status, author_status: author, goal_cents: goal, raised_cents: raised, backers,
     link: data.cleanLink(form.get("link")),
     note: data.clean(form.get("note"), data.LIMITS.note),
     release_link: data.cleanLink(form.get("release_link")),

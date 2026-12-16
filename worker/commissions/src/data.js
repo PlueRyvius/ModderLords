@@ -3,6 +3,7 @@
 export const STATUSES = ["funding", "in_progress", "released", "hidden"];
 export const PUBLIC_STATUSES = ["funding", "in_progress", "released"];
 export const SIZES = ["small", "medium", "large"];
+export const AUTHOR_STATUSES = ["not_told", "told", "agreed", "objected"];
 
 
 export const LIMITS = { name: 100, link: 300, details: 2000, contact: 100, note: 200 };
@@ -65,7 +66,7 @@ export async function deleteRequest(db, id) {
   await db.prepare("DELETE FROM requests WHERE id = ?").bind(id).run();
 }
 
-/** Puts a request on the board as a hidden mod (so nothing goes public before the author says yes), then drops it. */
+/** Puts a request on the board as a hidden mod (so nothing goes public before the maintainer has looked), then drops it. */
 export async function promoteRequest(db, id) {
   const r = await db.prepare("SELECT * FROM requests WHERE id = ?").bind(id).first();
   if (!r) return false;
@@ -76,14 +77,16 @@ export async function promoteRequest(db, id) {
 }
 
 export async function saveMod(db, m) {
+  // An author who objects takes the mod off the board, whatever status was picked.
+  const status = m.author_status === "objected" ? "hidden" : m.status;
   if (m.id) {
     await db.prepare(`UPDATE mods SET name = ?, link = ?, size = ?, goal_cents = ?, raised_cents = ?, backers = ?,
-      status = ?, note = ?, release_link = ?, updated = ? WHERE id = ?`)
-      .bind(m.name, m.link, m.size, m.goal_cents, m.raised_cents, m.backers, m.status, m.note, m.release_link, now(), m.id).run();
+      status = ?, author_status = ?, note = ?, release_link = ?, updated = ? WHERE id = ?`)
+      .bind(m.name, m.link, m.size, m.goal_cents, m.raised_cents, m.backers, status, m.author_status, m.note, m.release_link, now(), m.id).run();
   } else {
-    await db.prepare(`INSERT INTO mods (name, link, size, goal_cents, raised_cents, backers, status, note, release_link, updated)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(m.name, m.link, m.size, m.goal_cents, m.raised_cents, m.backers, m.status, m.note, m.release_link, now()).run();
+    await db.prepare(`INSERT INTO mods (name, link, size, goal_cents, raised_cents, backers, status, author_status, note, release_link, updated)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(m.name, m.link, m.size, m.goal_cents, m.raised_cents, m.backers, status, m.author_status, m.note, m.release_link, now()).run();
   }
 }
 

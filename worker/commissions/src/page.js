@@ -1,11 +1,12 @@
 // The board's pages, built on the server. Every value from the database or a form goes through esc(). The public page
 // runs no script of its own; the only script is Cloudflare Turnstile's, when it is set up.
 
-import { money, PUBLIC_STATUSES, STATUSES, SIZES, LIMITS } from "./data.js";
+import { money, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from "./data.js";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const LABEL = { funding: "Funding", in_progress: "In progress", released: "Released", hidden: "Hidden" };
+const AUTHOR_LABEL = { not_told: "Author not yet told", told: "Author told", agreed: "Author agreed", objected: "Author objected" };
 const SIZE_LABEL = { small: "Small", medium: "Medium", large: "Large" };
 
 const CSS = `
@@ -63,7 +64,8 @@ function modCard(m, supportUrl) {
 <div class="top"><h2>${name}</h2><span class="badge ${m.status}">${LABEL[m.status]}</span></div>
 <div class="meta">${SIZE_LABEL[m.size]}${m.note ? ` · ${esc(m.note)}` : ""}</div>
 ${progress}
-${action}</article>`;
+${action}
+<div class="meta">Not affiliated with or endorsed by the mod&#39;s author.</div></article>`;
 }
 
 export function boardPage(mods, { filter = "all", supportUrl, siteKey, message } = {}) {
@@ -76,7 +78,7 @@ export function boardPage(mods, { filter = "all", supportUrl, siteKey, message }
 <header class="head"><div style="flex:1 1 520px;display:flex;flex-direction:column;gap:10px">
 <div class="eyebrow">ModderLords commissions</div>
 <h1>Fund a Coop patch for your favourite mod</h1>
-<p class="lead">Chip in toward a mod. When a mod is funded I build the Bannerlord Coop patch and release it free for everyone. The money covers the AI compute the work takes.</p>
+<p class="lead">Chip in to fund the work on a mod&#39;s Coop patch. The money pays for the AI compute the work takes, and the patch is free for everyone when it&#39;s done. You are paying for the work, not for the download.</p>
 </div><a class="btn" href="#request">Request a mod</a></header>
 ${msg}
 <section class="stats" aria-label="Totals">
@@ -88,9 +90,9 @@ ${msg}
 <section class="grid">${shown.length ? shown.map((m) => modCard(m, supportUrl)).join("") : '<p class="empty">Nothing here yet.</p>'}</section>
 <section id="request" class="card how">
 <div><h2>How it works</h2><ol>
-<li>Request a mod. I check how big the job is and ask its author for permission.</li>
-<li>Once the author agrees, it goes on the board.</li>
-<li>Chip in on Buy Me a Coffee and put the mod's name in your message.</li>
+<li>Request a mod. I check how big the job is and let its author know.</li>
+<li>It goes on the board. If the author objects, it comes off and the money is refunded or moved to another mod.</li>
+<li>Chip in on Buy Me a Coffee and put the mod's name in your message. Backers get no early access or extras: everyone gets the same free patch.</li>
 <li>Once it is funded I build it, test it in a real Coop game, and release it free.</li>
 <li>Small fixes are free when I can get to them. If a game or Coop update means heavy rework, it may need funding again.</li>
 </ol></div>
@@ -126,6 +128,7 @@ function modForm(m = {}) {
 <label>Mod link<input name="link" maxlength="${LIMITS.link}" value="${esc(m.link)}"></label></div>
 <div class="row"><label>Size<select name="size">${opts(SIZES, m.size ?? "medium", SIZE_LABEL)}</select></label>
 <label>Status<select name="status">${opts(STATUSES, m.status ?? "hidden", LABEL)}</select></label>
+<label>Author<select name="author_status">${opts(AUTHOR_STATUSES, m.author_status ?? "not_told", AUTHOR_LABEL)}</select></label>
 <label>Goal ($, 0 = none)<input name="goal" inputmode="decimal" value="${dollars(m.goal_cents ?? 0)}"></label>
 <label>Raised ($)<input name="raised" inputmode="decimal" value="${dollars(m.raised_cents ?? 0)}"></label>
 <label>Backers<input name="backers" inputmode="numeric" value="${m.backers ?? 0}"></label></div>
@@ -136,7 +139,7 @@ function modForm(m = {}) {
 
 export function adminPage(mods, requests, message) {
   const modRows = mods.map((m) => `<section class="card stack" style="display:flex;flex-direction:column;gap:14px">
-<div class="top" style="display:flex;justify-content:space-between;gap:12px"><h2>${esc(m.name)}</h2><span class="badge ${m.status}">${LABEL[m.status]}</span></div>
+<div class="top" style="display:flex;justify-content:space-between;gap:12px"><h2>${esc(m.name)}</h2><span><span class="badge ${m.status}">${LABEL[m.status]}</span> <span class="badge hidden">${AUTHOR_LABEL[m.author_status]}</span></span></div>
 <form class="row" method="post" action="/admin/mod/${m.id}/payment">
 <label>Add a payment ($)<input name="amount" inputmode="decimal" required></label>
 <label style="flex:0 0 auto;flex-direction:row;align-items:center"><input type="checkbox" name="new_backer" value="1" checked style="min-height:auto"> New backer</label>

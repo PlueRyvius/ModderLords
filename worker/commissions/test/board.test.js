@@ -73,6 +73,8 @@ test("the board shows public mods, escaped, and never hidden ones", async () => 
   assert.ok(page.includes("&lt;script&gt;"));
   assert.ok(!page.includes("Secret mod"));
   assert.ok(page.includes("$50</b> of $100"));
+  assert.ok(page.includes("Not affiliated with or endorsed"));
+  assert.ok(!page.includes("Author not yet told"));
   assert.match(res.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
 });
 
@@ -143,6 +145,9 @@ test("admin adds a mod, takes a payment, and promotes a request as hidden", asyn
   const paid = env.DB.raw.prepare("SELECT * FROM mods").get();
   assert.equal(paid.raised_cents, 1250);
   assert.equal(paid.backers, 1);
+  await post(env, "/admin/mod", { id: String(mod.id), name: "Diplomacy", size: "small", status: "funding", author_status: "objected", goal: "40", raised: "12.50", backers: "1" }, h);
+  assert.equal(env.DB.raw.prepare("SELECT status FROM mods").get().status, "hidden");
+  assert.ok(!(await (await get(env, "/")).text()).includes("Diplomacy"));
   assert.equal((await post(env, "/admin/mod", { name: "Bad", size: "huge", status: "funding", goal: "1" }, h)).headers.get("Location"), "/admin?done=bad");
 
   await post(env, "/request", { mod_name: "<b>Requested</b>" });

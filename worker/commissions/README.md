@@ -7,10 +7,27 @@ is funded the patch is built and released free. The money covers AI compute, not
   "Chip in" or "Download free" button. Filter with `?status=funding|in_progress|released`.
 - `/request` (POST): the public request form. Requests are never shown publicly.
 - `/admin`: the maintainer's page. Read and delete requests, put one on the board (as **Hidden**, so nothing is public
-  before the mod's author agrees), add or edit mods, and add payments.
+  before you have looked at it), add or edit mods, track what each mod's author said, and add payments.
 
 Totals are entered by hand on the admin page: one form per payment. Backers put the mod's name in their Buy Me a
 Coffee message.
+
+## Rules the board keeps
+
+People pay for the work, not for the patch: every patch is free for everyone.
+
+- **Wording stays true.** The board says the money pays for AI compute. If it ever covers more (time, hosting), change
+  it to "funds the work (mostly AI compute)".
+- **No backer perks** tied to a patch: no early access, no backers-only downloads. Perks would turn it into selling the
+  mod.
+- **Every entry says** "Not affiliated with or endorsed by the mod's author."
+- **Mod authors are told, not asked first.** The admin page tracks each one: not yet told, told, agreed, objected.
+  Setting *objected* hides the mod at once; then refund the backers or move the money to another mod. This status is
+  never public.
+- **Usage data** (how many servers run a mod, which mods break in Coop) may go on the admin page to help pick what's
+  next, never on the public board or in any public feed.
+- **Release patches on Steam Workshop and GitHub.** Not Nexus, or ask Nexus first: its rules forbid modding-related
+  services in exchange for money, and funded work fits that wording even when the result is free.
 
 ## Security
 
