@@ -4,8 +4,6 @@ export const STATUSES = ["funding", "in_progress", "released", "hidden"];
 export const PUBLIC_STATUSES = ["funding", "in_progress", "released"];
 export const SIZES = ["small", "medium", "large"];
 
-// Suggested goals in cents, used when a request is put on the board. The maintainer can change each mod's goal.
-export const DEFAULT_GOALS = { small: 4000, medium: 12500, large: 30000 };
 
 export const LIMITS = { name: 100, link: 300, details: 2000, contact: 100, note: 200 };
 
@@ -71,8 +69,8 @@ export async function deleteRequest(db, id) {
 export async function promoteRequest(db, id) {
   const r = await db.prepare("SELECT * FROM requests WHERE id = ?").bind(id).first();
   if (!r) return false;
-  await db.prepare(`INSERT INTO mods (name, link, size, goal_cents, status, updated) VALUES (?, ?, 'medium', ?, 'hidden', ?)`)
-    .bind(r.mod_name, r.link, DEFAULT_GOALS.medium, now()).run();
+  await db.prepare(`INSERT INTO mods (name, link, size, goal_cents, status, updated) VALUES (?, ?, 'medium', 0, 'hidden', ?)`)
+    .bind(r.mod_name, r.link, now()).run();
   await deleteRequest(db, id);
   return true;
 }

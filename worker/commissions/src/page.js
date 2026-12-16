@@ -51,6 +51,10 @@ function shell(title, body, { turnstile = false } = {}) {
 
 function modCard(m, supportUrl) {
   const pct = m.goal_cents ? Math.min(100, Math.round((m.raised_cents / m.goal_cents) * 100)) : 0;
+  const progress = m.goal_cents
+    ? `<div class="bar"><i class="${m.status}" style="width:${pct}%"></i></div>
+<div class="sum"><span><b>${money(m.raised_cents)}</b> of ${money(m.goal_cents)}</span><span>${m.backers} backer${m.backers === 1 ? "" : "s"}</span></div>`
+    : `<div class="sum"><span><b>${money(m.raised_cents)}</b> raised</span><span>${m.backers} backer${m.backers === 1 ? "" : "s"}</span></div>`;
   const action = m.status === "released" && m.release_link
     ? `<a class="btn line" href="${esc(m.release_link)}" rel="noopener">Download free</a>`
     : m.status === "funding" ? `<a class="btn line" href="${esc(supportUrl)}" rel="noopener">Chip in</a>` : "";
@@ -58,8 +62,7 @@ function modCard(m, supportUrl) {
   return `<article class="card mod">
 <div class="top"><h2>${name}</h2><span class="badge ${m.status}">${LABEL[m.status]}</span></div>
 <div class="meta">${SIZE_LABEL[m.size]}${m.note ? ` · ${esc(m.note)}` : ""}</div>
-<div class="bar"><i class="${m.status}" style="width:${pct}%"></i></div>
-<div class="sum"><span><b>${money(m.raised_cents)}</b> of ${money(m.goal_cents)}</span><span>${m.backers} backer${m.backers === 1 ? "" : "s"}</span></div>
+${progress}
 ${action}</article>`;
 }
 
@@ -73,7 +76,7 @@ export function boardPage(mods, { filter = "all", supportUrl, siteKey, message }
 <header class="head"><div style="flex:1 1 520px;display:flex;flex-direction:column;gap:10px">
 <div class="eyebrow">ModderLords commissions</div>
 <h1>Fund a Coop patch for your favourite mod</h1>
-<p class="lead">Chip in toward a mod. When it hits its goal I build the Bannerlord Coop patch and release it free for everyone. Goals cover the AI compute the work takes.</p>
+<p class="lead">Chip in toward a mod. When a mod is funded I build the Bannerlord Coop patch and release it free for everyone. The money covers the AI compute the work takes.</p>
 </div><a class="btn" href="#request">Request a mod</a></header>
 ${msg}
 <section class="stats" aria-label="Totals">
@@ -86,10 +89,10 @@ ${msg}
 <section id="request" class="card how">
 <div><h2>How it works</h2><ol>
 <li>Request a mod. I check how big the job is and ask its author for permission.</li>
-<li>It goes on the board with a goal: Small $40, Medium $100–150, Large $250+.</li>
+<li>Once the author agrees, it goes on the board.</li>
 <li>Chip in on Buy Me a Coffee and put the mod's name in your message.</li>
-<li>At the goal I build it, test it in a real Coop game, and release it free.</li>
-<li>Small fixes are free when I can get to them. If a game or Coop update means heavy rework, it may get a new goal.</li>
+<li>Once it is funded I build it, test it in a real Coop game, and release it free.</li>
+<li>Small fixes are free when I can get to them. If a game or Coop update means heavy rework, it may need funding again.</li>
 </ol></div>
 <form class="stack" method="post" action="/request">
 <h2>Request a mod</h2>
@@ -123,7 +126,7 @@ function modForm(m = {}) {
 <label>Mod link<input name="link" maxlength="${LIMITS.link}" value="${esc(m.link)}"></label></div>
 <div class="row"><label>Size<select name="size">${opts(SIZES, m.size ?? "medium", SIZE_LABEL)}</select></label>
 <label>Status<select name="status">${opts(STATUSES, m.status ?? "hidden", LABEL)}</select></label>
-<label>Goal ($)<input name="goal" inputmode="decimal" value="${dollars(m.goal_cents ?? 0)}"></label>
+<label>Goal ($, 0 = none)<input name="goal" inputmode="decimal" value="${dollars(m.goal_cents ?? 0)}"></label>
 <label>Raised ($)<input name="raised" inputmode="decimal" value="${dollars(m.raised_cents ?? 0)}"></label>
 <label>Backers<input name="backers" inputmode="numeric" value="${m.backers ?? 0}"></label></div>
 <div class="row"><label>Public note<input name="note" maxlength="${LIMITS.note}" value="${esc(m.note)}"></label>

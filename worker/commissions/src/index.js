@@ -37,7 +37,7 @@ const MESSAGES = {
   invalid: { text: "Please give the mod's name.", bad: true },
   check: { text: "The human check did not pass. Please try again.", bad: true },
 };
-const DONE = { saved: "Saved.", paid: "Payment added.", deleted: "Deleted.", promoted: "Added to the board as hidden. Set its goal and status when the author agrees.", bad: "That did not look right; nothing changed." };
+const DONE = { saved: "Saved.", paid: "Payment added.", deleted: "Deleted.", promoted: "Added to the board as hidden. Set its status (and a goal, if you want one) when the author agrees.", bad: "That did not look right; nothing changed." };
 
 /** A POST from another site is refused. Browsers say so in Sec-Fetch-Site; older ones only send Origin. */
 function fromHere(request, url) {

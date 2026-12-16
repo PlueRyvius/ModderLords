@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS mods (
   name TEXT NOT NULL,
   link TEXT,                       -- the mod's Workshop or Nexus page
   size TEXT NOT NULL DEFAULT 'medium' CHECK (size IN ('small', 'medium', 'large')),
-  goal_cents INTEGER NOT NULL DEFAULT 0 CHECK (goal_cents >= 0),
+  goal_cents INTEGER NOT NULL DEFAULT 0 CHECK (goal_cents >= 0),  -- 0 = no goal set; the board shows the amount raised only
   raised_cents INTEGER NOT NULL DEFAULT 0 CHECK (raised_cents >= 0),
   backers INTEGER NOT NULL DEFAULT 0 CHECK (backers >= 0),
   status TEXT NOT NULL DEFAULT 'funding' CHECK (status IN ('funding', 'in_progress', 'released', 'hidden')),
