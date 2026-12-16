@@ -70,7 +70,6 @@ ${action}
 
 export function boardPage(mods, { filter = "all", supportUrl, siteKey, message } = {}) {
   const shown = filter === "all" ? mods : mods.filter((m) => m.status === filter);
-  const raised = mods.reduce((a, m) => a + m.raised_cents, 0);
   const filters = ["all", ...PUBLIC_STATUSES].map((f) =>
     `<a href="/${f === "all" ? "" : `?status=${f}`}" class="${f === filter ? "on" : ""}"${f === filter ? ' aria-current="page"' : ""}>${f === "all" ? "All" : LABEL[f]}</a>`).join("");
   const msg = message ? `<div class="msg${message.bad ? " bad" : ""}" role="status">${esc(message.text)}</div>` : "";
@@ -83,7 +82,6 @@ export function boardPage(mods, { filter = "all", supportUrl, siteKey, message }
 ${msg}
 <section class="stats" aria-label="Totals">
 <div class="card stat"><small>Funding now</small><b>${mods.filter((m) => m.status === "funding").length}</b></div>
-<div class="card stat"><small>Raised so far</small><b>${money(raised)}</b></div>
 <div class="card stat"><small>Patches released</small><b>${mods.filter((m) => m.status === "released").length}</b></div>
 </section>
 <nav class="filters" aria-label="Filter by status">${filters}</nav>
