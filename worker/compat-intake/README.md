@@ -163,8 +163,8 @@ on the Server tab (`src/reports.js`; the app side is `src/ModderLords.Core/Repor
   5,000 a day in all) count the salted IP hash in KV, which expires on its own. A report keeps the day it arrived.
 - Mod sets are grouped by a hash of the mod ids and versions in load order.
 - `ServerReportTests` in the C# tests checks the app's limits match `MAX` here.
-- As a ZIP arrives, the intake reads a few small files the app wrote into it (`src/bundle-summary.js`): the mode and
-  versions, the mod count, the triage line and how the last launch ended. That summary goes in `bundle_summaries`, for
+- As a ZIP arrives, the intake reads a few small files the app wrote into it (`src/bundle-summary.js`): the player's own words
+  from `description.txt` (up to 1,000 characters), the mode and versions, the mod count, the triage line and how the last launch ended. That summary goes in `bundle_summaries`, for
   the dashboard, and is deleted with the ZIP. An upload never fails because its ZIP could not be read.
 
 ### Setting it up (maintainer, once)
