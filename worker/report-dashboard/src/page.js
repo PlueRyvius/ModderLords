@@ -37,7 +37,7 @@ td.num,th.num{text-align:right}td.wrap{white-space:normal;word-break:break-word;
 .card{background:var(--surface-2);border-radius:10px;padding:12px;margin:8px 0}code{font:12.5px/1.4 ui-monospace,Consolas,monospace;word-break:break-all}
 ol.frames{margin:6px 0;padding-left:20px}details summary{cursor:pointer;padding:4px 0}svg text{fill:var(--text-2);font-size:11px}
 svg.chart{display:block;max-height:260px}nav.jump{position:sticky;top:0;z-index:1;background:var(--surface);padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;gap:12px}
-h2 .count{font-weight:400;color:var(--text-2);font-size:14px}tr:hover td{background:var(--surface-2)}details.more>summary{color:var(--link);font-size:14px}svg .grid{stroke:var(--line)}form{display:flex;gap:8px;flex-wrap:wrap}input{font:inherit;padding:8px;min-width:260px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
+h2 .count{font-weight:400;color:var(--text-2);font-size:14px}tr:hover td{background:var(--surface-2)}details.more>summary{color:var(--link);font-size:14px}.said{font-style:italic;margin-bottom:4px}svg .grid{stroke:var(--line)}form{display:flex;gap:8px;flex-wrap:wrap}input{font:inherit;padding:8px;min-width:260px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
 button{font:inherit;padding:8px 14px;border-radius:8px;border:0;background:var(--text);color:var(--surface)}
 ${[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `.k${i}{fill:var(--s${i});background:var(--s${i})}`).join("")}
 `;
@@ -181,14 +181,15 @@ ${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${es
     const s = b.summary ?? {};
     const setup = [s.mode, s.modderLords && `ModderLords ${s.modderLords}`, s.game && `game ${s.game}`, s.coop && `Coop ${s.coop}`,
       typeof s.mods === "number" ? `${s.mods} mods` : null].filter((x) => typeof x === "string" && x).map(esc).join(" · ");
+    const said = typeof s.description === "string" && s.description ? `<div class="said">\u201c${esc(s.description)}\u201d</div>` : "";
     const what = [s.lastLaunch ? `<b>Last launch:</b> ${esc(s.lastLaunch)}` : "", typeof s.warnings === "number" && s.warnings ? `${n(s.warnings)} warning${s.warnings === 1 ? "" : "s"} before it` : "",
       s.triage ? esc(s.triage) : ""].filter(Boolean).join("<br>");
     return `<tr><td>${esc(b.uploaded)}</td><td><code>${esc(b.id)}</code><br><span class="muted small">${kb(b.bytes)}</span></td>
-<td class="wrap small">${setup || '<span class="muted">No summary (sent before summaries)</span>'}${what ? `<br><span class="muted">${what}</span>` : ""}</td>
+<td class="wrap small">${said}${setup || '<span class="muted">No summary (sent before summaries)</span>'}${what ? `<br><span class="muted">${what}</span>` : ""}</td>
 <td>${opts.bundles ? `<a href="/bundle/${esc(b.id)}">Download</a>` : '<span class="muted">needs ADMIN_TOKEN</span>'}</td></tr>`;
   });
-  const problemSection = filter.mod || filter.sig ? "" : `<h2 id="problems">Sent from Report a problem <span class="count">${n(problems.length)}</span></h2>
-<p class="muted small">Logs a player sent with Report a problem's Send. They come with no crash report, so they are not under any signature. The player's id is the one Send showed them.</p>
+  const problemSection = filter.mod || filter.sig ? "" : `<h2 id="problems">Sent from I have a problem <span class="count">${n(problems.length)}</span></h2>
+<p class="muted small">Logs a player sent with I have a problem's Send. They come with no crash report, so they are not under any signature. The player's id is the one Send showed them. A quote is what the player typed under Describe what happened.</p>
 ${problems.length ? fold(problemRows, 10, (rows) => `<div class="scroll"><table><tr><th>Sent</th><th>Id</th><th>What it is</th><th></th></tr>${rows}</table></div>`) : '<p class="muted">None in this window.</p>'}`;
 
   const exitKinds = k.filter((x) => ["crash", "failed-start", "game-crash"].includes(x));

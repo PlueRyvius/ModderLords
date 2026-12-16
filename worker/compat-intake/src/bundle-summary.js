@@ -1,5 +1,6 @@
 // A short summary of a log ZIP, read from the ZIP as it arrives, so the maintainer can see what a Report a problem
-// send is about without downloading it: the mode and versions, how many mods, and how the last launch ended. It only
+// send is about without downloading it: the player's own description, the mode and versions, how many mods, and how
+// the last launch ended. It only
 // reads files the app wrote into the ZIP, already redacted, and it works for every app version that sends one.
 //
 // Reading a ZIP: the end-of-central-directory record gives the central directory; each entry there gives its name,
@@ -58,12 +59,14 @@ export async function summarize(bytes) {
     const env = (await json("environment.json")) ?? {};
     const modules = await json("modules.json");
     const triage = await readText(bytes, list.get("triage.txt"));
+    const description = await readText(bytes, list.get("description.txt"));
     const launches = [...list.keys()].filter((n) => n.startsWith(LAUNCH_LOGS)).sort();
     const launch = launches.length ? await readText(bytes, list.get(launches.at(-1))) : null;
     const lines = launch ? launch.split(/\r?\n/) : [];
     const milestone = lines.filter((l) => /\bMilestone\b/.test(l)).at(-1);
     const warned = launch && /(\d+) warning\(s\) were raised before this launch/.exec(launch);
     const summary = {
+      description: clip(description, 1000),
       mode: clip(env.Mode, 20),
       modderLords: clip(env.ModderLordsVersion, 40),
       game: clip(env.BannerlordVersion, 40),
