@@ -971,7 +971,8 @@ article for the tab you are on. It is Part 1 of [How ModderLords works](docs/HOW
 
 **Reporting a problem.** Click **I have a problem…** at the top of the window. ModderLords first reads your last
 game's logs and names the mod most likely behind the error, with a **Turn off** button for it. Under **Still stuck?
-Send a report** it shows what a report would contain, then creates a redacted support ZIP and opens the GitHub bug-report form with the ZIP selected in Explorer. Drag it into
+Send a report** you can describe what happened in your own words (the way to report something odd that is not a
+crash; it goes into the ZIP as `description.txt`), it shows what a report would contain, then creates a redacted support ZIP and opens the GitHub bug-report form with the ZIP selected in Explorer. Drag it into
 the form. Nothing is uploaded automatically. GitHub issues and attachments are public, so review the ZIP before
 posting it. Saves are never included unless you choose one, are packaged separately, and cannot be captured while
 the server is running. **Send to ModderLords** instead uploads the same redacted ZIP, never a save, to the

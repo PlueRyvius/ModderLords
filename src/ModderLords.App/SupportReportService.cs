@@ -50,6 +50,9 @@ internal sealed class SupportReportContext
     /// <summary>What the triage found, set by the window once it has run. A bundle made without the window runs it.</summary>
     public TriageReport? Triage { get; set; }
 
+    /// <summary>What the player typed under "Describe what happened", for problems that are not a crash.</summary>
+    public string? Description { get; set; }
+
     /// <summary>Reads the last game session's logs on this PC and names the mod most likely behind an error.</summary>
     public TriageReport RunTriage()
     {
@@ -88,7 +91,8 @@ internal sealed class SupportReportContext
             Modules = modules,
             EffectiveLoadOrder = LoadOrder,
             TextSources = Sources,
-            GeneratedText = [.. Generated, new SupportGeneratedText("triage.txt", triageText, 95)],
+            GeneratedText = [.. Generated, new SupportGeneratedText("triage.txt", triageText, 95),
+                .. DescriptionText(Description)],
             InitialWarnings = Warnings,
             PathTokens = PathTokens,
             KnownSecrets = KnownSecrets,
@@ -98,6 +102,17 @@ internal sealed class SupportReportContext
             ServerRunning = ServerRunning,
         };
     }
+
+    /// <summary>The player's own words as description.txt, first in priority so the size cap never drops it.</summary>
+    internal static IEnumerable<SupportGeneratedText> DescriptionText(string? description)
+    {
+        var text = description?.Trim();
+        if (string.IsNullOrEmpty(text)) yield break;
+        if (text.Length > MaxDescriptionLength) text = text[..MaxDescriptionLength];
+        yield return new SupportGeneratedText("description.txt", text + "\n", 100, true);
+    }
+
+    public const int MaxDescriptionLength = 4000;
 
     private static string Normalize(string path)
     {

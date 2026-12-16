@@ -6,7 +6,8 @@ namespace ModderLords.App;
 
 /// <summary>
 /// I have a problem: first reads the last game session's logs and names the mod most likely behind an error, with a
-/// button to turn it off; then, under "Still stuck?", the support bundle for GitHub or the maintainer.
+/// button to turn it off; then, under "Still stuck?", the player's own description (for problems that are not a
+/// crash) and the support bundle for GitHub or the maintainer.
 /// </summary>
 public partial class SupportReportWindow : Window
 {
@@ -68,8 +69,9 @@ public partial class SupportReportWindow : Window
                 : Loc.F("Your last game session logged {0} kind(s) of error, but none comes from a mod's own code.", report.Errors.Count);
             if (!_hosting)
                 DiagnosisStatus.Text += " " + Loc.T("If you play on someone else's server, the error may be on their side: ask the host to open I have a problem too.");
-            DiagnosisStatus.Text += " " + Loc.T("Send a report below and the maintainer will look.");
+            DiagnosisStatus.Text += " " + Loc.T("If something else went wrong, describe it below and send a report: the maintainer will look.");
             ReportExpander.IsExpanded = true;
+            DescriptionBox.Focus();
             return;
         }
 
@@ -115,6 +117,7 @@ public partial class SupportReportWindow : Window
 
     private void Create_Click(object sender, RoutedEventArgs e)
     {
+        _context.Description = DescriptionBox.Text;
         DialogResult = true;
         Close();
     }
@@ -122,6 +125,7 @@ public partial class SupportReportWindow : Window
     private void Send_Click(object sender, RoutedEventArgs e)
     {
         SendChosen = true;
+        _context.Description = DescriptionBox.Text;
         DialogResult = true;
         Close();
     }
