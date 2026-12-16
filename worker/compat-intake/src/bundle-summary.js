@@ -60,6 +60,8 @@ export async function summarize(bytes) {
     const modules = await json("modules.json");
     const triage = await readText(bytes, list.get("triage.txt"));
     const description = await readText(bytes, list.get("description.txt"));
+    const session = (await readText(bytes, list.get("server-session.txt"))) ?? "";
+    const lobby = (side) => new RegExp(`^${side}: ([0-9a-f]{12})\\s*$`, "m").exec(session)?.[1] ?? null;
     const launches = [...list.keys()].filter((n) => n.startsWith(LAUNCH_LOGS)).sort();
     const launch = launches.length ? await readText(bytes, list.get(launches.at(-1))) : null;
     const lines = launch ? launch.split(/\r?\n/) : [];
@@ -67,6 +69,10 @@ export async function summarize(bytes) {
     const warned = launch && /(\d+) warning\(s\) were raised before this launch/.exec(launch);
     const summary = {
       description: clip(description, 1000),
+      // A code for the Steam lobby this PC hosted or joined (src/ModderLords.Core/Support/LobbyLink.cs): the same code
+      // on a player's send and the host's ties them together.
+      hostedLobby: lobby("hosted"),
+      joinedLobby: lobby("joined"),
       mode: clip(env.Mode, 20),
       modderLords: clip(env.ModderLordsVersion, 40),
       game: clip(env.BannerlordVersion, 40),

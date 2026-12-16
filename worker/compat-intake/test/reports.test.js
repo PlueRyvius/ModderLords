@@ -431,12 +431,13 @@ test("a ZIP sent on its own gets a summary read from it, deleted with it; one th
     "modules.json": JSON.stringify({ EffectiveLoadOrder: ["Native", "Sandbox", "Diplomacy"] }),
     "triage.txt": "No .NET exceptions found in 11 log file(s).\nmore",
     "description.txt": "Party names show the wrong text\nafter loading a save.\n",
+    "server-session.txt": "hosted: 3fa9c2e1b07d\njoined: 3fa9c2e1b07d\n",
     "logs/ModderLords launch logs/launch-1.log": "10:00:00.000 Milestone  [ModderLords] Engine exited with 0: fine",
     "logs/ModderLords launch logs/launch-2.log": "14:08:46.159 Warning    [ModderLords] 6 warning(s) were raised before this launch; x\n14:08:46.159 Milestone  [ModderLords] Engine exited with -532462766: .NET unhandled exception (0xE0434352).",
   });
   const { id } = await (await upload(e, "/reports/bundles", body)).json();
   const row = e.REPORTS.raw.prepare("SELECT summary FROM bundle_summaries WHERE id = ?").get(id);
-  assert.deepEqual(JSON.parse(row.summary), { description: "Party names show the wrong text after loading a save.", mode: "Host", modderLords: "1.20.0", game: "v1.5.7", coop: "v0.1.10", mods: 3,
+  assert.deepEqual(JSON.parse(row.summary), { description: "Party names show the wrong text after loading a save.", hostedLobby: "3fa9c2e1b07d", joinedLobby: "3fa9c2e1b07d", mode: "Host", modderLords: "1.20.0", game: "v1.5.7", coop: "v0.1.10", mods: 3,
     triage: "No .NET exceptions found in 11 log file(s).", launches: 2, lastLaunch: "Engine exited with -532462766: .NET unhandled exception (0xE0434352).", warnings: 6 });
 
   const plain = await upload(e, "/reports/bundles", zip(), { ip: "5.6.7.8" });

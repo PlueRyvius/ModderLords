@@ -462,6 +462,10 @@ you were doing, such as "party names show the wrong text after loading a save". 
 way to report something that went wrong without an error in the logs. It opens by itself when no error was found.
 Your words go into the zip as `description.txt`, redacted like the logs.
 
+When a player and the host both send a report about the same server run, the maintainer sees them side by side: the
+zip carries a short code made from the Steam lobby Coop logged on each side, never the lobby itself. Nothing to type.
+Players who joined by address rather than through Steam aren't linked.
+
 The report builds a redacted support zip of the logs that matter, with your description and what was found in
 `triage.txt`, and opens the GitHub bug form, where you attach it. Or press **Send to ModderLords**: the same zip
 (never a save) goes privately to the maintainer, is deleted after 30 days, and you get an id to quote in your issue.
@@ -861,7 +865,10 @@ then are read, so an old error is not blamed. It parses .NET exceptions, collaps
 whose stack has a mod's own code in it, matched by the DLL names in the mods' `SubModule.xml`; libraries that run
 other mods' code (Harmony, ButterLib, UIExtenderEx, MCM, Coop) are blamed only when no other mod is in the trace. The
 result goes into the bundle as `triage.txt`, and the player's own words from **Describe what happened** as
-`description.txt` (trimmed to 4,000 characters, redacted like the rest). `ModderLords.Cli triage BUNDLE.zip` runs the same on a bundle someone
+`description.txt` (trimmed to 4,000 characters, redacted like the rest). `server-session.txt` links a player's bundle
+to the host's (`Core/Support/LobbyLink.cs`): Coop logs `Steam lobby N created` on the server and `Joined session Steam
+lobby N` in the player's game, and each side writes `hosted:` / `joined:` with the first 12 hex digits of SHA-256 of
+the lobby id, never the id. A lobby lasts one server run; joins by address log none. `ModderLords.Cli triage BUNDLE.zip` runs the same on a bundle someone
 sent. The bundle itself gathers the launch plan, profile, module list and the recent logs that matter from the launcher,
 server, game, Coop, crash folder and mods. It redacts them: folder paths, user and PC names, passwords and keys, IP
 addresses and Steam ids. It packs a zip with a manifest of every file and its hash. A save is only added if you pick
