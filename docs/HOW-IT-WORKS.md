@@ -237,7 +237,7 @@ A mod that replaces the campaign map (TAOM_Map, Europe1100) needs nothing set: t
 distance cache by itself and says so in the log. [More](../README.md#hosting-a-map-replacing-mod)
 
 ### A new world
-<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, difficulty, preset, vanilla world, no mods in save, mods missing, generate, create world, create new world, load save, default_new_game, settings sync, server guards, password, server name, steam, mod settings, mcm, dependency-only -->
+<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, don't own war sails, exit code 9, difficulty, preset, vanilla world, no mods in save, mods missing, generate, create world, create new world, load save, default_new_game, settings sync, server guards, password, server name, steam, mod settings, mcm, dependency-only -->
 
 A world remembers some things from the day it is made: whether your mods were loaded when the campaign was made, and
 whether War Sails was on. Neither can be changed later. **Create new world** (beside **Launch server**) shows a **New
@@ -257,7 +257,9 @@ it shows the same box only when there is nothing to load yet (no save name, or a
 - **Make the world with War Sails**: `modOptions.warSails` in `mod-config.json` (off by default). Shown only when the
   installed Coop server can run War Sails. A world copied from Coop's vanilla world gets War Sails from Coop's War
   Sails template (`default_new_game_warsails.sav`); a server with no such template needs **Make the world with your
-  mods** for it, and the box says so.
+  mods** for it, and the box says so. Coop's server ships War Sails whether or not you own it, so when your own game
+  has no War Sails (no `Modules\NavalDLC` in the game folder) the box starts with it unticked and says you couldn't
+  join such a world: every player needs the DLC.
 - **Difficulty**: the Gameplay tab's presets (Freebooter, Warrior, Bannerlord). Coop applies difficulty at every
   server start, so this one can be changed later. **Review Gameplay settings** closes the box, launches nothing and
   opens the Gameplay tab.
