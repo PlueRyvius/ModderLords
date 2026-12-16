@@ -240,6 +240,23 @@ public class NewWorldChoicesTests : IDisposable
         Assert.Equal("naval", File.ReadAllText(SavePreparer.SavePath(paths, "w1")));
     }
 
+    // The creation pass names a scratch save for Coop to make (WorldCreationRun.StandInName), never the new world's own
+    // name, which Coop would make from its template first and the creation hook would then refuse to overwrite.
+    [Fact]
+    public void TheCreationStandInIsAFreshNameThatIsRemovedAfterwards()
+    {
+        var paths = Paths();
+        var standIn = WorldCreationRun.StandInName();
+        Assert.NotEqual(standIn, WorldCreationRun.StandInName());
+        SavePreparer.ValidateSaveName(standIn);
+        Directory.CreateDirectory(paths.SavesDir);
+        File.WriteAllText(SavePreparer.SavePath(paths, standIn), "copy");
+        File.WriteAllText(SavePreparer.SessionPath(SavePreparer.SavePath(paths, standIn)), "{}");
+        File.WriteAllText(SavePreparer.SavePath(paths, "world_1"), "the new world");
+        WorldCreationRun.RemoveStandIn(paths, standIn);
+        Assert.Equal(["world_1.sav"], Directory.GetFiles(paths.SavesDir).Select(Path.GetFileName));
+    }
+
     private ServerPaths Paths()
     {
         var paths = new ServerPaths(_root, Path.Combine(_root, "data"), Path.Combine(_root, "coopdata"));
