@@ -237,7 +237,7 @@ A mod that replaces the campaign map (TAOM_Map, Europe1100) needs nothing set: t
 distance cache by itself and says so in the log. [More](../README.md#hosting-a-map-replacing-mod)
 
 ### A new world
-<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, don't own war sails, exit code 9, difficulty, preset, vanilla world, no mods in save, mods missing, generate, create world, create new world, load save, default_new_game, settings sync, server guards, password, server name, steam, mod settings, mcm, dependency-only -->
+<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, don't own war sails, exit code 9, difficulty, preset, vanilla world, no mods in save, mods missing, generate, create world, create new world, load save, default_new_game, settings sync, server guards, password, server name, steam, mod settings, mcm, dependency-only, mod list, which mods, mods in the world -->
 
 A world remembers some things from the day it is made: whether your mods were loaded when the campaign was made, and
 whether War Sails was on. Neither can be changed later. **Create new world** (beside **Launch server**) shows a **New
@@ -268,6 +268,11 @@ it shows the same box only when there is nothing to load yet (no save name, or a
   and **Server guards**. These can be changed later on the Server tab. When the
   profile has TAOM, Living Economy, Fourberie or Client optional mods, Create stays disabled until Settings sync is
   ticked, because the launch would stop without it.
+
+Beside the settings, **In this world** lists the mods the world is made with, by name and in load order, so you can
+check them before pressing Create. Client optional mods are left out, because the server doesn't load them, and
+Dependency-only mods are greyed. With **Make the world with your mods** off the list is empty: the world is Coop's
+vanilla world. A long list scrolls on its own.
 
 **Create and launch** saves the choices to the profile and `mod-config.json`, the same as changing them on the Server
 and Gameplay tabs, and launches. The new world becomes the profile's save, so the next **Launch server** hosts it. **Cancel** launches

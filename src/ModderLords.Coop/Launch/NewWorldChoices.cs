@@ -37,11 +37,14 @@ public static class NewWorldChoices
     /// <param name="SetupSkipped">Mods whose campaign-start setup won't run in a generated world (<see cref="SetupSkippedFor"/>).</param>
     /// <param name="HostHasWarSails">The host's own game has War Sails installed (<see cref="GameHasWarSails"/>); null when
     /// the game folder is not known.</param>
+    /// <param name="WorldMods">The mods the box lists as in the world (<see cref="WorldModsFor"/>).</param>
     public sealed record Current(string SaveName, int ModCount, bool IsTaom, bool GenerateWithMods, bool WarSailsOn,
         bool BuildCanRunWarSails, bool HasWarSailsTemplate, string DifficultyPreset, ServerChoices? Server = null,
-        IReadOnlyList<string>? SyncNeededBy = null, IReadOnlyList<string>? SetupSkipped = null, bool? HostHasWarSails = null)
+        IReadOnlyList<string>? SyncNeededBy = null, IReadOnlyList<string>? SetupSkipped = null, bool? HostHasWarSails = null,
+        IReadOnlyList<WorldMod>? WorldMods = null)
     {
         public IReadOnlyList<string> SkippedSetup => SetupSkipped ?? [];
+        public IReadOnlyList<WorldMod> Mods => WorldMods ?? [];
         public bool HasMods => ModCount > 0;
         public ServerChoices ServerNow => Server ?? ServerChoices.From(new Profile());
         public IReadOnlyList<string> SyncNeeds => SyncNeededBy ?? [];
@@ -80,7 +83,22 @@ public static class NewWorldChoices
     /// is made, while it can still be changed on the Mods tab.
     /// </summary>
     public static IReadOnlyList<string> SetupSkippedFor(IEnumerable<ProfileMod> enabled) =>
-        enabled.Where(m => m.Role == ServerRole.DependencyOnly && !Libraries.Contains(m.Id)).Select(m => m.Id).ToList();
+        enabled.Where(SkipsSetup).Select(m => m.Id).ToList();
+
+    private static bool SkipsSetup(ProfileMod m) => m.Role == ServerRole.DependencyOnly && !Libraries.Contains(m.Id);
+
+    /// <summary>A mod as the box's side list shows it: its name, and whether its campaign-start setup won't run.</summary>
+    public sealed record WorldMod(string Name, bool DependencyOnly);
+
+    /// <summary>
+    /// The list beside the settings, so the host can check what goes into the world: the mods the server loads, in the
+    /// profile's load order, by the name the Mods tab shows (<paramref name="nameOf"/>; the id when it has none).
+    /// Client optional mods are left out, as from <see cref="Current.ModCount"/>: the server doesn't load them.
+    /// </summary>
+    public static IReadOnlyList<WorldMod> WorldModsFor(IEnumerable<ProfileMod> enabled, Func<string, string?> nameOf) =>
+        enabled.Where(m => m.Role != ServerRole.ClientOptional)
+            .Select(m => new WorldMod(nameOf(m.Id) is { Length: > 0 } name ? name : m.Id, SkipsSetup(m)))
+            .ToList();
 
     /// <summary>
     /// What in a profile needs Settings sync on, by name: mods whose co-op support is in the ModderLords.Compat module
