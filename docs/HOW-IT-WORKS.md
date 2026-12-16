@@ -660,6 +660,11 @@ terms and for scheduled restarts. The CLI and the test harness don't show it.
    being generated is copied from Coop's template: `default_new_game.sav`, or `default_new_game_warsails.sav` when
    `modOptions.warSails` is on (`SavePreparer.FindTemplate`). With War Sails on and no War Sails template the launch
    stops and says why, since the plain template has no NavalDLC and Coop would stop with exit code 9.
+   A world that is generated runs the engine once first (`WorldCreationRun`), with `server-config.json` naming a
+   scratch save, `modderlords-creating-` and 8 characters (`StandInName`). Coop makes that save from its template,
+   which passes its War Sails check, and the creation hook then starts a new game instead and saves it under the real
+   name. The scratch save is deleted afterwards. No name made Coop fall back to `saveauto1` and check that save's War
+   Sails instead; the real name made Coop create it from the template first, so the hook refused to overwrite it.
 5. **Write the recipe** (below) into the bundled `ModderLords.Compat`.
 6. **Start the engine** with `ModderLords.Hook` as a .NET startup hook. The engine looks up every DLL by bare name, so
    the hook resolves each mod's own libraries, and the client-only UI assemblies some mods reference.

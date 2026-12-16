@@ -66,9 +66,35 @@ public static class WorldCreationRun
     public static async Task RunAsync(LaunchSession.Prepared prepared, string saveName, ServerSettings server, string logDir,
         Action<string> say, Hooks? hooks = null, CancellationToken cancel = default)
     {
-        // The creation phase must start with no configured save. Otherwise a stale server-config.json can make the
-        // official host begin loading an older campaign before the creation hook gets control.
-        ServerConfig.Write(prepared.Paths, "", server);
+        var standIn = StandInName();
+        ServerConfig.Write(prepared.Paths, standIn, server);
+        try { await RunCreationAsync(prepared, saveName, logDir, say, hooks, cancel); }
+        finally { RemoveStandIn(prepared.Paths, standIn); }
+    }
+
+    /// <summary>
+    /// The save the creation pass names in server-config.json: a scratch name, never an existing campaign. A stale
+    /// name could make the official host load an older campaign before the creation hook gets control. No name makes
+    /// Coop fall back to its autosave 'saveauto1' and compare that save's War Sails with the server's, so a War Sails
+    /// world could not be made beside an older saveauto1 (exit code 9, 2026-12-16). The new save's own name won't do
+    /// either: Coop makes a save it cannot find from its template (the War Sails one when War Sails is on) before the
+    /// hook takes over, and the creation hook then refuses to overwrite it. So Coop gets this name, makes its copy
+    /// here, and the copy is deleted after the pass (<see cref="RemoveStandIn"/>).
+    /// </summary>
+    public static string StandInName() => "modderlords-creating-" + Guid.NewGuid().ToString("N")[..8];
+
+    /// <summary>Deletes the stand-in save Coop made for the creation pass, and its session file.</summary>
+    public static void RemoveStandIn(ServerPaths paths, string standIn)
+    {
+        var save = SavePreparer.SavePath(paths, standIn);
+        foreach (var file in new[] { save, SavePreparer.SessionPath(save) })
+            try { if (File.Exists(file)) File.Delete(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static async Task RunCreationAsync(LaunchSession.Prepared prepared, string saveName, string logDir,
+        Action<string> say, Hooks? hooks, CancellationToken cancel)
+    {
         var creationPlan = LaunchSession.CreateWorldPlan(prepared, saveName);
         using var diagnostics = CreationDiagnostics.Start(logDir, creationPlan, saveName);
         say($"world creation diagnostics -> {diagnostics.ManifestPath}");

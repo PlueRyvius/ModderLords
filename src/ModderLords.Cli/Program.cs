@@ -751,9 +751,10 @@ switch (cmd)
         if (int.TryParse(opts.GetValueOrDefault("join-port"), out var joinPort)) adHocSettings.JoinPort = joinPort;
         if (diagnosticData is not null) adHocSettings.Steam = false;
         // --compat is intentionally driven by the existing server-config.json. Preserve its save name when no
-        // explicit --save was supplied. World creation is the one exception: it must clear a stale configured save
-        // so the creation process cannot accidentally load an unrelated campaign.
-        var configuredSave = createWorld is not null ? "" : plan.SaveName ?? configured?.SaveName ?? "";
+        // explicit --save was supplied. World creation is the one exception: it names a scratch save that Coop makes
+        // and that is deleted afterwards (WorldCreationRun.StandInName says why).
+        var standIn = createWorld is not null ? WorldCreationRun.StandInName() : null;
+        var configuredSave = standIn ?? plan.SaveName ?? configured?.SaveName ?? "";
         ServerConfig.Write(paths, configuredSave, adHocSettings);
         CreationDiagnostics? creationDiagnostics = null;
         if (createWorld is not null)
@@ -761,7 +762,8 @@ switch (cmd)
             creationDiagnostics = CreationDiagnostics.Start(paths.LogsDir, plan, createWorld);
             Console.WriteLine($"[ModderLords] creation diagnostics -> {creationDiagnostics.ManifestPath}");
         }
-        return await RunEngine(plan, opts, creationDiagnostics);
+        try { return await RunEngine(plan, opts, creationDiagnostics); }
+        finally { if (standIn is not null) WorldCreationRun.RemoveStandIn(paths, standIn); }
     }
 
     default:
