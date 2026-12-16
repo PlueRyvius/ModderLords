@@ -1,0 +1,35 @@
+{
+  // Map fragments: three for a site put it on that hero's map, and only on that hero's. A site found by an AI lord
+  // is on the map but hidden from the player, and an AI lord who wins its trial carries the piece away.
+  "api": 2,
+  "name": "fragments",
+  "mode": "singleplayer",
+  "world": "shared",
+  "description": "Three grove fragments reveal the grove to the player; a grove found only by an AI lord stays hidden from the player, and the AI lord who wins its trial carries the helm.",
+  "requires": [ { "id": "TheArmor" } ],
+  "steps": [
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.give_fragments", "args": "grove 2", "expect": "has 2 grove" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "\"sites\":{}" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.give_fragments", "args": "grove 1", "expect": "has 3 grove" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "sites.grove", "expected": "revealed" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "\"grove|main_hero\"" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.visible", "args": "grove", "expected": "visible" } },
+
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reveal", "args": "grove @ai", "expect": "revealed near" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "notExpect": "\"grove|main_hero\"" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.visible", "args": "grove", "expected": "hidden" } },
+    // Thirty days of AI searching with certain finds and certain failed trials: fragments spread, the grove stands.
+    { "id": "console.run", "side": "game", "args": { "command": "armor.tune", "args": "search 1" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.tune", "args": "trial 0" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.hunt", "args": "30", "notExpect": "fragments 0 -> 0" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "sites.grove", "expected": "revealed" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.tune", "args": "search 0.004" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.tune", "args": "trial 0.1" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.resolve", "args": "grove win @ai", "expect": "took the helm" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "sites.grove", "expected": "cleared" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "{\"piece\":\"helm\",\"holder\":\"party:", "notExpect": "\"holder\":\"party:player_party\"" } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}
