@@ -48,7 +48,7 @@ public static class CoopDownloadOffer
             }
             return userAsked ? Loc.F("Coop {0} is the latest release.", latest.Tag) : null;
         }
-        if (main.Host is { } host && (host.IsRunning || host.LaunchCommand.IsRunning))
+        if (main.Host is { } host && (host.IsRunning || host.IsLaunching))
             return userAsked ? Loc.F("Coop {0} is available. Stop the server, then click Updates to download it.", latest.Tag) : null;
 
         var appDir = AppContext.BaseDirectory;

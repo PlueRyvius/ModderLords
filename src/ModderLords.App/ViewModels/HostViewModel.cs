@@ -648,13 +648,37 @@ public partial class HostViewModel : ObservableObject
     // ---- launch ------------------------------------------------------------------------------------
 
     [RelayCommand(CanExecute = nameof(CanLaunch))]
-    private async Task Launch()
+    private Task Launch() => LaunchFlow(newWorld: false);
+
+    /// <summary>Create new world: the New world box even when the profile's save exists, and a launch of the world it makes.</summary>
+    [RelayCommand(CanExecute = nameof(CanLaunch))]
+    private Task CreateNewWorld() => LaunchFlow(newWorld: true);
+
+    private async Task LaunchFlow(bool newWorld)
     {
-        var launchProfile = await LaunchOnce(eulaAccepted: false);
-        // Coop's server stopped for its terms: started once more only if the host read them and accepted.
-        if (_eulaRefused && launchProfile is not null && OfferCoopTerms(launchProfile))
-            await LaunchOnce(eulaAccepted: true);
+        // Either button disables both until the launch is under way or given up.
+        _launching = true;
+        LaunchCommand.NotifyCanExecuteChanged();
+        CreateNewWorldCommand.NotifyCanExecuteChanged();
+        try
+        {
+            var launchProfile = await LaunchOnce(eulaAccepted: false, newWorld);
+            // Coop's server stopped for its terms: started once more only if the host read them and accepted.
+            if (_eulaRefused && launchProfile is not null && OfferCoopTerms(launchProfile))
+                await LaunchOnce(eulaAccepted: true);
+        }
+        finally
+        {
+            _launching = false;
+            LaunchCommand.NotifyCanExecuteChanged();
+            CreateNewWorldCommand.NotifyCanExecuteChanged();
+        }
     }
+
+    private bool _launching;
+
+    /// <summary>A launch from either button is being prepared (the server may not be running yet).</summary>
+    public bool IsLaunching => _launching;
 
     /// <summary>
     /// Copies of the profile's mods that sit as real folders in the server's engine\Modules stop ModderLords linking
@@ -679,13 +703,15 @@ public partial class HostViewModel : ObservableObject
     /// The New world box (<see cref="NewWorldWindow"/>, <see cref="NewWorldChoices"/>): when this launch is about to
     /// make a new world, shows the settings that world keeps, and writes what the host picks to the profile and to
     /// mod-config.json, as the Server and Gameplay tabs would. False when the host cancels: launch nothing.
+    /// <paramref name="newWorld"/> (Create new world) asks even when the profile's save exists, and offers a new name.
     /// </summary>
-    private async Task<bool> ConfirmNewWorld(Profile launchProfile)
+    private async Task<bool> ConfirmNewWorld(Profile launchProfile, bool newWorld)
     {
         ServerPaths paths;
         try { paths = LaunchSession.ResolvePaths(launchProfile); }
         catch (Exception) { return true; } // Preflight says what is wrong with the server folder.
-        if (!NewWorldChoices.Asks(launchProfile.SaveName, name => SavePreparer.Exists(paths, name))) return true;
+        var asks = NewWorldChoices.Asks(launchProfile.SaveName, name => SavePreparer.Exists(paths, name));
+        if (!asks && !newWorld) return true;
 
         var (current, keys, summary) = await Task.Run(() =>
         {
@@ -695,7 +721,8 @@ public partial class HostViewModel : ObservableObject
             try { settings = ModConfig.Read(paths); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { settings = []; }
             string? Value(string path) => settings.FirstOrDefault(s => s.Path.Equals(path, StringComparison.OrdinalIgnoreCase))?.Display;
-            var name = string.IsNullOrWhiteSpace(launchProfile.SaveName) ? NewWorldChoices.NewSaveName(isTaom, DateTime.Now) : launchProfile.SaveName.Trim();
+            // The profile's own name when it names no save yet; otherwise (none, or an existing one) a fresh one.
+            var name = asks && !string.IsNullOrWhiteSpace(launchProfile.SaveName) ? launchProfile.SaveName.Trim() : NewWorldChoices.NewSaveName(isTaom, DateTime.Now);
             var now = new NewWorldChoices.Current(name, ids.Count, isTaom, launchProfile.GenerateWorldWithActiveMods,
                 LaunchSession.WarSailsOn(paths), SaveWarSailsCheck.BuildCanRun(paths), SavePreparer.FindTemplate(paths, warSails: true) is not null,
                 settings.Count == 0 ? DifficultyPresets.Custom : DifficultyPresets.Detect(Value),
@@ -833,7 +860,7 @@ public partial class HostViewModel : ObservableObject
     /// <see cref="CoopEulaWindow"/>; that launch alone carries Coop's acceptance switch, and Coop records it itself.
     /// Returns the profile snapshot it launched.
     /// </summary>
-    private async Task<Profile?> LaunchOnce(bool eulaAccepted)
+    private async Task<Profile?> LaunchOnce(bool eulaAccepted, bool newWorld = false)
     {
         _eulaRefused = false;
         _stopRequested = false;
@@ -849,7 +876,7 @@ public partial class HostViewModel : ObservableObject
         {
             // Asked once, before anything else: the answer decides the save name and whether the world is generated.
             // Not again for the relaunch after accepting Coop's terms, nor for an unattended scheduled restart.
-            if (!eulaAccepted && !_restarting && !await ConfirmNewWorld(launchProfile))
+            if (!eulaAccepted && !_restarting && !await ConfirmNewWorld(launchProfile, newWorld))
             {
                 Status = Loc.T("Not launched.");
                 IsRunning = false;
@@ -1166,7 +1193,7 @@ public partial class HostViewModel : ObservableObject
         return true;
     }
 
-    private bool CanLaunch() => !IsRunning;
+    private bool CanLaunch() => !IsRunning && !_launching;
 
     /// <summary>Where Coop belongs in a synthesized client list; see <see cref="ServerMatchedClient.CoopInsertIndex"/>.</summary>
     internal static int CoopInsertIndex(IReadOnlyList<ProfileMod> mods, IReadOnlyList<ProfileMod> profile, string coopId)
@@ -1407,8 +1434,8 @@ public partial class HostViewModel : ObservableObject
             AddLine(LogCategory.Milestone, "[ModderLords] scheduled restart: stopping the server");
             await Stop();
             // Launch's own await ends when the engine exits; wait for it to settle before launching again.
-            for (var i = 0; i < 120 && IsRunning; i++) await Task.Delay(1000);
-            if (IsRunning) { AddLine(LogCategory.Error, "[ModderLords] scheduled restart: the server did not stop; not restarting"); return; }
+            for (var i = 0; i < 120 && (IsRunning || _launching); i++) await Task.Delay(1000);
+            if (IsRunning || _launching) { AddLine(LogCategory.Error, "[ModderLords] scheduled restart: the server did not stop; not restarting"); return; }
             AddLine(LogCategory.Milestone, "[ModderLords] scheduled restart: launching again");
             // Not awaited: the launch task runs for as long as the server does.
             if (LaunchCommand.CanExecute(null)) LaunchCommand.Execute(null);

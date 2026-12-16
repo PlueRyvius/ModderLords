@@ -574,7 +574,8 @@ you picked another). Choosing changes nothing on disk. At Launch, the save as it
 file) and the chosen version takes its place, so you can always come back from the same list. A version without a
 player file loads without one, and players make new characters.
 
-Typing a name that does not exist makes a new world. Before launching, a **New world** box shows what the world keeps:
+**Launch server** hosts the save picked here. **Create new world**, beside it, makes a new one (so does Launch server
+when the profile has no save yet). Before launching, a **New world** box shows what the world keeps:
 the save name, **Make the world with your mods** (the Server tab's **Generate a new world with the active mods**),
 **Make the world with War Sails** (`modOptions.warSails`, when the Coop server can run it), the difficulty preset
 with a link to the Gameplay tab, and the main Server tab settings (server name, password, Steam, Settings sync, Server

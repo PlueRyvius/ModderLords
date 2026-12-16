@@ -70,10 +70,11 @@ Tick the server's mods, pick a world on **Saves**, and press **Launch server**. 
 **Share**. [More](#hosting)
 
 ### Start a new world with my mods and War Sails?
-<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, difficulty, vanilla world, no mods in save, generate, create world -->
+<!-- help-keywords: new world, new save, new campaign, create new world, dlc, war sails, navaldlc, difficulty, vanilla world, no mods in save, generate, create world, load save, existing save -->
 
-Press **Launch server** with a save name that doesn't exist yet. A **New world** box asks how to make it. Tick **Make
-the world with your mods**, and **Make the world with War Sails** if you want it. [More](#a-new-world)
+Press **Create new world**, beside **Launch server**. A **New world** box asks how to make it. Tick **Make the world
+with your mods**, and **Make the world with War Sails** if you want it. **Launch server** keeps hosting the save
+picked on **Saves**. [More](#a-new-world)
 
 ### Play on the server I host, on the same PC?
 <!-- help-keywords: join, launch client, own server, same pc, connect -->
@@ -163,8 +164,9 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
   was not found.
 - **Re-sync junctions**: links the server's mods again, after a Workshop update or a Steam re-download of the server.
 - **Help** (F1), **I have a problem…**, **Updates**, and **Dark** / **Light** for the theme.
-- **Launch client**, **Launch server** and **Stop**: start your game, start the server, stop the server. While a
-  world is being created, a progress bar on the top bar follows it.
+- **Launch client**, **Create new world**, **Launch server** and **Stop**: start your game, make a new world and host
+  it, host the save picked on **Saves**, stop the server. While a world is being created, a progress bar on the top
+  bar follows it.
 - The bottom bar has the status line, the server and game folders in use, and the language list.
 
 Banners above the tabs say when something needs you: Windows blocking a downloaded mod's files (**Unblock them**,
@@ -219,7 +221,7 @@ to it unticked.
 <!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join, map mod, distance cache -->
 
 1. Tick the server's mods on **Mods** and save.
-2. Pick or name a world on **Saves**.
+2. Pick a world on **Saves**, or use **Create new world** instead of **Launch server** in step 4 for a new one.
 3. Set a password on **Server** if you want one.
 4. Press **Launch server**. The status line reads *SERVING, waiting for clients* when it is ready. When the launch
    has to create its world first (TAOM, or **Generate a new world with the active mods** on Server), a progress bar on the top bar
@@ -235,14 +237,15 @@ A mod that replaces the campaign map (TAOM_Map, Europe1100) needs nothing set: t
 distance cache by itself and says so in the log. [More](../README.md#hosting-a-map-replacing-mod)
 
 ### A new world
-<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, difficulty, preset, vanilla world, no mods in save, mods missing, generate, create world, default_new_game, settings sync, server guards, password, server name, steam, mod settings, mcm, dependency-only -->
+<!-- help-keywords: new world, new save, new campaign, dlc, war sails, navaldlc, difficulty, preset, vanilla world, no mods in save, mods missing, generate, create world, create new world, load save, default_new_game, settings sync, server guards, password, server name, steam, mod settings, mcm, dependency-only -->
 
 A world remembers some things from the day it is made: whether your mods were loaded when the campaign was made, and
-whether War Sails was on. Neither can be changed later. So when **Launch server** is about to make a new world (no
-save name yet, or a name with no save on disk), a **New world** box shows these first:
+whether War Sails was on. Neither can be changed later. **Create new world** (beside **Launch server**) shows a **New
+world** box with these first, then makes the world and hosts it. **Launch server** hosts the save picked on **Saves**;
+it shows the same box only when there is nothing to load yet (no save name, or a name with no save on disk).
 
-- **Save name**: the new world's name. With no name yet it offers `world_` and the date. A name that is already a
-  save is refused: pick that save on **Saves** to load it.
+- **Save name**: the new world's name. It offers `world_` and the date (or the profile's save name, when that names
+  no save yet). A name that is already a save is refused: pick that save on **Saves** and press **Launch server**.
 - **Make the world with your mods (recommended)**: the Server tab's **Generate a new world with the active mods**.
   Off, the world is a copy of Coop's vanilla world and has none of your mods in it. On, the engine runs once with your
   mods loaded and makes the world from them, which takes a few extra minutes. TAOM worlds are always made this way;
@@ -265,8 +268,8 @@ save name yet, or a name with no save on disk), a **New world** box shows these 
   ticked, because the launch would stop without it.
 
 **Create and launch** saves the choices to the profile and `mod-config.json`, the same as changing them on the Server
-and Gameplay tabs, and launches. **Cancel** launches nothing and changes nothing. A save that already exists is loaded
-as it is and the box doesn't show.
+and Gameplay tabs, and launches. The new world becomes the profile's save, so the next **Launch server** hosts it. **Cancel** launches
+nothing and changes nothing: the profile keeps the save it had.
 
 ### Keeping your single-player character
 <!-- help-tab: Saves -->
@@ -634,8 +637,9 @@ Two things happen before the game starts, so it reaches the main menu with nobod
 
 ### The server
 
-Before preparing, the Host tab's **New world** box (`NewWorldChoices`, `NewWorldWindow`) runs when the save name is
-empty or not on disk. `NewWorldChoices` is the decision without WPF: `Asks` (when it shows), `Problem` (what keeps
+Before preparing, the Host tab's **New world** box (`NewWorldChoices`, `NewWorldWindow`) runs for **Create new world**
+(`CreateNewWorldCommand`, which offers a fresh name even when the profile's save exists) and for **Launch server** when
+the save name is empty or not on disk. `NewWorldChoices` is the decision without WPF: `Asks` (when it shows), `Problem` (what keeps
 Create disabled) and `ChangesFor` (the profile's save name and `GenerateWorldWithActiveMods`, and the `mod-config.json`
 keys to set through `ModConfig.Apply`, only keys the file has, plus `ServerChoices`, the Server tab settings it shows). It is skipped for the relaunch after accepting Coop's
 terms and for scheduled restarts. The CLI and the test harness don't show it.
