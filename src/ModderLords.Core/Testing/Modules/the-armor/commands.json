@@ -1,0 +1,17 @@
+{
+  // Every armor.* command is registered and answers; a fresh state is unbound with an empty meter.
+  "api": 2,
+  "name": "commands",
+  "mode": "singleplayer",
+  "world": "shared",
+  "description": "armor.help lists the commands, armor.reset clears the state, and armor.state then reports an unbound Armor with no deaths.",
+  "requires": [ { "id": "TheArmor" } ],
+  "steps": [
+    { "id": "console.run", "side": "game", "args": { "command": "armor.help", "expect": "armor.take_off" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset", "expect": "cleared" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "bound", "expected": "false" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "deaths", "expected": "0" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "tier", "expected": "0" } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}

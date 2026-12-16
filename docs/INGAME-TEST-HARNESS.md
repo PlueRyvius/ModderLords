@@ -656,6 +656,9 @@ itself, and the launcher no longer adds a fixed wait),
 Coop's server refuses a town entry from further away), `settlement.enter` (the player's party enters a town, as
 arriving there does), `settlement.leave` (the player's party leaves the settlement it is in, as the menu's Leave
 option does; on v1.5.7 a new character starts inside a town),
+`console.run` (any side: runs a console command, `command` with `args` split on spaces; reports the output as
+`value`, or with `field` a key read from JSON output, `a.b` for a nested key; `expect` / `notExpect` check the output
+holds or lacks a text, `expected` the exact value. A mod's own commands become steps with no step DLL: `the-armor`),
 `party.settlement`, `hero.addGold`, `hero.gold`, `hero.adminLevel` (server: the character editor's
 `modderlords.edit … level=N` command; `by: N` raises the level from where it is), `hero.level`, `hero.addPerk` (server: `HeroDeveloper.AddPerk`, as Coop's
 character screen does there; a hero below the perk's skill is first raised to it, since the game drops a perk the hero
