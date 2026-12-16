@@ -108,7 +108,7 @@ ModderLords finds automatically, or download it from [bannerlordcoop.com](https:
 4. **Server tab**: set a password if you want one, leave the join port at 4200 (forward UDP 4200 on your router for
    direct connections; Steam joins need no forwarding).
 
-   ![The Server tab: join port, password, Steam discoverability and visibility, autosave, server guards, settings sync and log file](docs/images/server-tab.png)
+   ![The Server tab: server name, join port, password, Steam discoverability and visibility, autosave, server guards, settings sync, new-world generation and log file](docs/images/server-tab.png)
 
 5. Click **Launch server**. The first time, Coop's server asks you to accept its terms: the **Host** tab shows them
    in full, and once you have read them and agree, the server starts. ModderLords never accepts them for you. The
@@ -591,7 +591,7 @@ From the command line it is `import-save --from NAME --takeover [STEAMID]`.
 
 ### Server *(Host mode)*
 
-![The Server tab: join port, password, Steam discoverability and visibility, autosave, server guards, settings sync, the stall warning, log file, engine port and the trace switches](docs/images/server-tab.png)
+![The Server tab: server name, join port, password, Steam discoverability and visibility, autosave, server guards, settings sync, new-world generation, the stall warning, log file, engine port, the trace switches and crash reports](docs/images/server-tab.png)
 
 Everything here is saved in the profile. The **New world** box a launch shows before making a new save also offers
 the server name, password, Steam, Server guards and Settings sync. The connection settings are written into `server-config.json` at launch, with
