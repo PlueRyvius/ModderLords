@@ -26,8 +26,8 @@ namespace ModderLords.Coop.Saves;
 ///
 /// There is no seam for this: the path is baked into the official host, so the only way to change which file it reads
 /// is to change that file. That runs against this project's rule of not writing inside the DedicatedServer package,
-/// which is why it is <b>off by default</b>, takes a keep-forever backup of the original before touching anything,
-/// and is undone automatically the moment it is switched off.
+/// which is why it is applied only while a map mod is selected (<see cref="Needed"/>), takes a keep-forever backup of the original before touching anything,
+/// and is undone automatically on the first launch without one.
 /// </summary>
 public static class DistanceCacheOverride
 {
@@ -49,22 +49,15 @@ public static class DistanceCacheOverride
         modules.Where(m => File.Exists(Path.Combine(m.FolderPath, RelativePath))).ToList();
 
     /// <summary>
-    /// The crash this class exists for, caught before launch instead of minutes into loading: a selected mod ships its
-    /// own settlement distance cache (it replaces the campaign map) while the override is off, so the server is certain
-    /// to read SandBox's vanilla cache against that map. Measured 2026-09-14: TAOM world creation died with 0xE0434352
-    /// right after the server logged reading SandBox's cache. Null when there is nothing to stop.
+    /// Whether the override is needed: a selected mod other than SandBox ships its own settlement distance cache, which
+    /// means it replaces the campaign map. Decided on every launch rather than asked for. Without the override the
+    /// server reads SandBox's vanilla cache against that map and crashes while loading it (measured 2026-09-14: TAOM
+    /// world creation died with 0xE0434352 right after the server logged reading SandBox's cache), so there was never a
+    /// right answer but this one. The file is replaced only while such a mod is selected, and <see cref="Sync"/> puts
+    /// SandBox's original back on the first launch without one.
     /// </summary>
-    public static string? PreflightProblem(IEnumerable<DiscoveredModule> selected, bool enabled)
-    {
-        if (enabled) return null;
-        var providers = Providers(selected.Where(m => !m.IsStock && !m.FolderName.Equals("SandBox", StringComparison.OrdinalIgnoreCase)));
-        if (providers.Count == 0) return null;
-        var one = providers.Count == 1;
-        return $"{string.Join(", ", providers.Select(p => p.Id))} {(one ? "ships its own" : "ship their own")} settlement distance cache, so "
-             + $"{(one ? "it replaces" : "they replace")} the campaign map, but this profile has \"Use a map mod's distance cache\" off. "
-             + "The server would read SandBox's vanilla cache against that map and crash while loading it. "
-             + "Tick \"Use a map mod's distance cache\" on the Server tab (CLI: --mod-distance-cache) and launch again.";
-    }
+    public static bool Needed(IEnumerable<DiscoveredModule> selected) =>
+        Providers(selected.Where(m => !m.IsStock && !m.FolderName.Equals("SandBox", StringComparison.OrdinalIgnoreCase))).Count > 0;
 
     /// <summary>
     /// Applies or removes the override to match <paramref name="enabled"/>. Safe to call on every launch: it compares

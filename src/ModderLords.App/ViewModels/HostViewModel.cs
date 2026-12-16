@@ -676,6 +676,84 @@ public partial class HostViewModel : ObservableObject
     }
 
     /// <summary>
+    /// The New world box (<see cref="NewWorldWindow"/>, <see cref="NewWorldChoices"/>): when this launch is about to
+    /// make a new world, shows the settings that world keeps, and writes what the host picks to the profile and to
+    /// mod-config.json, as the Server and Gameplay tabs would. False when the host cancels: launch nothing.
+    /// </summary>
+    private async Task<bool> ConfirmNewWorld(Profile launchProfile)
+    {
+        ServerPaths paths;
+        try { paths = LaunchSession.ResolvePaths(launchProfile); }
+        catch (Exception) { return true; } // Preflight says what is wrong with the server folder.
+        if (!NewWorldChoices.Asks(launchProfile.SaveName, name => SavePreparer.Exists(paths, name))) return true;
+
+        var (current, keys, summary) = await Task.Run(() =>
+        {
+            var ids = launchProfile.EnabledMods.Where(m => m.Role != ServerRole.ClientOptional).Select(m => m.Id).ToList();
+            var isTaom = TaomLaunchPolicy.IsTaom(launchProfile.EnabledMods.Select(m => m.Id));
+            IReadOnlyList<ModConfig.Setting> settings;
+            try { settings = ModConfig.Read(paths); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { settings = []; }
+            string? Value(string path) => settings.FirstOrDefault(s => s.Path.Equals(path, StringComparison.OrdinalIgnoreCase))?.Display;
+            var name = string.IsNullOrWhiteSpace(launchProfile.SaveName) ? NewWorldChoices.NewSaveName(isTaom, DateTime.Now) : launchProfile.SaveName.Trim();
+            var now = new NewWorldChoices.Current(name, ids.Count, isTaom, launchProfile.GenerateWorldWithActiveMods,
+                LaunchSession.WarSailsOn(paths), SaveWarSailsCheck.BuildCanRun(paths), SavePreparer.FindTemplate(paths, warSails: true) is not null,
+                settings.Count == 0 ? DifficultyPresets.Custom : DifficultyPresets.Detect(Value),
+                NewWorldChoices.ServerChoices.From(launchProfile),
+                NewWorldChoices.SyncNeededFor(ids, launchProfile.EnabledMods.Any(m => m.Role == ServerRole.ClientOptional)),
+                NewWorldChoices.SetupSkippedFor(launchProfile.EnabledMods));
+            var birth = Value("difficulty.birthAndDeath");
+            var text = (birth is null ? "" : Loc.F("Aging, births and natural deaths: {0}. ", birth == "true" ? Loc.T("on") : Loc.T("off")))
+                + Loc.T("Coop applies the difficulty at every server start, so you can change it later on the Gameplay tab. Fast forward, cheats, battle size and Coop's other options are there too.");
+            return (now, settings.Select(s => s.Path).ToHashSet(StringComparer.OrdinalIgnoreCase), text);
+        });
+
+        var window = new NewWorldWindow(current, name => SavePreparer.Exists(paths, name), GameplayPresets, summary, Visibilities) { Owner = Application.Current.MainWindow };
+        if (window.ShowDialog() != true || window.Answer is not { } answer)
+        {
+            if (window.ReviewTab is { } tab)
+            {
+                if (tab == "Gameplay") LoadGameplay();
+                (Application.Current.MainWindow as MainWindow)?.GoToTab(tab);
+            }
+            AddLine(LogCategory.Tool, "[ModderLords] new world: cancelled; nothing was launched");
+            return false;
+        }
+
+        var changes = NewWorldChoices.ChangesFor(current, answer, keys.Contains);
+        try
+        {
+            if (changes.ModConfig.Count > 0) ModConfig.Apply(paths, changes.ModConfig);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or KeyNotFoundException or InvalidDataException)
+        {
+            AddLine(LogCategory.Error, "[ModderLords] new world: could not change mod-config.json: " + ex.Message);
+            MessageBox.Show(Loc.F("Could not save the new world's settings to mod-config.json, so the server was not launched:\n\n{0}", ex.Message),
+                Loc.T("New world"), MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
+        }
+        launchProfile.SaveName = Profile.SaveName = changes.SaveName;
+        if (changes.GenerateWithMods is { } generate) launchProfile.GenerateWorldWithActiveMods = Profile.GenerateWorldWithActiveMods = generate;
+        if (changes.Server is { } server)
+        {
+            server.ApplyTo(launchProfile);
+            server.ApplyTo(Profile);
+            OnPropertyChanged(nameof(Profile)); // the Server tab binds into Profile, which raises nothing itself
+        }
+        ProfileStore.Save(Profile);
+        if (changes.ModConfig.Count > 0) LoadGameplay();
+
+        var generated = NewWorldChoices.Generates(current, answer);
+        AddLine(LogCategory.Tool, $"[ModderLords] new world '{changes.SaveName}': " +
+            (generated ? $"made with {current.ModCount} mod(s)" : current.HasMods ? "copied from Coop's vanilla world, without the mods" : "a world without mods") +
+            (current.BuildCanRunWarSails ? $", War Sails {(answer.WarSails ? "on" : "off")}" : "") + $", difficulty {answer.DifficultyPreset}");
+        if (changes.Server is { } s) AddLine(LogCategory.Tool, $"[ModderLords] new world: server settings saved to the profile (Settings sync {(s.SettingsSync ? "on" : "off")}, " +
+            $"Server guards {(s.CompatGuards ? "on" : "off")}, Steam {(s.Steam ? s.Visibility.ToString() : "off")})");
+        foreach (var (path, raw) in changes.ModConfig) AddLine(LogCategory.Tool, $"[ModderLords] new world: set {path} = {raw} in mod-config.json");
+        return true;
+    }
+
+    /// <summary>
     /// Asks the host what to do when the save's War Sails and the server's <c>modOptions.warSails</c> disagree, which
     /// Coop would otherwise only report by stopping the server with exit code 9. True: launch.
     /// </summary>
@@ -769,6 +847,15 @@ public partial class HostViewModel : ObservableObject
         var autoCreateWorld = false;
         try
         {
+            // Asked once, before anything else: the answer decides the save name and whether the world is generated.
+            // Not again for the relaunch after accepting Coop's terms, nor for an unattended scheduled restart.
+            if (!eulaAccepted && !_restarting && !await ConfirmNewWorld(launchProfile))
+            {
+                Status = Loc.T("Not launched.");
+                IsRunning = false;
+                return launchProfile;
+            }
+
             var profileModuleIds = launchProfile.EnabledMods.Select(m => m.Id).ToList();
             // Asked for either by the tick box or by TAOM, which cannot be served from the vanilla template at all.
             var worldPaths = LaunchSession.ResolvePaths(launchProfile);

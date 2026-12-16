@@ -9,7 +9,8 @@ namespace ModderLords.Core.Tests;
 /// <summary>
 /// The server's settlement distance cache path is hardcoded to SandBox's copy, so a map mod's rebuilt cache is
 /// installed and never read. This replaces the file — the only writing this launcher does inside the DedicatedServer
-/// package — which is why it is opt-in and why switching it off has to put the original back.
+/// package — which is why it is applied only while a map mod is selected, and why a launch without one has to put the
+/// original back.
 /// </summary>
 public class DistanceCacheOverrideTests : IDisposable
 {
@@ -44,25 +45,35 @@ public class DistanceCacheOverrideTests : IDisposable
             new ModuleInfoExtended { Id = id, Name = id, Version = ApplicationVersion.Empty });
 
     [Fact]
-    public void Preflight_refuses_a_map_mod_cache_with_the_override_off()
+    public void Needed_when_a_mod_ships_its_own_cache()
     {
-        var problem = DistanceCacheOverride.PreflightProblem([PlainMod("Bannerlord.Harmony"), ModWithCache("TAOM_Map", "taom")], enabled: false);
-        Assert.NotNull(problem);
-        Assert.StartsWith("TAOM_Map ships its own settlement distance cache", problem);
-        Assert.Contains("Use a map mod's distance cache", problem);
+        Assert.True(DistanceCacheOverride.Needed([PlainMod("Bannerlord.Harmony"), ModWithCache("TAOM_Map", "taom")]));
     }
 
     [Fact]
-    public void Preflight_is_quiet_when_the_override_is_on_or_no_mod_ships_a_cache()
+    public void Not_needed_when_no_mod_ships_a_cache()
     {
-        Assert.Null(DistanceCacheOverride.PreflightProblem([ModWithCache("TAOM_Map", "taom")], enabled: true));
-        Assert.Null(DistanceCacheOverride.PreflightProblem([PlainMod("MyLittleWarband"), PlainMod("ImprovedGarrisons")], enabled: false));
+        Assert.False(DistanceCacheOverride.Needed([PlainMod("MyLittleWarband"), PlainMod("ImprovedGarrisons")]));
+        Assert.False(DistanceCacheOverride.Needed([]));
     }
 
     [Fact]
-    public void Preflight_does_not_count_SandBox_itself_as_a_map_mod()
+    public void SandBox_itself_is_not_a_map_mod()
     {
-        Assert.Null(DistanceCacheOverride.PreflightProblem([ModWithCache("SandBox", "vanilla")], enabled: false));
+        Assert.False(DistanceCacheOverride.Needed([ModWithCache("SandBox", "vanilla")]));
+    }
+
+    [Fact]
+    public void A_launch_without_a_map_mod_puts_the_original_back()
+    {
+        var target = Vanilla("vanilla");
+        var taom = ModWithCache("TAOM_Map", "taom");
+        DistanceCacheOverride.Sync(_paths, [taom], DistanceCacheOverride.Needed([taom]));
+        Assert.Equal("taom", File.ReadAllText(target));
+        var plain = PlainMod("ImprovedGarrisons");
+        DistanceCacheOverride.Sync(_paths, [plain], DistanceCacheOverride.Needed([plain]));
+        Assert.Equal("vanilla", File.ReadAllText(target));
+        Assert.False(File.Exists(DistanceCacheOverride.BackupPath(_paths)));
     }
 
     [Fact]

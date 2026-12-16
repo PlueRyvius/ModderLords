@@ -550,10 +550,8 @@ What they established is worth keeping:
   cause never found; `MapIdentityCheck` catches it if it recurs.
 - **Profile persistence.** `profile2.json` on disk was last written 2026-09-02 with `"Mods": []` despite
   `Launch()` calling `ProfileStore.Save(Profile)` every launch. Not investigated.
-- **Distance cache default.** `UseModDistanceCache` defaults false, so a server runs vanilla settlement
-  distances even when a mod ships its own — TAOM_Map does. TAOM's tooling removes the vanilla cache to stop it
-  shadowing. Suggested rule: if a selected mod ships `DistanceCaches`, use it. Changes a default, so it needs
-  a decision.
+- **Distance cache default.** Resolved (2026-12): the suggested rule was adopted. A launch uses a selected mod's
+  `DistanceCaches` file whenever one ships it (`DistanceCacheOverride.Needed`), and the profile setting is gone.
 - **World creation should use a reduced module set.** A sync/compat layer has no business loading while a
   world is being generated. Caveat to check first: Coop validates module lists between peers and the save
   records which modules made it, so dropping one during creation may produce a save whose header disagrees

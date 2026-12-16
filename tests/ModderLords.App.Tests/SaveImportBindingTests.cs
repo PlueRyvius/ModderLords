@@ -26,7 +26,6 @@ public class SaveImportBindingTests
     /// flag nobody can use: both of these existed as a profile property and a CLI switch before the UI caught up.
     /// </summary>
     [Theory]
-    [InlineData("UseModDistanceCache", typeof(bool))]
     [InlineData("StallWarningSeconds", typeof(int?))]
     [InlineData("ManualLoadOrder", typeof(bool))]
     public void The_server_tab_toggles_bind_to_profile_properties(string name, Type expected)

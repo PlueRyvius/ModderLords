@@ -68,7 +68,7 @@ Use the Release build above, on the TAOM profile:
 - Settings sync ON.
 - Experimental compatibility OFF.
 - TAOM.CoopCompat unticked.
-- "Use a map mod's distance cache" ON.
+- The map mod's distance cache (automatic since 2026-12; earlier builds: "Use a map mod's distance cache" ON).
 
 Then:
 1. Host a new world, join, and create a new character. The culture list should be populated.

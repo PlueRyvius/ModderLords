@@ -332,14 +332,6 @@ public sealed class LaunchSession
                 messages.Add($"WARNING {s.Module.Id} is recorded as Broken on the Coop server" +
                              (string.IsNullOrWhiteSpace(broken.Notes) ? "." : ": " + broken.Notes));
 
-        // Refused before anything is written, unlike the verdict above: this is not a judgement call. With the override
-        // off, a map mod's own cache means the server loads SandBox's vanilla cache against that map and crashes.
-        if (DistanceCacheOverride.PreflightProblem(selections.Select(s => s.Module), profile.UseModDistanceCache) is { } cacheProblem)
-        {
-            if (applySideEffects) throw new InvalidOperationException(cacheProblem);
-            messages.Add("WARNING " + cacheProblem);
-        }
-
         // Also not judgement calls: a TAOM install with its content missing, or a TAOM launch without the module that
         // carries ModderLords' TAOM support. Both would start and then fail in ways that look like co-op bugs.
         var taomProblems = TaomLaunchPolicy.InstallProblems(selections.Select(s => (s.Module.Id, s.Module.FolderPath))).ToList();
@@ -537,8 +529,9 @@ public sealed class LaunchSession
                 if (pm is not null) pm.LastVersion = s.Module.Version;
             }
 
-            // Always called, both ways: switching the override off has to put SandBox's original cache back.
-            var cache = DistanceCacheOverride.Sync(paths, selections.Select(s => s.Module).ToList(), profile.UseModDistanceCache);
+            // Always called, both ways: a launch without a map mod has to put SandBox's original cache back.
+            var cacheModules = selections.Select(s => s.Module).ToList();
+            var cache = DistanceCacheOverride.Sync(paths, cacheModules, DistanceCacheOverride.Needed(cacheModules));
             messages.AddRange(cache.Messages);
 
             ServerConfig.Write(paths, profile.SaveName, profile.Server);
