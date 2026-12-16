@@ -88,7 +88,7 @@ ${msg}
 <section class="grid">${shown.length ? shown.map((m) => modCard(m, supportUrl)).join("") : '<p class="empty">Nothing here yet.</p>'}</section>
 <section id="request" class="card how">
 <div><h2>How it works</h2><ol>
-<li>Request a mod. I check how big the job is and let its author know.</li>
+<li>Request a mod. I check how big the job is.</li>
 <li>It goes on the board. If the author objects, it comes off and the money is refunded or moved to another mod.</li>
 <li>Chip in on Buy Me a Coffee and put the mod's name in your message. Backers get no early access or extras: everyone gets the same free patch.</li>
 <li>Once it is funded I build it, test it in a real Coop game, and release it free.</li>
