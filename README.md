@@ -580,7 +580,7 @@ the save name, **Make the world with your mods** (the Server tab's **Generate a 
 **Make the world with War Sails** (`modOptions.warSails`, when the Coop server can run it; unticked when your own game
 has no War Sails, since every player needs it), the difficulty preset
 with a link to the Gameplay tab, and the main Server tab settings (server name, password, Steam, Settings sync, Server
-guards). **Create and launch** saves the choices; **Cancel** launches nothing. Left off, the
+guards), with a side list of the mods the world is made with. **Create and launch** saves the choices; **Cancel** launches nothing. Left off, the
 world is copied from the official `default_new_game.sav` (or `default_new_game_warsails.sav` with War Sails on) and is
 a **vanilla** world without your mods. When the selected
 modules include TAOM, TAOM_Map and LOTRLOME_Armory and the name is new, the launcher creates that campaign in a

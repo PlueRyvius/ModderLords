@@ -1,4 +1,4 @@
-{
+﻿{
   "Authority": "权限归属",
   "Read from the mod's code, nothing is run. Fixed automatically: campaign behaviours and their settings, and buttons that call a behaviour method with a town, party or hero (server-only gates, player checks, settings sync, relays). Report only: screen-driven actions (view models, services), console commands and mission code; those need a per-mod adapter. ServerOnly and NeedsStateSync: skipped on players' clients when Server-only logic is ticked. LeakingPostfix: removed on clients. NeedsRelay: a player action that silently does nothing for players; with a relay point it is sent to the server. Review: the code alone does not decide it. AlreadyHandled, Both and Local need nothing.": "读取模组代码，不会运行任何内容。自动修复：战役行为及其设置，以及以城镇、部队或英雄为参数调用行为方法的按钮（仅服务器门控、玩家检查、设置同步、中继）。仅报告：界面驱动的操作（视图模型、服务）、控制台命令和任务代码；这些需要针对模组的适配器。ServerOnly 和 NeedsStateSync：勾选“仅服务器逻辑”时在玩家客户端上跳过。LeakingPostfix：在客户端上移除。NeedsRelay：对玩家无声无效的玩家操作；有中继点时会发送到服务器。Review：仅凭代码无法判断。AlreadyHandled、Both 和 Local 无需处理。",
   "Show every entry point": "显示所有入口点",
@@ -729,6 +729,11 @@
   "No mods are enabled, so this is a Bannerlord world without mods.": "未启用任何模组，因此这是一个不含模组的骑砍世界。",
   "On: the engine runs once with your {0} mod(s) loaded and makes the world from them before the server starts. This takes a few extra minutes, longer with heavy mods.": "开启：服务器启动前，引擎会加载你的 {0} 个模组运行一次，并据此创建世界。这会多花几分钟，模组较多时更久。",
   "Off: the world is a copy of Coop's vanilla world, so it has none of your {0} mod(s) in it. Mods that set up the campaign when it starts will be missing from it.": "关闭：世界是 Coop 原版世界的副本，不包含你的 {0} 个模组中的任何一个。在战役开始时进行设置的模组，其内容将在此世界中缺失。",
+  "{0} (dependency only)": "{0}（仅依赖）",
+  "In this world ({0})": "此世界中的模组（{0}）",
+  "No mods are enabled on the Mods tab.": "模组选项卡上没有启用任何模组。",
+  "None: this is Coop's vanilla world. Your mods still load when it is hosted.": "无：这是 Coop 的原版世界。托管时仍会加载你的模组。",
+  "From the Mods tab, in load order.": "来自模组选项卡，按加载顺序。",
   "The world remembers this, and Coop will not load it with War Sails the other way round. Players join with War Sails on when this is on, and off when it is off.": "世界会记住此设置，战帆设置与之相反时 Coop 不会加载它。此项开启时玩家需开启战帆加入，关闭时需关闭战帆加入。",
   "This Coop server cannot run War Sails, so the world is made without it.": "此 Coop 服务器无法运行战帆，因此创建的世界不含战帆。",
   "A save called '{0}' already exists. Pick another name for the new world, or pick that save on the Saves list to load it.": "名为“{0}”的存档已存在。请为新世界换一个名称，或在存档列表中选择该存档来加载它。",

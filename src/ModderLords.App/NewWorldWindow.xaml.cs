@@ -1,5 +1,5 @@
 using System.Windows;
-using System.Windows.Media;
+using System.Windows.Controls;
 using ModderLords.App.Localization;
 using ModderLords.App.ViewModels;
 using ModderLords.Coop.Config;
@@ -17,6 +17,10 @@ public partial class NewWorldWindow : Window
 {
     private readonly NewWorldChoices.Current _current;
     private readonly Func<string, bool> _saveExists;
+
+    /// <summary>A line of the side list of mods.</summary>
+    /// <param name="Muted">Greyed: a Dependency-only mod, whose campaign-start setup won't run.</param>
+    public sealed record ModLine(string Text, bool Muted);
 
     /// <summary>A Steam visibility with the words the box shows for it.</summary>
     private sealed record VisibilityChoice(ServerVisibility Value, string Label);
@@ -67,6 +71,10 @@ public partial class NewWorldWindow : Window
         // The Mod settings tab is open only with Settings sync on, as the profile has it now.
         ModSettingsLink.Visibility = server.SettingsSync ? Visibility.Visible : Visibility.Collapsed;
 
+        ModsList.ItemsSource = current.Mods.Select(m => m.DependencyOnly
+            ? new ModLine(Loc.F("{0} (dependency only)", m.Name), true)
+            : new ModLine(m.Name, false)).ToList();
+
         Loaded += (_, _) => { NameBox.Focus(); NameBox.SelectAll(); };
         Update();
     }
@@ -82,7 +90,7 @@ public partial class NewWorldWindow : Window
     private void Update()
     {
         // Events fire while InitializeComponent is still building the controls.
-        if (CreateButton is null || ProblemText is null || GenerateText is null || WarSailsText is null || SetupText is null || ModSettingsPanel is null
+        if (CreateButton is null || ProblemText is null || ModsHeading is null || ModsNote is null || ModsScroll is null || GenerateText is null || WarSailsText is null || SetupText is null || ModSettingsPanel is null
             || VisibilityBox is null || SyncBox is null || GuardsBox is null || ServerNameBox is null || PasswordBox is null || SteamText is null) return;
         VisibilityBox.IsEnabled = SteamBox.IsChecked == true;
         SteamText.Text = SteamBox.IsChecked != true
@@ -105,12 +113,19 @@ public partial class NewWorldWindow : Window
         SetupText.Text = _current.SkippedSetup.Count == 0 ? "" : Loc.F("{0}: Dependency-only on the Mods tab, so their code won't run while the world is made, and anything they set up when a campaign starts will be missing from it. Give them another role if that matters.", string.Join(", ", _current.SkippedSetup));
         SetupText.Visibility = generates && _current.SkippedSetup.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ModSettingsPanel.Visibility = generates ? Visibility.Visible : Visibility.Collapsed;
+        // The side list: the mods the world is made with, or why it has none. TAOM counts as generated.
+        var inWorld = generates ? _current.Mods.Count : 0;
+        ModsHeading.Text = Loc.F("In this world ({0})", inWorld);
+        ModsNote.Text = !_current.HasMods ? Loc.T("No mods are enabled on the Mods tab.")
+            : !generates ? Loc.T("None: this is Coop's vanilla world. Your mods still load when it is hosted.")
+            : Loc.T("From the Mods tab, in load order.");
+        ModsScroll.Visibility = generates ? Visibility.Visible : Visibility.Collapsed;
         WarSailsText.Text = !NewWorldChoices.OffersWarSails(_current)
             ? Loc.T("This Coop server cannot run War Sails, so the world is made without it.")
             : _current.HostHasWarSails == false
                 ? Loc.T("Your game doesn't have War Sails, so you couldn't join a world made with it. Every player needs the DLC. Tick it only to host for players who own it.")
                 : Loc.T("The world remembers this, and Coop will not load it with War Sails the other way round. Players join with War Sails on when this is on, and off when it is off.");
-        WarSailsText.Foreground = (Brush)FindResource(_current.HostHasWarSails == false && WarSailsBox.IsChecked == true ? "WarningForeground" : "MutedForeground");
+        WarSailsText.SetResourceReference(TextBlock.ForegroundProperty, _current.HostHasWarSails == false && WarSailsBox.IsChecked == true ? "WarningForeground" : "MutedForeground");
 
         var problem = NewWorldChoices.Problem(_current, answer, _saveExists);
         var syncNeeds = string.Join(", ", _current.SyncNeeds.Select(Loc.T));

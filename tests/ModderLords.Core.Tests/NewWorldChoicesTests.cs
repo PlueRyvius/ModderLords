@@ -207,6 +207,25 @@ public class NewWorldChoicesTests : IDisposable
     }
 
     [Fact]
+    public void TheSideListHasTheServersModsInLoadOrderByName()
+    {
+        var mods = new[]
+        {
+            new ProfileMod { Id = "Bannerlord.Harmony", Role = ServerRole.DependencyOnly },
+            new ProfileMod { Id = "Diplomacy", Role = ServerRole.Run },
+            new ProfileMod { Id = "BetterMaps", Role = ServerRole.ClientOptional },
+            new ProfileMod { Id = "RBMCampaign", Role = ServerRole.DependencyOnly },
+            new ProfileMod { Id = "NoName", Role = ServerRole.Run },
+        };
+        var names = new Dictionary<string, string> { ["Bannerlord.Harmony"] = "Harmony", ["Diplomacy"] = "Diplomacy", ["BetterMaps"] = "Better Maps", ["RBMCampaign"] = "RBM Campaign", ["NoName"] = "" };
+        var list = WorldModsFor(mods, id => names.GetValueOrDefault(id));
+        // Client optional mods aren't loaded by the server; a mod with no name shows its id; libraries aren't flagged.
+        Assert.Equal(
+            [new WorldMod("Harmony", false), new WorldMod("Diplomacy", false), new WorldMod("RBM Campaign", true), new WorldMod("NoName", false)],
+            list);
+    }
+
+    [Fact]
     public void PlainModsNeedNoSettingsSync() => Assert.Empty(SyncNeededFor(["SomeMod", "OtherMod"], hasClientOptional: false));
 
     // ---- the template a new world is copied from -------------------------------------------------------

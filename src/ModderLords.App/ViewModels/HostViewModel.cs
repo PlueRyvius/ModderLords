@@ -713,6 +713,9 @@ public partial class HostViewModel : ObservableObject
         var asks = NewWorldChoices.Asks(launchProfile.SaveName, name => SavePreparer.Exists(paths, name));
         if (!asks && !newWorld) return true;
 
+        // The names the Mods tab shows, read here on the UI thread that owns the rows.
+        var names = Main.Mods.GroupBy(r => r.Module.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Module.Info.Name, StringComparer.OrdinalIgnoreCase);
         var (current, keys, summary) = await Task.Run(() =>
         {
             var ids = launchProfile.EnabledMods.Where(m => m.Role != ServerRole.ClientOptional).Select(m => m.Id).ToList();
@@ -729,7 +732,8 @@ public partial class HostViewModel : ObservableObject
                 NewWorldChoices.ServerChoices.From(launchProfile),
                 NewWorldChoices.SyncNeededFor(ids, launchProfile.EnabledMods.Any(m => m.Role == ServerRole.ClientOptional)),
                 NewWorldChoices.SetupSkippedFor(launchProfile.EnabledMods),
-                NewWorldChoices.GameHasWarSails(ClientLauncher.ResolveGameRoot(launchProfile)));
+                NewWorldChoices.GameHasWarSails(ClientLauncher.ResolveGameRoot(launchProfile)),
+                NewWorldChoices.WorldModsFor(launchProfile.EnabledMods, id => names.GetValueOrDefault(id)));
             var birth = Value("difficulty.birthAndDeath");
             var text = (birth is null ? "" : Loc.F("Aging, births and natural deaths: {0}. ", birth == "true" ? Loc.T("on") : Loc.T("off")))
                 + Loc.T("Coop applies the difficulty at every server start, so you can change it later on the Gameplay tab. Fast forward, cheats, battle size and Coop's other options are there too.");
