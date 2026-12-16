@@ -1,0 +1,34 @@
+{
+  // The grove, end to end: revealed from the seed as a map party, a lost trial leaves it standing, a won one gives
+  // the helm and clears it. Then the real duel: the warden spawns with its own health on a forest field, falls, the
+  // mission ends by itself, and the grove is cleared with the helm in the player's party.
+  "api": 2,
+  "name": "sites",
+  "mode": "singleplayer",
+  "world": "shared",
+  "description": "The grove is revealed on the map from the seed, a lost trial leaves it, a won one gives the helm; the warden's duel opens with a 400-health warden, and felling it clears the grove.",
+  "requires": [ { "id": "TheArmor" } ],
+  "steps": [
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.seed", "args": "12345", "expect": "seed=12345" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "\"sites\":{}" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reveal", "args": "grove", "expect": "revealed near" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "sites.grove", "expected": "revealed" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reveal", "args": "grove", "expect": "already revealed" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.resolve", "args": "grove lose", "expect": "failed" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "sites.grove", "expected": "revealed" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.resolve", "args": "grove win", "expect": "took the helm" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "sites.grove", "expected": "cleared" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "{\"piece\":\"helm\",\"holder\":\"party:" } },
+
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reveal", "args": "grove", "expect": "revealed near" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.duel", "args": "grove", "expect": "duel started" } },
+    { "id": "console.run", "side": "game", "timeoutSeconds": 200, "args": { "command": "armor.state", "field": "live.wardenHealth", "expected": "400", "untilSeconds": 180 } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.fell_warden", "expect": "falls" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "sites.grove", "expected": "cleared", "untilSeconds": 10 } },
+    { "id": "console.run", "side": "game", "timeoutSeconds": 200, "args": { "command": "armor.state", "field": "live.mission", "expected": "null", "untilSeconds": 180 } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "{\"piece\":\"helm\",\"holder\":\"party:" } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}
