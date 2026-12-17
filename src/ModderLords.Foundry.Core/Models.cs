@@ -1,0 +1,129 @@
+namespace ModderLords.Foundry;
+
+/// <summary>Where a new mod is in the process. The order is the order on screen.</summary>
+public enum Step { Intake, Map, Review, Decide, Build, Prove, Ship }
+
+public enum Attention { None, Working, NeedsYou, OnHold, Declined, Approved, Failed }
+
+public enum SupportLevel { Supported, BestEffort, Retired }
+
+public sealed record Decision(DateTimeOffset At, string What, string Note);
+
+/// <summary>One mod's status.json. Everything needed to carry on with it in a later session.</summary>
+public sealed class ModStatus
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Version { get; set; } = "";
+    public string Source { get; set; } = "";
+    public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.Now;
+    public Step Step { get; set; }
+    public Attention Attention { get; set; }
+    public string Note { get; set; } = "";
+    /// <summary>SHA-256 of each of the mod's DLLs at intake, by file name.</summary>
+    public Dictionary<string, string> Files { get; set; } = [];
+    /// <summary>Where its DLLs don't match the game, and the version they were checked against (empty: not checked).</summary>
+    public List<string> GameProblems { get; set; } = [];
+    public string CheckedGame { get; set; } = "";
+    public List<Decision> Decisions { get; set; } = [];
+}
+
+/// <summary>A shipped mod on the Maintenance tab.</summary>
+public sealed class ShippedMod
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>The module folder to read; empty means the game's Modules folder.</summary>
+    public string Folder { get; set; } = "";
+    public SupportLevel Support { get; set; } = SupportLevel.Supported;
+    /// <summary>The Coop version this mod last passed an in-game test on. Set by hand, never by the code check.</summary>
+    public string TestedCoop { get; set; } = "";
+    public DateTimeOffset? TestedAt { get; set; }
+}
+
+/// <summary>One thing the mod does, matched to a pattern.</summary>
+public sealed class MapRow
+{
+    public string What { get; set; } = "";
+    public string Pattern { get; set; } = "";
+    /// <summary>Type and method in the mod's code.</summary>
+    public string Where { get; set; } = "";
+    public string State { get; set; } = "";
+    public string Fix { get; set; } = "";
+    public string Test { get; set; } = "";
+    /// <summary>The background parts this row accounts for: "B4", or a run such as "B4-B9".</summary>
+    public List<string> Covers { get; set; } = [];
+    /// <summary>True when the second pass found it.</summary>
+    public bool FromReview { get; set; }
+}
+
+/// <summary>Background parts that were read and need no row, with the reason.</summary>
+public sealed class Cleared
+{
+    public List<string> Parts { get; set; } = [];
+    public string Why { get; set; } = "";
+}
+
+/// <summary>assessment.json: what Claude hands back from the mapping step.</summary>
+public sealed class Assessment
+{
+    public string Summary { get; set; } = "";
+    /// <summary>record-only, small, medium or large.</summary>
+    public string Size { get; set; } = "";
+    /// <summary>go, hold or no.</summary>
+    public string Recommendation { get; set; } = "";
+    public string Why { get; set; } = "";
+    public string Permission { get; set; } = "";
+    public string Upkeep { get; set; } = "";
+    public List<string> Risks { get; set; } = [];
+    public List<string> Questions { get; set; } = [];
+    public List<MapRow> Rows { get; set; } = [];
+    /// <summary>An answer for each of <see cref="Areas.All"/>, by id.</summary>
+    public Dictionary<string, string> Areas { get; set; } = [];
+    public List<Cleared> Clear { get; set; } = [];
+}
+
+public sealed class Correction
+{
+    public string Where { get; set; } = "";
+    public string Pattern { get; set; } = "";
+    public string Why { get; set; } = "";
+    /// <summary>The row's current "what", needed only when several rows share its place in the code.</summary>
+    public string Row { get; set; } = "";
+    /// <summary>Replacements for the row's own text. Empty keeps what the row says.</summary>
+    public string What { get; set; } = "";
+    public string State { get; set; } = "";
+    public string Fix { get; set; } = "";
+    public string Test { get; set; } = "";
+    /// <summary>Background parts to add to the row.</summary>
+    public List<string> Covers { get; set; } = [];
+}
+
+/// <summary>review.json: what the independent second pass hands back.</summary>
+public sealed class Review
+{
+    public string Notes { get; set; } = "";
+    public List<MapRow> Missing { get; set; } = [];
+    public List<Correction> Corrections { get; set; } = [];
+    /// <summary>The headline after the second pass. Empty fields, and null lists, keep the first table's.</summary>
+    public string Summary { get; set; } = "";
+    public string Size { get; set; } = "";
+    public string Recommendation { get; set; } = "";
+    public string Why { get; set; } = "";
+    public List<string>? Risks { get; set; }
+    public List<string>? Questions { get; set; }
+    /// <summary>Only the area answers that change, and parts the first table left out.</summary>
+    public Dictionary<string, string> Areas { get; set; } = [];
+    public List<Cleared> Clear { get; set; } = [];
+}
+
+public sealed class JobRecord
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Mod { get; set; } = "";
+    public string What { get; set; } = "";
+    public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.Now;
+    public DateTimeOffset? EndedAt { get; set; }
+    public string Outcome { get; set; } = "Running";
+    public string Detail { get; set; } = "";
+}

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The engine behind ModderLords Foundry (docs/FOUNDRY.md): the maintainer's tool for making and looking after
+       compat mods. Nothing here ships to players. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ModderLords.Core\ModderLords.Core.csproj" />
+    <ProjectReference Include="..\ModderLords.Analysis\ModderLords.Analysis.csproj" />
+  </ItemGroup>
+</Project>
