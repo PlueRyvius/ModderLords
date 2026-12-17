@@ -4,8 +4,9 @@ using Mono.Cecil.Cil;
 
 namespace ModderLords.Foundry;
 
-/// <summary>One part of a mod that runs, or takes effect, without a player clicking anything.</summary>
-public sealed record BackgroundPart(string Id, string Kind, string What, string Where);
+/// <summary>One part of a mod that runs, or takes effect, without a player clicking anything. Feature is its namespace,
+/// which often names what a class name doesn't.</summary>
+public sealed record BackgroundPart(string Id, string Kind, string What, string Where, string Feature = "");
 
 /// <summary>
 /// Lists a mod's background parts from its DLLs and SubModule.xml, without Claude. The assessment has to account for
@@ -62,21 +63,31 @@ public static class Checklist
         modDlls = modDlls.ToList();
         foreach (var folder in modDlls.Select(d => Path.GetDirectoryName(d)!).Distinct()) resolver.AddSearchDirectory(folder);
 
-        var parts = new HashSet<(string Kind, string What, string Where)>();
+        var parts = new HashSet<(string Kind, string What, string Where, string Feature)>();
+        var found = new HashSet<(string Kind, string What, string Where)>();
         foreach (var dll in modDlls)
         {
             using var assembly = AssemblyDefinition.ReadAssembly(dll, new ReaderParameters { AssemblyResolver = resolver });
-            foreach (var type in assembly.MainModule.GetTypes()) ReadType(type, parts);
+            foreach (var type in assembly.MainModule.GetTypes())
+            {
+                found.Clear();
+                ReadType(type, found);
+                var outer = type;
+                while (outer.DeclaringType != null) outer = outer.DeclaringType;
+                foreach (var (kind, what, where) in found) parts.Add((kind, what, where, outer.Namespace));
+            }
         }
-        if (subModuleXml != null) ReadFiles(subModuleXml, parts);
+        found.Clear();
+        if (subModuleXml != null) ReadFiles(subModuleXml, found);
+        foreach (var (kind, what, where) in found) parts.Add((kind, what, where, ""));
         // Both changing the same method is where load order and clashes come from.
         foreach (var part in parts.Where(p => p.Kind == Patch && coopPatches?.Contains(p.What["Changes ".Length..]) == true).ToList())
         {
             parts.Remove(part);
             parts.Add(part with { What = part.What + ", which Coop changes too" });
         }
-        return [.. parts.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Where, StringComparer.Ordinal).ThenBy(p => p.What, StringComparer.Ordinal)
-            .Select((p, i) => new BackgroundPart("B" + (i + 1), p.Kind, p.What, p.Where))];
+        return [.. parts.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Feature, StringComparer.Ordinal).ThenBy(p => p.Where, StringComparer.Ordinal).ThenBy(p => p.What, StringComparer.Ordinal)
+            .Select((p, i) => new BackgroundPart("B" + (i + 1), p.Kind, p.What, p.Where, p.Feature))];
     }
 
     /// <summary>The game methods a set of DLLs patches by name, as "Type.Method". Targets picked while running can't be seen.</summary>
@@ -94,10 +105,24 @@ public static class Checklist
     /// <summary>The parts that no row covers and nobody has cleared.</summary>
     public static IReadOnlyList<BackgroundPart> Unaccounted(IEnumerable<BackgroundPart> parts, Assessment a)
     {
-        var seen = a.Rows.SelectMany(r => r.Covers).Concat(a.Clear.Where(c => !string.IsNullOrWhiteSpace(c.Why)).SelectMany(c => c.Parts))
-            .SelectMany(Numbers).ToHashSet();
-        return parts.Where(p => !seen.Contains(int.Parse(p.Id.AsSpan(1)))).ToList();
+        var seen = a.Rows.SelectMany(r => r.Covers).Concat(Cleared(a)).SelectMany(Numbers).ToHashSet();
+        return parts.Where(p => !seen.Contains(Number(p))).ToList();
     }
+
+    /// <summary>
+    /// Cleared parts for the second pass to read again: a quarter of them, at least 20 and at most 200, when there are that
+    /// many. They are picked at random here, so that nobody can choose the easy ones.
+    /// </summary>
+    public static IReadOnlyList<BackgroundPart> Recheck(IEnumerable<BackgroundPart> parts, Assessment a, Random random)
+    {
+        var ids = Cleared(a).SelectMany(Numbers).ToHashSet();
+        var cleared = parts.Where(p => ids.Contains(Number(p))).ToArray();
+        random.Shuffle(cleared);
+        return [.. cleared.Take(Math.Clamp(cleared.Length / 4, 20, 200)).OrderBy(Number)];
+    }
+
+    private static IEnumerable<string> Cleared(Assessment a) => a.Clear.Where(c => !string.IsNullOrWhiteSpace(c.Why)).SelectMany(c => c.Parts);
+    private static int Number(BackgroundPart p) => int.Parse(p.Id.AsSpan(1));
 
     /// <summary>"B4" or "B4-B9". Anything else covers nothing, so the part stays on the list.</summary>
     private static IEnumerable<int> Numbers(string ids)

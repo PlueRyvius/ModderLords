@@ -167,7 +167,7 @@ public sealed class UpdateCheckTests : IDisposable
           public override void SyncData(object store) { System.Console.WriteLine(store); } }
         public class Forgets : CampaignBehaviorBase { public override void RegisterEvents() { } public override void SyncData(object store) { } }
         [HarmonyPatch(typeof(Town))] public class TownPatch { [HarmonyPatch("Tax")] static void Prefix() { } [HarmonyPatch("Feed")] static void Postfix() { } }
-        [HarmonyPatch] public class Late { static void Prefix() { } }
+        namespace Weight { [HarmonyPatch] public class Late { static void Prefix() { } } }
         """;
 
     [Fact]
@@ -196,12 +196,13 @@ public sealed class UpdateCheckTests : IDisposable
             "Game rule|Replaces WageModel|Wages",
             "Map or scene|Replaces the campaign map|SceneObj/Main_map",
             "Other mod|Requires BannerFix|SubModule.xml",
-            "Patch on the game|Changes a method it picks while running|Late",
             "Patch on the game|Changes Town.Feed|TownPatch::Postfix",
             "Patch on the game|Changes Town.Tax, which Coop changes too|TownPatch::Prefix",
+            "Patch on the game|Changes a method it picks while running|Late",
             "Saved data|Keeps its own data in the save|Keeps::SyncData",
             "Server files|Has assets a server can't load|AssetPackages",
         }, parts.Select(p => $"{p.Kind}|{p.What}|{p.Where}"));
         Assert.Equal("B15", parts[^1].Id);
+        Assert.Equal("Weight", parts.Single(p => p.Where == "Late").Feature);
     }
 }

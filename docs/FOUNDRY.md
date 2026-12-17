@@ -36,13 +36,15 @@ reach a decision. It proves that the table is complete, not that it is right.
 
 Many Coop problems start with the world, the engine or the server, not a player. Two things make sure they are looked at:
 
-- **Areas.** `Areas.cs` lists 15, such as world creation, a server with no graphics, battles and joining. They come from
+- **Areas.** `Areas.cs` lists 16, such as world creation, both kinds of Coop server, battles and joining. They come from
   our own compat work and from what Coodsz had to solve. Every assessment must answer each one, even if only with
   "doesn't apply"; a missing answer stops it. An assessment made before the areas existed has to be run again.
 - **The background list.** The Foundry reads the mod's DLLs and files and writes `background.json`: game events, patches,
-  replaced game rules, battle code, saved data, start-up code, data files, other mods it requires, and missing server files. It marks patches on a
-  game method that the installed Coop changes too. Claude ties each part to a row, or clears it with a reason. The second
-  pass gets the ones left over, and any still left are shown above the decision. They are a warning and don't stop it.
+  replaced game rules, battle code, saved data, start-up code, data files, other mods it requires, and missing server
+  files, each with the feature it belongs to. It marks patches on a game method that the installed Coop changes too.
+  Claude ties each part to a row, or clears it with a reason. The second pass gets the ones left over, plus a quarter of
+  the cleared ones to read again, picked at random by the app. Any still left are shown above the decision. They are a
+  warning and don't stop it.
 
 The list misses anything wired up by a name built while running, and shows those patches only as "a method it picks while
 running". Being on the list as read means Claude said it read the part, not that the answer is right. Crashes, timing and

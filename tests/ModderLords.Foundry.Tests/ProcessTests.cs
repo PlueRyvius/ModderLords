@@ -42,11 +42,28 @@ public sealed class ProcessTests : IDisposable
         Assert.Empty(Checklist.Unaccounted(parts, a));
     }
 
+    [Theory]
+    [InlineData(5, 5)]
+    [InlineData(60, 20)]
+    [InlineData(400, 100)]
+    [InlineData(2000, 200)]
+    public void The_recheck_takes_a_random_share_of_the_cleared_parts_only(int cleared, int expected)
+    {
+        var parts = Enumerable.Range(1, cleared + 50).Select(i => new BackgroundPart("B" + i, "Game event", "x", "y")).ToList();
+        var a = Good(Row());
+        a.Clear = [new() { Parts = [$"B1-B{cleared}"], Why = "read" }];
+        var picked = Checklist.Recheck(parts, a, new Random(1)).Select(p => int.Parse(p.Id[1..])).ToList();
+        Assert.Equal(expected, picked.Distinct().Count());
+        Assert.All(picked, i => Assert.InRange(i, 1, cleared));
+        if (expected < cleared) Assert.NotEqual(picked, Checklist.Recheck(parts, a, new Random(2)).Select(p => int.Parse(p.Id[1..])));
+    }
+
     [Fact]
     public void The_second_pass_is_told_which_parts_were_left_out()
     {
-        var text = Instructions.Review(_store, new ModStatus { Id = "MyMod" }, [new("B12", "Battle code", "x", "y")]);
-        Assert.Contains("B12.", text);
+        var text = Instructions.Review(_store, new ModStatus { Id = "MyMod" }, [new("B12", "Battle code", "x", "y")], [new("B30", "Battle code", "x", "y")]);
+        Assert.Contains("left out: B12.", text);
+        Assert.Contains("at random: B30.", text);
         Assert.All(Areas.All, a => Assert.Contains($"`{a.Id}`", text));
     }
 

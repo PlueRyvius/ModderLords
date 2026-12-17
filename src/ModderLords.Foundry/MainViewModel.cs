@@ -328,7 +328,8 @@ public sealed class MainViewModel : Observable
         try
         {
             if (!File.Exists(_store.BackgroundPath(mod.Status.Id))) await Task.Run(() => _intake.ListBackground(mod.Status));
-            var text = kind == "map" ? Instructions.Map(_store, mod.Status) : Instructions.Review(_store, mod.Status, mod.Unseen);
+            var text = kind == "map" ? Instructions.Map(_store, mod.Status) : Instructions.Review(_store, mod.Status, mod.Unseen,
+                mod.Assessment is { } a ? Checklist.Recheck(_store.LoadBackground(mod.Status.Id), a, Random.Shared) : []);
             var request = _requests.Send(mod.Status.Id, kind, text);
             mod.Status.Step = kind == "map" ? Step.Map : Step.Review;
             mod.Status.Attention = Attention.Working;

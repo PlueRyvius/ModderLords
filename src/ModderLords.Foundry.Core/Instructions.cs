@@ -17,7 +17,12 @@ public static class Instructions
         {{(mod.GameProblems.Count == 0 ? "" : $"The Foundry found that this build does not match the installed game ({mod.CheckedGame}), which often means an old download:\n"
             + string.Join("\n", mod.GameProblems.Select(p => "- " + p)) + "\n")}}
         How Coop runs, as read in Coop 0.1.9. Confirm it in the installed version before relying on it:
-        - The server is its own process. Every player, the host included, joins with their own hero. On the server
+        - There are two kinds of server, and a mod has to work on both. Say which one each finding is about.
+          - **Hosted from the game's menu:** Coop starts a second copy of the normal game, which loads the client DLLs.
+          - **Dedicated:** a separate program on plain .NET with no graphics, sound or Windows desktop libraries. It loads
+            `bin\Win64_Shipping_Server` and `DsAssetPackages`, not the client's folders, and has its own map code in place of
+            `SandBox.MapScene`, which reads the normal map unless it is given the mod's. Coop's client files don't include it.
+        - Either way, every player, the host included, joins with their own hero. On the server
           `Hero.MainHero` and `Clan.PlayerClan` are the character left in the starting save, and there is no main party.
           "Spares the player" therefore spares nobody.
         - The events for each settlement, town, clan, party and hero run only on the server. The general hourly, daily and
@@ -27,7 +32,7 @@ public static class Instructions
         - A joining player gets the save once. After that, a mod's own data is never sent again unless something sends it.
         - Coop refuses or ignores most new heroes, clans, parties and game objects made on a player's PC.
         - Players and the server must run the same list of mods.
-        - A server has no screen, keyboard or mouse.
+        - Nobody sits at a server: no window on it is ever answered.
         - Battles run on players' PCs, never on the server. Each soldier is controlled by one PC, and the server is sent
           the result.
 
@@ -39,7 +44,8 @@ public static class Instructions
 
         `{{store.BackgroundPath(mod.Id)}}` lists every background part the Foundry found in the mod: game events, patches,
         game rules, battle code, saved data, start-up code and data files, each with an id such as `B12`. It is read from
-        the DLLs, so it misses anything wired up by a name built while running.
+        the DLLs. `feature` is the namespace, which often says what a patch is for; work through a big mod one feature at
+        a time. The list misses anything wired up by a name built while running.
 
         """;
 
@@ -55,6 +61,8 @@ public static class Instructions
         Last of all, write `{{Path.Combine(store.Root, "requests", "done", "{REQUEST}.json")}}` with
         `{"ok": true, "detail": "one line"}`, or `"ok": false` and what stopped you. Write it even when you fail.
         """;
+
+    private static string Ids(IReadOnlyList<BackgroundPart> parts) => parts.Count == 0 ? "none." : string.Join(", ", parts.Select(p => p.Id)) + ".";
 
     public static string Map(FoundryStore store, ModStatus mod) => "# Map a mod for Bannerlord Coop\n\n" + Common(store, mod) + $$"""
         ## The job
@@ -72,6 +80,9 @@ public static class Instructions
         there. If one doesn't, give it a `blocked` row and say so in the summary. Do the same for a module it requires that
         isn't in the game's Modules folder or the Workshop folder.
 
+        A big mod may come as several modules. Read the ones it needs too, when they are installed, and say which module a
+        finding is in.
+
         Full is the goal, so size the work for everything the mod does. Say what the licence or page allows. Don't state a
         cost or a time.
 
@@ -81,7 +92,8 @@ public static class Instructions
         Anything that needs work also gets a row. Say when only an in-game test can settle it.
 
         Account for every part in `background.json`, after reading it: in the `covers` of the row it belongs to, or in
-        `clear` with the reason it needs no row. Many rows cover no part; leave their `covers` empty. A run of ids can be written `B4-B9`. Never clear a part you did not read;
+        `clear` with the reason it needs no row. Many rows cover no part; leave their `covers` empty. A
+        part may sit in more than one row. Reading data files with a script counts, if the reason says what it checked. A run of ids can be written `B4-B9`. Never clear a part you did not read;
         leave it out, and the user is told. A part marked "which Coop changes too" needs a look at both patches.
 
         Write `{{store.AssessmentPath(mod.Id)}}`:
@@ -107,7 +119,7 @@ public static class Instructions
         ```
         """ + Finish(store);
 
-    public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
+    public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen, IReadOnlyList<BackgroundPart> recheck) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
         ## The job
 
         This must be independent of whoever made the first table. If you made it, hand this whole file to a fresh subagent
@@ -116,8 +128,10 @@ public static class Instructions
         1. Read the mod's code and make your own list of what it does, and your own answers for the background areas,
            before opening the first table.
         2. Then open `{{store.AssessmentPath(mod.Id)}}` and compare.
-        3. Check what the first table put in `clear`, and account for the parts it left out:
-           {{(unseen.Count == 0 ? "none." : string.Join(", ", unseen.Select(p => p.Id)) + ".")}}
+        3. Account for the parts it left out: {{Ids(unseen)}}
+           Then read again these parts it cleared, which the app picked at random: {{Ids(recheck)}}
+           Open the code of each one. If more than one in twenty should not have been cleared, read every other cleared
+           part of the same features and kinds too. Say in `notes` how many you read and how many were wrong.
         4. Write `{{store.ReviewPath(mod.Id)}}`. Don't change the first table.
 
         ```json

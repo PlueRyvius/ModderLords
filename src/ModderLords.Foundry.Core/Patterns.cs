@@ -19,7 +19,7 @@ public static class Patterns
         new("setup", "World and server setup", "A new campaign map, or files only a player's game has", "Give the server what it needs, and make the world with the mod loaded", "A new world is made, the server starts, a player joins, and it survives a restart", "TAOM"),
         new("settings", "Settings", "Mod options", "The host's settings win", "A client's own setting does not change the session", "Retinues, Living Economy"),
         new("messages", "Pop-ups and messages", "A prompt that fires on the server", "Send it to the right player", "Only the right player sees it, and the answer counts", "Bellum Civile, Living Economy"),
-        new("blocked", "Blocked", "Coop has no support for it, or the mod is broken on this game version", "Work around it, or turn it off and say why", "It is off in Coop, with a reason, and still on in single player", "Retinues"),
+        new("blocked", "Blocked", "Coop has no support for it, the mod turns it off in Coop, or it is broken on this game version", "Work around it, or turn it off and say why", "It is off in Coop, with a reason, and still on in single player", "Retinues"),
         new(Unknown, "Unknown", "Nothing fits", "Investigate", "Decided once it is understood", ""),
     ];
 
