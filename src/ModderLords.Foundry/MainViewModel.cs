@@ -1,0 +1,500 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace ModderLords.Foundry.App;
+
+/// <summary>One card on the Needs you tab.</summary>
+public sealed record Card(string Title, string Detail, string Action, Command Run);
+
+public sealed record StepVm(string Name, string Look);
+
+public sealed class ModVm(ModStatus status) : Observable
+{
+    public ModStatus Status { get; } = status;
+    public string Title => Status.Name;
+    public string Subtitle => $"{Status.Id}  {Status.Version}";
+    public Assessment? Assessment { get; private set; }
+    public IReadOnlyList<string> Problems { get; private set; } = [];
+    public string Busy { get; private set; } = "";
+
+    public string StateText => Busy.Length > 0 ? Busy : Status.Attention switch
+    {
+        Attention.OnHold => "On hold",
+        Attention.Declined => "Declined",
+        Attention.Approved => "Approved, ready to build",
+        Attention.Failed => "Stopped: " + (Status.Note.Length > 0 ? Status.Note : "see Activity"),
+        Attention.NeedsYou when Outdated => "Needs assessing again",
+        Attention.NeedsYou when Status.Step == Step.Decide => "Needs your decision",
+        Attention.NeedsYou => "Ready to assess",
+        _ => "Working",
+    };
+
+    public IReadOnlyList<StepVm> Steps => Enum.GetValues<Step>().Select(s => new StepVm(
+        s switch { Step.Review => "Second pass", _ => s.ToString() }, s < Status.Step ? "Done" : s == Status.Step ? "Now" : "Later")).ToList();
+    public bool HasAssessment => Assessment is { Rows.Count: > 0 };
+    public bool CanAssess => Busy.Length == 0 && Status.Step is Step.Map or Step.Review or Step.Decide;
+    public string AssessLabel => HasAssessment ? "Assess again" : "Assess";
+    /// <summary>An assessment from before the Foundry asked for something it now requires.</summary>
+    public bool Outdated => Status.Step == Step.Decide && Problems.Count > 0;
+    public bool CanDecide => Busy.Length == 0 && Status.Step >= Step.Decide && HasAssessment && Problems.Count == 0;
+    public int Total => Assessment?.Rows.Count ?? 0;
+    public int Unknown => Count(Patterns.Unknown);
+    public int Blocked => Count("blocked");
+    public int Standard => Total - Unknown - Blocked;
+    public string Recommendation => Assessment == null ? "" : Assessment.Recommendation switch { "go" => "Go", "hold" => "Hold", "no" => "Don't do it", var r => r };
+    public string Size => Assessment == null ? "" : Assessment.Size switch { "record-only" => "Record only", { Length: > 0 } s => char.ToUpper(s[0]) + s[1..], _ => "" };
+    public string Risks => string.Join("\n", (Assessment?.Risks ?? []).Select(r => "•  " + r));
+    public string Questions => string.Join("\n", (Assessment?.Questions ?? []).Select(r => "•  " + r));
+    public string ProblemText => string.Join("\n", Problems.Take(8).Select(p => "•  " + p)) + (Problems.Count > 8 ? $"\n…and {Problems.Count - 8} more" : "");
+    public IReadOnlyList<RowVm> Rows => (Assessment?.Rows ?? []).Select(r => new RowVm(r)).OrderBy(r => r.Order).ToList();
+    public string GameTitle => $"This build doesn't match your game ({Status.CheckedGame})";
+    public string GameText => string.Join("\n", Status.GameProblems.Take(6).Select(p => "•  " + p))
+        + (Status.GameProblems.Count > 6 ? $"\n…and {Status.GameProblems.Count - 6} more" : "")
+        + "\nIt may be an old download, so look for a newer version before you use Claude on it.";
+    /// <summary>Background parts that no row accounts for, so nobody can say they were looked at.</summary>
+    public IReadOnlyList<BackgroundPart> Unseen { get; private set; } = [];
+    private int _parts;
+    public bool HasUnseen => HasAssessment && Busy.Length == 0 && Unseen.Count > 0;
+    public string Seen => _parts == 0 ? "Not listed" : $"{_parts - Unseen.Count} of {_parts}";
+    public string UnseenTitle => Unseen.Count == 1 ? "1 background part isn't accounted for" : $"{Unseen.Count} background parts aren't accounted for";
+    public string UnseenText => string.Join("\n", Unseen.Take(8).Select(p => $"•  {p.Kind}: {p.What} ({p.Where})")) + (Unseen.Count > 8 ? $"\n…and {Unseen.Count - 8} more" : "");
+    public IReadOnlyList<AreaVm> Background => Areas.All.Select(a => new AreaVm(a.Name, Assessment?.Areas.GetValueOrDefault(a.Id) ?? "")).Where(a => a.Answer.Length > 0).ToList();
+    public string History => string.Join("\n", Status.Decisions.Select(d => $"{d.At:d MMM yyyy}  {d.What}"));
+
+    private int Count(string pattern) => Assessment?.Rows.Count(r => r.Pattern == pattern) ?? 0;
+    public void SetBusy(string text) { if (Busy == text) return; Busy = text; Refresh(); }
+    public void Load(Assessment? assessment, IReadOnlyList<BackgroundPart> parts)
+    {
+        _parts = parts.Count;
+        Unseen = assessment == null ? [] : Checklist.Unaccounted(parts, assessment);
+        Assessment = assessment;
+        Problems = assessment == null ? [] : AssessmentCheck.Problems(assessment);
+        Refresh();
+    }
+    public void Refresh() => Raise("");
+}
+
+public sealed record AreaVm(string Name, string Answer);
+
+public sealed class RowVm(MapRow row)
+{
+    public string What => row.What;
+    public string Pattern => Patterns.Find(row.Pattern)?.Name ?? row.Pattern;
+    public string Where => row.Where;
+    public string Fix => row.Fix;
+    public string Test => row.Test;
+    public string FoundBy => row.FromReview ? "Second pass" : "First pass";
+    public int Order => row.Pattern switch { Patterns.Unknown => 0, "blocked" => 1, "safe" => 3, _ => 2 };
+}
+
+public sealed class ShippedVm(ShippedMod mod, string version, string? folder) : Observable
+{
+    public ShippedMod Mod { get; } = mod;
+    public string? Folder { get; } = folder;
+    public string Name { get; } = mod.Name;
+    public string Version { get; } = folder == null ? "Not installed here" : version;
+    public string Tested => Mod.TestedCoop.Length == 0 ? "Not recorded" : $"{Mod.TestedCoop}, {Mod.TestedAt:d MMM}";
+    public IReadOnlyList<SupportChoice> Levels => SupportChoice.All;
+    public SupportLevel Support { get => Mod.Support; set { if (Mod.Support == value) return; Mod.Support = value; Raise(); SupportChanged?.Invoke(); } }
+    public event Action? SupportChanged;
+    public string Coop { get; private set; } = folder == null ? "" : "Not checked";
+    public string Game { get; private set; } = folder == null ? "" : "Not checked";
+    public string CoopLook { get; private set; } = "";
+    public string GameLook { get; private set; } = "";
+    public UpdateCheck? Result { get; private set; }
+    public string Headline { get; private set; } = "Press a check button to see what changed for this mod.";
+    public IReadOnlyList<ChangeVm> Changes => Result == null ? [] : Result.Missing.OrderBy(m => m.Dependency.Kind).Concat(Result.Changed).Select(c => new ChangeVm(c)).ToList();
+
+    public void Show(string product, UpdateCheck check, string from, string to)
+    {
+        Result = check;
+        var (text, look) = check.WillBreak ? ("Something is missing", "Bad")
+            : check.Missing.Any() ? ("A name is missing", "Warn")
+            : check.Changed.Any() ? ($"{check.Changed.Count()} changed", "Warn") : ("Nothing it uses changed", "Good");
+        if (product == Installs.Coop) { Coop = text; CoopLook = look; } else { Game = text; GameLook = look; }
+        Headline = $"{Name}, {from} to {to}: {check.Items.Count} things checked, {check.Missing.Count()} missing, {check.Changed.Count()} changed."
+            + (check.Unresolved > 0 ? $" {check.Unresolved} could not be found in either version." : "");
+        Raise("");
+    }
+    public void Fail(string product, string why) { if (product == Installs.Coop) { Coop = why; CoopLook = "Bad"; } else { Game = why; GameLook = "Bad"; } Raise(""); }
+    public void Refresh() => Raise("");
+}
+
+public sealed record SupportChoice(SupportLevel Value, string Name)
+{
+    public static readonly IReadOnlyList<SupportChoice> All =
+        [new(SupportLevel.Supported, "Supported"), new(SupportLevel.BestEffort, "Best effort"), new(SupportLevel.Retired, "Retired")];
+}
+
+public sealed class ChangeVm(DependencyChange change)
+{
+    public string Change => change.Change == ModderLords.Foundry.Change.Missing ? "Missing" : "Changed";
+    public string Look => change.Change == ModderLords.Foundry.Change.Missing ? change.Dependency.Kind == UseKind.Called ? "Bad" : "Warn" : "";
+    public string What => change.Dependency.Display;
+    public string Use => change.Dependency.Kind == UseKind.Called ? "Called directly" : "Found by name";
+    public string Means => (change.Change, change.Dependency.Kind) switch
+    {
+        (ModderLords.Foundry.Change.Missing, UseKind.Called) => "Will fail when the mod reaches it",
+        (ModderLords.Foundry.Change.Missing, _) => "Fails, unless the mod tries another name",
+        _ => "Still there, but works differently inside",
+    };
+}
+
+public sealed class JobVm(JobRecord job) : Observable
+{
+    public JobRecord Job { get; } = job;
+    public string Mod => Job.Mod;
+    public string What => Job.What;
+    public string Started => Job.StartedAt.ToString("d MMM, HH:mm");
+    public string Took => Job.EndedAt is { } end ? (end - Job.StartedAt) switch { { TotalMinutes: < 1 } t => $"{t.TotalSeconds:0} s", var t => $"{t.TotalMinutes:0} min" } : "";
+    public string Outcome => Job.Outcome;
+    public string Detail => Job.Detail;
+    public bool IsRunning => Job.EndedAt == null;
+    public void Refresh() => Raise("");
+}
+
+public sealed class MainViewModel : Observable
+{
+    private readonly FoundryStore _store;
+    private readonly Installs _installs;
+    private readonly Requests _requests;
+    private readonly Intake _intake;
+    private readonly FoundrySettings _settings;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+
+    public ObservableCollection<Card> Cards { get; } = [];
+    public ObservableCollection<ModVm> Mods { get; } = [];
+    public ObservableCollection<ShippedVm> Shipped { get; } = [];
+    public ObservableCollection<JobVm> Jobs { get; } = [];
+    public IReadOnlyList<ProductVersion> CoopVersions { get; private set; } = [];
+    public IReadOnlyList<Pattern> AllPatterns => Patterns.All;
+
+    private ProductVersion? _from, _to;
+    public ProductVersion? From { get => _from; set => Set(ref _from, value); }
+    public ProductVersion? To { get => _to; set => Set(ref _to, value); }
+    private ModVm? _mod;
+    public ModVm? Mod { get => _mod; set => Set(ref _mod, value); }
+    private ShippedVm? _shippedMod;
+    public ShippedVm? ShippedMod { get => _shippedMod; set => Set(ref _shippedMod, value); }
+    private string _input = "", _status = "Ready", _rules;
+    public string Input { get => _input; set => Set(ref _input, value); }
+    public string Status { get => _status; set => Set(ref _status, value); }
+    public string Rules { get => _rules; set { if (Set(ref _rules, value)) RulesSaved = false; } }
+    private bool _rulesSaved = true, _checking, _adding;
+    public bool RulesSaved { get => _rulesSaved; set => Set(ref _rulesSaved, value); }
+    public bool Dark { get; private set; }
+    private string _claude = "Claude: not connected";
+    public string Claude { get => _claude; set => Set(ref _claude, value); }
+    private bool _connected;
+    public bool Connected { get => _connected; set => Set(ref _connected, value); }
+    private int _tab;
+    public int Tab { get => _tab; set => Set(ref _tab, value); }
+    public string NeedsYouHeader => Cards.Count == 0 ? "Needs you" : $"Needs you ({Cards.Count})";
+    public string FolderText => _store.Root;
+
+    public Command Add { get; }
+    public Command Assess { get; }
+    public Command Go { get; }
+    public Command Hold { get; }
+    public Command Decline { get; }
+    public Command Remove { get; }
+    public Command OpenModFolder { get; }
+    public Command OpenFolder { get; }
+    public Command Connect { get; }
+    public Command CopyConnect { get; }
+    public Command CheckCoop { get; }
+    public Command CheckGame { get; }
+    public Command RecheckOne { get; }
+    public Command MarkTested { get; }
+    public Command SaveRules { get; }
+    public Command CancelJob { get; }
+
+    public MainViewModel(FoundryStore store)
+    {
+        _store = store;
+        _installs = new(store);
+        _requests = new(store);
+        _intake = new(store, _installs);
+        _settings = store.LoadSettings();
+        Dark = _settings.Dark;
+        _rules = store.LoadRules();
+        if (!File.Exists(store.RulesPath)) store.SaveRules(_rules);
+        _requests.Prepare();
+
+        Add = new(async () => await AddAsync());
+        Assess = new(p => { if ((p as ModVm ?? Mod) is { } m) _ = RequestAsync(m, "map"); });
+        Go = new(() => Decide("Go ahead", Attention.Approved));
+        Hold = new(() => Decide("Hold", Attention.OnHold));
+        Decline = new(() => Decide("Decline", Attention.Declined));
+        Remove = new(RemoveMod);
+        OpenModFolder = new(() => { if (Mod != null) Open(_store.ModDir(Mod.Status.Id)); });
+        OpenFolder = new(() => Open(_store.Root));
+        Connect = new(() => Open(_requests.ConnectLink));
+        CopyConnect = new(() => { Clipboard.SetText(_requests.ConnectMessage); Status = "Copied. Paste it into any Claude Code chat on this PC."; });
+        CheckCoop = new(async () => await CheckAllAsync(Installs.Coop));
+        CheckGame = new(async () => await CheckAllAsync(Installs.Game));
+        RecheckOne = new(async () => { if (ShippedMod != null) await CheckAllAsync(Installs.Coop, ShippedMod); });
+        MarkTested = new(MarkAsTested);
+        SaveRules = new(() => { _store.SaveRules(Rules); RulesSaved = true; Status = "House rules saved"; });
+        CancelJob = new(p => { if (p is JobVm j) Cancel(j); });
+        Reload();
+    }
+
+    public void Start()
+    {
+        _timer.Tick += (_, _) => Tick();
+        _timer.Start();
+        Tick();
+    }
+
+    private void Reload()
+    {
+        foreach (var m in _store.LoadMods()) Mods.Add(LoadMod(m));
+        Mod = Mods.FirstOrDefault();
+        var shipped = _store.LoadShipped();
+        foreach (var m in shipped)
+        {
+            var folder = _installs.ModuleFolder(m);
+            var module = folder == null ? null : Installs.Module(folder);
+            if (m.Name == m.Id && module != null) m.Name = module.Info.Name;
+            var vm = new ShippedVm(m, module?.Version ?? "", folder);
+            vm.SupportChanged += () => _store.Save(shipped);
+            Shipped.Add(vm);
+        }
+        ShippedMod = Shipped.FirstOrDefault(s => s.Folder != null);
+        foreach (var j in _store.LoadJobs()) Jobs.Add(new(j));
+        CoopVersions = _installs.Versions(Installs.Coop);
+        To = CoopVersions.LastOrDefault();
+        From = CoopVersions.Count > 1 ? CoopVersions[^2] : To;
+        BuildCards();
+    }
+
+    private ModVm LoadMod(ModStatus status)
+    {
+        var vm = new ModVm(status);
+        try { vm.Load(_store.LoadAssessment(status.Id), _store.LoadBackground(status.Id)); }
+        catch (InvalidDataException ex) { status.Attention = Attention.Failed; status.Note = ex.Message; }
+        return vm;
+    }
+
+    private void BuildCards()
+    {
+        Cards.Clear();
+        foreach (var m in Mods)
+        {
+            if (m.Busy.Length > 0) continue;
+            Command show = new(() => { Mod = m; Tab = 1; });
+            if (m.Status.Attention == Attention.Failed) Cards.Add(new($"{m.Title} stopped", m.Status.Note, "Look at it", show));
+            else if (m.Status.Attention == Attention.NeedsYou && m.Outdated)
+                Cards.Add(new($"{m.Title} needs assessing again", "The Foundry now asks for more than its assessment answers.", "Open", show));
+            else if (m.Status.Attention == Attention.NeedsYou && m.Status.Step == Step.Decide)
+                Cards.Add(new($"{m.Title}: go ahead?", $"{m.Size}. Recommendation: {m.Recommendation}. {m.Assessment?.Why}", "Read and decide", show));
+            else if (m.Status.Attention == Attention.NeedsYou) Cards.Add(new($"{m.Title} is ready to assess", "Claude reads the code and fills in the table, then a second pass looks for anything missed.", "Open", show));
+        }
+        foreach (var s in Shipped.Where(s => s.Mod.Support != SupportLevel.Retired && s.Result is { WillBreak: true }))
+            Cards.Add(new($"{s.Name} will break", s.Headline, "See what is missing", new(() => { ShippedMod = s; Tab = 2; })));
+        Raise(nameof(NeedsYouHeader));
+    }
+
+    private async Task AddAsync()
+    {
+        if (_adding) return;
+        _adding = true;
+        try
+        {
+            var report = new Progress<string>(s => Status = s + "…");
+            var input = Input;
+            var added = await Task.Run(() => _intake.AddAsync(input, ((IProgress<string>)report).Report));
+            var vm = LoadMod(added);
+            Mods.Insert(0, vm);
+            Mod = vm;
+            Tab = 1;
+            Input = "";
+            Status = $"Added {added.Name}";
+            BuildCards();
+        }
+        catch (Exception ex) { Status = ex.Message; }
+        finally { _adding = false; }
+    }
+
+    public async Task AddPathAsync(string path) { Input = path; Tab = 1; await AddAsync(); }
+
+    private async Task RequestAsync(ModVm mod, string kind)
+    {
+        if (mod.Busy.Length > 0) return;
+        mod.SetBusy("Getting it ready for Claude");
+        try
+        {
+            if (!File.Exists(_store.BackgroundPath(mod.Status.Id))) await Task.Run(() => _intake.ListBackground(mod.Status));
+            var text = kind == "map" ? Instructions.Map(_store, mod.Status) : Instructions.Review(_store, mod.Status, mod.Unseen);
+            var request = _requests.Send(mod.Status.Id, kind, text);
+            mod.Status.Step = kind == "map" ? Step.Map : Step.Review;
+            mod.Status.Attention = Attention.Working;
+            mod.Status.Note = "";
+            _store.Save(mod.Status);
+            Jobs.Insert(0, new(new() { Id = request.Id, Mod = mod.Title, What = kind == "map" ? "Map the mod" : "Second pass" }));
+            SaveJobs();
+            Tick();
+            BuildCards();
+        }
+        catch (Exception ex) { mod.SetBusy(""); Status = $"{mod.Title} was not sent to Claude: {ex.Message}"; }
+    }
+
+    private void Tick()
+    {
+        var listening = _requests.IsListening;
+        var running = Jobs.Where(j => j.IsRunning).ToList();
+        var working = running.Any(j => _requests.IsTaken(j.Job.Id));
+        Connected = listening || working;
+        Claude = working ? "Claude: working" : listening ? "Claude: connected" : "Claude: not connected";
+        foreach (var job in running)
+        {
+            var mod = Mods.FirstOrDefault(m => m.Title == job.Mod);
+            if (_requests.TryFinish(job.Job.Id) is { } result) { Finish(job, mod, result); continue; }
+            var text = _requests.IsTaken(job.Job.Id) ? _requests.LastProgress(job.Job.Id) ?? "Claude has started" : Connected ? "Waiting its turn" : "Waiting for Claude to be connected";
+            mod?.SetBusy(text);
+            if (job.Job.Detail != text) { job.Job.Detail = text; job.Refresh(); }
+        }
+    }
+
+    private void Finish(JobVm job, ModVm? mod, RequestResult result)
+    {
+        End(job, result.Ok ? "Done" : "Stopped", result.Detail);
+        if (mod == null) return;
+        mod.SetBusy("");
+        var next = false;
+        try
+        {
+            if (!result.Ok) throw new InvalidDataException(result.Detail);
+            var assessment = _store.LoadAssessment(mod.Status.Id) ?? throw new InvalidDataException("Claude reported done, but wrote no table.");
+            if (mod.Status.Step == Step.Review)
+            {
+                var review = _store.LoadReview(mod.Status.Id) ?? throw new InvalidDataException("Claude reported done, but wrote no second pass.");
+                var unmatched = AssessmentCheck.Merge(assessment, review);
+                foreach (var c in unmatched) assessment.Risks.Add($"Second pass disagreed about {c.Where}: {c.Why}");
+                _store.Save(mod.Status.Id, assessment);
+            }
+            mod.Load(assessment, _store.LoadBackground(mod.Status.Id));
+            if (mod.Problems.Count > 0) throw new InvalidDataException($"The table is not complete ({mod.Problems.Count} problems).");
+            next = mod.Status.Step == Step.Map;
+            if (!next) { mod.Status.Step = Step.Decide; mod.Status.Attention = Attention.NeedsYou; }
+        }
+        catch (InvalidDataException ex) { mod.Status.Attention = Attention.Failed; mod.Status.Note = ex.Message; }
+        _store.Save(mod.Status);
+        mod.Refresh();
+        if (next) _ = RequestAsync(mod, "review");
+        BuildCards();
+    }
+
+    private void Cancel(JobVm job)
+    {
+        if (!job.IsRunning) return;
+        _requests.Cancel(job.Job.Id);
+        End(job, "Cancelled", "");
+        if (Mods.FirstOrDefault(m => m.Title == job.Mod) is not { } mod) return;
+        mod.SetBusy("");
+        mod.Status.Step = Step.Map;
+        mod.Status.Attention = Attention.NeedsYou;
+        _store.Save(mod.Status);
+        mod.Refresh();
+        BuildCards();
+    }
+
+    private void End(JobVm job, string outcome, string detail)
+    {
+        job.Job.EndedAt = DateTimeOffset.Now;
+        job.Job.Outcome = outcome;
+        job.Job.Detail = detail;
+        job.Refresh();
+        SaveJobs();
+    }
+
+    private void SaveJobs() => _store.Save(Jobs.Select(j => j.Job));
+
+    private void Decide(string what, Attention attention)
+    {
+        if (Mod is not { CanDecide: true } mod) return;
+        mod.Status.Decisions.Add(new(DateTimeOffset.Now, what, ""));
+        mod.Status.Attention = attention;
+        mod.Status.Step = attention == Attention.Approved ? Step.Build : Step.Decide;
+        _store.Save(mod.Status);
+        mod.Refresh();
+        BuildCards();
+        Status = $"{mod.Title}: {what}";
+    }
+
+    private void RemoveMod()
+    {
+        if (Mod is not { } mod || mod.Busy.Length > 0) return;
+        if (MessageBox.Show($"Move {mod.Title}'s folder, with its table and decisions, to the Recycle Bin?", "Remove mod", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(_store.ModDir(mod.Status.Id),
+            Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+        Mods.Remove(mod);
+        Mod = Mods.FirstOrDefault();
+        BuildCards();
+    }
+
+    public async Task CheckAllAsync(string product, ShippedVm? only = null)
+    {
+        if (_checking) return;
+        _checking = true;
+        var what = product == Installs.Coop ? "Coop" : "game";
+        try
+        {
+            var (from, to) = (From, To);
+            if (product == Installs.Game)
+            {
+                var versions = _installs.Versions(Installs.Game);
+                to = versions.LastOrDefault();
+                from = versions.Count > 1 ? versions[^2] : to;
+            }
+            if (from == null || to == null) { Status = $"No {what} install was found on this PC."; return; }
+            Status = $"Reading {from.Version} and {to.Version}…";
+            var (old, now) = await Task.Run(() => (_installs.Load(from), _installs.Load(to)));
+            if (from == to)
+            {
+                Status = product == Installs.Game ? $"Saved game {to.Version}. The next game update will be compared with it." : "Pick two different Coop versions to compare.";
+                return;
+            }
+            foreach (var mod in Shipped.Where(s => s.Folder != null && (only == null ? s.Mod.Support != SupportLevel.Retired : s == only)))
+            {
+                Status = $"Checking {mod.Name}…";
+                try { mod.Show(product, await Task.Run(() => _installs.Check(mod.Folder!, old, now)), from.Version, to.Version); }
+                catch (Exception ex) when (ex is IOException or InvalidOperationException) { mod.Fail(product, ex.Message); }
+            }
+            var broken = Shipped.Count(s => s.Result is { WillBreak: true });
+            Status = $"Checked against {what} {to.Version}. " + (broken == 0 ? "Nothing the mods call directly is missing." : $"{broken} will break.") + " An in-game test is still needed.";
+            BuildCards();
+        }
+        catch (Exception ex) { Status = ex.Message; }
+        finally { _checking = false; }
+    }
+
+    private void MarkAsTested()
+    {
+        if (ShippedMod is not { } mod || To is not { } to) return;
+        if (MessageBox.Show($"Record that {mod.Name} {mod.Version} passed an in-game test on Coop {to.Version}?\n\nOnly do this after a real test. The code check does not count.",
+                "Mark as tested", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        mod.Mod.TestedCoop = to.Version;
+        mod.Mod.TestedAt = DateTimeOffset.Now;
+        _store.Save(Shipped.Select(s => s.Mod));
+        mod.Refresh();
+    }
+
+    public void ToggleTheme()
+    {
+        Dark = !Dark;
+        _settings.Dark = Dark;
+        _store.Save(_settings);
+        App.ApplyTheme(Dark);
+        Raise(nameof(Dark));
+    }
+
+    private void Open(string target)
+    {
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { Status = "Windows could not open that. Use Copy message and paste it into a Claude Code chat instead."; }
+    }
+}

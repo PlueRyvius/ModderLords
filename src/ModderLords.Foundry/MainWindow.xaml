@@ -1,0 +1,386 @@
+<Window x:Class="ModderLords.Foundry.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ModderLords.Foundry.App"
+        Title="ModderLords Foundry" Height="820" Width="1280" MinWidth="960" MinHeight="600"
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Foreground}"
+        Icon="appicon.ico" AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
+    <Window.Resources>
+        <local:ShowWhen x:Key="Show" />
+        <Style x:Key="Muted" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!-- Buttons that start Claude working, and nothing else, wear hazard stripes. -->
+        <LinearGradientBrush x:Key="Hazard" MappingMode="Absolute" SpreadMethod="Repeat" StartPoint="0,0" EndPoint="10,10">
+            <GradientStop Color="#FFC400" Offset="0" /><GradientStop Color="#FFC400" Offset="0.5" />
+            <GradientStop Color="#141414" Offset="0.5" /><GradientStop Color="#141414" Offset="1" />
+        </LinearGradientBrush>
+        <Style x:Key="UsesClaude" TargetType="Button">
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#141414" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Stripes" Background="{StaticResource Hazard}" CornerRadius="3" Padding="6" SnapsToDevicePixels="True">
+                            <Border x:Name="Face" Background="#FFC400" CornerRadius="1">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" />
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#FFE27A" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Background" Value="#D9A600" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="#FFE27A" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Stripes" Property="Opacity" Value="0.4" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Margin" Value="0,12,0,4" />
+        </Style>
+        <Style x:Key="Wrap" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="4,3" />
+        </Style>
+        <!-- A cell coloured by how bad the news is. The text always says it too. -->
+        <Style x:Key="Verdict" TargetType="Border">
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="Margin" Value="3" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Setter Property="AutoGenerateColumns" Value="False" />
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="HeadersVisibility" Value="Column" />
+            <Setter Property="GridLinesVisibility" Value="Horizontal" />
+            <Setter Property="CanUserResizeRows" Value="False" />
+            <Setter Property="SelectionMode" Value="Single" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Padding="8" Background="{DynamicResource ChromeBackground}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Open folder" Command="{Binding OpenFolder}" ToolTip="{Binding FolderText}" />
+                    <Button Content="Light or dark" Click="Theme_Click" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Border CornerRadius="3" Padding="8,3" VerticalAlignment="Center" Margin="0,0,4,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource WarningBackground}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Connected}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessBackground}" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Claude}" />
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding Connected, Converter={StaticResource Show}, ConverterParameter=not}">
+                        <Button Content="Connect Claude" Style="{StaticResource UsesClaude}" Command="{Binding Connect}" ToolTip="Uses Claude. Opens a new chat in the Claude app with the message filled in. Press send there." />
+                        <Button Content="Copy message" Command="{Binding CopyConnect}" ToolTip="Paste it into a Claude Code chat you already have open on this PC." />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Padding="10,5" Background="{DynamicResource ChromeBackground}">
+            <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
+        </Border>
+
+        <TabControl x:Name="Tabs" x:FieldModifier="public" Margin="8" SelectedIndex="{Binding Tab}">
+
+            <TabItem Header="{Binding NeedsYouHeader}" Tag="needs-you">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12" TextElement.FontWeight="Normal">
+                    <StackPanel>
+                        <StackPanel Visibility="{Binding Cards.Count, Converter={StaticResource Show}, ConverterParameter=not}" Margin="0,8">
+                            <TextBlock Text="Nothing needs you" FontSize="16" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,4" Text="Decisions, failures and mods that an update will break show up here." />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Cards}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="3" Padding="12" Margin="0,0,0,8" Background="{DynamicResource ChromeBackground}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="{Binding Action}" Command="{Binding Run}" VerticalAlignment="Center" MinWidth="130" Margin="16,0,0,0" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" />
+                                                <TextBlock Style="{StaticResource Muted}" Text="{Binding Detail}" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="New mods" Tag="new-mods">
+                <DockPanel Margin="10" TextElement.FontWeight="Normal">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Add mod" Command="{Binding Add}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" />
+                            <Button Content="Choose zip…" Click="ChooseFile_Click" />
+                            <Button Content="Choose folder…" Click="ChooseFolder_Click" Margin="4,0,0,0" />
+                        </StackPanel>
+                        <Grid>
+                            <TextBox Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                            <TextBlock Text="Paste a GitHub or Steam Workshop link, or drop a zip anywhere on this window" IsHitTestVisible="False" Margin="8,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedForeground}" Visibility="{Binding Input, Converter={StaticResource Show}, ConverterParameter=not}" />
+                        </Grid>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="260" /><ColumnDefinition Width="5" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <ListBox ItemsSource="{Binding Mods}" SelectedItem="{Binding Mod}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6">
+                                        <TextBlock Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource Muted}" Text="{Binding StateText}" MaxHeight="34" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
+                        <StackPanel Grid.Column="2" Margin="24" Visibility="{Binding Mod, Converter={StaticResource Show}, ConverterParameter=not}">
+                            <TextBlock Text="Add your first mod" FontSize="16" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,4" Text="The Foundry copies it, makes its code readable and lists what it does. You then decide whether to build a compat mod for it. For Nexus, download the zip first and drop it here." />
+                        </StackPanel>
+                        <DockPanel Grid.Column="2" Margin="12,0,0,0" DataContext="{Binding Mod}" Visibility="{Binding Converter={StaticResource Show}}">
+                            <DockPanel DockPanel.Dock="Top">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                    <Button Content="{Binding Mod.AssessLabel}" Style="{StaticResource UsesClaude}" Command="{Binding Assess}" Visibility="{Binding Mod.CanAssess, Converter={StaticResource Show}}"
+                                            ToolTip="Uses Claude. It maps the mod, then a second pass looks for anything missed." />
+                                    <Button Content="Open folder" Command="{Binding OpenModFolder}" />
+                                    <Button Content="Remove…" Command="{Binding Remove}" Margin="4,0,0,0" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontSize="18" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Subtitle}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Steps}" Margin="0,10">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="Bar" BorderThickness="0,3,0,0" Margin="0,0,4,0" BorderBrush="{DynamicResource ControlBorder}">
+                                            <TextBlock x:Name="Label" Text="{Binding Name}" HorizontalAlignment="Center" Margin="0,4" Foreground="{DynamicResource MutedForeground}" />
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Look}" Value="Done"><Setter TargetName="Bar" Property="BorderBrush" Value="{DynamicResource SuccessForeground}" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding Look}" Value="Now">
+                                                <Setter TargetName="Bar" Property="BorderBrush" Value="{DynamicResource Foreground}" />
+                                                <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Foreground}" />
+                                                <Setter TargetName="Label" Property="FontWeight" Value="Bold" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding StateText}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding Mod.CanDecide, Converter={StaticResource Show}}"
+                                        DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <Button Content="Go ahead" Command="{Binding Go}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" Margin="0,0,4,0" />
+                                <Button Content="Hold" Command="{Binding Hold}" />
+                                <Button Content="Decline" Command="{Binding Decline}" />
+                                <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0" Text="Build, Prove and Ship aren't connected yet. Go ahead records your decision." />
+                            </StackPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <Border Background="{DynamicResource WarningBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding Status.GameProblems.Count, Converter={StaticResource Show}}">
+                                        <StackPanel><TextBlock Text="{Binding GameTitle}" FontWeight="Bold" /><TextBlock Text="{Binding GameText}" TextWrapping="Wrap" /></StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource DangerBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding Problems.Count, Converter={StaticResource Show}}">
+                                        <StackPanel><TextBlock Text="The table isn't complete" FontWeight="Bold" /><TextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" /></StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource WarningBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding HasUnseen, Converter={StaticResource Show}}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding UnseenTitle}" FontWeight="Bold" />
+                                            <TextBlock Text="{Binding UnseenText}" TextWrapping="Wrap" />
+                                            <TextBlock Text="They run without a player clicking anything, and Claude didn't say it read them." TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Visibility="{Binding HasAssessment, Converter={StaticResource Show}}">
+                                        <TextBlock Text="{Binding Assessment.Summary}" TextWrapping="Wrap" />
+                                        <UniformGrid Rows="1" Margin="0,10">
+                                            <UniformGrid.Resources>
+                                                <Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource HeaderBackground}" /><Setter Property="CornerRadius" Value="3" /><Setter Property="Padding" Value="10,6" /><Setter Property="Margin" Value="0,0,6,0" /></Style>
+                                            </UniformGrid.Resources>
+                                            <Border><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Size" /><TextBlock Text="{Binding Size}" FontSize="18" /></StackPanel></Border>
+                                            <Border><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Things it does" /><TextBlock Text="{Binding Total}" FontSize="18" /></StackPanel></Border>
+                                            <Border><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Known pattern" /><TextBlock Text="{Binding Standard}" FontSize="18" /></StackPanel></Border>
+                                            <Border><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Blocked" /><TextBlock Text="{Binding Blocked}" FontSize="18" /></StackPanel></Border>
+                                            <Border><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Unknown" /><TextBlock Text="{Binding Unknown}" FontSize="18" /></StackPanel></Border>
+                                            <Border><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Background parts read" /><TextBlock Text="{Binding Seen}" FontSize="18" /></StackPanel></Border>
+                                        </UniformGrid>
+                                        <TextBlock Style="{StaticResource Heading}"><Run Text="Recommendation: " /><Run Text="{Binding Recommendation, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock Text="{Binding Assessment.Why}" TextWrapping="Wrap" />
+                                        <StackPanel Visibility="{Binding Questions, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Questions for you" /><TextBlock Text="{Binding Questions}" TextWrapping="Wrap" /></StackPanel>
+                                        <StackPanel Visibility="{Binding Risks, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Risks" /><TextBlock Text="{Binding Risks}" TextWrapping="Wrap" /></StackPanel>
+                                        <TextBlock Style="{StaticResource Heading}" Text="Permission" /><TextBlock Text="{Binding Assessment.Permission}" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource Heading}" Text="Upkeep" /><TextBlock Text="{Binding Assessment.Upkeep}" TextWrapping="Wrap" />
+                                        <StackPanel Visibility="{Binding History, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Your decisions" /><TextBlock Text="{Binding History}" /></StackPanel>
+                                        <StackPanel Visibility="{Binding Background.Count, Converter={StaticResource Show}}">
+                                            <TextBlock Style="{StaticResource Heading}" Text="Behind the scenes" />
+                                            <DataGrid ItemsSource="{Binding Background}" MaxHeight="420">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Area" Binding="{Binding Name}" Width="200" ElementStyle="{StaticResource Wrap}" />
+                                                    <DataGridTextColumn Header="What was found" Binding="{Binding Answer}" Width="*" ElementStyle="{StaticResource Wrap}" />
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Heading}" Text="What it does" />
+                                        <DataGrid ItemsSource="{Binding Rows}" MaxHeight="480">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="What" Binding="{Binding What}" Width="2*" ElementStyle="{StaticResource Wrap}" />
+                                                <DataGridTextColumn Header="Pattern" Binding="{Binding Pattern}" Width="130" ElementStyle="{StaticResource Wrap}" />
+                                                <DataGridTextColumn Header="Fix" Binding="{Binding Fix}" Width="2*" ElementStyle="{StaticResource Wrap}" />
+                                                <DataGridTextColumn Header="Test" Binding="{Binding Test}" Width="2*" ElementStyle="{StaticResource Wrap}" />
+                                                <DataGridTextColumn Header="Where" Binding="{Binding Where}" Width="1.5*" ElementStyle="{StaticResource Wrap}" />
+                                                <DataGridTextColumn Header="Found by" Binding="{Binding FoundBy}" Width="90" ElementStyle="{StaticResource Wrap}" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Maintenance" Tag="maintenance">
+                <DockPanel Margin="10" TextElement.FontWeight="Normal">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <TextBlock Text="Coop, from" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox ItemsSource="{Binding CoopVersions}" SelectedItem="{Binding From}" DisplayMemberPath="Display" MinWidth="190" VerticalAlignment="Center" />
+                        <TextBlock Text="to" VerticalAlignment="Center" Margin="8,0" />
+                        <ComboBox ItemsSource="{Binding CoopVersions}" SelectedItem="{Binding To}" DisplayMemberPath="Display" MinWidth="190" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button Content="Check all for Coop update" Command="{Binding CheckCoop}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" />
+                        <Button Content="Check all for game update" Command="{Binding CheckGame}" ToolTip="Compares the installed game with the last version the Foundry saved." />
+                        <Button Content="Check all for mod updates" IsEnabled="False" ToolTip="Not built yet" ToolTipService.ShowOnDisabled="True" />
+                    </WrapPanel>
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="5" /><RowDefinition Height="1.2*" /></Grid.RowDefinitions>
+                        <DataGrid ItemsSource="{Binding Shipped}" SelectedItem="{Binding ShippedMod}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Mod" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="130" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTemplateColumn Header="Support" Width="130">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><ComboBox ItemsSource="{Binding Levels}" DisplayMemberPath="Name" SelectedValuePath="Value" SelectedValue="{Binding Support, UpdateSourceTrigger=PropertyChanged}" Margin="2" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Last tested in game" Binding="{Binding Tested}" Width="160" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTemplateColumn Header="Coop code check" Width="1.5*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border><Border.Style><Style TargetType="Border" BasedOn="{StaticResource Verdict}"><Style.Triggers>
+                                                <DataTrigger Binding="{Binding CoopLook}" Value="Good"><Setter Property="Background" Value="{DynamicResource SuccessBackground}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding CoopLook}" Value="Warn"><Setter Property="Background" Value="{DynamicResource WarningBackground}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding CoopLook}" Value="Bad"><Setter Property="Background" Value="{DynamicResource DangerBackground}" /></DataTrigger>
+                                            </Style.Triggers></Style></Border.Style><TextBlock Text="{Binding Coop}" /></Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Game code check" Width="1.5*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border><Border.Style><Style TargetType="Border" BasedOn="{StaticResource Verdict}"><Style.Triggers>
+                                                <DataTrigger Binding="{Binding GameLook}" Value="Good"><Setter Property="Background" Value="{DynamicResource SuccessBackground}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding GameLook}" Value="Warn"><Setter Property="Background" Value="{DynamicResource WarningBackground}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding GameLook}" Value="Bad"><Setter Property="Background" Value="{DynamicResource DangerBackground}" /></DataTrigger>
+                                            </Style.Triggers></Style></Border.Style><TextBlock Text="{Binding Game}" /></Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" ResizeDirection="Rows" />
+                        <DockPanel Grid.Row="2" Margin="0,8,0,0">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Recheck this mod" Command="{Binding RecheckOne}" />
+                                    <Button Content="Mark as tested…" Command="{Binding MarkTested}" Margin="4,0,0,0" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding ShippedMod.Headline}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Muted}" Margin="0,6,0,0" Text="This check can't see timing or behaviour the mod relies on, so it never replaces an in-game test." />
+                            <DataGrid ItemsSource="{Binding ShippedMod.Changes}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="80" ElementStyle="{StaticResource Wrap}" />
+                                    <DataGridTextColumn Header="What the mod uses" Binding="{Binding What}" Width="3*" ElementStyle="{StaticResource Wrap}" />
+                                    <DataGridTextColumn Header="How" Binding="{Binding Use}" Width="120" ElementStyle="{StaticResource Wrap}" />
+                                    <DataGridTextColumn Header="What it means" Binding="{Binding Means}" Width="1.5*" ElementStyle="{StaticResource Wrap}" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Kit and rules" Tag="kit-and-rules">
+                <Grid Margin="10" TextElement.FontWeight="Normal">
+                    <Grid.RowDefinitions><RowDefinition Height="1.3*" /><RowDefinition Height="5" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Patterns" FontSize="16" Margin="0,0,0,2" />
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,8" Text="Everything a mod does is matched to one of these. The shared kit pieces aren't built yet; the last column shows which of our mods already solve each one." />
+                        <DataGrid ItemsSource="{Binding AllPatterns}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Pattern" Binding="{Binding Name}" Width="150" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Example" Binding="{Binding Example}" Width="1.3*" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Standard fix" Binding="{Binding Fix}" Width="1.5*" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Standard test" Binding="{Binding StandardTest}" Width="1.7*" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Solved in" Binding="{Binding SeenIn}" Width="1.3*" ElementStyle="{StaticResource Wrap}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                    <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" ResizeDirection="Rows" />
+                    <DockPanel Grid.Row="2" Margin="0,8,0,0">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Save rules" Command="{Binding SaveRules}" Margin="4,0,0,0" />
+                            <TextBlock DockPanel.Dock="Right" Text="Not saved yet" VerticalAlignment="Center" Margin="8,0" Visibility="{Binding RulesSaved, Converter={StaticResource Show}, ConverterParameter=not}" />
+                            <StackPanel>
+                                <TextBlock Text="House rules" FontSize="16" />
+                                <TextBlock Style="{StaticResource Muted}" Text="Your standing answers. Claude reads these before asking you a question." />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBox Text="{Binding Rules, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8" />
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Activity" Tag="activity">
+                <DockPanel Margin="10" TextElement.FontWeight="Normal">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,8" Text="Every job sent to Claude. They run in your connected chat, where you can watch or step in." />
+                    <DataGrid ItemsSource="{Binding Jobs}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Started" Binding="{Binding Started}" Width="120" ElementStyle="{StaticResource Wrap}" />
+                            <DataGridTextColumn Header="Mod" Binding="{Binding Mod}" Width="1.2*" ElementStyle="{StaticResource Wrap}" />
+                            <DataGridTextColumn Header="Job" Binding="{Binding What}" Width="130" ElementStyle="{StaticResource Wrap}" />
+                            <DataGridTextColumn Header="Result" Binding="{Binding Outcome}" Width="90" ElementStyle="{StaticResource Wrap}" />
+                            <DataGridTextColumn Header="Took" Binding="{Binding Took}" Width="80" ElementStyle="{StaticResource Wrap}" />
+                            <DataGridTextColumn Header="Latest" Binding="{Binding Detail}" Width="2.5*" ElementStyle="{StaticResource Wrap}" />
+                            <DataGridTemplateColumn Width="90">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Cancel" Margin="2" Visibility="{Binding IsRunning, Converter={StaticResource Show}}" CommandParameter="{Binding}"
+                                                Command="{Binding DataContext.CancelJob, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

@@ -1,0 +1,95 @@
+# ModderLords Foundry
+
+The maintainer's app for making compat mods and looking after them. It is separate from ModderLords, shares its look and
+is not part of a release.
+
+```powershell
+dotnet run --project src/ModderLords.Foundry
+```
+
+## What works
+
+| Tab | Works now | Not built |
+|---|---|---|
+| **Needs you** | Decisions, failures, and mods a Coop update will break | |
+| **New mods** | Add a mod, assess it, second pass, decide | Build, Prove and Ship |
+| **Maintenance** | Code check against a Coop or game update; support level; last in-game test | Checking for mod updates; starting in-game tests |
+| **Kit and rules** | The patterns, and the house rules | The shared kit itself |
+| **Activity** | Every job sent to Claude, with progress and Cancel | |
+
+## Adding and assessing a mod
+
+1. **Intake.** A GitHub link, a Steam Workshop link (the item must be downloaded already), a zip, 7z or rar, or a folder.
+   Nexus needs a sign-in, so download the zip there first. The mod gets its own folder. DLLs are decompiled with
+   `ilspycmd` when there is no source, and ModderLords' analyzer writes `scan.json` as a hint. The DLLs are
+   also checked against the installed game, which catches an old download without using Claude. A mod that
+   ships one DLL per game version will show problems for the versions you don't have. Nothing from the mod runs.
+2. **Map.** Claude lists what the mod does and matches each thing to a pattern. It also covers
+   [what runs without a click](#what-runs-without-a-click).
+3. **Second pass.** An independent read looks only for what the table missed or got wrong, and its findings are merged in.
+4. **Decide.** Go ahead, Hold or Decline.
+
+`AssessmentCheck` stands between these steps: a table with a row that has no known pattern, place, fix or test does not
+reach a decision. It proves that the table is complete, not that it is right.
+
+### What runs without a click
+
+Many Coop problems start with the world, the engine or the server, not a player. Two things make sure they are looked at:
+
+- **Areas.** `Areas.cs` lists 15, such as world creation, a server with no graphics, battles and joining. They come from
+  our own compat work and from what Coodsz had to solve. Every assessment must answer each one, even if only with
+  "doesn't apply"; a missing answer stops it. An assessment made before the areas existed has to be run again.
+- **The background list.** The Foundry reads the mod's DLLs and files and writes `background.json`: game events, patches,
+  replaced game rules, battle code, saved data, start-up code, data files, other mods it requires, and missing server files. It marks patches on a
+  game method that the installed Coop changes too. Claude ties each part to a row, or clears it with a reason. The second
+  pass gets the ones left over, and any still left are shown above the decision. They are a warning and don't stop it.
+
+The list misses anything wired up by a name built while running, and shows those patches only as "a method it picks while
+running". Being on the list as read means Claude said it read the part, not that the answer is right. Crashes, timing and
+speed still need an in-game test.
+
+## How it reaches Claude
+
+Buttons with hazard stripes start Claude working. No other button does.
+
+The app cannot type into a chat, so a chat listens. **Connect Claude** opens a new Code chat in the Claude app with a
+message filled in; the user presses send. **Copy message** does the same for a chat that is already open.
+
+The chat runs `listen.ps1` in the background. It ends when a request file appears, which wakes the chat. The chat does the
+work, writes its result into the mod's folder and starts listening again. An idle listener uses no Claude allowance. If
+the chat is closed, requests wait in the folder.
+
+| In `requests\` | Written by | Means |
+|---|---|---|
+| `<id>.json` | app | Waiting |
+| `taken\<id>.json` | listener | A chat has it. If it disappears, the user cancelled |
+| `progress\<id>.txt` | chat | The last line is shown in the app |
+| `done\<id>.json` | chat | `{ "ok": true, "detail": "…" }` |
+
+## The update check
+
+For each shipped mod, the Foundry reads from its DLLs what it uses of Coop (or the game), then compares two versions:
+
+- **Called directly:** compiled references. If one is missing, the mod will break there.
+- **Found by name:** a type's full name in the mod's text, plus names of that type's members in the same class. If one is
+  missing, the mod may still cope, because many look for several names in turn. A common word can match by accident.
+- **Changed:** still there, but its code, or a lambda or async part of it, is different.
+
+It cannot see reliance on timing, id formats or other behaviour, nor names built at run time. So only a person sets
+"Last tested in game".
+
+Every version read is saved under `versions\`, so a version can still be compared after an update has replaced it. The
+first game check only saves the installed version.
+
+## Where things are kept
+
+`Documents\ModderLords Foundry`, or the folder in `MODDERLORDS_FOUNDRY_DIR`. It holds other people's mods and decompiled
+code, so it stays out of this repository.
+
+## Checking the UI without using the desktop
+
+```powershell
+ModderLordsFoundry.exe --snapshot <folder> [--check] [--light] [--assess <path>]
+```
+
+This saves a picture of every tab with the window off screen. `--assess` needs a listening chat.

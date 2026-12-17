@@ -9,6 +9,8 @@
     <Project Path="src/ModderLords.CompatSync/ModderLords.CompatSync.csproj" />
     <Project Path="src/ModderLords.Coop/ModderLords.Coop.csproj" />
     <Project Path="src/ModderLords.Core/ModderLords.Core.csproj" />
+    <Project Path="src/ModderLords.Foundry/ModderLords.Foundry.csproj" />
+    <Project Path="src/ModderLords.Foundry.Core/ModderLords.Foundry.Core.csproj" />
     <Project Path="src/ModderLords.Hook/ModderLords.Hook.csproj" />
     <Project Path="src/ModderLords.Tests.Bellum/ModderLords.Tests.Bellum.csproj" />
     <Project Path="src/ModderLords.Tests.Retinues/ModderLords.Tests.Retinues.csproj" />
@@ -18,5 +20,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/ModderLords.App.Tests/ModderLords.App.Tests.csproj" />
     <Project Path="tests/ModderLords.Core.Tests/ModderLords.Core.Tests.csproj" />
+    <Project Path="tests/ModderLords.Foundry.Tests/ModderLords.Foundry.Tests.csproj" />
   </Folder>
 </Solution>

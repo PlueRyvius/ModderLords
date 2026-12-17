@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ModderLords Foundry: the maintainer's own app for making and looking after compat mods (docs/FOUNDRY.md).
+       It is not part of a ModderLords release. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>ModderLordsFoundry</AssemblyName>
+    <RootNamespace>ModderLords.Foundry.App</RootNamespace>
+    <ApplicationManifest>..\ModderLords.App\app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\ModderLords.App\appicon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ModderLords.Foundry.Core\ModderLords.Foundry.Core.csproj" />
+  </ItemGroup>
+
+  <!-- ModderLords' own look, shared rather than copied. -->
+  <ItemGroup>
+    <Page Include="..\ModderLords.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
+    <Page Include="..\ModderLords.App\Themes\Light.xaml" Link="Themes\Light.xaml" />
+    <Page Include="..\ModderLords.App\Themes\Shared.xaml" Link="Themes\Shared.xaml" />
+    <Resource Include="..\ModderLords.App\appicon.ico" Link="appicon.ico" />
+  </ItemGroup>
+
+</Project>

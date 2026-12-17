@@ -1,0 +1,114 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace ModderLords.Foundry;
+
+/// <summary>
+/// The Foundry's folder. Every mod has its own folder of plain files, so closing the app loses nothing and any Claude
+/// Code session can pick a mod up. It is kept out of the repo because it holds other people's mods and decompiled code.
+/// </summary>
+public sealed class FoundryStore
+{
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        AllowTrailingCommas = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    private static readonly string[] DefaultShipped =
+        ["Retinues", "ModularSmithing2", "BellumCivile.CoopCompat", "BetterEconomy.CoopCompat", "ModderLords.Compat", "CoopWarehouses"];
+
+    private const string DefaultRules = """
+        # House rules
+
+        Design answers that hold for every mod. Claude reads these before asking a question.
+
+        - Full is the goal: every feature works for every player, or is listed as off with the reason.
+        - Coop work never removes anything from single player.
+        - The host's settings win.
+        """;
+
+    public string Root { get; }
+    public string ModsDir => Path.Combine(Root, "mods");
+    public string VersionsDir => Path.Combine(Root, "versions");
+    public string RulesPath => Path.Combine(Root, "house-rules.md");
+    private string ShippedPath => Path.Combine(Root, "shipped.json");
+    private string JobsPath => Path.Combine(Root, "jobs.json");
+    private string SettingsPath => Path.Combine(Root, "settings.json");
+
+    public FoundryStore(string? root = null)
+    {
+        var overridden = Environment.GetEnvironmentVariable("MODDERLORDS_FOUNDRY_DIR");
+        Root = root ?? (string.IsNullOrEmpty(overridden)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ModderLords Foundry")
+            : overridden);
+        Directory.CreateDirectory(ModsDir);
+    }
+
+    public string ModDir(string id) => Path.Combine(ModsDir, SafeName(id));
+    public string AssessmentPath(string id) => Path.Combine(ModDir(id), "assessment.json");
+    public string ReviewPath(string id) => Path.Combine(ModDir(id), "review.json");
+    public string BackgroundPath(string id) => Path.Combine(ModDir(id), "background.json");
+    public string CodeDir(string id) => Path.Combine(ModDir(id), "code");
+    public string ModuleDir(string id) => Path.Combine(ModDir(id), "module");
+
+    /// <summary>A module id becomes a folder name, so it may hold only characters that cannot leave the mods folder.</summary>
+    public static string SafeName(string id)
+    {
+        var name = new string(id.Select(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_' or ' ' ? c : '_').ToArray()).Trim(' ', '.');
+        if (name.Length == 0) throw new InvalidDataException("The mod has no usable id.");
+        return name;
+    }
+
+    public IReadOnlyList<ModStatus> LoadMods() => Directory.EnumerateDirectories(ModsDir)
+        .Select(d => Read<ModStatus>(Path.Combine(d, "status.json"))).OfType<ModStatus>()
+        .OrderByDescending(m => m.AddedAt).ToList();
+
+    public void Save(ModStatus mod) => Write(Path.Combine(ModDir(mod.Id), "status.json"), mod);
+    public Assessment? LoadAssessment(string id) => Read<Assessment>(AssessmentPath(id));
+    public void Save(string id, Assessment a) => Write(AssessmentPath(id), a);
+    public Review? LoadReview(string id) => Read<Review>(ReviewPath(id));
+
+    public IReadOnlyList<BackgroundPart> LoadBackground(string id) => Read<List<BackgroundPart>>(BackgroundPath(id)) ?? [];
+    public void SaveBackground(string id, IReadOnlyList<BackgroundPart> parts) => Write(BackgroundPath(id), parts);
+
+    public List<ShippedMod> LoadShipped() => Read<List<ShippedMod>>(ShippedPath)
+        ?? DefaultShipped.Select(id => new ShippedMod { Id = id, Name = id }).ToList();
+    public void Save(IEnumerable<ShippedMod> mods) => Write(ShippedPath, mods.ToList());
+
+    public List<JobRecord> LoadJobs() => Read<List<JobRecord>>(JobsPath) ?? [];
+    public void Save(IEnumerable<JobRecord> jobs) => Write(JobsPath, jobs.Take(500).ToList());
+
+    public FoundrySettings LoadSettings() => Read<FoundrySettings>(SettingsPath) ?? new();
+    public void Save(FoundrySettings settings) => Write(SettingsPath, settings);
+
+    public string LoadRules() => File.Exists(RulesPath) ? File.ReadAllText(RulesPath) : DefaultRules;
+    public void SaveRules(string text) => File.WriteAllText(RulesPath, text);
+
+    /// <summary>Null when the file is missing. A file that cannot be read throws with its name: it is never replaced silently.</summary>
+    public static T? Read<T>(string path) where T : class
+    {
+        if (!File.Exists(path)) return null;
+        try { return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json); }
+        catch (JsonException ex) { throw new InvalidDataException($"{path} is not valid JSON: {ex.Message}", ex); }
+    }
+
+    private static void Write<T>(string path, T value)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(value, Json));
+        File.Move(temp, path, overwrite: true);
+    }
+}
+
+public sealed class FoundrySettings
+{
+    public bool Dark { get; set; } = true;
+
+
+}
