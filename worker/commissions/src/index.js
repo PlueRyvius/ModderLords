@@ -3,7 +3,7 @@
 //
 // Bindings (wrangler.toml):
 //   DB                  D1 database, tables in schema.sql
-//   SUPPORT_URL         where "Chip in" goes (Buy Me a Coffee)
+//   SUPPORT_URL         where "Donate" goes (Buy Me a Coffee)
 //   TURNSTILE_SITE_KEY  public key for the form's Turnstile check; empty = no check (local dev only)
 //   TURNSTILE_SECRET    secret: Turnstile's server key
 //   ADMIN_TOKEN         secret: what the maintainer types to sign in (24 characters or more)
@@ -37,7 +37,7 @@ const MESSAGES = {
   invalid: { text: "Please give the mod's name.", bad: true },
   check: { text: "The human check did not pass. Please try again.", bad: true },
 };
-const DONE = { saved: "Saved.", paid: "Payment added.", deleted: "Deleted.", promoted: "Added to the board as hidden. Tell the author, then set its status (and a goal, if you want one).", bad: "That did not look right; nothing changed." };
+const DONE = { saved: "Saved.", paid: "Donation added.", deleted: "Deleted.", promoted: "Added to the board as hidden. Tell the author, then set its status (and a goal, if you want one).", bad: "That did not look right; nothing changed." };
 
 /** A POST from another site is refused. Browsers say so in Sec-Fetch-Site; older ones only send Origin. */
 function fromHere(request, url) {

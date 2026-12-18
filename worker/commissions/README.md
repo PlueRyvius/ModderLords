@@ -1,10 +1,11 @@
 # Commissions board
 
-A public page of the mods being funded for a free Bannerlord Coop patch. Players chip in on Buy Me a Coffee; when a mod
-is funded the patch is built and released free. The money covers AI compute, not the maintainer's time.
+A public page of the mods being funded for a free Bannerlord Coop patch. Players donate on Buy Me a Coffee; when a mod's
+donations are enough the patch is built and released free. Donations cover AI compute, not the maintainer's time,
+and buy nothing: the board never calls them payments or prices.
 
 - `/`: the board. Each mod shows the amount raised (and its goal, if it has one), backers and status (Funding, In progress, Released), with a
-  "Chip in" or "Download free" button. Filter with `?status=funding|in_progress|released`.
+  "Donate" or "Download free" button. Filter with `?status=funding|in_progress|released`.
 - `/request` (POST): the public request form. Requests are never shown publicly.
 - `/admin`: the maintainer's page. Read and delete requests, put one on the board (as **Hidden**, so nothing is public
   before you have looked at it), add or edit mods, track what each mod's author said, and add payments.

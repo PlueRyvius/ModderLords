@@ -83,7 +83,7 @@ test("the status filter shows only that status", async () => {
   addMod(env, { name: "Funding one" });
   addMod(env, { name: "Done one", status: "released" });
   addMod(env, { name: "No goal", goal: 0, raised: 1500 });
-  assert.ok((await (await get(env, "/")).text()).includes("$15</b> raised"));
+  assert.ok((await (await get(env, "/")).text()).includes("$15</b> donated"));
   const page = await (await get(env, "/?status=released")).text();
   assert.ok(page.includes("Done one"));
   assert.ok(!page.includes("Funding one"));

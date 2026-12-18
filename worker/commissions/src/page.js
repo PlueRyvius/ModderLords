@@ -5,7 +5,7 @@ import { money, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const LABEL = { funding: "Funding", in_progress: "In progress", released: "Released", hidden: "Hidden" };
+const LABEL = { funding: "Taking donations", in_progress: "In progress", released: "Released", hidden: "Hidden" };
 const AUTHOR_LABEL = { not_told: "Author not yet told", told: "Author told", agreed: "Author agreed", objected: "Author objected" };
 const SIZE_LABEL = { small: "Small", medium: "Medium", large: "Large" };
 
@@ -54,11 +54,11 @@ function modCard(m, supportUrl) {
   const pct = m.goal_cents ? Math.min(100, Math.round((m.raised_cents / m.goal_cents) * 100)) : 0;
   const progress = m.goal_cents
     ? `<div class="bar"><i class="${m.status}" style="width:${pct}%"></i></div>
-<div class="sum"><span><b>${money(m.raised_cents)}</b> of ${money(m.goal_cents)}</span><span>${m.backers} backer${m.backers === 1 ? "" : "s"}</span></div>`
-    : `<div class="sum"><span><b>${money(m.raised_cents)}</b> raised</span><span>${m.backers} backer${m.backers === 1 ? "" : "s"}</span></div>`;
+<div class="sum"><span><b>${money(m.raised_cents)}</b> of ${money(m.goal_cents)}</span><span>${m.backers} donor${m.backers === 1 ? "" : "s"}</span></div>`
+    : `<div class="sum"><span><b>${money(m.raised_cents)}</b> donated</span><span>${m.backers} donor${m.backers === 1 ? "" : "s"}</span></div>`;
   const action = m.status === "released" && m.release_link
     ? `<a class="btn line" href="${esc(m.release_link)}" rel="noopener">Download free</a>`
-    : m.status === "funding" ? `<a class="btn line" href="${esc(supportUrl)}" rel="noopener">Chip in</a>` : "";
+    : m.status === "funding" ? `<a class="btn line" href="${esc(supportUrl)}" rel="noopener">Donate</a>` : "";
   const name = m.link ? `<a href="${esc(m.link)}" rel="noopener nofollow">${esc(m.name)}</a>` : esc(m.name);
   return `<article class="card mod">
 <div class="top"><h2>${name}</h2><span class="badge ${m.status}">${LABEL[m.status]}</span></div>
@@ -73,15 +73,15 @@ export function boardPage(mods, { filter = "all", supportUrl, siteKey, message }
   const filters = ["all", ...PUBLIC_STATUSES].map((f) =>
     `<a href="/${f === "all" ? "" : `?status=${f}`}" class="${f === filter ? "on" : ""}"${f === filter ? ' aria-current="page"' : ""}>${f === "all" ? "All" : LABEL[f]}</a>`).join("");
   const msg = message ? `<div class="msg${message.bad ? " bad" : ""}" role="status">${esc(message.text)}</div>` : "";
-  return shell("Fund a Coop patch · ModderLords", `
+  return shell("Help bring a mod to Coop · ModderLords", `
 <header class="head"><div style="flex:1 1 520px;display:flex;flex-direction:column;gap:10px">
-<div class="eyebrow">ModderLords commissions</div>
-<h1>Fund a Coop patch for your favourite mod</h1>
-<p class="lead">Chip in to fund the work on a mod&#39;s Coop patch. The money pays for the AI compute the work takes, and the patch is free for everyone when it&#39;s done. You are paying for the work, not for the download.</p>
+<div class="eyebrow">ModderLords Coop patches</div>
+<h1>Help bring your favourite mod to Coop</h1>
+<p class="lead">Donations cover the AI compute it takes to make a Coop patch. When a mod&#39;s donations are enough, I work on it and release the patch free for everyone. A donation doesn&#39;t buy the patch or anything else.</p>
 </div><a class="btn" href="#request">Request a mod</a></header>
 ${msg}
 <section class="stats" aria-label="Totals">
-<div class="card stat"><small>Funding now</small><b>${mods.filter((m) => m.status === "funding").length}</b></div>
+<div class="card stat"><small>Taking donations</small><b>${mods.filter((m) => m.status === "funding").length}</b></div>
 <div class="card stat"><small>Patches released</small><b>${mods.filter((m) => m.status === "released").length}</b></div>
 </section>
 <nav class="filters" aria-label="Filter by status">${filters}</nav>
@@ -90,10 +90,10 @@ ${msg}
 <div><h2>How it works</h2><ol>
 <li>Request a mod. I check how big the job is.</li>
 <li>It goes on the board.</li>
-<li>Chip in on Buy Me a Coffee and put the mod's name in your message. Backers get no early access or extras: everyone gets the same free patch.</li>
-<li>Once it is funded I build it, test it in a real Coop game, and release it free.</li>
-<li>Small fixes are free when I can get to them. If a game or Coop update means heavy rework, it may need funding again.</li>
-<li>Prices are based on the AI usage it takes to complete the patch.</li>
+<li>Donate on Buy Me a Coffee and put the mod's name in your message. Donors get no early access or extras: everyone gets the same free patch.</li>
+<li>When a mod's donations are enough, I build it, test it in a real Coop game, and release it free.</li>
+<li>Small fixes are free when I can get to them. If a game or Coop update means heavy rework, it may need more donations.</li>
+<li>Each mod's target is based on the AI usage it takes to complete the patch.</li>
 </ol></div>
 <form class="stack" method="post" action="/request">
 <h2>Request a mod</h2>
@@ -128,9 +128,9 @@ function modForm(m = {}) {
 <div class="row"><label>Size<select name="size">${opts(SIZES, m.size ?? "medium", SIZE_LABEL)}</select></label>
 <label>Status<select name="status">${opts(STATUSES, m.status ?? "hidden", LABEL)}</select></label>
 <label>Author<select name="author_status">${opts(AUTHOR_STATUSES, m.author_status ?? "not_told", AUTHOR_LABEL)}</select></label>
-<label>Goal ($, 0 = none)<input name="goal" inputmode="decimal" value="${dollars(m.goal_cents ?? 0)}"></label>
+<label>Target ($, 0 = none)<input name="goal" inputmode="decimal" value="${dollars(m.goal_cents ?? 0)}"></label>
 <label>Raised ($)<input name="raised" inputmode="decimal" value="${dollars(m.raised_cents ?? 0)}"></label>
-<label>Backers<input name="backers" inputmode="numeric" value="${m.backers ?? 0}"></label></div>
+<label>Donors<input name="backers" inputmode="numeric" value="${m.backers ?? 0}"></label></div>
 <div class="row"><label>Public note<input name="note" maxlength="${LIMITS.note}" value="${esc(m.note)}"></label>
 <label>Release link<input name="release_link" maxlength="${LIMITS.link}" value="${esc(m.release_link)}"></label></div>
 <div class="row"><button class="btn" type="submit">${m.id ? "Save" : "Add mod"}</button></div></form>`;
@@ -140,8 +140,8 @@ export function adminPage(mods, requests, message) {
   const modRows = mods.map((m) => `<section class="card stack" style="display:flex;flex-direction:column;gap:14px">
 <div class="top" style="display:flex;justify-content:space-between;gap:12px"><h2>${esc(m.name)}</h2><span><span class="badge ${m.status}">${LABEL[m.status]}</span> <span class="badge hidden">${AUTHOR_LABEL[m.author_status]}</span></span></div>
 <form class="row" method="post" action="/admin/mod/${m.id}/payment">
-<label>Add a payment ($)<input name="amount" inputmode="decimal" required></label>
-<label style="flex:0 0 auto;flex-direction:row;align-items:center"><input type="checkbox" name="new_backer" value="1" checked style="min-height:auto"> New backer</label>
+<label>Add a donation ($)<input name="amount" inputmode="decimal" required></label>
+<label style="flex:0 0 auto;flex-direction:row;align-items:center"><input type="checkbox" name="new_backer" value="1" checked style="min-height:auto"> New donor</label>
 <button class="btn" type="submit">Add</button></form>
 <details><summary>Edit</summary>${modForm(m)}
 <form method="post" action="/admin/mod/${m.id}/delete" style="margin-top:12px"><button class="btn line" type="submit">Delete this mod</button></form></details>
