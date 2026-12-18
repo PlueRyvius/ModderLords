@@ -1,0 +1,69 @@
+{
+  // Retinues' Unlock Sharing (Co-op) option (fork branch coop/unlock-sharing): who shares item unlocks and stocks on a
+  // Coop server. "Server" is one pool for everyone (what every earlier build did); "Clan" gives each clan its own pool;
+  // "Player" gives each player their own. Two players in different clans unlock items by discarding them, which their
+  // games relay to the server, and the server credits the discarding player's pool. Changing the option keeps every
+  // unlock: Clan to Player copies a clan's pool to its players, and back to Server merges every pool.
+  "api": 2,
+  "name": "unlock-sharing",
+  "mode": "coop",
+  "description": "With unlocks shared by clan, then by player, an item one player unlocks by discarding stays locked for the other; back to sharing by server, both players have both items.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "Retinues.health", "side": "client:2" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.ready", "side": "client:2" },
+    { "id": "retinues.preset", "side": "server", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:1", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:2", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "UnlockItemsThroughDiscards", "value": "true" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "UnlockItemsThroughDiscards", "value": "true" } },
+    { "id": "retinues.setOption", "side": "client:2", "args": { "option": "UnlockItemsThroughDiscards", "value": "true" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "RequiredDiscardsToUnlock", "value": "10" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "RequiredDiscardsToUnlock", "value": "10" } },
+    { "id": "retinues.setOption", "side": "client:2", "args": { "option": "RequiredDiscardsToUnlock", "value": "10" } },
+    { "id": "game.pause", "side": "server" },
+
+    // By clan: the first player's discards unlock the item for their clan only.
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "UnlockSharing", "value": "Clan" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "UnlockSharing", "value": "Clan" } },
+    { "id": "retinues.setOption", "side": "client:2", "args": { "option": "UnlockSharing", "value": "Clan" } },
+    { "id": "retinues.lockedItem", "side": "server", "as": "first", "args": { "slot": "Head" } },
+    { "id": "party.addItem", "side": "server", "args": { "heroName": "$one.heroName", "item": "$first.value", "count": 10 } },
+    { "id": "retinues.discard", "side": "client:1", "args": { "item": "$first.value", "count": 10 } },
+    { "id": "retinues.isUnlocked", "side": "client:1", "args": { "item": "$first.value", "expected": "true" } },
+    { "id": "retinues.isUnlocked", "side": "client:2", "args": { "item": "$first.value", "expected": "false" } },
+    { "id": "retinues.isUnlocked", "side": "server", "args": { "item": "$first.value", "expected": "false" } },
+
+    // By player: each player starts from their clan's pool, so the first player keeps the item; the second player's
+    // discards unlock another item for them only.
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "UnlockSharing", "value": "Player" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "UnlockSharing", "value": "Player" } },
+    { "id": "retinues.setOption", "side": "client:2", "args": { "option": "UnlockSharing", "value": "Player" } },
+    { "id": "retinues.isUnlocked", "side": "client:1", "args": { "item": "$first.value", "expected": "true" } },
+    { "id": "retinues.lockedItem", "side": "server", "as": "second", "args": { "slot": "Body" } },
+    { "id": "party.addItem", "side": "server", "args": { "heroName": "$two.heroName", "item": "$second.value", "count": 10 } },
+    { "id": "retinues.discard", "side": "client:2", "args": { "item": "$second.value", "count": 10 } },
+    { "id": "retinues.isUnlocked", "side": "client:2", "args": { "item": "$second.value", "expected": "true" } },
+    { "id": "retinues.isUnlocked", "side": "client:1", "args": { "item": "$second.value", "expected": "false" } },
+    { "id": "retinues.isUnlocked", "side": "client:2", "args": { "item": "$first.value", "expected": "false" } },
+
+    // Back to one pool for the server: every pool merges into it, so everyone has both items.
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "UnlockSharing", "value": "Server" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "UnlockSharing", "value": "Server" } },
+    { "id": "retinues.setOption", "side": "client:2", "args": { "option": "UnlockSharing", "value": "Server" } },
+    { "compare": "retinues.isUnlocked", "sides": ["server", "client:1", "client:2"], "args": { "item": "$first.value", "expected": "true" } },
+    { "compare": "retinues.isUnlocked", "sides": ["server", "client:1", "client:2"], "args": { "item": "$second.value", "expected": "true" } },
+
+    { "id": "retinues.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "client:2", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}
