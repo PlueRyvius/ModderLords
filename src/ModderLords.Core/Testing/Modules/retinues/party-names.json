@@ -1,11 +1,12 @@
 {
   // A Retinues player report (2026-12-15): on a Coop server, almost every villager party on the map read
   // "unnamedMobileParty", easiest to see around Danustica. The game shows that name when a party has no party
-  // component, and the server's log showed Coop failing to register new VillagerPartyComponents. Run with and without
-  // Retinues (profiles Coop018-Retinues and Coop018) to see whether Retinues makes it worse.
+  // component. Retinues' Harmony postfixes on the villager and militia Create...Party methods skipped Coop's constructor
+  // patches, so Coop never registered the new component (fixed in the fork's #47; the same run passes with no Retinues).
   "api": 2,
   "name": "party-names",
   "mode": "coop",
+  "requires": [ { "id": "Retinues" } ],
   "description": "After new villager parties are spawned near Danustica and five days pass on the server, every party on the server and the player's game, villagers around Danustica included, has its own name and not the game's unnamed fallback.",
   "steps": [
     { "id": "party.names", "side": "client:1", "as": "start", "args": { "near": "Danustica", "max": 100000 } },
