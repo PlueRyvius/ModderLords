@@ -677,7 +677,10 @@ spaces and each may be a `$ref`; fails on an admin reply with `"ok":false`, or w
 kingdom or clan, and makes peace with it; the war reports `enemy`),
 `rules.set` (server: sets a ModderLords gameplay rule, on or
 off, e.g. `BothPerks`, or to a choice's name, e.g. `OfflineAging` `Self`; reports the rule's `before` value, to put it
-back), `party.addItem`, `party.itemCount`, `stash.count`, and
+back), `party.addItem`, `party.itemCount`, `party.spawnVillagers` (server: a new villager party at each village of the
+town `near`, as the game spawns them; reports their `ids`), `party.names` (any side: fails when more than `max`, 0 by
+default, active parties carry the game's `unnamedMobileParty` fallback name, which a party without a party component
+shows; `near` lists that town's villager parties, `days` first runs the clock in single player), `stash.count`, and
 `stash.deposit` / `stash.reopen` (both open the stash as the town menu does, so the party must be in the town).
 `game.whoAmI` also takes an optional `heroName` and fails if the hero is someone else.
 

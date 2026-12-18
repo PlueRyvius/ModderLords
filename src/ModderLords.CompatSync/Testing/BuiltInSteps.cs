@@ -60,6 +60,8 @@ internal static class BuiltInSteps
         InGameTests.Register("faction.makePeace", StepSide.Server, MakePeace);
         InGameTests.Register("game.screenshot", StepSide.Client, Screenshot);
         InGameTests.Register("party.addItem", StepSide.Server, AddItem);
+        InGameTests.Register("party.names", StepSide.Any, PartyNames);
+        InGameTests.Register("party.spawnVillagers", StepSide.Server, SpawnVillagers);
         InGameTests.Register("party.itemCount", StepSide.Any, PartyItemCount);
         InGameTests.Register("stash.count", StepSide.Any, StashCount);
         InGameTests.Register("stash.deposit", StepSide.Client, StashDeposit);
@@ -647,6 +649,97 @@ internal static class BuiltInSteps
         ctx.Log($"{command} {string.Join(" ", args)} -> {output}");
         ctx.Assert(found, $"the console command {command} was not found when called");
         return output ?? "";
+    }
+
+    /// <summary>
+    /// Creates a villager party at each village bound to the town named <c>near</c> (e.g. Danustica), as the game's
+    /// VillagerCampaignBehavior does (VillagerPartyComponent.CreateVillagerParty, then entering the village), and
+    /// reports their ids (<c>ids</c>, comma-separated). A brand-new party is what Coop has to register and send.
+    /// </summary>
+    private static IEnumerable<StepWait?> SpawnVillagers(StepContext ctx)
+    {
+        var nearName = ctx.Arg("near");
+        var town = Settlement.All.FirstOrDefault(s => s.Name?.ToString() == nearName)
+            ?? throw new StepFailedException($"no settlement named {nearName}");
+        var ids = new List<string>();
+        foreach (var village in Village.All.Where(v => v.Bound == town).ToList())
+        {
+            var template = village.Settlement.Culture.VillagerPartyTemplate;
+            var party = TaleWorlds.CampaignSystem.Party.PartyComponents.VillagerPartyComponent
+                .CreateVillagerParty(template.StringId + "_1", village);
+            EnterSettlementAction.ApplyForParty(party, village.Settlement);
+            ids.Add(party.StringId);
+            ctx.Log($"spawned {party.StringId} at {village.Name}: name='{party.Name}' troops={party.MemberRoster.TotalManCount}");
+        }
+        if (ids.Count == 0)
+            throw new StepFailedException($"no villages bound to {nearName}");
+        ctx.Report("ids", string.Join(",", ids));
+        yield break;
+    }
+
+    /// <summary>
+    /// Lists every active party whose name is the game's fallback ("unnamedMobileParty"), with its component, kind and
+    /// home settlement, and the villager parties near <c>near</c> (a settlement name, e.g. Danustica). Fails when more
+    /// than <c>max</c> (0 by default) parties are unnamed. A player report: almost every villager party read
+    /// "unnamed MobileParty" on the map in a Retinues 2.0 Coop game.
+    /// </summary>
+    private static IEnumerable<StepWait?> PartyNames(StepContext ctx)
+    {
+        // days: run the clock first (the game's own control; time.passDays goes through Coop's command when Coop is
+        // loaded, which does nothing in single player).
+        var days = ctx.ArgInt("days", 0);
+        if (days > 0)
+        {
+            var end = CampaignTime.Now + CampaignTime.Days(days);
+            ctx.Log($"time: now={CampaignTime.Now} lock={Campaign.Current.TimeControlModeLock} mode={Campaign.Current.TimeControlMode} state={GameStateManager.Current?.ActiveState?.GetType().Name}");
+            Campaign.Current.SetTimeControlModeLock(false);
+            Campaign.Current.TimeControlMode = CampaignTimeControlMode.UnstoppableFastForward;
+            ctx.Log($"time set: mode={Campaign.Current.TimeControlMode}");
+            try
+            {
+                yield return ctx.Until(() =>
+                {
+                    if (Campaign.Current.TimeControlMode == CampaignTimeControlMode.Stop)
+                        Campaign.Current.TimeControlMode = CampaignTimeControlMode.UnstoppableFastForward;
+                    return CampaignTime.Now >= end;
+                }, $"{days} game days to pass", TimeSpan.FromSeconds(ctx.ArgInt("realSeconds", 300)));
+            }
+            finally
+            {
+                ctx.Log($"time end: now={CampaignTime.Now} mode={Campaign.Current.TimeControlMode} state={GameStateManager.Current?.ActiveState?.GetType().Name}");
+                Campaign.Current.TimeControlMode = CampaignTimeControlMode.Stop;
+            }
+        }
+        var unnamed = new List<string>();
+        int villagers = 0;
+        foreach (var p in MobileParty.All.ToList())
+        {
+            if (p == null || !p.IsActive)
+                continue;
+            if (p.IsVillager)
+                villagers++;
+            var name = p.Name?.ToString() ?? "(null)";
+            if (name.IndexOf("unnamed", StringComparison.OrdinalIgnoreCase) < 0)
+                continue;
+            unnamed.Add($"{p.StringId} component={p.PartyComponent?.GetType().Name ?? "null"} villager={p.IsVillager} "
+                + $"home={p.HomeSettlement?.Name} custom={p.Party?.CustomName}");
+        }
+        var nearName = ctx.Arg("near", "");
+        if (nearName.Length > 0)
+        {
+            var town = Settlement.All.FirstOrDefault(s => s.Name?.ToString() == nearName)
+                ?? throw new StepFailedException($"no settlement named {nearName}");
+            foreach (var p in MobileParty.All.Where(p => p.IsActive && p.IsVillager
+                && p.HomeSettlement?.Village?.Bound == town).ToList())
+                ctx.Log($"near {nearName}: {p.StringId} name='{p.Name}' component={p.PartyComponent?.GetType().Name ?? "null"}");
+        }
+        foreach (var line in unnamed.Take(40))
+            ctx.Log("unnamed: " + line);
+        ctx.Report("villagers", villagers);
+        ctx.Report("unnamed", unnamed.Count);
+        if (unnamed.Count > ctx.ArgInt("max", 0))
+            throw new StepFailedException($"{unnamed.Count} unnamed parties (of {villagers} villager parties); first: {unnamed.FirstOrDefault()}");
+        yield break;
     }
 
     /// <summary>
