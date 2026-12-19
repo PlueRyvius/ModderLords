@@ -330,7 +330,8 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
   (player, `enemy`, optional `men` to wait for the escort to sync, `battleSeconds`, default 180, and `lingerSeconds`
   to stay on the field after winning) gives the engage
   order a map click gives (with `attacked: true` it gives none and waits for the bandits to attack, for a test whose
-  mod sends them at the player), picks Attack and Ready, hands the hero (invulnerable) and the troops to the AI, waits for the
+  mod sends them at the player; with `mortal: true` the hero can fall, and a lost battle reports `lost` and leaves
+  the defeat menus to later steps), picks Attack and Ready, hands the hero (invulnerable) and the troops to the AI, waits for the
   bandits to fall and leaves the encounter; compare `battle.party` on both sides after (`session/battle`). Give the
   player an escort: a new character alone can take more than eight minutes against a dozen looters. A test that reads
   what the player's troops earned needs `alone`: an allied lord's army that joins takes every kill.
