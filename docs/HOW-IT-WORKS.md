@@ -975,6 +975,9 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
 - **More than one player**: a Coop suite that names `client:2` (or higher) starts that many players' games on one PC.
   So they join as separate players, each extra game reports its own Coop player id. That patch is installed only when
   the test switch names client:2 or higher; normal play and hosting never install it.
+- **Filming**: a suite can record the game window to an MP4 (with ffmpeg, which ModderLords does not ship) and frame
+  the shot: gear on the hero, the hero unhurt, a camera that orbits the hero in a battle. The clip, and a contact
+  sheet of stills, go in the run folder's evidence (the `video` module).
 
 Each run leaves a report, evidence and each side's logs in a run folder; the newest 50 are kept, and a crash dump
 for a week. Test mode is off unless the launch switches
