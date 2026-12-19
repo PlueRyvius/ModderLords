@@ -73,6 +73,7 @@ internal static class BuiltInSteps
         BattleSteps.Register();
         LiveSteps.Register();
         TakeoverSteps.Register();
+        VideoSteps.Register();
     }
 
     // ---- game ------------------------------------------------------------------------------------------------
