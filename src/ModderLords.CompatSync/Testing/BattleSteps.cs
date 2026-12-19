@@ -113,7 +113,10 @@ internal static class BattleSteps
     /// opening words skipped as a player's "fight" answer skips them, Attack in the encounter menu, Ready at deployment.
     /// In the battle the hero is made invulnerable and the AI fights for both armies until the bandits are down
     /// (<c>battleSeconds</c>, default 180). With <c>lingerSeconds</c> it stays on the field that long after winning. Then the player leaves the battle and the encounter. Reports <c>kills</c>
-    /// and <c>value</c> ("won" or "left with N bandits standing").
+    /// and <c>value</c> ("won" or "left with N bandits standing"). With <c>attacked: true</c> the player gives no order
+    /// and waits for the bandits to attack (a mod's test command sends them, or opens the encounter itself), then defends. With
+    /// <c>mortal: true</c> the hero can fall, and the step ends when either side is down: <c>value</c> is "lost" when
+    /// the player's side fell, and the step stops once the battle closes, leaving the defeat menus to later steps.
     /// </summary>
     private static IEnumerable<StepWait?> Fight(StepContext ctx)
     {
@@ -127,9 +130,10 @@ internal static class BattleSteps
         if (men > 0)
             yield return ctx.Until(() => MobileParty.MainParty.MemberRoster.TotalHealthyCount >= men,
                 $"{men} healthy men in this player's party", TimeSpan.FromSeconds(60));
-        ctx.Assert(PlayerEncounter.Current == null, "the player is already in an encounter");
-        ctx.Log($"engaging {enemy.StringId} ({enemy.MemberRoster.TotalHealthyCount} men), {enemy.Position.Distance(MobileParty.MainParty.Position):F1} away");
-        Engage(enemy);
+        var attacked = ctx.Arg("attacked", "false") == "true";
+        ctx.Assert(attacked || PlayerEncounter.Current == null, "the player is already in an encounter");
+        ctx.Log($"{(attacked ? "waiting for" : "engaging")} {enemy.StringId} ({enemy.MemberRoster.TotalHealthyCount} men), {enemy.Position.Distance(MobileParty.MainParty.Position):F1} away");
+        if (!attacked) Engage(enemy);
 
         // The encounter opens on contact: in Coop the server decides it, and sends the player into it.
         yield return ctx.Until(() => PlayerEncounter.Current != null || Campaign.Current.ConversationManager?.IsConversationInProgress == true,
@@ -164,7 +168,8 @@ internal static class BattleSteps
         var enemyTeam = mission.PlayerEnemyTeam;
         ctx.Assert(enemyTeam != null, "the battle has no enemy team");
         var enemiesAtStart = enemyTeam!.ActiveAgents.Count;
-        ctx.Log("AI on: " + HandToAi(mission));
+        var mortal = ctx.Arg("mortal", "false") == "true";
+        ctx.Log("AI on: " + HandToAi(mission, mortal));
         var nextLog = DateTime.UtcNow;
         yield return ctx.Until(() =>
         {
@@ -174,9 +179,22 @@ internal static class BattleSteps
                 nextLog = DateTime.UtcNow.AddSeconds(10);
                 ctx.Log($"bandits standing {enemyTeam.ActiveAgents.Count}/{enemiesAtStart}, ours {mission.PlayerTeam?.ActiveAgents.Count}");
             }
-            return enemyTeam.ActiveAgents.Count == 0;
-        }, "the bandits to fall", TimeSpan.FromSeconds(ctx.ArgInt("battleSeconds", 180)));
+            return enemyTeam.ActiveAgents.Count == 0 || (mortal && (mission.PlayerTeam?.ActiveAgents.Count ?? 0) == 0);
+        }, mortal ? "the bandits or the player's side to fall" : "the bandits to fall", TimeSpan.FromSeconds(ctx.ArgInt("battleSeconds", 180)));
         var standing = enemyTeam.ActiveAgents.Count;
+        if (mortal && standing > 0 && (mission.PlayerTeam?.ActiveAgents.Count ?? 0) == 0)
+        {
+            // Lost: the battle ends on its own once the player's side is down. What follows (captivity, the defeat
+            // menus) is the game's and the mod's to show, so later steps check it.
+            ctx.Report("kills", enemiesAtStart - standing);
+            ctx.Report("value", "lost");
+            ctx.Log($"the player's side is down, {standing} bandits standing");
+            yield return ctx.Until(() => mission.MissionEnded, "the battle's own result", TimeSpan.FromSeconds(60));
+            ctx.Log(mission.MissionResult is { } lost ? $"battle result: {lost.BattleState}, player victory {lost.PlayerVictory}" : "battle result: none");
+            mission.EndMission();
+            yield return ctx.Until(() => Mission.Current == null, "the battle to close", TimeSpan.FromSeconds(90));
+            yield break;
+        }
         ctx.Report("kills", enemiesAtStart - standing);
         ctx.Log($"{enemiesAtStart - standing} of {enemiesAtStart} bandits down");
 
@@ -275,10 +293,10 @@ internal static class BattleSteps
     /// purpose: MovementOrder's static fields need a battle (docs/WRITING-TEST-MODULES.md, section 4).
     /// </summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static string HandToAi(Mission mission)
+    private static string HandToAi(Mission mission, bool mortal)
     {
         var agent = mission.MainAgent!;
-        agent.SetMortalityState(Agent.MortalityState.Invulnerable);
+        if (!mortal) agent.SetMortalityState(Agent.MortalityState.Invulnerable);
         agent.Controller = AgentControllerType.AI;
         agent.SetWatchState(Agent.WatchState.Alarmed);
         agent.SetAutomaticTargetSelection(true);
@@ -292,7 +310,7 @@ internal static class BattleSteps
             formation.SetMovementOrder(MovementOrder.MovementOrderCharge);
             formations++;
         }
-        return $"hero AI-controlled and invulnerable; {formations} formation(s) charging";
+        return $"hero AI-controlled and {(mortal ? "mortal" : "invulnerable")}; {formations} formation(s) charging";
     }
 
     private static int AttackOption() => MenuOption("encounter", "attack");
