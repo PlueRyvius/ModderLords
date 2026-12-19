@@ -30,16 +30,23 @@ Status: Phase 1 complete (community mods load on the pristine server through jun
 |---|---|
 | `src/ModderLords.Core` | The mod loader: module catalogue, load order, profiles, the overlay, the compat database, mod-list export, `LauncherData.xml`, launching the player's own game |
 | `src/ModderLords.Coop` | Hosting the dedicated server: finding the workshop package, the headless engine and its process, server and gameplay config, save prep, the live-settings channel |
-| `src/ModderLords.Cli` | Command-line driver (spikes, headless operation, and `play`) |
+| `src/ModderLords.Cli` | Command-line driver: `launch`, `play`, `smoke`, `test`, `triage`, `analyze`, `authority`, `trace-diff`, `saves` / `import-save` (run it with no arguments for the list) |
 | `src/ModderLords.App` | WPF desktop app |
 | `src/ModderLords.Hook` | `DOTNET_STARTUP_HOOKS` assembly that resolves mod assemblies for the headless engine |
 | `src/ModderLords.Compat` | net472 in-game module: headless guards (server only) |
 | `src/ModderLords.CompatSync` | net472 in-game module: the shared settings-sync module, with no reference to Coop |
 | `src/ModderLords.CompatSync.Coop` | net472 adapter that does touch Coop's assemblies, loaded by hand at runtime |
-| `tests/ModderLords.Core.Tests` | xUnit tests (covers both libraries) |
+| `src/ModderLords.Operations`, `src/ModderLords.Analysis` | Operation contracts and the read-only analysis behind them |
+| `src/ModderLords.Tests.<Mod>` | Step DLLs for test modules whose steps call a mod's own code (Bellum, Retinues, Smithing, TAOM); built only where that mod is installed |
+| `src/ModderLords.Foundry`, `src/ModderLords.Foundry.Core` | The maintainer's app for compat mods ([FOUNDRY.md](FOUNDRY.md)); not in a release |
+| `src/Shared` | Source files linked into several projects (module fingerprints, the terrain probe) |
+| `tests/ModderLords.Core.Tests` | xUnit tests for Core and Coop |
+| `tests/ModderLords.App.Tests` | Desktop workflows driven through the view models |
+| `tests/ModderLords.Foundry.Tests` | Foundry's tests |
+| `tests/ModderLords.OperationFixture*` | A fixture mod and its bootstrap for operation-contract tests |
 
 **Core must not reference Coop.** That is the whole point of the split: the mod loader has to build, test and
-ship on a machine that has never installed Coop, and Player mode must have no accidental path into server code.
+ship on a machine that has never installed Coop, and playing with mods must have no accidental path into server code.
 The compiler enforces the direction. Where the dependency naturally wanted to point the wrong way it was
 inverted rather than allowed: `GamePaths` owns the Steam library scan and `ServerPaths` forwards to it,
 `SaveHeaderReader` owns the name of the template save that `SavePreparer` copies, and `ProfileStore` owns the
@@ -461,22 +468,6 @@ run it, write steps and write suites: **`docs/INGAME-TEST-HARNESS.md`**.
 - Launch logs rotate (newest 20 kept). Window title shows the version.
 - Integration tests create real junctions and shadow folders in a temp tree (Windows only).
 - Release packaging: `scripts\package-release.ps1 -Version x.y.z` -> `artifacts\ModderLords-x.y.z.zip`.
-
-## Compat Layer 0 (2026-09-02): server guards + assembly scan
-
-- `src/ModderLords.Compat`: a net472 Bannerlord module (id `DedicatedServer.ModderLordsCompat`, exempt from Coop's
-  client match because of the `DedicatedServer.` prefix). On a dedicated server it Harmony-patches
-  `MBInformationManager.ShowMultiSelectionInquiry`, `InformationManager.ShowTextInquiry/ShowInquiry/ShowTooltip`
-  and `ScreenManager.Push/CleanAndPush/ReplaceTop/Pop/CleanScreens`: inquiries are answered (first option / default
-  text / affirmative), screens are swallowed, first hit per calling mod is logged. Every target is resolved by name and
-  skipped when missing. Off outside a dedicated server. Verified: ImprovedGarrisons + HealOnKill + MS2 reach SERVING
-  without CoopModPatch, 9 guards active, 0 errors.
-- `ModderLords.Core.Compat.AssemblyScan`: IL-metadata scan (System.Reflection.Metadata) of each submodule DLL for UI /
-  StoryMode assembly references, guarded member calls, and hard UI type refs (GauntletLayer, ScreenBase, MapScreen...).
-  Verdict shown in the Mods tab and by `ModderLords.Cli launch` output. Nothing is loaded or executed.
-- Launcher: `Profile.CompatGuards` (default on) appends the compat module as an AsShipped direct junction; CLI flag `--compat`.
-- Note: the resolver hook already serves the StoryMode/CustomBattle client assemblies from the game install when a mod
-  references them, so the "reference-only shim" from the plan was not needed for the tested mods.
 
 ## Compat Layer 0 (2026-09-02): server guards + assembly scan
 

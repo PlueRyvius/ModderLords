@@ -40,7 +40,9 @@ Cloudflare dashboard, *Workers & Pages > modderlords-report-dashboard > Settings
 
 With the intake's `ADMIN_TOKEN` set here too, each signature links to its log bundles, listed from
 `GET /reports/bundles?sig=<id>` and downloaded from `GET /reports/<id>/bundle` on the intake. The worker makes those
-calls; the browser never sees the admin token. Bundles always download, never open in the page. They are redacted
+calls through a service binding (`INTAKE` to `modderlords-compat-intake` in `wrangler.toml`), because a worker cannot
+fetch another worker of the same account by its `workers.dev` address (Cloudflare answers 404, error 1042);
+`INTAKE_URL` only names the paths. The browser never sees the admin token. Bundles always download, never open in the page. They are redacted
 host logs: keep them private, and never paste them into an issue.
 
 Until the intake is deployed with its R2 bucket, the bundle page says it found none.
@@ -66,7 +68,7 @@ differed.
 ## Setting it up (maintainer, once)
 
 From this folder, signed in to Cloudflare (`npx wrangler login`). The D1 binding in `wrangler.toml` is the intake's
-own database.
+own database. Deploy the intake worker first: the `INTAKE` service binding needs it to exist.
 
 Make a token and keep it in your password manager:
 

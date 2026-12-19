@@ -65,7 +65,7 @@ passed, `mods.started` would have passed too, and both installs said v0.9.49. On
 | 19 | **A suite can opt in to sharing a world** (`"world": "shared"`): it runs on the world the previous suite left, with no reset. Fresh stays the default; the core suite and `continuity` suites always get a fresh world. A shared suite must not assume starting values: it reads "before" and checks the change. The report says which suites shared a world. | In Coop a reset is a server restart and a rejoin, about a minute per suite; most suites touch state no other suite reads. |
 | 20 | ~~A mod's test DLL names its entry type with an assembly attribute.~~ **Replaced by decision 30** (2026-11-08): ModderLords owns every test DLL, so the entry type is fixed by name. | |
 | 21 | **`--mod X` stays narrow**: the core suite, X's own suites and the suites that require X. `--with-others` adds every other applicable suite. The report marks a suite that also failed in the last recorded run without X as "already failing", so a new failure points at X. | The development loop stays fast; the core suite still catches another mod going quiet or a desync, and the full run (no `--mod`) is the one before a release. |
-| 22 | **Worlds are created by code**, stepping through character creation with the game's own creation state and taking the default choice on each page (Worlds, below). When that gets stuck, it fails naming the page, and the fallback is a world made by hand and recorded with `test world save NAME`. | A scripted screen path breaks on the overhaul mods the cache is for; the game's own page sequence doesn't care which mod added a page. |
+| 22 | **Worlds are created by code**, stepping through character creation with the game's own creation state and taking the default choice on each page (Worlds, below). When that gets stuck, it fails naming the page, and the fallback is a world made by hand and recorded with `test world save NAME` (designed; the cache and that command are not built yet, see Not done yet). | A scripted screen path breaks on the overhaul mods the cache is for; the game's own page sequence doesn't care which mod added a page. |
 | 23 | **Every enabled mod gets an install fingerprint** before launch: a hash of `SubModule.xml`, `bin\` and `ModuleData\`, with other folders by size and date. It goes into the report, the history and the world cache key. Results compare on fingerprints, not version strings. (A mod's own shipped file list is dropped with decision 14.) | A test build and the release can share a version; the MS2 install that broke said the same version as the one that worked. Hashing art folders would make every run slow. |
 | 24 | **The copy that loaded must be the copy ModderLords picked**, on every side, read from the game's own "Loading assembly" log lines. The core suite also compares fingerprints across sides (`mods.fingerprint`). Several copies of one mod are not a failure in themselves: `ModuleSelector` already picks one, and a profile can pin one. | A stale Workshop copy beside a local one was only visible in a log the mod writes itself. A server on another build of a mod than the player is a desync waiting to happen. |
 | 25 | **Start-up errors are failures, even when the mod started.** Time limits to the main menu (single player) and to `game.joined` (Coop), with a screenshot and the last log lines on a miss. In test mode every on-screen message and pop-up is captured, and the core check `game.noErrors` fails on default error patterns plus a suite's or mod's own `errorPatterns`. New lines in the game's error log are kept as evidence only. | MS2's patches and behaviours were in place, so `mods.started` passed; its data load failed afterwards and said so on screen. A game stuck on load must be a fast, explained red, not a hung run. Vanilla's error log is too noisy to fail on. |
@@ -91,17 +91,10 @@ passed, `mods.started` would have passed too, and both installs said v0.9.49. On
 ### Test modules (decisions 28–31)
 
 ```
-src/ModderLords.Core/Testing/Modules/          (built in, embedded like today's suites)
-  core/      module.json  core.json
-  stash/     module.json  stash.json
-  sync/      module.json  sync-basics.json  hero-level.json
-  perks/     module.json  both-perks.json
-  parity/    module.json  parity.json
-  world/     module.json  sp-world.json
-  retinues/  module.json  editor.json  unlocks.json  recruit.json   (Retinues 2.0 and its coop-2.0 port)
-  smithing/  module.json  health.json  ammo.json  tier-preview.json  heal-on-load.json  coop-craft.json  ballista.json  ballista-coop.json  pax-vanilla.json  pax-coop.json  looks-sample.json  looks-listed.json
-  taom/      module.json  supply-lines.json  navpath.json (manual)
-  bellum/    module.json  coop.json  server-decides.json  treaty-vote.json  treaty-lose.json  alliance-block.json  feud.json
+src/ModderLords.Core/Testing/Modules/          (built in, embedded in the launcher; `test --list` lists every suite)
+  core/  stash/  sync/  perks/  parity/  world/  session/  players/  messages/  aging/  away/   (ModderLords' own)
+  retinues/  smithing/  taom/  bellum/  the-armor/                                         (a mod's own module)
+    each: module.json plus one .json per suite
 src/ModderLords.Tests.Bellum/                  (bellum's steps: reads Bellum and its compat module by reflection only)
 src/ModderLords.Tests.Retinues/                (retinues' steps: references Retinues' DLL at compile time only)
 src/ModderLords.Tests.Smithing/                (smithing's steps: references MS2's DLL at compile time only)
@@ -133,7 +126,7 @@ src/ModderLords.Tests.Taom/                    (taom's steps: references TAOM.dl
   "name": "warehouse-armor",
   "requires": [ { "id": "ModularArmor2", "version": ">=1.2" }, { "id": "CoopWarehouses" } ],
   "mode": "coop",                  // singleplayer | coop | both (default both)
-  "continuity": false,             // true allows game.saveAndReload
+  "continuity": false,             // true allows a save and reload (game.save, game.toMainMenu, game.loadSave)
   "world": "auto",                 // auto (default): a fresh copy of the cached world for this mod set;
                                    // shared: the previous suite's world, no reset; upgrade: each kept
                                    // upgrade world in turn (decision 27); or a named test world
@@ -162,7 +155,7 @@ ModderLords.Cli test --profile "My Mods" --single-player                   # the
 ModderLords.Cli test --profile "My Mods" --mod ModularArmor2 --single-player [--keep-open-on-fail]
 ModderLords.Cli test --profile "My Mods" --package MS2-v0.9.50.zip --single-player   # test the release zip itself
 ModderLords.Cli test --package MS2-v0.9.50.zip --package-version v0.9.50 --package-check   # only check the zip
-ModderLords.Cli test --profile "My Host" --suite stash                    # v1: one named suite, still works
+ModderLords.Cli test --profile "My Host" --suite stash                    # one named suite
 ```
 
 - `--package ZIP` checks the release zip first (`PackageCheck`), and stops the run if it is not fit to publish:
@@ -187,11 +180,14 @@ ModderLords.Cli test --profile "My Host" --suite stash                    # v1: 
   is no join to wait for. The steps run on side `game`.
 - **One launch, many suites.** The launcher runs the suites in order. Before each suite that needs a fresh world it
   resets the world: in single player the agent reloads the fresh copy; in Coop the server restarts on the fresh copy
-  and the player's game rejoins (the same machinery as `game.saveAndReload`). Shared suites (decision 19) run straight
+  and the player's game rejoins (`coop.leave`, then `coop.join`). Shared suites (decision 19) run straight
   after the core suite, on its world, so they need no reset of their own. The report lists each suite's outcome
   separately and which suites shared a world.
 
 ### Worlds (decisions 16 and 17)
+
+> **Designed, not built yet.** Today a single-player run makes its world (`mltest-run`) fresh each run, and
+> `--world NAME` uses a `.sav` you put in `<data>\test-worlds`. The cache and `test world save` below are the plan.
 
 - The cache key is the sorted list of enabled modules with their install fingerprints (decision 23), hashed, so a
   rebuilt mod with an unchanged version still gets its own world; the world lives in
@@ -238,6 +234,8 @@ ModderLords.Cli test --profile "My Host" --suite stash                    # v1: 
   one; run it by name on the released build: `test --suite smithing/keep-upgrade-world --single-player`.
 
 ### Results history (decision 18)
+
+> **Designed, not built yet:** nothing writes `history.jsonl`, and `test --history` does not exist.
 
 - Every run appends one line per suite to `<data>\tests\history.jsonl`: run id, time, suite, outcome, game version,
   Coop version (or none), ModderLords version, every enabled mod's id, version and install fingerprint, and with
@@ -481,7 +479,7 @@ Built-in suites: `stash` (the 0.1.7 stash doubling), `sync-basics` (gold given o
 `hero-level` (a level set with the character editor's `modderlords.edit` command reaches the player),
 `both-perks` (with the both-perks rule on, a perk confirmed on the server gives its pair on both sides, and both count
 the same max hit points) and `parity` (changes nothing: every mod that loaded also started, on both sides, and the
-player's hero reads the same on both).
+player's hero reads the same on both). Those were the first; `test --list` lists every module and suite now.
 `stash` uses `town_EN1` and `grain`, both vanilla.
 
 ### Several suites in one run (v2 build step 2)
@@ -740,6 +738,27 @@ Parity steps (`ParitySteps.cs`), for what quietly differs between the sides:
   and perks (each counted and hashed, so a different set of the same size still differs). The full values are in
   `hero-parity-<side>.txt` for the diff.
 
+Session, battle, takeover and live steps (`SessionSteps.cs`, `BattleSteps.cs`, `TakeoverSteps.cs`, `LiveSteps.cs`):
+
+- `coop.saveWorld` (server): keeps the world the server saves when the launch ends as test world `world`; a later
+  suite with `"after"` naming this one starts on it.
+- `coop.rejoin` (player): leaves to the main menu and joins the same server again; reports the hero's name before
+  (`before`) and after (`value`).
+- `coop.leave`, `coop.join` (player): the two halves of that, which the launcher runs between suites of one Coop run.
+- `battle.placeEnemy` (server): puts the nearest world-made bandit party beside hero `heroName` and holds it there;
+  `alone` true moves other parties that could join out of reach. Reports the party id and `men`.
+- `battle.fight` (player): attacks party `enemy` as a player does, and lets the AI fight both armies until the
+  bandits are down (the hero is made invulnerable).
+- `battle.party`: party `enemy` as this side sees it, `gone` or its healthy men; compared across sides.
+- `takeover.prepare` (single player): gives the hero gold, food, troops and a companion to lose.
+- `takeover.holdings`: everything hero `hero` holds, in one line. `takeover.controls` (player): this player's own
+  character is that hero, leading its party.
+- `time.passDays` (server): lets `days` game days pass, then pauses.
+- `live.preset`, `live.set` (server): apply a mod's settings preset (`mod`, `name`), or set one setting (`mod`,
+  `key`, `value`), through the host's live channel as the Host and Mod settings tabs do, and wait for the ack.
+- `mods.health`: runs every registered `<ModId>.health` step and reports them together, so a compare fails when the
+  sides disagree.
+
 Steps that need Coop's types go in `ModderLords.CompatSync.Coop` and register the same way; nothing in the agent
 references Coop.
 
@@ -804,7 +823,8 @@ on a player's game (or the reverse).
 | `.../Testing/TestHost.cs`, `BuiltInSteps.cs` | The game's part: the switch, screenshot, versions; the built-in steps. |
 | `src/ModderLords.Core/Testing/` | Suite parsing, the sequencer, the run folder, the report, the catalog (`test --list`); the test modules in `Modules/<module>/`. |
 | `src/ModderLords.Core/Smoke/SmokeRunner.cs` | `WhileOnMap` and `ExtraLaunchArguments`: the test runs inside the smoke test's join. |
-| `src/ModderLords.Cli/Program.cs` (`test`) | Ties it together. |
+| `src/ModderLords.Coop/Testing/InGameTestRun.cs` | The run: suite selection, launches, worlds, reports. Shared by the CLI and the Tests tab. |
+| `src/ModderLords.Cli/Program.cs` (`test`) | Flag parsing, `--list`, `--package-check` and `--api-check`. |
 | `tests/ModderLords.Core.Tests/InGameTestHarnessTests.cs` | Suite parsing, waits, and the sequencer against the real agent through a real run folder. |
 
 ## What the first runs taught
@@ -846,13 +866,15 @@ The first battle (`smithing.yumiBattle`, 2026-11-19) took a day of runs; these a
 
 - A run that shows the stash suite failing without PR #263. This branch cannot build the Coop adapter against the
   installed 0.1.7 (`HeroLevelChanged`, fixed by #263), and the stash put-back lives in that adapter.
-- Creating and caching a world per mod set (decision 1); for now a world is a `.sav` you put in `test-worlds`.
+- Creating and caching a world per mod set (decision 1), and `test world save`; for now a world is a `.sav` you put in
+  `test-worlds`.
+- The results history (`history.jsonl`, `test --history`).
 - "TEST MODE" in the server's player list (decision 6); the log lines are there.
-- The delivery-quest and Living Economy suites; a second player's game; an App button.
+- The delivery-quest and Living Economy suites.
 - Everything in v2 (above) that the build order has not reached.
 - Coop battles are covered by the `session` module's `battle` suite (`battle.placeEnemy`, `battle.fight`,
   `battle.party`); a player leaving and joining again by `rejoin` (`coop.rejoin`); a server save and reload by `save`
   and `reload` (`coop.saveWorld`, `"after"`).
 - A general battle step. `smithing.yumiBattle` (single player) starts a field battle against a map bandit party, hands
   the hero to the AI and counts shots and hits; its setup (encounter, deployment, AI handover, side camera) could move
-  into `BuiltInSteps` for other modules. Coop battles are not covered.
+  into `BuiltInSteps` for other modules.

@@ -54,7 +54,7 @@ change your TaleWorlds launcher's list needs before it makes one. [More](#playin
 <!-- help-keywords: profile, profiles, mod set, switch, ctrl+p, export profile, import profile -->
 
 Each set is a profile. The profile button on the top bar switches between them; **Manage profiles…** (Ctrl+P) makes,
-copies, groups, exports and imports them. [More](#playing-with-mods)
+copies, pins and groups them. To move one to another PC, use **Export…** and **Import…** on the **Share** tab. [More](#playing-with-mods)
 
 ### Send my mod list to a friend?
 <!-- help-keywords: share, share code, code, ML-, friend, send list, export list, import list, same mods -->
@@ -139,9 +139,9 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 | Tab | What it is for |
 |---|---|
 | **Mods** | Every mod on this PC. Tick, order, pick a role (where a mod's code runs), see a compatibility verdict. Drop mod archives on the window to add them. [More](../README.md#mods) |
-| **Saves** | Pick the world to host, name a new one, or import a world you started in the game. Shows how a save differs from your mods, and keeps automatic backups. [More](../README.md#saves-host-mode) |
+| **Saves** | Pick the world to host (**Create new world** makes a new one), or import a world you started in the game. Shows how a save differs from your mods, and keeps automatic backups. [More](../README.md#saves-host-mode) |
 | **Server** | Server name, port, password, Steam visibility, autosave, world generation, crash-report sending, and the switches for the two ModderLords modules (Experimental compatibility is under Advanced). [More](../README.md#server-host-mode) |
-| **Host** | Running the server day to day: campaign time, scheduled restarts, and gameplay rules. [Below](#the-host-tab) |
+| **Host** | Running the server day to day: campaign time, scheduled restarts, gameplay rules and mod presets. [Below](#the-host-tab) |
 | **Gameplay** | Coop's own `mod-config.json`: difficulty, fast forward, cheats, and so on. [More](../README.md#gameplay-host-mode) |
 | **Mod settings** | Every mod's settings on the server, changed live or ahead of the next launch. [More](../README.md#mod-settings-host-side-live-or-offline) |
 | **Console** | The server's output, sorted and filterable, plus a box for server commands. [More](../README.md#console-host-mode) |
@@ -151,7 +151,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 | **Share** | The exact mod list to send players (as a file, or as a short share code such as `ML-7KQ2XD`), and a check that a PC matches the server. [More](../README.md#share) |
 | **Performance** | Tick rate, frame times, CPU, memory and network, compared with this session's own normal range. [More](../README.md#performance) |
 | **Supported mods** | Which popular mods work in co-op, and how ModderLords supports each. [Below](#the-supported-mods-tab) |
-| **Thank you** | The donors who support ModderLords, the work that went into it, and a place to suggest the next mod to make work with Coop and vote on others' suggestions. |
+| **Thank you** | The donors who support ModderLords, the work that went into it (and what building it with Claude Code took), and a place to suggest the next mod to make work with Coop and vote on others' suggestions. |
 
 ## The top bar, bottom bar and banners
 <!-- help-keywords: buttons, toolbar, top bar, status, theme, dark, light, folders, game not found, unblock, blocked, banner -->
@@ -167,11 +167,13 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 - **Launch client**, **Create new world**, **Launch server** and **Stop**: start your game, make a new world and host
   it, host the save picked on **Saves**, stop the server. While a world is being created, a progress bar on the top
   bar follows it.
-- The bottom bar has the status line, the server and game folders in use, and the language list.
+- The bottom bar has the status line, the server and game folders in use, the language list, and a **Buy me a coffee**
+  link.
 
 Banners above the tabs say when something needs you: Windows blocking a downloaded mod's files (**Unblock them**,
 then restart the game), a new ModderLords release (**Update now**, **What's new**, **Later**, **Skip this version**),
-a mod that updated while the server ran, or a crash whose logs you can send (**Send the logs** or **No**).
+a mod that updated while the server ran, the Coop you load being built for another game version than yours (see
+[Coop version](#coop-version)), or a crash whose logs you can send (**Send the logs** or **No**).
 
 ## Playing with mods
 <!-- help-keywords: load order, play, profiles, verified, duplicate, two versions -->
@@ -244,18 +246,18 @@ whether War Sails was on. Neither can be changed later. **Create new world** (be
 world** box with these first, then makes the world and hosts it. **Launch server** hosts the save picked on **Saves**;
 it shows the same box only when there is nothing to load yet (no save name, or a name with no save on disk).
 
-- **Save name**: the new world's name. It offers `world_` and the date (or the profile's save name, when that names
-  no save yet). A name that is already a save is refused: pick that save on **Saves** and press **Launch server**.
+- **Save name**: the new world's name. It offers `world_` and the date (`taom_` for TAOM), or the profile's save name when that
+  names no save yet. A name that is already a save is refused: pick that save on **Saves** and press **Launch server**.
 - **Make the world with your mods (recommended)**: the Server tab's **Generate a new world with the active mods**.
   Off, the world is a copy of Coop's vanilla world and has none of your mods in it. On, the engine runs once with your
   mods loaded and makes the world from them, which takes a few extra minutes. TAOM worlds are always made this way;
   with no mods enabled there is nothing to choose. When the world is made this way the box also says:
-  - which mods are **Dependency-only** on the Mods tab (apart from libraries such as Harmony and ButterLib). Their code
+  - which mods are **Client only** on the Mods tab (apart from libraries such as Harmony and ButterLib). Their code
     doesn't run while the world is made, so anything they set up when a campaign starts is missing from it for good.
   - that some mods read their settings only when a campaign starts, with **Review mod settings** (when Settings sync
     is on), which closes the box, launches nothing and opens the Mod settings tab.
-- **Make the world with War Sails**: `modOptions.warSails` in `mod-config.json` (off by default). Shown only when the
-  installed Coop server can run War Sails. A world copied from Coop's vanilla world gets War Sails from Coop's War
+- **Make the world with War Sails**: `modOptions.warSails` in `mod-config.json` (off by default). The tick box is offered
+  only when the installed Coop server can run War Sails; otherwise the box says the world is made without it. A world copied from Coop's vanilla world gets War Sails from Coop's War
   Sails template (`default_new_game_warsails.sav`); a server with no such template needs **Make the world with your
   mods** for it, and the box says so. Coop's server ships War Sails whether or not you own it, so when your own game
   has no War Sails (no `Modules\NavalDLC` in the game folder) the box starts with it unticked and says you couldn't
@@ -271,7 +273,7 @@ it shows the same box only when there is nothing to load yet (no save name, or a
 
 Beside the settings, **In this world** lists the mods the world is made with, by name and in load order, so you can
 check them before pressing Create. Client optional mods are left out, because the server doesn't load them, and
-Dependency-only mods are greyed. With **Make the world with your mods** off the list is empty: the world is Coop's
+Client only mods (other than libraries) are greyed. With **Make the world with your mods** off the list is empty: the world is Coop's
 vanilla world. A long list scrolls on its own.
 
 **Create and launch** saves the choices to the profile and `mod-config.json`, the same as changing them on the Server
@@ -337,7 +339,7 @@ Each mod on the server has a role:
 <!-- help-keywords: compat, compatibility, likely works, unknown, auto, works, broken, needs recipe, verdict, data only, saves its own data, save, notes -->
 <!-- help-tab: Mods -->
 
-The **Compat** column on **Mods** (Host mode) says what is known about a mod under Coop.
+The **Compat** column on **Mods** says what is known about a mod under Coop.
 
 - **Works**, **Needs recipe** or **Broken** come from a record: somebody tested the mod. A record always wins.
 - **Likely works (auto)**, in italics, is ModderLords' own guess for a mod nobody has recorded. It is given only to:
@@ -431,7 +433,7 @@ Three lists, read from the running server:
   - **Export…** and **Import…** move a character between worlds as a `.mlchar` file. On import the server cleans the
     file for the world it runs: anything from a mod this world lacks is dropped, values are brought within limits,
     and you see every change first.
-  - **Kick**, **Ban** (by Steam id and address) and **Unban**.
+  - **Kick** and **Ban…** (by Steam id and address, with an optional reason), and **Unban** from the Banned list.
 - **Companions**: the other heroes of the players' clans, with the same editor.
 - **Holdings**: every town and castle. Give one to another clan. Its villages go with it, through the same change the
   game uses for a granted fief.
@@ -545,7 +547,7 @@ anonymous report (the mod list with versions, the versions of ModderLords, Coop 
 and methods; nothing personal), so we learn which mods break. A session that ends cleanly is counted too, so crashes
 become crash rates. Your own game crashing (started from ModderLords) and your server refusing a player whose mods
 differ are reported too, the latter with which mods and versions differed. After a crash it asks whether to send
-that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. In Host mode the Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
+that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. The Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
 
 ### Share codes
 <!-- help-keywords: share code, code, ML-, mod list, friend, open a code -->
@@ -580,7 +582,7 @@ Coop's v1.5.7 server packages include War Sails (NavalDLC). The server loads it 
 when `modOptions.warSails` in the server's `mod-config.json` is on (off by default), as Coop's own host does.
 
 A save remembers whether it was made with War Sails, and Coop won't load it with the setting the other way round (exit
-code 9). So before **Launch Server & Client** or a server-only launch, ModderLords reads the chosen save and compares.
+code 9). So before **Launch server** starts the server, ModderLords reads the chosen save and compares.
 When they disagree, a **War Sails** box offers to turn the setting on or off to match the save and launch (**OK**), or
 to launch nothing (**Cancel**). If the save needs War Sails and this Coop build can't run it (its package has no
 NavalDLC module or no `warSails` switch; turned on anyway, it stops with exit code 10), the box says so and nothing
@@ -612,10 +614,12 @@ The "Mod change detected" box stays away there too (v1.5.7 changed the file it r
 | `ModderLords.Coop` | Hosting: finding the server, preparing a launch, running and watching the engine, server and gameplay config, saves. |
 | `ModderLords.App` | The WPF desktop app. `ModderLords.Cli` is the same engine from a command line. |
 | `ModderLords.Hook` | A startup hook loaded into the server engine that finds mods' DLLs. It patches nothing. |
-| `ModderLords.Compat` | The server guards module (net472, server only). |
+| `ModderLords.Compat` | The server guards module, id `DedicatedServer.ModderLordsCompat` (net472, server only). Not the `ModderLords.Compat` module the next two rows build. |
 | `ModderLords.CompatSync` | The `ModderLords.Compat` module's entry point. It references nothing of Coop's. |
 | `ModderLords.CompatSync.Coop` | The part of `ModderLords.Compat` that talks to Coop. It is loaded by hand once Coop is present. |
 | `ModderLords.Operations`, `ModderLords.Analysis` | Operation contracts: the checked, opt-in compatibility adapters ([below](#operation-contracts)). |
+| `ModderLords.Tests.<Mod>` | Step DLLs for test modules whose steps call a mod's own code (Bellum, Retinues, Smithing, TAOM); shipped in `compat\` ([WRITING-TEST-MODULES.md](WRITING-TEST-MODULES.md)). |
+| `ModderLords.Foundry`, `ModderLords.Foundry.Core` | The maintainer's app for making and maintaining compat mods. Not part of a release ([FOUNDRY.md](FOUNDRY.md)). |
 
 `Core` must never reference Coop, so the mod loader builds and runs on a PC without Coop installed.
 [DEVELOPMENT.md](DEVELOPMENT.md) has the build details.
@@ -865,9 +869,8 @@ server or the game). A mod new to a profile takes those defaults; mods already i
 - **Downloaded**: the latest copy from GitHub, fetched quietly at start. It is used only if it checks out and is newer.
 - **Yours**: your own records, laid over the bundled ones field by field.
 - **Submit…** turns a working setup into a GitHub issue for the maintainer. A server you hosted with the mod, where a
-  player reached the map, counts as proof that it works. With the intake worker configured (`worker/compat-intake`),
-  the record is sent straight there and needs no GitHub account; otherwise, or if sending fails, a prefilled GitHub
-  form opens.
+  player reached the map, counts as proof that it works. The record is sent to the intake worker
+  (`worker/compat-intake`) and needs no GitHub account; if sending fails, a prefilled GitHub form opens.
 
 The **Supported mods** tab is separate: written descriptions of how each mod is supported, embedded in the app.
 
@@ -955,7 +958,8 @@ player's game in test mode (and, for Coop, the server too), and a small agent in
 suite's steps on each side (give an item, enter a town, use the stash, compare both sides).
 
 - **Test modules** group suites by area (the stash, server-to-player sync, perks, worlds made by code, Retinues).
-  Each ships as a DLL with ModderLords; a mod's own module can be added the same way
+  Each is a folder of suites embedded in ModderLords; a module whose steps call a mod's own code adds a step DLL
+  (`ModderLords.Tests.<Mod>.dll`). A mod's own module can be added the same way
   ([WRITING-TEST-MODULES.md](WRITING-TEST-MODULES.md)).
 - **The core checks** always run and change nothing: every mod that loaded also started, each game loaded the mod
   copies ModderLords picked (by fingerprint), no mod showed an error on screen, and in Coop a player's hero reads the
@@ -1027,8 +1031,8 @@ the notes at launch.
 
 ## Releases and updates
 
-`scripts/package-release.ps1` builds the self-contained app, the hook, both in-game modules and the database into one
-zip. It refuses to package if the version numbers disagree, or if the in-game module's code changed without a version
+`scripts/package-release.ps1` builds the self-contained app, the hook, both in-game modules, the standalone co-op compat
+modules, test modules' step DLLs, and the compatibility and verified-profiles databases into one zip. It refuses to package if the version numbers disagree, or if the in-game module's code changed without a version
 bump. That bump is what makes installed launchers update players' copies. The app checks GitHub's latest release at
 start, downloads the zip on request, checks its SHA-256 against GitHub's digest, and swaps itself in place, keeping
 the old files in `.previous`. [RELEASING.md](RELEASING.md) has the steps.

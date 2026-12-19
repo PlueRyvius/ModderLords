@@ -39,7 +39,9 @@ git merge --ff-only origin/main
 
 ### 2. Bump the version (in the change's own PR)
 
-Set `<VersionPrefix>` in `Directory.Build.props` to `X.Y.Z`. That one line is the only place the version lives. The title bar, the updater's "running version" and the package script all read it.
+Set `<VersionPrefix>` in `Directory.Build.props` to `X.Y.Z`. That one line is the only place the app's version lives. The title bar, the updater's "running version" and the package script all read it.
+
+When the players' module changed since the last release (`src/ModderLords.CompatSync`, `CompatSync.Coop`, `Operations` or `src/Shared`), also bump `<Version value>` in `src/ModderLords.CompatSync/_Module/SubModule.xml`. Players' launchers replace their copy only when that number goes up, and the package script refuses otherwise.
 
 **Put the bump in the same PR as the change being released**, not in a separate version-bump PR afterwards. One PR, one merge. If a release gathers several already-merged PRs, bump in the last of them. An agent merges only when the maintainer says so for that PR (`AGENTS.md`).
 
@@ -63,7 +65,7 @@ Part 1 of HOW-IT-WORKS.md is the app's built-in help.
 dotnet test
 ```
 
-- All green, both `ModderLords.Core.Tests` and `ModderLords.App.Tests`.
+- All green: `ModderLords.Core.Tests`, `ModderLords.App.Tests` and `ModderLords.Foundry.Tests`.
 - **Close every running ModderLords first.** A running dev build locks `src\ModderLords.App\bin\Debug\...\ModderLords.exe` and the App build fails.
 - The App test fixture overrides Steam library discovery (`GamePaths.SteamLibrariesOverride`), so it sees only the
   modules the fixture creates. Asserting exact mod lists there is fine, and a failure means a real failure rather
@@ -98,7 +100,10 @@ ModderLords.Cli test --profile "My Host" --modules world --single-player
 - It refuses when `Directory.Build.props` says a different version.
 - It refuses when the app or the in-game modules changed since the last release but `docs/HOW-IT-WORKS.md` did not.
   Update it (step 2a), or, when nothing in it needs to change, say so with `-DocsChecked`.
+- It refuses when the players' module code changed since the last tag but its `SubModule.xml` version did not (step 2).
 - It needs the Bannerlord Coop Workshop item installed, to build the settings-sync adapter. Without it the script stops rather than shipping a broken zip.
+- It builds the standalone co-op compat modules in `coop-compat\` (Bellum Civile, Living Economy) against the local game, Harmony and Coop.
+- It warns, without failing, when a test module's step DLL (`ModderLords.Tests.<Mod>.dll`) was not built because its mod is not installed on this PC. The release's Tests tab then says that module can't run.
 
 ### 5. Smoke-test the ZIP, not the dev build
 
