@@ -15,7 +15,7 @@ public sealed class TaomLaunchPolicyTests
     {
         var message = TaomLaunchPolicy.MessageFor(["TAOM", "TAOM_Map", "LOTRLOME_Armory"], "new_world", _ => false);
         Assert.Contains("was not found", message);
-        Assert.Contains("Import client save", message);
+        Assert.Contains("Import a world from the game", message);
     }
 
     [Fact]

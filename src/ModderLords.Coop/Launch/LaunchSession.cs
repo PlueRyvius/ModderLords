@@ -403,7 +403,7 @@ public sealed class LaunchSession
         {
             var silent = profile.EnabledMods.Where(m => m.Role == ServerRole.DependencyOnly).Select(m => m.Id).ToList();
             if (silent.Count > 0)
-                messages.Add($"note: {string.Join(", ", silent)} {(silent.Count == 1 ? "is" : "are")} Dependency-only {RoleLabels.OnModsTab(ServerRole.DependencyOnly)}, so " +
+                messages.Add($"note: {string.Join(", ", silent)} {(silent.Count == 1 ? "is" : "are")} {RoleLabels.InLog(ServerRole.DependencyOnly)}, so " +
                              $"{(silent.Count == 1 ? "its" : "their")} code will not run while this world is generated. " +
                              "Anything one of them would set up at campaign creation will be missing from it, even though " +
                              "the save header lists the module.");
