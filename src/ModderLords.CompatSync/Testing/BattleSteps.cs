@@ -113,7 +113,8 @@ internal static class BattleSteps
     /// opening words skipped as a player's "fight" answer skips them, Attack in the encounter menu, Ready at deployment.
     /// In the battle the hero is made invulnerable and the AI fights for both armies until the bandits are down
     /// (<c>battleSeconds</c>, default 180). With <c>lingerSeconds</c> it stays on the field that long after winning. Then the player leaves the battle and the encounter. Reports <c>kills</c>
-    /// and <c>value</c> ("won" or "left with N bandits standing").
+    /// and <c>value</c> ("won" or "left with N bandits standing"). With <c>attacked: true</c> the player gives no order
+    /// and waits for the bandits to attack (a mod's test command sends them, or opens the encounter itself), then defends.
     /// </summary>
     private static IEnumerable<StepWait?> Fight(StepContext ctx)
     {
@@ -127,9 +128,10 @@ internal static class BattleSteps
         if (men > 0)
             yield return ctx.Until(() => MobileParty.MainParty.MemberRoster.TotalHealthyCount >= men,
                 $"{men} healthy men in this player's party", TimeSpan.FromSeconds(60));
-        ctx.Assert(PlayerEncounter.Current == null, "the player is already in an encounter");
-        ctx.Log($"engaging {enemy.StringId} ({enemy.MemberRoster.TotalHealthyCount} men), {enemy.Position.Distance(MobileParty.MainParty.Position):F1} away");
-        Engage(enemy);
+        var attacked = ctx.Arg("attacked", "false") == "true";
+        ctx.Assert(attacked || PlayerEncounter.Current == null, "the player is already in an encounter");
+        ctx.Log($"{(attacked ? "waiting for" : "engaging")} {enemy.StringId} ({enemy.MemberRoster.TotalHealthyCount} men), {enemy.Position.Distance(MobileParty.MainParty.Position):F1} away");
+        if (!attacked) Engage(enemy);
 
         // The encounter opens on contact: in Coop the server decides it, and sends the player into it.
         yield return ctx.Until(() => PlayerEncounter.Current != null || Campaign.Current.ConversationManager?.IsConversationInProgress == true,
