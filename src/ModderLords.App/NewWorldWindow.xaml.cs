@@ -19,7 +19,7 @@ public partial class NewWorldWindow : Window
     private readonly Func<string, bool> _saveExists;
 
     /// <summary>A line of the side list of mods.</summary>
-    /// <param name="Muted">Greyed: a Dependency-only mod, whose campaign-start setup won't run.</param>
+    /// <param name="Muted">Greyed: a mod that is Client only on the Mods tab (stored as DependencyOnly), whose campaign-start setup won't run.</param>
     public sealed record ModLine(string Text, bool Muted);
 
     /// <summary>A Steam visibility with the words the box shows for it.</summary>
@@ -72,7 +72,7 @@ public partial class NewWorldWindow : Window
         ModSettingsLink.Visibility = server.SettingsSync ? Visibility.Visible : Visibility.Collapsed;
 
         ModsList.ItemsSource = current.Mods.Select(m => m.DependencyOnly
-            ? new ModLine(Loc.F("{0} (dependency only)", m.Name), true)
+            ? new ModLine(Loc.F("{0} (client only)", m.Name), true)
             : new ModLine(m.Name, false)).ToList();
 
         Loaded += (_, _) => { NameBox.Focus(); NameBox.SelectAll(); };
@@ -110,7 +110,7 @@ public partial class NewWorldWindow : Window
             : Loc.F("Off: the world is a copy of Coop's vanilla world, so it has none of your {0} mod(s) in it. Mods that set up the campaign when it starts will be missing from it.", mods);
         // What a generated world misses, said only when the world is generated: a copy of the template runs no mod code.
         var generates = NewWorldChoices.Generates(_current, answer);
-        SetupText.Text = _current.SkippedSetup.Count == 0 ? "" : Loc.F("{0}: Dependency-only on the Mods tab, so their code won't run while the world is made, and anything they set up when a campaign starts will be missing from it. Give them another role if that matters.", string.Join(", ", _current.SkippedSetup));
+        SetupText.Text = _current.SkippedSetup.Count == 0 ? "" : Loc.F("{0}: Client only on the Mods tab, so their code won't run while the world is made, and anything they set up when a campaign starts will be missing from it. Give them another role if that matters.", string.Join(", ", _current.SkippedSetup));
         SetupText.Visibility = generates && _current.SkippedSetup.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ModSettingsPanel.Visibility = generates ? Visibility.Visible : Visibility.Collapsed;
         // The side list: the mods the world is made with, or why it has none. TAOM counts as generated.

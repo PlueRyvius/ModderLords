@@ -48,7 +48,7 @@ public sealed class ClientStackPolicyTests
         Assert.Contains("Bannerlord.Harmony", problem);
         Assert.Contains("Bannerlord.ButterLib", problem);
         Assert.Contains("Bannerlord.MBOptionScreen", problem);
-        Assert.Contains("Import client save", problem);
+        Assert.Contains("Import a world from the game", problem);
     }
 
     /// <summary>Never observed failing, so it warns and must never refuse.</summary>
