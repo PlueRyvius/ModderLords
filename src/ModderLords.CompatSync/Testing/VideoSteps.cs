@@ -93,7 +93,8 @@ internal static class VideoSteps
         var heading = shot.Heading.Value;
         if (shot.OrbitSeconds > 0)
             heading += (float)((DateTime.UtcNow - shot.Since).TotalSeconds / shot.OrbitSeconds * 2 * Math.PI);
-        var at = agent.Position + new Vec3(0f, 0f, shot.Height);
+        // On a horse the body sits about 1.3 m higher: aiming at the ground-level height framed the horse, not the rider.
+        var at = agent.Position + new Vec3(0f, 0f, shot.Height + (agent.HasMount ? 1.3f : 0f));
         var eye = at + new Vec3((float)Math.Cos(heading) * shot.Distance, (float)Math.Sin(heading) * shot.Distance, shot.Rise);
         _camera ??= TaleWorlds.Engine.Camera.CreateCamera();
         _camera.SetFovVertical(shot.Fov, 16f / 9f, 0.05f, 2000f);
@@ -126,7 +127,7 @@ internal static class VideoSteps
     /// <summary>
     /// Points the battle camera at the player's agent, from now on in every mission until <c>off</c>: <c>angle</c>
     /// degrees round from where the agent faces when the shot starts (0 in front, 90 at its side; default 30),
-    /// <c>distance</c> m out (4), looking at <c>height</c> m up its body (1.2) from <c>rise</c> m above that (0.6),
+    /// <c>distance</c> m out (4), looking at <c>height</c> m up its body (1.2; 1.3 m more on a horse) from <c>rise</c> m above that (0.6),
     /// vertical <c>fov</c> in radians (0.9). <c>orbitSeconds</c> turns the camera once round the agent in that time
     /// (0, the default, holds still). It follows the agent as it moves. <c>off</c> true gives the player's camera back.
     /// </summary>
@@ -360,11 +361,14 @@ internal static class VideoSteps
         var wasIconic = IsIconic(window);
         // Shown above every other window, without the focus (the harness pushes the game back when it takes the focus):
         // the CLI's console and the Steam store covered the game in the first films (2026-12).
-        if (wasIconic) ShowWindow(window, SW_SHOWNOACTIVATE);
+        if (wasIconic) Note(rec, Restore(window));
         SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         try
         {
             Thread.Sleep(500); // a frame or two drawn at the new place
+            // The launcher minimizes the game again if it ever takes the focus (--minimized): wait for a real client area.
+            for (var i = 0; i < 20 && (IsIconic(window) || !HasArea(window)); i++) { Note(rec, Restore(window)); Thread.Sleep(500); }
+            Note(rec, Covering(window));
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Max(60, seconds * 2));
             while (true)
             {
@@ -473,6 +477,74 @@ internal static class VideoSteps
         }
         return n;
     }
+
+    /// <summary>Shows a minimized game window again without the focus; the stronger ways only when the gentle one did not.</summary>
+    private static string Restore(IntPtr window)
+    {
+        if (!IsIconic(window)) return "the game window is shown";
+        ShowWindowAsync(window, SW_SHOWNOACTIVATE);
+        Thread.Sleep(300);
+        if (!IsIconic(window)) return "restored the game window without the focus";
+        var placement = new WINDOWPLACEMENT { length = Marshal.SizeOf(typeof(WINDOWPLACEMENT)) };
+        GetWindowPlacement(window, ref placement);
+        placement.showCmd = SW_SHOWNOACTIVATE;
+        SetWindowPlacement(window, ref placement);
+        Thread.Sleep(300);
+        if (!IsIconic(window)) return "restored the game window by its placement";
+        ShowWindowAsync(window, SW_RESTORE);
+        Thread.Sleep(300);
+        return IsIconic(window) ? "the game window stays minimized" : "restored the game window (it may have taken the focus)";
+    }
+
+    private static bool HasArea(IntPtr window)
+    {
+        GetClientRect(window, out var r);
+        return r.Right - r.Left >= 64 && r.Bottom - r.Top >= 64;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINDOWPLACEMENT { public int length, flags, showCmd; public POINT minPosition, maxPosition; public RECT normalPosition; }
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr window, int command);
+    [DllImport("user32.dll")] private static extern bool GetWindowPlacement(IntPtr window, ref WINDOWPLACEMENT placement);
+    [DllImport("user32.dll")] private static extern bool SetWindowPlacement(IntPtr window, ref WINDOWPLACEMENT placement);
+    private const int SW_RESTORE = 9;
+
+    /// <summary>
+    /// The visible windows of other processes above the game in the Z order that overlap its client area, which would
+    /// be filmed instead of the game; logged in ffmpeg-<name>. A black box over the
+    /// top left of the first films came from such a window (2026-12).
+    /// </summary>
+    private static string Covering(IntPtr game)
+    {
+        GetWindowRect(game, out var g);
+        GetWindowThreadProcessId(game, out var own);
+        var lines = new List<string>();
+        for (var w = GetWindow(game, GW_HWNDPREV); w != IntPtr.Zero; w = GetWindow(w, GW_HWNDPREV))
+        {
+            if (!IsWindowVisible(w) || IsIconic(w)) continue;
+            GetWindowRect(w, out var r);
+            if (r.Right <= g.Left || r.Left >= g.Right || r.Bottom <= g.Top || r.Top >= g.Bottom) continue;
+            GetWindowThreadProcessId(w, out var pid);
+            if (pid == own) continue;
+            var cls = new StringBuilder(256); GetClassName(w, cls, cls.Capacity);
+            var title = new StringBuilder(256); GetWindowText(w, title, title.Capacity);
+            string process;
+            try { process = Process.GetProcessById((int)pid).ProcessName; } catch { process = "pid " + pid; }
+            var cloaked = DwmGetWindowAttribute(w, DWMWA_CLOAKED, out int c, 4) == 0 && c != 0;
+            if (cloaked) continue;
+            lines.Add($"above the game: {process} [{cls}] \"{title}\" at {r.Left},{r.Top} {r.Right - r.Left}x{r.Bottom - r.Top}");
+        }
+        return lines.Count == 0 ? "no other window over the game" : string.Join("\n", lines);
+    }
+
+    private const uint GW_HWNDPREV = 3;
+    private const int DWMWA_CLOAKED = 14;
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out RECT rect);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 
     private const int SW_MINIMIZE = 6, SW_SHOWNOACTIVATE = 4;
     private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
