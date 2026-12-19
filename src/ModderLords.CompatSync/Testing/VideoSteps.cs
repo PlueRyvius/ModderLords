@@ -175,7 +175,8 @@ internal static class VideoSteps
     /// <summary>
     /// Server: puts items <c>items</c> (ids, separated by spaces or commas) on the battle gear of hero <c>heroName</c>
     /// (default the main hero), each in the slot its type takes: armor in its own slot, a horse and harness in theirs,
-    /// weapons, shields and ammo in the first weapon slot this step has not filled yet. Reports <c>value</c>, the
+    /// weapons, shields and ammo in the first weapon slot this step has not filled yet. <c>onFoot</c> true
+    /// empties the horse and harness slots, so the hero fights on foot. Reports <c>value</c>, the
     /// slots filled ("Head=nf_helmet, ...").
     /// </summary>
     private static IEnumerable<StepWait?> Equip(StepContext ctx)
@@ -186,11 +187,19 @@ internal static class VideoSteps
             hero = Hero.AllAliveHeroes.FirstOrDefault(h => HeroNames.Is(h, ctx.Arg("heroName")))
                    ?? throw new StepFailedException($"there is no living hero named {ctx.Arg("heroName")}");
         else hero = Hero.MainHero ?? throw new StepFailedException("there is no main hero");
-        var ids = ctx.Arg("items").Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
-        ctx.Assert(ids.Length > 0, "the plan names no items");
+        var ids = ctx.Arg("items", "").Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
+        var onFoot = ctx.Arg("onFoot", "false") == "true";
+        ctx.Assert(ids.Length > 0 || onFoot, "the plan names no items");
         var equipment = hero.BattleEquipment;
-        var weapon = (int)EquipmentIndex.Weapon0;
         var filled = new List<string>();
+        if (onFoot)
+        {
+            // No horse, so the hero starts the battle on foot.
+            equipment[EquipmentIndex.Horse] = EquipmentElement.Invalid;
+            equipment[EquipmentIndex.HorseHarness] = EquipmentElement.Invalid;
+            filled.Add("Horse=none, HorseHarness=none");
+        }
+        var weapon = (int)EquipmentIndex.Weapon0;
         foreach (var id in ids)
         {
             var item = MBObjectManager.Instance.GetObject<ItemObject>(id) ?? throw new StepFailedException($"there is no item {id}");
@@ -351,7 +360,12 @@ internal static class VideoSteps
             if (sheetEvery > 0) ContactSheet(rec, ffmpeg, seconds, sheetEvery);
         }
         catch (Exception ex) { rec.Error = ex.Message; Note(rec, "error: " + ex); }
-        finally { rec.Done = true; }
+        finally
+        {
+            // Beside the clip as well, so it is there even when no video.wait ran.
+            try { lock (rec.Log) File.WriteAllText(Path.Combine(rec.Folder, rec.Name + "-ffmpeg.txt"), rec.Log.ToString()); } catch { }
+            rec.Done = true;
+        }
     }
 
     private static void Capture(Recording rec, string ffmpeg, IntPtr window, float seconds, int fps)
@@ -370,6 +384,7 @@ internal static class VideoSteps
             for (var i = 0; i < 20 && (IsIconic(window) || !HasArea(window)); i++) { Note(rec, Restore(window)); Thread.Sleep(500); }
             Note(rec, Covering(window));
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Max(60, seconds * 2));
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             while (true)
             {
                 rec.Attempts++;
@@ -382,7 +397,14 @@ internal static class VideoSteps
                     "-c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -movflags +faststart \"{6}\"",
                     fps, x, y, w, h, seconds, rec.Clip);
                 Note(rec, $"attempt {rec.Attempts}: {w}x{h} at {x},{y}");
-                var (code, output) = RunFfmpeg(ffmpeg, args, TimeSpan.FromSeconds(seconds + 60));
+                // While ffmpeg records, a window that opens later (a Steam pop-up, a console) would be filmed over the
+                // game: the game is put back on top every quarter second, and each such window is logged once.
+                var (code, output) = RunFfmpeg(ffmpeg, args, TimeSpan.FromSeconds(seconds + 60), () =>
+                {
+                    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                    var over = Covering(window);
+                    if (over != NoCover && seen.Add(over)) Note(rec, over);
+                });
                 if (output.Length > 0) Note(rec, output.TrimEnd());
                 if (code == 0 && File.Exists(rec.Clip) && new FileInfo(rec.Clip).Length > 10_000) return;
                 // "Failed to capture image (error 5)": Windows refuses the capture while nothing is drawn, e.g. a
@@ -422,7 +444,7 @@ internal static class VideoSteps
         Note(rec, $"contact sheet: exit {code}" + (output.Length > 0 ? "\n" + output.TrimEnd() : ""));
     }
 
-    private static (int code, string output) RunFfmpeg(string ffmpeg, string args, TimeSpan timeout)
+    private static (int code, string output) RunFfmpeg(string ffmpeg, string args, TimeSpan timeout, Action? whileRunning = null)
     {
         var info = new ProcessStartInfo(ffmpeg, args)
         {
@@ -434,7 +456,12 @@ internal static class VideoSteps
         process.OutputDataReceived += (_, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
         process.BeginErrorReadLine();
         process.BeginOutputReadLine();
-        if (!process.WaitForExit((int)timeout.TotalMilliseconds))
+        var until = DateTime.UtcNow + timeout;
+        while (!process.WaitForExit(250) && DateTime.UtcNow < until)
+        {
+            try { whileRunning?.Invoke(); } catch { }
+        }
+        if (!process.HasExited)
         {
             try { process.Kill(); } catch { }
             lock (output) output.AppendLine("(killed: ffmpeg ran past " + timeout.TotalSeconds + " s)");
@@ -534,8 +561,10 @@ internal static class VideoSteps
             if (cloaked) continue;
             lines.Add($"above the game: {process} [{cls}] \"{title}\" at {r.Left},{r.Top} {r.Right - r.Left}x{r.Bottom - r.Top}");
         }
-        return lines.Count == 0 ? "no other window over the game" : string.Join("\n", lines);
+        return lines.Count == 0 ? NoCover : string.Join("\n", lines);
     }
+
+    private const string NoCover = "no other window over the game";
 
     private const uint GW_HWNDPREV = 3;
     private const int DWMWA_CLOAKED = 14;

@@ -6,11 +6,11 @@
   "name": "film-gear",
   "mode": "singleplayer",
   "manual": true,
-  "description": "Films the hero in vanilla lamellar armor in a battle, the camera turning round him: evidence\\video\\gear.mp4 and gear-sheet.png.",
+  "description": "Films the hero on foot in vanilla lamellar armor in a battle, the camera turning round him: evidence\\video\\gear.mp4 and gear-sheet.png.",
   "steps": [
     { "id": "game.pause", "side": "game" },
     { "id": "game.whoAmI", "side": "game", "as": "me" },
-    { "id": "hero.equip", "side": "game", "args": { "items": "plumed_lamellar_helmet eastern_lamellar_armor lamellar_shoulders lamellar_plate_gauntlets lamellar_plate_boots vlandia_sword_1_t2" } },
+    { "id": "hero.equip", "side": "game", "args": { "items": "plumed_lamellar_helmet eastern_lamellar_armor lamellar_shoulders lamellar_plate_gauntlets lamellar_plate_boots vlandia_sword_1_t2", "onFoot": true } },
     { "id": "mission.immortal", "side": "game" },
     { "id": "camera.set", "side": "game", "args": { "distance": 3.5, "angle": 30, "height": 1.1, "rise": 0.5, "orbitSeconds": 16 } },
     { "id": "video.start", "side": "game", "args": { "name": "gear", "seconds": 16, "inMission": true, "afterSeconds": 5, "sheetEvery": 2 } },

@@ -374,7 +374,8 @@ To judge how gear, a particle effect or an animation looks in motion, film it: `
   (0 in front, 90 at its side, 180 behind), `distance` m out (4), looking at `height` m up its body (1.2, and 1.3 m more on a horse) from `rise` m
   above that (0.6), vertical `fov` in radians (0.9), and `orbitSeconds` for one full turn round it (0 holds still).
 - **`hero.equip`** puts items on the battle gear of the main hero (or `heroName`), each in the slot its type takes;
-  weapons, shields and ammo fill the weapon slots in order. Single player is proven; in Coop it runs on the server.
+  weapons, shields and ammo fill the weapon slots in order. `onFoot: true` empties the horse and harness slots, so
+  the hero starts the battle on foot. Single player is proven; in Coop it runs on the server.
 - **The PC:** ffmpeg must be on PATH or installed by winget (`winget install Gyan.FFmpeg`; the step also looks in
   `%LOCALAPPDATA%\Microsoft\WinGet\Links`). The capture is the desktop region under the game window's client area
   (gdigrab's capture of the window itself gave black frames), so for the clip's length console windows are minimized
@@ -383,7 +384,10 @@ To judge how gear, a particle effect or an animation looks in motion, film it: `
   remote desktop, Windows refuses the capture ("Failed to capture image (error 5)"); the step retries for up to twice
   the clip's length, at least a minute. Do not film while someone is using the PC: the game covers their screen.
 - **What it logs:** `ffmpeg-<name>.txt` in the `video.wait` step's evidence lists each attempt, the window restore,
-  and any other program's window above the game over its area (what a black box in the clip would be).
+  and any other program's window above the game over its area (what a black box in the clip would be). The same log is written beside the clip as `<name>-ffmpeg.txt`.
+  While it records, the game window is put back on top four times a second, so a window that opens later (a
+  Steam pop-up) is covered by the game again within a frame or so; it is still logged. The Steam overlay's own
+  notices are drawn inside the game and do show.
 
 ## 7. Making a module
 
