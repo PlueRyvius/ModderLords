@@ -777,6 +777,8 @@ public partial class MainWindow : Window
         // Unsaved list edits first: once the server question below is answered the window closes for real.
         if (!_closeConfirmed && !ViewModel.ResolveUnsavedChanges()) { e.Cancel = true; return; }
         if (_closeConfirmed || ViewModel.Host is not { IsRunning: true } host) return;
+        // A server on a Linux machine is meant to outlive ModderLords; it reconnects when ModderLords opens again.
+        if (host.ServerKeepsRunning) { host.LeaveServerRunning(); return; }
         CloseAfterStoppingServer(host, e);
     }
 

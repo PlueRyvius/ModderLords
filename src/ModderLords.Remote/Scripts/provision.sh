@@ -47,6 +47,6 @@ for attempt in 1 2 3; do
 done
 [ $ok = 1 ] || { echo "STEP-FAIL could not download TaleWorlds' Linux dedicated server with steamcmd"; exit 4; }
 
-v=$(grep -o '<Version value *= *"[^"]*"'"$ROOT/stock/Modules/Native/SubModule.xml" 2>/dev/null | head -1 | cut -d'"' -f2 || true)
+v=$(grep -o '<Version value *= *"[^"]*"' "$ROOT/stock/Modules/Native/SubModule.xml" 2>/dev/null | head -1 | cut -d'"' -f2 || true)
 echo "STOCK-VERSION ${v:-unknown}"
 echo "STEP done"

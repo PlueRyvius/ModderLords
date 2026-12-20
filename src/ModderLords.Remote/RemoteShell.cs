@@ -127,9 +127,15 @@ public sealed class RemoteShell : IDisposable
     {
         var remote = $"/tmp/modderlords-{Guid.NewGuid():N}.sh";
         WriteText(remote, Scripts.Read(scriptName));
-        var command = $"bash {remote} {string.Join(" ", args.Select(Quote))}; rc=$?; rm -f {remote}; exit $rc";
-        return RunStreamingAsync(command, line, cancel);
+        return RunStreamingAsync(ScriptCommand(remote, args), line, cancel);
     }
+
+    /// <summary>
+    /// The command that runs an uploaded script. Its input is /dev/null: the SSH channel never ends its input, so a
+    /// command in the script that reads it (a grep that lost its file name, say) would otherwise wait forever.
+    /// </summary>
+    internal static string ScriptCommand(string remote, IEnumerable<string> args) =>
+        $"bash {remote} {string.Join(" ", args.Select(Quote))} < /dev/null; rc=$?; rm -f {remote}; exit $rc";
 
     public void Upload(Stream content, string remotePath) => _sftp.UploadFile(content, remotePath, canOverride: true);
 

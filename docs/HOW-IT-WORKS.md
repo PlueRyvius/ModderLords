@@ -73,6 +73,13 @@ Tick the server's mods, pick a world on **Saves**, and press **Launch server**. 
 **.NET Host** through the firewall: that is the Coop server, so allow it. Then send players your list from **Share**.
 [More](#hosting)
 
+### Host on a Linux server or VPS?
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, rent a server, 24/7, always on, another machine -->
+
+On the **Host** tab, press **Add Linux server…** and give its address, user and password, then pick it under **Where
+the server runs** and press **Launch server**. ModderLords sets the machine up and sends Coop and your mods. The
+server keeps running when you close ModderLords, and players join it by address. [More](#hosting-on-a-linux-machine)
+
 ### Start a new world with my mods and War Sails?
 <!-- help-keywords: new world, new save, new campaign, create new world, dlc, war sails, navaldlc, difficulty, vanilla world, no mods in save, generate, create world, load save, existing save -->
 
@@ -403,6 +410,9 @@ ModderLords adds its compat module right after it, and installs it on players' g
 <!-- help-tab: Host -->
 <!-- help-keywords: pause, speed, time, restart, upkeep, gameplay rules, presets, freeze, protect kingdoms, perks, age, aging, old age, offline, away, while you were away, summary, news, rejoin -->
 
+- **Where the server runs**: **This PC**, or a Linux machine you added with **Add Linux server…**. Saved with the
+  profile; it cannot change while the server runs. [Hosting on a Linux machine](#hosting-on-a-linux-machine)
+  says how that works.
 - **Campaign time**: Pause, 1x and 2x buttons that work while the server runs. **Pause while a player is joining**
   holds the world still from the moment someone connects until they reach the map, then goes back to the speed it
   ran at.
@@ -435,6 +445,35 @@ ModderLords adds its compat module right after it, and installs it on players' g
 - **Mod presets** (need Settings sync and a running server): one button per preset for mods that offer host presets,
   such as Retinues 2.0's Default, Freeform and Realistic. A preset rewrites that mod's settings on the server, which in
   co-op are every player's rules, so it asks first. The mod saves the result and the settings sync sends it to players.
+
+### Hosting on a Linux machine
+<!-- help-tab: Host -->
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key -->
+
+The server can run on a Linux machine instead of this PC: a rented VPS or a spare PC, so it stays up when your PC is
+off. It needs Ubuntu 22.04 or 24.04 or Debian 12 on a 64-bit Intel or AMD processor, and a login as root (or a user
+that can use sudo without a password). Coop and your mods still have to be on this PC: ModderLords sends them from
+here.
+
+- **Adding the machine.** On the **Host** tab, press **Add Linux server…**. Give it a name, its address, the SSH port
+  (usually 22), the user and the password.
+  - ModderLords shows the machine's SSH key to confirm. Your provider's panel usually shows the same key. If it ever
+    changes, ModderLords refuses to connect, because that is what someone in the middle would look like.
+  - The password is used once, to install a key ModderLords makes for that machine, and is never saved.
+- **Using it.** Pick it under **Where the server runs**, then press **Launch server** as usual.
+  - Each launch first brings the machine up to date. The first time it installs a few packages and downloads
+    TaleWorlds' Linux server (about 2 GB), then sends Coop and your mods. Later launches send only what changed.
+  - The Console shows each step, then the server's own output, as for a server on this PC. Stop, the console,
+    players, kicks and bans work the same way.
+  - The world goes up from this PC the first time. After that the machine's copy is the live one.
+- **Joining.** There is no Steam listing for a Linux server. Players join by address, with **Direct IP** in Coop's
+  server list: the machine's address and the join port from the **Server** tab. The Server tab hides the Steam
+  settings for it. If the machine has a firewall (ufw) on, the join port is opened.
+- **Closing ModderLords** leaves the server running, which is the point of a server elsewhere. When ModderLords opens
+  on that profile again, it reconnects: the Console fills with the server's output from the start of its run, and Stop
+  works again.
+- **Not yet for a Linux server:** save backups (the Saves tab's versions), live mod settings and Host tab rules sent
+  while it runs. Settings saved before a launch still go with it.
 
 ## The Characters tab
 <!-- help-tab: Characters -->
@@ -703,8 +742,8 @@ an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_d
 
 ### A server on a Linux machine
 
-`ModderLords.Remote` sets up and runs a profile's server on a Linux machine over SSH. For now this is CLI only:
-`ModderLords.Cli remote add|setup|start|stop|status|logs|send`.
+`ModderLords.Remote` sets up and runs a profile's server on a Linux machine over SSH, from the Host tab (**Where the
+server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|logs|send`.
 
 - **Access.** `remote add` uses the password once, to install an SSH key that ModderLords makes. The key is kept in
   `remote\` under the profiles folder, encrypted for the Windows user. The machine's host key is trusted on first use
@@ -727,7 +766,8 @@ an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_d
   - The console reads from a FIFO next to it, so `stop` saves the world as it does locally.
   - The launch arguments and environment are the local plan's, rebuilt for Linux (`RemoteLaunchSpec`).
 - **Controlling it.** `LinuxServerHost` is the Linux server behind the Host tab's `IServerHost`, the same interface
-  `LocalServerHost` gives a server on this PC. Nothing uses it yet; the Host tab's choice comes next.
+  `LocalServerHost` gives a server on this PC. `HostViewModel` makes one when the profile's `Server.RemoteHost` names
+  a machine in `remote\hosts.json`.
   - Lines come from `tail -F --pid` on server.log, started once the process writes to this run's log. When the
     connection drops while the server still runs, the tail resumes after the last line seen.
   - Commands go into the console FIFO. Start and stop go through systemctl, and the exit code is systemd's record of
@@ -735,6 +775,14 @@ an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_d
   - CPU and memory come from `/proc` on the machine every 10 s, as a share of all its cores.
   - Disposing it stops watching, not the server. `AttachAsync` picks a running server up again, with its log from
     the first line of this run.
+- **The Host tab.** A launch runs `LaunchSession.Prepare` on this PC as usual, then `LinuxServerHost`'s prepare step
+  does what `remote setup` does: provision, upload Coop and the mods, install the unit. A server that is already
+  running is attached to instead, because installing stops it.
+  - When a profile is selected (including when the app opens), the app checks the unit over SSH and attaches when it
+    is active. Closing the app disposes the host without stopping the server.
+  - Skipped for a Linux server: the local port check, save backups and the live-settings channel (a folder on this PC).
+  - Coop's terms: a refusal on the box offers the same terms window; the relaunch writes `DS_ACCEPT_EULA` into the
+    box's launch environment.
 - **Joining.** There is no Steam lobby on Linux, so players join by address (Direct IP).
 
 ## Inside ModderLords.Compat

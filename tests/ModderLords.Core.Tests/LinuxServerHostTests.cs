@@ -156,6 +156,30 @@ public class LinuxServerHostTests
     }
 
     [Fact]
+    public async Task Lines_read_before_anyone_listens_go_to_the_first_listener_in_order()
+    {
+        var box = new FakeBox { Active = true };
+        box.Print("one", "two", "SERVING - coop server up");
+        using var host = Host(box);
+        Assert.True(await host.AttachAsync());
+        await Until(() => { lock (box.Gate) return box.TailSkips.Count == 1; });
+        await Task.Delay(100);   // the replay has been read, and no one listens yet
+
+        var first = new List<string>();
+        host.LineReceived += l => { lock (first) first.Add(l.Text); };
+        var second = new List<string>();
+        host.LineReceived += l => { lock (second) second.Add(l.Text); };
+        box.Print("four");
+        await Until(() => { lock (first) return first.Count == 4; });
+
+        Assert.Equal(["one", "two", "SERVING - coop server up", "four"], first);
+        await Until(() => { lock (second) return second.Count == 1; });
+        Assert.Equal(["four"], second);
+        box.Exit(0);
+        await host.Exited.WaitAsync(Wait);
+    }
+
+    [Fact]
     public async Task The_prepare_step_runs_with_the_plan_before_the_unit_starts()
     {
         var box = new FakeBox();

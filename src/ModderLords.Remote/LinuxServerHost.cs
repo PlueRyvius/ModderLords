@@ -31,7 +31,31 @@ public sealed class LinuxServerHost : IServerHost
     private volatile bool _running;
     private bool _started;
 
-    public event Action<EngineLine>? LineReceived;
+    /// <summary>
+    /// The server's lines. Those that arrive before anyone listens are kept and given to the first listener, in order:
+    /// a reattach replays the log at once, often before the caller has subscribed, and SERVING is among those lines.
+    /// </summary>
+    public event Action<EngineLine>? LineReceived
+    {
+        add
+        {
+            lock (_lines)
+            {
+                _lineReceived += value;
+                if (_unheard is null) return;
+                var replay = _unheard;
+                _unheard = null;
+                foreach (var line in replay) value?.Invoke(line);
+            }
+        }
+        remove { lock (_lines) _lineReceived -= value; }
+    }
+
+    private readonly object _lines = new();
+    private Action<EngineLine>? _lineReceived;
+    /// <summary>Lines no one has heard yet; null once someone listens. Bounded, so an unwatched host cannot grow without limit.</summary>
+    private List<EngineLine>? _unheard = new();
+    private const int MaxUnheard = 200_000;
     public event Action<ResourceSample>? SampleReady;
 
     /// <param name="host">The box, as added with <c>remote add</c>.</param>
@@ -143,7 +167,16 @@ public sealed class LinuxServerHost : IServerHost
         Tell(text);
     }
 
-    private void Tell(string text) => LineReceived?.Invoke(new EngineLine(DateTimeOffset.Now, OutputStream.Stdout, text));
+    private void Tell(string text)
+    {
+        var line = new EngineLine(DateTimeOffset.Now, OutputStream.Stdout, text);
+        // Under the lock, so a listener that subscribes now gets the kept lines before this one, never after.
+        lock (_lines)
+        {
+            if (_unheard is not null) { if (_unheard.Count < MaxUnheard) _unheard.Add(line); return; }
+            _lineReceived?.Invoke(line);
+        }
+    }
 
     private async Task FinishAsync()
     {
