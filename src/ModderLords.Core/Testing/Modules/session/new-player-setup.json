@@ -1,0 +1,20 @@
+{
+  // A mod sets a player up when their character is made (Retinues unlocks the clan's troops on that event). On a Coop
+  // server the event fired when the server made its world, before any player existed, so a player who made a character
+  // on a running server never got that setup. The server now runs mods' character-creation listeners for that player,
+  // as them (NewPlayerSetup). The test run's own listener stands in for a mod's: it must run with the new player as
+  // "the player", and leaving and joining again must not run it a second time.
+  "api": 2,
+  "name": "new-player-setup",
+  "mode": "coop",
+  "newPlayer": true,
+  "world": "shared",
+  "description": "A player who makes a character on a running server gets the setup mods do when a character is made, run as them, once; joining again does not repeat it.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "creation.ranFor", "side": "server", "as": "made", "args": { "heroName": "$me.heroName" } },
+    { "id": "coop.rejoin", "side": "client:1", "timeoutSeconds": 600 },
+    { "id": "game.pause", "side": "server" },
+    { "id": "creation.ranFor", "side": "server", "args": { "heroName": "$me.heroName", "expected": "$made.value", "timeoutSeconds": "5" } }
+  ]
+}

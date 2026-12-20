@@ -68,6 +68,7 @@
     <Compile Include="..\..\src\ModderLords.CompatSync.Coop\BellumClientKingdomTargets.cs" Link="Module\BellumClientKingdomTargets.cs" />
     <Compile Include="..\..\src\ModderLords.CompatSync.Coop\RootTracer.cs" Link="Module\RootTracer.cs" />
     <Compile Include="..\..\src\ModderLords.CompatSync.Coop\PlayerComparisonRewriter.cs" Link="Module\PlayerComparisonRewriter.cs" />
+    <Compile Include="..\..\src\ModderLords.CompatSync.Coop\NewPlayerSetupPolicy.cs" Link="Module\NewPlayerSetupPolicy.cs" />
     <Compile Include="..\..\src\ModderLords.CompatSync.Coop\RelayGates.cs" Link="Module\RelayGates.cs" />
     <Compile Include="..\..\src\ModderLords.CompatSync.Coop\DecisionFieldCodec.cs" Link="Module\DecisionFieldCodec.cs" />
     <Compile Include="..\..\src\ModderLords.CompatSync.Coop\RelayCoalescer.cs" Link="Module\RelayCoalescer.cs" />

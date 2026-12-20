@@ -378,7 +378,7 @@ own server copy of the game leaves out: `EmAssetPackages`, `GUI`, `Music`, `Scen
 these as **Client only**; choose **Server + Client** to give one back.
 
 ### The two ModderLords modules
-<!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy -->
+<!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy, new character, character creation, joining player, starting troops -->
 
 Two small in-game modules ship with ModderLords:
 
@@ -389,6 +389,10 @@ Two small in-game modules ship with ModderLords:
   sync, recipes, the per-mod support below, the Host tab's gameplay rules and the Characters tab. Turn it on with
   **Settings sync** on the Server tab. **Launch client** installs and updates the player's copy, so nobody copies it
   by hand.
+
+When a player makes a new character on a server that is already running, ModderLords Compat runs the setup mods do
+when a character is made for them on the server too (Retinues' troop unlocks, for one), using the server's settings.
+Before, a player who joined a running server and made a character missed it.
 
 Some mods also get a **standalone co-op compat module**: Bellum Civile (`BellumCivile.CoopCompat`) and Living Economy
 (`BetterEconomy.CoopCompat`). It
@@ -812,6 +816,22 @@ It was built first for TAOM, and Living Economy and Fourberie reuse it:
   join and again when they change, so their menus show the right numbers.
 - **Relay**: some vanilla actions that Coop does not carry are captured on the player's game and replayed on the
   server.
+
+### A player who makes a character on a running server
+
+Mods often set a player up when their character is made: Retinues unlocks the clan's troops, others give starting
+items, gold or flags. They do it on the game's OnCharacterCreationIsOver event. In single player that fires once, for
+the one player. On a Coop server it fired when the server made its world, before any player existed. A joining
+player's own game makes their character in a campaign it then throws away (it loads the server's save next), and the
+server only adds the finished hero. So that setup never reached anyone who joined a running server, whatever the
+host's settings said.
+
+`NewPlayerSetup` (server) fixes it for every mod. Once a player hero that did not exist when the campaign loaded has a
+clan and a party, the server runs the mods' listeners on that event, every phase in the game's order, as that player
+(the player channel's `PlayerScope`: "the player", the player's clan and party are theirs for the call). The game's
+own listeners and Coop's are left alone: a listener counts as a mod's when its assembly was loaded from a module folder
+that is not the game's, an official one, Coop's or a shared library's. A hero that existed at load is never replayed,
+so rejoining or a server restart does not run it again. The log says `new player setup:` with each listener run.
 
 ### Per-mod support
 
