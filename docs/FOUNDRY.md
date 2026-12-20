@@ -54,6 +54,9 @@ skips it:
 - the joining area, which asks for every start-up step and whether it also happens for a later character;
 - a line in the Coop facts Claude is given.
 
+The fix is never to rerun a whole start-up event: that can give things twice or redo world setup. Only the part that
+belongs to one clan or hero runs, once, for each new player.
+
 The list misses anything wired up by a name built while running, and shows those patches only as "a method it picks while
 running". Being on the list as read means Claude said it read the part, not that the answer is right. Crashes, timing and
 speed still need an in-game test.
