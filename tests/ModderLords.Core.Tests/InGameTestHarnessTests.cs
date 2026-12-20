@@ -151,7 +151,7 @@ public class TestPlanTests
         var picked = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, [], modules: ["sync"]);
         Assert.Equal(["core", "hero-level", "sync-basics"], picked.Select(p => p.Name));
         var none = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, []);
-        Assert.Equal(["core", "parity", "both-perks", "battle", "rejoin", "stash", "hero-level", "sync-basics", "save", "reload"], none.Select(p => p.Name));
+        Assert.Equal(["core", "parity", "both-perks", "battle", "new-player-setup", "rejoin", "stash", "hero-level", "sync-basics", "save", "reload"], none.Select(p => p.Name));
         var notes = new List<string>();
         var single = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: true, onlyMod: null, withOthers: false, notes, modules: ["sync", "world"]);
         Assert.Equal(["core", "sp-world"], single.Select(p => p.Name));
@@ -295,7 +295,7 @@ public class TestPlanTests
         var picked = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, notes, modules: ["session"]);
         // The shared suites ride on core's launch; save needs a fresh world, and reload follows it in a launch of its own.
         var launches = SuiteSelection.CoopLaunches(picked);
-        Assert.Equal([["core", "battle", "rejoin"], ["save"], ["reload"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
+        Assert.Equal([["core", "battle", "new-player-setup", "rejoin"], ["save"], ["reload"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
         Assert.Equal("save", launches[2][0].After);
 
         // Its references to the suite before are left as they are, for the values that launch reported.
