@@ -746,7 +746,8 @@ public partial class HostViewModel : ObservableObject
             return (now, settings.Select(s => s.Path).ToHashSet(StringComparer.OrdinalIgnoreCase), text);
         });
 
-        var window = new NewWorldWindow(current, name => SavePreparer.Exists(paths, name), GameplayPresets, summary, Visibilities) { Owner = Application.Current.MainWindow };
+        var window = new NewWorldWindow(current, name => SavePreparer.Exists(paths, name), GameplayPresets, summary, Visibilities,
+            steamListing: launchProfile.Server.RemoteHost is null) { Owner = Application.Current.MainWindow };
         if (window.ShowDialog() != true || window.Answer is not { } answer)
         {
             if (window.ReviewTab is { } tab)
@@ -1017,7 +1018,9 @@ public partial class HostViewModel : ObservableObject
             void ReportPrepared(LaunchSession.Prepared p)
             {
                 foreach (var m in p.Messages) Report(m);
-                foreach (var l in p.Plan.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries)) Report(l.TrimEnd());
+                // The command line and folders of a server on this PC; a Linux server's are written to its own launch file.
+                if (remote is null)
+                    foreach (var l in p.Plan.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries)) Report(l.TrimEnd());
             }
 
             ReportPrepared(prepared);

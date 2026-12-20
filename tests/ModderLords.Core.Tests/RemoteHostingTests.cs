@@ -32,6 +32,24 @@ public class RemoteHostingTests : IDisposable
     private static readonly RemoteLayout Layout = new("linux-test");
 
     [Fact]
+    public void A_script_on_the_server_reads_nothing_from_the_connection()
+    {
+        // A command that reads its input would wait forever: the SSH channel never ends it.
+        var command = RemoteShell.ScriptCommand("/tmp/x.sh", ["a b"]);
+
+        Assert.Equal("bash /tmp/x.sh 'a b' < /dev/null; rc=$?; rm -f /tmp/x.sh; exit $rc", command);
+    }
+
+    [Fact]
+    public void Provisioning_reads_the_stock_server_version_from_its_file()
+    {
+        // The pattern ran into the file name once, so grep read its input instead and setup never finished.
+        var line = Scripts.Read("provision.sh").Split('\n').Single(l => l.Contains("<Version value"));
+
+        Assert.Contains("' \"$ROOT/stock/Modules/Native/SubModule.xml\"", line);
+    }
+
+    [Fact]
     public void The_linux_starter_runs_with_the_same_modules_save_and_password()
     {
         var spec = RemoteLaunchSpec.From(Plan(), Layout, ["Bannerlord.Harmony", "Retinues"], acceptEula: false);

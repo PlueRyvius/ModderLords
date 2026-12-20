@@ -32,9 +32,12 @@ public partial class NewWorldWindow : Window
     public string? ReviewTab { get; private set; }
 
     public NewWorldWindow(NewWorldChoices.Current current, Func<string, bool> saveExists,
-        IReadOnlyList<GameplayPresetChoice> presets, string difficultySummary, IReadOnlyList<ServerVisibility> visibilities)
+        IReadOnlyList<GameplayPresetChoice> presets, string difficultySummary, IReadOnlyList<ServerVisibility> visibilities,
+        bool steamListing = true)
     {
         InitializeComponent();
+        // A server on a Linux machine has no Steam listing: players join it by its address.
+        if (!steamListing) SteamLabel.Visibility = SteamRow.Visibility = SteamText.Visibility = Visibility.Collapsed;
         MaxHeight = SystemParameters.WorkArea.Height * 0.95;
         _current = current;
         _saveExists = saveExists;
