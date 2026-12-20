@@ -684,6 +684,15 @@ shows; `near` lists that town's villager parties, `days` first runs the clock in
 `stash.deposit` / `stash.reopen` (both open the stash as the town menu does, so the party must be in the town).
 `game.whoAmI` also takes an optional `heroName` and fails if the hero is someone else.
 
+`setup.calls` (server, `CreationSteps.cs`): in a Coop test run the server stands in for a mod two ways. Its
+`ModderLords.Testing.CoopPlayerSetup` declares a new-player step (named anew in each server process, since test worlds
+are copies of one save), and a listener on the game's OnCharacterCreationIsOver event, added at the campaign's load,
+declares nothing. Each records who `Hero.MainHero` and `Clan.PlayerClan` were. The step reads the counts for
+`heroName`: `step`, `creationEvent`, and `others` (step runs for anyone else). `expectStep`, `expectCreationEvent` and
+`expectOthers` wait for an exact count (`timeoutSeconds`, default 60), and the counts must then hold still.
+`session/new-player-setup` checks a new player gets the step once, as them, and a rejoin adds none; `session/save` and
+`session/reload` check a restarted server runs none.
+
 World steps (`WorldSteps.cs`), from the main menu, for single-player runs:
 
 - `game.createWorld` (`name`, optional `overwrite`): starts a new Sandbox campaign as the main menu's Sandbox button

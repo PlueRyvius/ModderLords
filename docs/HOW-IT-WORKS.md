@@ -378,7 +378,7 @@ own server copy of the game leaves out: `EmAssetPackages`, `GUI`, `Music`, `Scen
 these as **Client only**; choose **Server + Client** to give one back.
 
 ### The two ModderLords modules
-<!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy -->
+<!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy, new character, character creation, joining player, starting troops -->
 
 Two small in-game modules ship with ModderLords:
 
@@ -389,6 +389,10 @@ Two small in-game modules ship with ModderLords:
   sync, recipes, the per-mod support below, the Host tab's gameplay rules and the Characters tab. Turn it on with
   **Settings sync** on the Server tab. **Launch client** installs and updates the player's copy, so nobody copies it
   by hand.
+
+When a player makes a new character on a server that is already running, ModderLords Compat runs the setup steps
+mods declare for a new player on the server too, once, using the server's settings. Before, a player who joined a
+running server and made a character missed the setup such a mod does when a character is made.
 
 Some mods also get a **standalone co-op compat module**: Bellum Civile (`BellumCivile.CoopCompat`) and Living Economy
 (`BetterEconomy.CoopCompat`). It
@@ -812,6 +816,42 @@ It was built first for TAOM, and Living Economy and Fourberie reuse it:
   join and again when they change, so their menus show the right numbers.
 - **Relay**: some vanilla actions that Coop does not carry are captured on the player's game and replayed on the
   server.
+
+### A player who makes a character on a running server
+
+Mods often set a player up when a campaign starts or a character is made: Retinues unlocks the clan's troops on the
+game's OnCharacterCreationIsOver event, others give starting items or flags, or loop over clans at session launch. On a
+Coop server all of that ran when the server made or loaded its world, before the player's hero existed. A joining
+player's own game makes their character in a campaign it then throws away (it loads the server's save next), and the
+server only adds the finished hero. So that setup never reached anyone who joined a running server, whatever the
+host's settings said.
+
+Nothing is rerun by default. Replaying those events for the new player is not safe: a listener may assume a
+brand-new campaign (Retinues' doctrines listener resets every clan's doctrines), hand out gold twice or spawn world
+parties again. So a mod declares named steps, each for one player's hero and clan only. `NewPlayerSetup` (server)
+looks for a public static class named `CoopPlayerSetup` in every mod's assemblies, found by reflection and never
+referenced, as `HostSettings` is: `string[] Steps` (a static property or field) and `string Run(string step, string
+heroId)`.
+
+- A step runs for a player hero that did not exist when the campaign loaded, once it has a clan and a party. A hero
+  from the save (a rejoin, a restarted server, a taken-over single-player hero) never gets one.
+- It runs as that player (the player channel's `PlayerScope`: `Hero.MainHero`, `Clan.PlayerClan` and
+  `MobileParty.MainParty` are theirs for the call), so a mod's single-player setup code works unchanged. It must touch
+  that hero and clan only, never the whole world.
+- Each run, a failed one included, is recorded once per step and hero in a ledger per campaign
+  (`ModderLords\new-player-setup\<campaign id>.tsv` in the server's Bannerlord user folder), so a rejoin, a reload or a
+  restart never runs it again. Runs recorded at a campaign time later than the loaded save are forgotten: the host went
+  back to an older save, which never had them.
+- The server log says `new player setup:` with each step run, its hero and clan and the mod's answer, and names the
+  mods' OnCharacterCreationIsOver listeners that were not run, so a mod that needs a step shows up there.
+
+A mod counts as one when its assembly was loaded from a module folder that is not the game's, an official one,
+Coop's or a shared library's.
+
+ModderLords' own per-mod support can declare a step the same way for a mod that offers none
+(`NewPlayerSetup.Declare(module, step, run)`); none does yet. An audit on 2026-12-20 of every supported mod's
+campaign-start listeners found no setup a late joiner misses that ModderLords does not already cover (TAOM's
+character-creation package comes from the TAOM layer's join grant).
 
 ### Per-mod support
 

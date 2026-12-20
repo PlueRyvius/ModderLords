@@ -9,6 +9,8 @@
   "description": "The server saves the world with Coop's save command, after giving the player gold and grain, and keeps it with Coop's session file for session/reload.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    // The player made a character on this running server: a mod's declared new-player step ran once, as them.
+    { "id": "setup.calls", "side": "server", "args": { "heroName": "$me.heroName", "expectStep": "1", "expectOthers": "0" } },
     { "id": "hero.addGold", "side": "server", "as": "give", "args": { "heroName": "$me.heroName", "amount": 4321 } },
     { "id": "party.addItem", "side": "server", "as": "grain", "args": { "heroName": "$me.heroName", "item": "grain", "count": 7 } },
     { "id": "hero.gold", "side": "client:1", "as": "gold", "args": { "expected": "$give.gold" } },
