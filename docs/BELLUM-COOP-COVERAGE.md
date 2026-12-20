@@ -266,7 +266,8 @@ already patch some of these getters; check before building piece 3. Each feature
   it to players; their PC runs the same `SyncData` from it (as a load does), then drops Bellum's lookup caches. Game
   objects travel as ids (a player's hero and clan by name, since their ids differ between PCs), Bellum's records as
   the game's saveable fields, types without assembly versions. Mirrored: `FactionManagerBehavior`,
-  `ClaimFeudBehavior`, `FeudalTitleBehavior`; sent each game day, on request, and after a player's action.
+  `ClaimFeudBehavior`, `FeudalTitleBehavior`; sent each game day, on request (a player's PC asks once it has the
+  server's campaign, so a joining player has it at once: `state-on-join`), and after a player's action.
 - *Factions tab.* Join (or leave), Found, Ultimatum and Create send the selection; the server builds Bellum's own
   `FactionsWindowVM` as that player, selects the same faction and action from its state, and presses the same button
   (Bellum's checks and costs apply there). A confirmation comes to the player as a question, Bellum's lines to "the
