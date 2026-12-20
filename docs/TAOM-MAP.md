@@ -61,7 +61,8 @@ layer covers it (`scratchpad/audit_mutations.py` in the 2026-09-22 session; reru
 ### Player state the server must own or know
 - [b] Special-resource balances: client owns, server stores and saves (#115)
 - [b] Upkeep desertion runs on the server (#121)
-- [x] Careers: client reports, server stores and applies perks (#116)
+- [x] Careers: client reports, server stores and applies perks (#116); both reports are sent again for each campaign the
+  client gets (the character-creation one, a rejoin), checked by `taom/player-record`
 - [b] "The player" on the server = connected players: War of the Ring credit, player kingdom, siege watch, execution
       relations (#118). Limit: one representative player for single-answer questions.
 

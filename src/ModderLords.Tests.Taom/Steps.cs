@@ -36,6 +36,68 @@ public static class Steps
         InGameTests.Register("taom.findWanderer", StepSide.Client, FindWanderer);
         InGameTests.Register("taom.hireWanderer", StepSide.Client, HireWanderer);
         InGameTests.Register("taom.wandererTemplates", StepSide.Any, WandererTemplates);
+        InGameTests.Register("taom.playerRecord", StepSide.Any, PlayerRecord);
+    }
+
+    // ---- a player's career and special resources -------------------------------------------------------------
+
+    /// <summary>
+    /// The career record (career, choices, tiers) and special-resource balances TAOM keeps for the hero named
+    /// <c>heroName</c> on this side, as one value. With <c>expect</c> (another side's value), waits up to
+    /// <c>timeoutSeconds</c> (default 30) until this side's matches it. A player's game reports both to the server
+    /// (ModderLords' TAOM layer), so the server's copy is what a reload or another player sees.
+    /// </summary>
+    private static IEnumerable<StepWait?> PlayerRecord(StepContext ctx)
+    {
+        yield return ctx.Until(() => Campaign.Current != null, "the campaign");
+        var name = ctx.Arg("heroName");
+        string career = "", balances = "";
+        string Value() => $"career {(career.Length == 0 ? "none" : career)}; resources {(balances.Length == 0 ? "none" : balances)}";
+        bool Read()
+        {
+            var hero = Hero.AllAliveHeroes.FirstOrDefault(h => HeroNames.Is(h, name));
+            if (hero == null) return false;
+            career = CareerOf(hero.StringId);
+            balances = BalancesOf(hero.StringId);
+            return true;
+        }
+        if (ctx.HasArg("expect"))
+        {
+            var expect = ctx.Arg("expect");
+            yield return ctx.Until(() => Read() && Value() == expect, $"{name}'s TAOM record here to be: {expect}",
+                TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 30)));
+        }
+        else ctx.Assert(Read(), $"no hero named {name} on this side");
+        ctx.Report("career", career);
+        ctx.Report("balances", balances);
+        ctx.Report("value", Value());
+    }
+
+    private static object? TaomService(string typeName)
+    {
+        var type = typeof(IoC).Assembly.GetType(typeName, false);
+        var resolve = typeof(IoC).GetMethod("Resolve", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, Type.EmptyTypes, null);
+        return type == null ? null : resolve?.MakeGenericMethod(type).Invoke(null, null);
+    }
+
+    private static string CareerOf(string heroId)
+    {
+        var data = TaomService("TAOM.Features.CareerSystem.ICareerDataService");
+        var all = data?.GetType().GetMethod("GetAllData", Type.EmptyTypes)?.Invoke(data, null) as System.Collections.IDictionary;
+        if (all == null || !all.Contains(heroId) || all[heroId] is not { } record) return "";
+        object? P(string n) => record.GetType().GetProperty(n)?.GetValue(record);
+        var choices = P("ChoiceIds") as IEnumerable<string> ?? Array.Empty<string>();
+        var tiers = P("TierUnlocks") as IEnumerable<int> ?? Array.Empty<int>();
+        var id = P("CareerStringId") as string ?? "";
+        return id.Length == 0 ? "" : $"{id} [{string.Join(",", choices)}] tiers [{string.Join(",", tiers)}]";
+    }
+
+    private static string BalancesOf(string heroId)
+    {
+        var storage = TaomService("TAOM.Features.SpecialResources.ISpecialResourceStorageService");
+        if (storage?.GetType().GetMethod("GetAllData", Type.EmptyTypes)?.Invoke(storage, null) is not Dictionary<string, float> all) return "";
+        return string.Join(",", all.Where(p => p.Key.StartsWith(heroId + ":", StringComparison.Ordinal)).OrderBy(p => p.Key, StringComparer.Ordinal)
+            .Select(p => p.Key.Substring(heroId.Length + 1) + "=" + p.Value.ToString("0.##", CultureInfo.InvariantCulture)));
     }
 
     /// <summary>

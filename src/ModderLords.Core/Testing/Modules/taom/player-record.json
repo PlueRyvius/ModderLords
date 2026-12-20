@@ -1,0 +1,21 @@
+{
+  // A player who makes a character and joins: the server keeps the TAOM career and special-resource balances their game
+  // has (ModderLords' TAOM layer: the game reports both, the server stores them in its save). Again after the player
+  // leaves and joins the same server. A report can first come from the campaign a new character is made in, which the
+  // server never sees, so the game reports again for each campaign it gets.
+  "api": 2,
+  "name": "player-record",
+  "mode": "coop",
+  "newPlayer": true,
+  "world": "shared",
+  "description": "A new player's TAOM career and special resources are the same on the server and their game, after joining and after a rejoin.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "taom.playerRecord", "side": "client:1", "as": "mine", "args": { "heroName": "$me.heroName" } },
+    { "id": "taom.playerRecord", "side": "server", "args": { "heroName": "$me.heroName", "expect": "$mine.value" }, "continueOnFail": true },
+    { "id": "coop.rejoin", "side": "client:1", "timeoutSeconds": 600 },
+    { "id": "taom.playerRecord", "side": "client:1", "as": "back", "args": { "heroName": "$me.heroName" } },
+    { "id": "taom.playerRecord", "side": "server", "args": { "heroName": "$me.heroName", "expect": "$back.value" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}
