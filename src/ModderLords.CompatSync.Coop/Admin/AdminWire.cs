@@ -14,8 +14,9 @@ public static class AdminWire
     public const string Marker = "@ML@";
     public const string CommandGroup = "modderlords";
 
-    /// <summary>The ban list, relative to the server's user folder (BANNERLORD_USER_DIR). The launcher writes it; the server reads it.</summary>
-    public const string BansFile = "ModderLords\\bans.json";
+    /// <summary>The ban list, relative to the server's user folder (BANNERLORD_USER_DIR). The launcher writes it; the server reads it.
+    /// A forward slash, so the path also works on a Linux server (a backslash there is part of the file name).</summary>
+    public const string BansFile = "ModderLords/bans.json";
 
     /// <summary>One reply line. <paramref name="error"/> null means success; <paramref name="data"/>'s keys go next to ev/req/ok.</summary>
     public static string Reply(string ev, string req, string? error, IDictionary<string, object?>? data = null)
