@@ -986,8 +986,13 @@ public class WorkflowTests
             Assert.Contains(vm.Mods, m => m.Id == "Native" && m.IsGameModule);
             Assert.NotNull(vm.ScannedCatalog);
             Assert.Equal(LaunchSession.NoServerMessage, vm.Status);
-            Assert.Contains(LaunchSession.NoServerMessage, vm.Messages);
             Assert.Equal("", vm.ServerRoot);
+            // The preview is a player's, from the profile's own mods: no second, "preview:" copy of the message.
+            Assert.Single(vm.Messages, m => m.Contains(LaunchSession.NoServerMessage));
+            vm.Mods.Single(m => m.Id == "PlayerMod").Enabled = true;
+            vm.RefreshPreview();
+            Assert.Contains("PlayerMod", vm.LoadOrderPreview);
+            Assert.DoesNotContain(vm.Messages, m => m.StartsWith("preview:"));
         }
         finally
         {

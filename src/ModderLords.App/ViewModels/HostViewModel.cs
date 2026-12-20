@@ -1294,6 +1294,7 @@ public partial class HostViewModel : ObservableObject
         if (ClientTarget is not { } target)
         {
             AddLine(LogCategory.Warning, "[ModderLords] Launch client: no valid server plan. Rescan before launching.");
+            Status = Loc.T("Launch client: no valid server plan. Rescan before launching.");
             return false;
         }
 
