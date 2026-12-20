@@ -969,6 +969,34 @@ public class WorkflowTests
     });
 
     [Fact]
+    public void HostWithNoServerInstalledStillListsTheGamesMods() => Sta(() =>
+    {
+        // A player who took only the Coop game module has no server: the Mods tab must still list the game's mods.
+        using var fixture = new Fixture(); fixture.Module("PlayerMod");
+        // Not this PC's own list of servers ModderLords downloaded.
+        ModderLords.Core.CoopDownload.CoopInstaller.InstallsFileOverride = Path.Combine(fixture.Root, "coop-installs.json");
+        ServerPaths.NightlyInstallerRootOverride = Path.Combine(fixture.Root, "no-nightly");
+        try
+        {
+            var vm = fixture.ViewModel();
+            vm.Profile.DedicatedServerRoot = null;      // a new profile: no server chosen, none found
+            vm.Mode = AppMode.Host;
+            vm.Rescan();
+            Assert.Contains(vm.Mods, m => m.Id == "PlayerMod");
+            Assert.Contains(vm.Mods, m => m.Id == "Native" && m.IsGameModule);
+            Assert.NotNull(vm.ScannedCatalog);
+            Assert.Equal(LaunchSession.NoServerMessage, vm.Status);
+            Assert.Contains(LaunchSession.NoServerMessage, vm.Messages);
+            Assert.Equal("", vm.ServerRoot);
+        }
+        finally
+        {
+            ModderLords.Core.CoopDownload.CoopInstaller.InstallsFileOverride = null;
+            ServerPaths.NightlyInstallerRootOverride = null;
+        }
+    });
+
+    [Fact]
     public void MissingDlcRequirementSurvivesRescanAndExport() => Sta(() =>
     {
         using var fixture = new Fixture();

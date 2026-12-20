@@ -61,14 +61,20 @@ public sealed class LaunchSession
     /// version, and the players' games (this PC's among them) have to be on it. <paramref name="note"/> says when the
     /// package is not the profile's own folder, or when none here runs this game.
     /// </summary>
-    public static ServerPaths ResolvePaths(Profile profile, out string? note)
+    public static ServerPaths ResolvePaths(Profile profile, out string? note) =>
+        TryResolvePaths(profile, out note) ?? throw new InvalidOperationException(NoServerMessage);
+
+    /// <summary>What to tell someone whose PC has no Coop dedicated server for this profile.</summary>
+    public const string NoServerMessage =
+        "No Coop dedicated server found. Click Updates to download it, or point Folders… at one you already have (the Steam Workshop's Coop item includes one).";
+
+    /// <summary><see cref="ResolvePaths(Profile, out string?)"/>, or null when no server package is installed.</summary>
+    public static ServerPaths? TryResolvePaths(Profile profile, out string? note)
     {
         var gameRoot = profile.GameRoot ?? ModuleCatalog.FindGameRoot(ServerPaths.SteamLibraries().ToList());
         var choice = ServerPaths.ChooseRoot(profile.DedicatedServerRoot, gameRoot);
         note = choice.Note;
-        var root = choice.Root
-            ?? throw new InvalidOperationException("No Coop dedicated server found. Click Updates to download it, or point Folders… at one you already have (the Steam Workshop's Coop item includes one).");
-        return ServerView.For(ServerPaths.Create(root));
+        return choice.Root is { } root ? ServerView.For(ServerPaths.Create(root)) : null;
     }
 
     /// <summary>
