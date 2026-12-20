@@ -88,6 +88,9 @@ public sealed class RemoteShell : IDisposable
         catch { shell.Dispose(); throw; }
     }
 
+    /// <summary>Whether both connections are still up (a long-lived user reconnects when not).</summary>
+    public bool IsConnected => _ssh.IsConnected && _sftp.IsConnected;
+
     private void Open()
     {
         _ssh.Connect();
