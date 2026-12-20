@@ -1,0 +1,18 @@
+[Unit]
+Description=Bannerlord Coop server (ModderLords profile %i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bannerlord
+Group=bannerlord
+EnvironmentFile=/var/lib/modderlords/%i/launch.env
+ExecStart=/opt/modderlords/start.sh %i
+# ModderLords asks the server to stop through its console first; this is the fallback.
+KillSignal=SIGINT
+TimeoutStopSec=90
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

@@ -32,6 +32,7 @@
     <ProjectReference Include="..\..\src\ModderLords.Core\ModderLords.Core.csproj" />
     <ProjectReference Include="..\..\src\ModderLords.Operations\ModderLords.Operations.csproj" />
     <ProjectReference Include="..\..\src\ModderLords.Coop\ModderLords.Coop.csproj" />
+    <ProjectReference Include="..\..\src\ModderLords.Remote\ModderLords.Remote.csproj" />
   </ItemGroup>
 
   <ItemGroup>

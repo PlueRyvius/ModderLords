@@ -8,6 +8,7 @@
     <Project Path="src/ModderLords.CompatSync.Coop/ModderLords.CompatSync.Coop.csproj" />
     <Project Path="src/ModderLords.CompatSync/ModderLords.CompatSync.csproj" />
     <Project Path="src/ModderLords.Coop/ModderLords.Coop.csproj" />
+    <Project Path="src/ModderLords.Remote/ModderLords.Remote.csproj" />
     <Project Path="src/ModderLords.Core/ModderLords.Core.csproj" />
     <Project Path="src/ModderLords.Foundry/ModderLords.Foundry.csproj" />
     <Project Path="src/ModderLords.Foundry.Core/ModderLords.Foundry.Core.csproj" />
