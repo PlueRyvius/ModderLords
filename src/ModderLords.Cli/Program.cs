@@ -27,6 +27,7 @@ using ModderLords.Coop.Config;
 //   authority --mod ID [--all] [--json] [--out PATH]
 //   trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]
 //   triage   BUNDLE.zip|FOLDER [--json]
+//   remote   add|setup|start|stop|status|logs|send NAME ...   (Coop server on a Linux machine; RemoteCommands.cs)
 
 var opts = ParseArgs(args);
 // A game started by an earlier command (launch exits at once) has its intro video put back once no game is running.
@@ -54,6 +55,7 @@ if (!opts.TryGetValue("cmd", out var cmd))
     Console.WriteLine("          authority --mod ID [--all] [--json] [--out PATH]   (which parts of a mod must be server-only, read from its code)");
     Console.WriteLine("          trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]   (verdicts vs what ran; traces from MODDERLORDS_TRACE_MODS)");
     Console.WriteLine("          triage BUNDLE.zip|FOLDER [--json]   (read a support bundle's logs and name the mod most likely behind an error)");
+    Console.WriteLine(RemoteCommands.Usage);
     return 1;
 }
 
@@ -72,6 +74,9 @@ if (cmd == "triage")
         : ModderLords.Core.Support.CrashTriage.Format(triage));
     return 0;
 }
+
+// A server on another machine: resolves the local Coop package itself, through the profile.
+if (cmd == "remote") return await RemoteCommands.RunAsync(args, opts);
 
 // The player-side launch needs no dedicated server at all, so it runs before the server package is resolved.
 if (cmd == "analyze")

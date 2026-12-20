@@ -623,6 +623,7 @@ The "Mod change detected" box stays away there too (v1.5.7 changed the file it r
 | `ModderLords.Core` | The mod loader: module catalogue, load order, profiles, the compatibility database, support bundles. No Coop code. |
 | `ModderLords.Coop` | Hosting: finding the server, preparing a launch, running and watching the engine, server and gameplay config, saves. |
 | `ModderLords.App` | The WPF desktop app. `ModderLords.Cli` is the same engine from a command line. |
+| `ModderLords.Remote` | A profile's server on a Linux machine, over SSH ([below](#a-server-on-a-linux-machine)). |
 | `ModderLords.Hook` | A startup hook loaded into the server engine that finds mods' DLLs. It patches nothing. |
 | `ModderLords.Compat` | The server guards module (net472, server only). |
 | `ModderLords.CompatSync` | The `ModderLords.Compat` module's entry point. It references nothing of Coop's. |
@@ -695,6 +696,33 @@ map mod's own cache is swapped in, with a permanent backup of the original. That
 writes inside the server package. It is decided on every launch, not set: `DistanceCacheOverride.Needed` is true when
 an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_distance_cache_Default.bin`, and
 `Sync` puts SandBox's original back on the first launch without one. [Why](../README.md#hosting-a-map-replacing-mod).
+
+### A server on a Linux machine
+
+`ModderLords.Remote` sets up and runs a profile's server on a Linux machine over SSH. For now this is CLI only:
+`ModderLords.Cli remote add|setup|start|stop|status|logs|send`.
+
+- **Access.** `remote add` uses the password once, to install an SSH key that ModderLords makes. The key is kept in
+  `remote\` under the profiles folder, encrypted for the Windows user. The machine's host key is trusted on first use
+  and pinned in `remote\hosts.json`. If it changes later, the connection is refused.
+- **The server.** TaleWorlds' own Linux dedicated server (Steam app 1863440, an anonymous steamcmd download), with
+  the Coop package from this PC laid over it. `LinuxServerLayout` picks which files go and rewrites the starter's
+  `deps.json` for Linux.
+  - The bin folder keeps its Windows name, `Win64_Shipping_Server`, and `Linux64_Shipping_Server` links to it. Mods
+    tell where they run from that name.
+  - `ModderLords.Hook` gives the CPU fault signals back to .NET, because the engine takes them and Harmony patching
+    needs them. It also answers `0Harmony` with Coop's own build.
+  - No mod is changed for Linux.
+- **The mods.** `LaunchSession.Prepare` runs on this PC exactly as for a local launch. Each mod is then uploaded as the
+  engine would see it, through its links.
+  - The upload is by hash: a manifest on the machine lists what it has, and only changed files go, as one archive.
+  - The server folder is built from hard links: the stock server, then Coop, then the mods.
+- **Running.** A systemd unit, `modderlords-coop@<profile>`, runs the server as its own user, `bannerlord`, and it
+  keeps running when ModderLords closes.
+  - Output goes to `/var/lib/modderlords/<profile>/server.log`.
+  - The console reads from a FIFO next to it, so `stop` saves the world as it does locally.
+  - The launch arguments and environment are the local plan's, rebuilt for Linux (`RemoteLaunchSpec`).
+- **Joining.** There is no Steam lobby on Linux, so players join by address (Direct IP).
 
 ## Inside ModderLords.Compat
 
