@@ -789,7 +789,7 @@ All JSON Lines, one writer per file, UTF-8.
 | `run.json` | launcher | `{api, runId, suite, token}` |
 | `control.jsonl` | launcher | `{"op":"step","seq":N,"side":"client:1","step":"id","args":{...},"timeoutMs":N}`, finally `{"op":"end"}` |
 | `results-server.jsonl`, `results-client-1.jsonl` | that game | first `{"op":"hello","side","api","steps":[...],"versions":{game,coop,modderlords},"refused"?}`, then per step `{"op":"result","seq","step","side","status":"pass"/"fail","message","values":{...},"log":[...],"ms"}` |
-| `evidence\...` | games | dumps and screenshots |
+| `evidence\...` | games | dumps and screenshots; `evidence\video\` holds clips and contact sheets (`video.*` steps) |
 | `report.txt`, `report.json` | launcher | the outcome |
 
 A game's switch value is `folder|side|token`; it refuses a run whose `run.json` token differs, and a server switch
@@ -802,6 +802,7 @@ on a player's game (or the reverse).
 | `src/ModderLords.CompatSync/Testing/InGameTests.cs` | The hook API: `InGameTests`, `StepContext`, `StepWait`. TaleWorlds-free. |
 | `.../Testing/StepRunner.cs`, `TestAgent.cs` | Runs a step's waits; reads control lines, writes results. TaleWorlds-free, linked into the tests. |
 | `.../Testing/TestHost.cs`, `BuiltInSteps.cs` | The game's part: the switch, screenshot, versions; the built-in steps. |
+| `.../Testing/VideoSteps.cs` | Filming: `video.*` (ffmpeg on a background thread), `camera.set` and `mission.immortal` (applied every frame from `TestHost.Tick`), `hero.equip`. |
 | `src/ModderLords.Core/Testing/` | Suite parsing, the sequencer, the run folder, the report, the catalog (`test --list`); the test modules in `Modules/<module>/`. |
 | `src/ModderLords.Core/Smoke/SmokeRunner.cs` | `WhileOnMap` and `ExtraLaunchArguments`: the test runs inside the smoke test's join. |
 | `src/ModderLords.Cli/Program.cs` (`test`) | Ties it together. |

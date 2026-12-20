@@ -103,6 +103,7 @@ internal static class TestHost
             CoopWatch.ArmJoin();
         }
         _agent.Tick(now);
+        VideoSteps.Tick();
     }
 
     /// <summary>

@@ -155,6 +155,8 @@ the API is there and the approach is sound, but no step does it yet: prove it wi
   `ScreenManager.TopScreen`) takes a camera's lens, and its position only from an entity the camera sits on
   (`GameEntity.CreateEmpty`, `SetGlobalFrame`, `camera.Entity`). Put it above bush height; set it back to null after.
   *Proven* (`smithing.yumiBattle`'s side camera).
+- **Video of a thing in a battle:** `video.record` films the game window to an MP4 with ffmpeg; `hero.equip`,
+  `mission.immortal` and `camera.set` frame the shot. *Proven* (the `video` module's `film-gear`). See "Filming" below.
 - **Custom battles** from the main menu (the CustomBattle module) test equipment and combat without a campaign.
   *Available*.
 
@@ -344,6 +346,50 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
 - `knownFailing: "<issue link>"` marks a step expected to fail until an upstream fix: it shows `[known]`, and a pass
   becomes `UnexpectedPass`, which fails the run so the mark gets removed.
 - The full format, sides and file layout: `docs/INGAME-TEST-HARNESS.md` ("Writing a suite", "Files in the run folder").
+
+### Filming a model or an effect
+
+To judge how gear, a particle effect or an animation looks in motion, film it: `video/film-gear` is the pattern.
+
+```jsonc
+{ "id": "hero.equip", "side": "game", "args": { "items": "my_helmet my_cuirass my_boots" } },
+{ "id": "mission.immortal", "side": "game" },
+{ "id": "camera.set", "side": "game", "args": { "distance": 3.5, "angle": 30, "orbitSeconds": 16 } },
+{ "id": "video.start", "side": "game", "args": { "name": "gear", "seconds": 16, "inMission": true, "afterSeconds": 5, "sheetEvery": 2 } },
+{ "id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": { "heroName": "$me.heroName", "escort": 6, "alone": true } },
+{ "id": "battle.fight", "side": "game", "timeoutSeconds": 600, "args": { "enemy": "$enemy.value", "lingerSeconds": 25 } },
+{ "id": "video.wait", "side": "game", "args": { "name": "gear" } },
+{ "id": "camera.set", "side": "game", "args": { "off": true } }
+```
+
+- **`video.start`** records in the background and passes at once, so the battle (or any other steps) runs while it
+  records; **`video.wait`** with the same `name` waits for the clip and fails if there is none. **`video.record`** is
+  both in one step, when nothing else needs to happen meanwhile. Arguments: `name` (default `clip`), `seconds` (10),
+  `fps` (30), `inMission` (wait for a mission with the player's agent before starting) and `afterSeconds` (how long
+  after that, default 2), `sheetEvery` (seconds between the contact sheet's stills; off by default), `ffmpeg` (a path,
+  when it is not found).
+- **Output:** `evidence\video\<name>.mp4` in the run folder, `<name>-sheet.png` beside it (stills 320 px wide, four
+  to a row: read it to check the clip without watching it), and ffmpeg's output in the `video.wait` step's evidence.
+- **`camera.set` and `mission.immortal` are armed, not one-off:** they hold in every mission from then on, applied
+  each frame, until `camera.set` `off: true` / `mission.immortal` `on: false`. Set them before the step that starts
+  the battle. The camera follows the player's agent: `angle` degrees round from where it faced when the shot started
+  (0 in front, 90 at its side, 180 behind), `distance` m out (4), looking at `height` m up its body (1.2, and 1.3 m more on a horse) from `rise` m
+  above that (0.6), vertical `fov` in radians (0.9), and `orbitSeconds` for one full turn round it (0 holds still).
+- **`hero.equip`** puts items on the battle gear of the main hero (or `heroName`), each in the slot its type takes;
+  weapons, shields and ammo fill the weapon slots in order. `onFoot: true` empties the horse and harness slots, so
+  the hero starts the battle on foot. Single player is proven; in Coop it runs on the server.
+- **The PC:** ffmpeg must be on PATH or installed by winget (`winget install Gyan.FFmpeg`; the step also looks in
+  `%LOCALAPPDATA%\Microsoft\WinGet\Links`). The capture is the desktop region under the game window's client area
+  (gdigrab's capture of the window itself gave black frames), so for the clip's length console windows are minimized
+  and the game window is shown above the others, without the focus, then put back (minimized again under
+  `--minimized`). It needs the signed-in desktop: over SSH (EtherCat's scheduled-task launch is fine) or a minimized
+  remote desktop, Windows refuses the capture ("Failed to capture image (error 5)"); the step retries for up to twice
+  the clip's length, at least a minute. Do not film while someone is using the PC: the game covers their screen.
+- **What it logs:** `ffmpeg-<name>.txt` in the `video.wait` step's evidence lists each attempt, the window restore,
+  and any other program's window above the game over its area (what a black box in the clip would be). The same log is written beside the clip as `<name>-ffmpeg.txt`.
+  While it records, the game window is put back on top four times a second, so a window that opens later (a
+  Steam pop-up) is covered by the game again within a frame or so; it is still logged. The Steam overlay's own
+  notices are drawn inside the game and do show.
 
 ## 7. Making a module
 
