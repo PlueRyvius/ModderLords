@@ -31,7 +31,7 @@ public static class Areas
         new("sending", "Things Coop can't send",
             "Does it add its own kinds of party, kingdom vote, barter, quest, location or game object? Does it create heroes, clans, kingdoms, parties or troops on a player's PC, where Coop knows nothing of them? Does it rely on ids being the same on every PC?"),
         new("joining", "Joining, leaving and being away",
-            "What happens to what it gives or records when a character is created, since Coop swaps that hero for the server's copy? Who sets the starting position, gold and gear? Does it assume the player has met someone, or that every hero has a template? What does a late joiner miss? What happens to an absent player's parties, votes, prompts and timers?"),
+            "What happens to what it gives or records when a character is created, since Coop swaps that hero for the server's copy? Who sets the starting position, gold and gear? Does it assume the player has met someone, or that every hero has a template? What does a late joiner miss: list every piece of set-up the mod does once when a campaign starts or loads (new game, game start, session launch, a loop over all clans or heroes), and say whether it also happens for a player whose character is made later. What happens to an absent player's parties, votes, prompts and timers?"),
         new("saves", "Saves, reloads and removal",
             "What does it keep in the save or in its own files, and who writes it? Does it survive a server restart and an autosave with no screen? What happens to a single player save brought into Coop, and to the world if the mod is removed?"),
         new("threads", "Threads",
