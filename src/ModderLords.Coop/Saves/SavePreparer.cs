@@ -194,6 +194,52 @@ public static class SavePreparer
         catch (Exception) { return null; }
     }
 
+    /// <summary>
+    /// Whether <paramref name="controllerId"/> is one of the test run's players: one of <paramref name="accountIds"/>
+    /// (client:1 joins with the account's own Steam id), or such an id ending in "-N" (client:N for N of 2 or more,
+    /// which TestPlayerId gives an id of its own).
+    /// </summary>
+    public static bool IsTestPlayer(string controllerId, IReadOnlyCollection<string> accountIds)
+    {
+        foreach (var account in accountIds)
+        {
+            if (account.Length == 0 || !controllerId.StartsWith(account, StringComparison.Ordinal)) continue;
+            var rest = controllerId.AsSpan(account.Length);
+            if (rest.Length == 0) return true;
+            if (rest.Length > 1 && rest[0] == '-' && rest[1..].IndexOfAnyExceptInRange('0', '9') < 0) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Takes the test run's players (<see cref="IsTestPlayer"/>) out of the session file's "Players" list, so they join
+    /// the world as new players and make a character; with no <paramref name="accountIds"/>, every player is taken out.
+    /// Their heroes stay in the world, unowned, as a save loaded without its session file leaves them. Everything else
+    /// in the file is kept. Returns the hero id (or controller id, without one) of each player taken out; empty when
+    /// there is no file or nobody to take out. Throws when the file is not the JSON object Coop writes.
+    /// </summary>
+    public static IReadOnlyList<string> DropTestPlayers(string sessionPath, IReadOnlyCollection<string> accountIds)
+    {
+        if (!File.Exists(sessionPath)) return [];
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(sessionPath)) as System.Text.Json.Nodes.JsonObject
+            ?? throw new InvalidDataException($"{Path.GetFileName(sessionPath)} is not a co-op session file");
+        if (root["Players"] is not System.Text.Json.Nodes.JsonArray players) return [];
+        var dropped = new List<string>();
+        for (int i = players.Count - 1; i >= 0; i--)
+        {
+            var id = players[i]?["ControllerId"]?.GetValueKind() == System.Text.Json.JsonValueKind.String ? players[i]!["ControllerId"]!.GetValue<string>() : null;
+            if (accountIds.Count > 0 && (id is null || !IsTestPlayer(id, accountIds))) continue;
+            var hero = players[i]?["HeroId"]?.GetValueKind() == System.Text.Json.JsonValueKind.String ? players[i]!["HeroId"]!.GetValue<string>() : null;
+            dropped.Insert(0, hero ?? id ?? "a player");
+            players.RemoveAt(i);
+        }
+        if (dropped.Count == 0) return [];
+        var tmp = sessionPath + ".modderlords-tmp";
+        File.WriteAllText(tmp, root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        File.Move(tmp, sessionPath, overwrite: true);
+        return dropped;
+    }
+
     /// <summary>The saves the real game has, newest first, for an import to choose from.</summary>
     public static IReadOnlyList<SaveHeader> ClientSaves() => SaveHeaderReader.ReadAll(ServerPaths.ClientSavesDir()).ToList();
 

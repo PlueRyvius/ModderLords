@@ -520,6 +520,42 @@ public class TestPlanTests
     }
 
     [Fact]
+    public void A_new_player_launch_on_the_run_world_has_its_test_players_taken_out()
+    {
+        var plain = TestPlan.Parse("""{ "api": 2, "name": "plain", "mode": "coop", "steps": [ { "id": "x", "side": "server" } ] }""");
+        var fresh = plain with { Name = "fresh", NewPlayer = true };
+
+        Assert.True(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([fresh]));
+        // A shared newPlayer suite makes its whole launch one.
+        Assert.True(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([plain, fresh with { World = TestPlan.SharedWorld }]));
+        Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([plain]));
+        // A suite's own world, or a kept one, keeps its players: session/takeover-reload needs the taken-over hero back.
+        Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([fresh with { World = "takeover-again" }]));
+        Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([fresh with { After = "save" }]));
+        // The profile's save is never run in place.
+        Assert.Equal("mltest-own-mltest-coop018", ModderLords.Coop.Testing.InGameTestRun.OwnSaveCopy("mltest-coop018"));
+    }
+
+    [Fact]
+    public void A_new_player_who_made_no_character_fails_the_launch()
+    {
+        var report = new TestReport
+        {
+            Suite = "selected", RunId = "run1", Started = DateTimeOffset.Now,
+            Steps = [new StepReport { Index = 3, Step = "game.whoAmI", Side = "client:1", Outcome = CoreOutcome.Pass, Suite = "new-player-setup" }],
+        };
+        var failed = ModderLords.Coop.Testing.InGameTestRun.NewPlayerCheck(report, gameLogSeen: true, characterStarted: false);
+        Assert.NotNull(failed);
+        Assert.Equal(CoreOutcome.Fail, failed!.Outcome);
+        Assert.Equal(4, failed.Index);
+        Assert.False((report with { Steps = [.. report.Steps, failed] }).Passed);
+
+        Assert.Null(ModderLords.Coop.Testing.InGameTestRun.NewPlayerCheck(report, gameLogSeen: true, characterStarted: true));
+        // Without the game's log there is no telling.
+        Assert.Null(ModderLords.Coop.Testing.InGameTestRun.NewPlayerCheck(report, gameLogSeen: false, characterStarted: false));
+    }
+
+    [Fact]
     public void A_kept_world_is_copied_from_the_games_saves_with_a_note()
     {
         var root = Path.Combine(Path.GetTempPath(), "ml-keep-" + Guid.NewGuid().ToString("N"));

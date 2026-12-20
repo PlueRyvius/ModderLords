@@ -470,7 +470,10 @@ the server too. `--keep-client` leaves the game open.
 2. With a world (`--world`, or the suite's `"world"`, which wins), `<data>\test-worlds\NAME.sav` (and its Coop session file) is
    copied over the server's `mltest-NAME` save (the last run's copy is deleted, not kept), and the server loads that.
    Without one, a profile whose world ModderLords generates uses its own test world (Worlds, above; `--new-world`
-   makes it again), and any other profile's save is used as it is.
+   makes it again), and any other profile's save is copied fresh, with its Coop session file, over the server's
+   `mltest-own-<save>` (built 2026-12-20). The server's shutdown save then lands on that copy, never on the profile's
+   own: before, a run on the save itself wrote it back with the test players in its session file, and the next run's
+   `newPlayer` suites joined as those players' heroes.
 3. A run folder is created under `<data>\tests\`. The server is started with `MODDERLORDS_TEST_RUN` in its launch
    plan; the player's game with `/modderlords-test` (plus the smoke test's automatic join).
 4. Once the game is on the campaign map, the steps run in order. Then the game and server are closed.
@@ -524,6 +527,13 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   another game. A suite with `"newPlayer": true` (core, and the `session` suites, which check the join and the hero a
   player gets) and a suite with `"after"` start from their usual world. If no hero save is made, every launch starts
   from the plain world as before.
+  **A new player is new (built 2026-12-20):** a launch with a `newPlayer` suite that starts from the run's world (the
+  profile's save, its generated test world or `--world`; not a suite's own `"world"`, not `"after"`) takes the test
+  players out of its fresh copy's Coop session file before the server starts: this PC's Steam accounts, and those ids
+  ending in `-N` (client:N). Their heroes stay in the world, unowned. A suite's own world is used as it is, since one
+  kept with the test player's hero on purpose (`session/takeover-reload`) needs it. If such a launch's player still
+  makes no character (the game's ModderLords.Compat log shows none started), the launcher adds a failed step,
+  `harness.newPlayer` on `launcher`: the suite tested a returning player.
   A suite with `"after"` continues the world another
   suite kept with `coop.saveWorld`: it gets the launch after that suite's, its server starts on the kept save (and
   Coop's session file), and it starts with that launch's values (`"$suite/step.key"`). The launcher keeps the save as

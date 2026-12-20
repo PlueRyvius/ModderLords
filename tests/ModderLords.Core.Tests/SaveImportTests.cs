@@ -287,4 +287,38 @@ public class SaveImportTests : IDisposable
         var wrong = new Dictionary<string, string> { ["ModularSmithing2"] = "v0.9.30" };
         Assert.Contains("WARNING", Assert.Single(Core.Saves.SaveModuleCheck.Messages(r.SavePath, wrong)));
     }
+    [Fact]
+    public void Test_players_are_taken_out_of_a_session_file_and_others_kept()
+    {
+        const string me = "76561190000000001";
+        Assert.True(SavePreparer.IsTestPlayer(me, [me]));
+        Assert.True(SavePreparer.IsTestPlayer(me + "-2", [me]));
+        Assert.True(SavePreparer.IsTestPlayer(me + "-12", [me]));
+        Assert.False(SavePreparer.IsTestPlayer(me + "-", [me]));
+        Assert.False(SavePreparer.IsTestPlayer(me + "-x", [me]));
+        Assert.False(SavePreparer.IsTestPlayer(me + "5", [me]));
+        Assert.False(SavePreparer.IsTestPlayer("76561190000000002", [me]));
+
+        // As a dedicated server writes it back after a test run: client:1 and client:2, and a real player.
+        var session = Path.Combine(_root, "w.json");
+        File.WriteAllText(session, "{\"UniqueGameId\":\"w\",\"Players\":["
+            + "{\"ControllerId\":\"" + me + "\",\"HeroId\":\"Hero_Player\"},"
+            + "{\"ControllerId\":\"" + me + "-2\",\"HeroId\":\"Hero_Player2863\"},"
+            + "{\"ControllerId\":\"76561190000000002\",\"HeroId\":\"Hero_Player7\"}],"
+            + "\"CraftingPlayerData\":{\"PlayerOpenNewPartXpDictionary\":{\"Hero_Player\":{}}}}");
+
+        Assert.Equal(["Hero_Player", "Hero_Player2863"], SavePreparer.DropTestPlayers(session, [me]));
+        using (var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(session)))
+        {
+            var left = doc.RootElement.GetProperty("Players");
+            Assert.Equal("Hero_Player7", Assert.Single(left.EnumerateArray()).GetProperty("HeroId").GetString());
+            Assert.Equal("w", doc.RootElement.GetProperty("UniqueGameId").GetString());
+            Assert.True(doc.RootElement.GetProperty("CraftingPlayerData").TryGetProperty("PlayerOpenNewPartXpDictionary", out _));
+        }
+        // Nothing more to take out: the file is left as it is.
+        Assert.Empty(SavePreparer.DropTestPlayers(session, [me]));
+        // No account known: every player comes out.
+        Assert.Equal(["Hero_Player7"], SavePreparer.DropTestPlayers(session, []));
+        Assert.Empty(SavePreparer.DropTestPlayers(Path.Combine(_root, "missing.json"), [me]));
+    }
 }
