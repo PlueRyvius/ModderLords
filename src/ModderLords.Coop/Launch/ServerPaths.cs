@@ -100,8 +100,11 @@ public sealed record ServerPaths(string DedicatedServerRoot, string DataDir, str
     /// <summary>
     /// Where Coop's nightly installer puts the server unless told otherwise: Downloads\BannerlordCoop Dedicated Server.
     /// </summary>
-    public static string NightlyInstallerDefaultRoot() =>
+    public static string NightlyInstallerDefaultRoot() => NightlyInstallerRootOverride ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "BannerlordCoop Dedicated Server");
+
+    /// <summary>Tests only: a folder to use in place of the nightly installer's default, so this PC's own nightly is not found.</summary>
+    public static string? NightlyInstallerRootOverride { get; set; }
 
     /// <summary>
     /// Every Coop server package this PC has in a known place: the Workshop item's (Coop's release, for one game
