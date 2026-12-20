@@ -39,7 +39,7 @@ public static class CoopDownloadOffer
         var profile = main.Profile;
         var look = await Task.Run(() => Look(profile));
         var offer = userAsked
-            ? CoopInstallPlanner.Decide(latest, look.Clients, look.Servers, null, look.ClientBlocked is not null)
+            ? CoopInstallPlanner.Decide(latest, look.Clients, look.Servers, null, look.ClientBlocked is not null, offerMissingServer: true)
             : CoopInstallPlanner.Decide(latest, look.Clients, look.Servers, ui.CoopDeclinedTag, look.ClientBlocked is not null,
                 ui.CoopDeclinedClientTag, ui.CoopDeclinedServerTag);
         if (offer.Kind == CoopOfferKind.None)
