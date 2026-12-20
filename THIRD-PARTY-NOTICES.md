@@ -14,6 +14,8 @@ Nothing in this project's licence grants any rights over them.
 | Mono.Cecil | 0.11.6 | MIT | Reads managed metadata and IL for operation analysis without executing mod assemblies. |
 | SharpCompress | 0.50.12 | MIT (Adam Hathcock) | Unpacks the Coop dedicated server's `.7z` when ModderLords downloads Coop for the user. |
 | Newtonsoft.Json | 13.0.3 | MIT | Shared plan integrity parsing in launcher and protocol code; the Coop adapter also resolves Newtonsoft from the Coop installation. |
+| SSH.NET (`Renci.SshNet`) | 2026.0.1 | MIT | Connects to a Linux machine the server runs on (Host tab, **Where the server runs**). |
+| BouncyCastle.Cryptography | 2.7.0 | MIT (Legion of the Bouncy Castle) | Cryptography SSH.NET needs. |
 
 ## Build-time only, never redistributed
 
