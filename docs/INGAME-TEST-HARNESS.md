@@ -737,7 +737,9 @@ Parity steps (`ParitySteps.cs`), for what quietly differs between the sides:
   (`text`) waits until a message or pop-up containing `text` has been shown at any time in the run, for a mod that must
   tell the player something ("that is off in co-op"); one shown while the game joined counts. `game.sawLog` (`text`)
   waits for a line containing `text` among the last 2000 of this side's ModderLords.Compat log, for a handler that
-  shows nothing on screen. `game.holdPopup` (`title`) leaves a notice whose title starts with `title` open instead of
+  shows nothing on screen; with `log: game` it reads the game's own log instead (`rgl_log_<pid>.txt`, where the
+  standalone co-op compat modules write), waits for `atLeast` matching lines (default 1, or more than `moreThan`, an
+  earlier step's `count`) and reports `count`. `game.holdPopup` (`title`) leaves a notice whose title starts with `title` open instead of
   closing it (below), and `game.closePopup` (`title`) answers it once it is on screen and stops holding it.
   `game.screenshot` (`name`, `delaySeconds` default 3) saves the game's screen as `evidence/shots/<name>.bmp`: with
   them, a suite shows a person what a pop-up looks like (the `away` module's away-story and away-quiet do).

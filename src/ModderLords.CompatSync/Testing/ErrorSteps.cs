@@ -231,10 +231,10 @@ internal static class ErrorSteps
         var errors = ErrorPatterns.Matches(seen, patterns, ctx.Arg("except", ""));
         var side = ctx.Side.Replace(':', '-');
         ctx.Dump("messages-" + side, seen.Count == 0 ? "(no messages)" : string.Join(Environment.NewLine, seen));
-        var logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Mount and Blade II Bannerlord", "logs");
+        var logs = LogsFolder;
         var pid = Process.GetCurrentProcess().Id;
         if (Read(Path.Combine(logs, $"rgl_log_errors_{pid}.txt"), ctx) is { } errorLog) ctx.Dump("game-errors-" + side, errorLog);
-        if (Read(Path.Combine(logs, $"rgl_log_{pid}.txt"), ctx) is { } gameLog)
+        if (Read(GameLogPath, ctx) is { } gameLog)
             ctx.Dump("game-log-tail-" + side, string.Join(Environment.NewLine, gameLog.Split('\n').Reverse().Take(60).Reverse()));
         ctx.Report("messages", seen.Count);
         ctx.Report("errors", errors.Count);
@@ -244,8 +244,14 @@ internal static class ErrorSteps
         yield break;
     }
 
+    private static string LogsFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Mount and Blade II Bannerlord", "logs");
+
+    /// <summary>This game's own log (<c>rgl_log_&lt;pid&gt;.txt</c>), where Debug.Print lines go.</summary>
+    internal static string GameLogPath => Path.Combine(LogsFolder, $"rgl_log_{Process.GetCurrentProcess().Id}.txt");
+
     /// <summary>A log the game still has open, or null (said in the step's log) when it cannot be read.</summary>
-    private static string? Read(string path, StepContext ctx)
+    internal static string? Read(string path, StepContext ctx)
     {
         try
         {
