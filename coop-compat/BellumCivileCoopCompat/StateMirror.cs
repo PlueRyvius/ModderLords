@@ -76,14 +76,17 @@ namespace BellumCivileCoopCompat
         /// <summary>
         /// Player's PC, every few seconds: asks for the server's state once for each campaign, as soon as the channel is
         /// there. Without it a player who joins sees what their PC had until the server's next game day. A player's PC
-        /// gets two campaigns: the one a new character is made in, which it throws away, then the server's, so it asks
-        /// again for each. If nothing has arrived 20 seconds after asking (the server had no hero for them yet), it asks
-        /// again, three times at most.
+        /// gets two campaigns: the one a new character is made in, which it throws away, then the server's; it asks only
+        /// once the player is on the map, and again for each campaign that gets there. If nothing has arrived 20 seconds
+        /// after asking (the server had no hero for them yet), it asks again, three times at most.
         /// </summary>
         public static void ClientTick()
         {
             var campaign = Campaign.Current;
-            if (!Coop.OnPlayerPc || Agency.Channel == null || campaign == null || Hero.MainHero == null)
+            // Hero.MainHero throws until the player character exists, so ask for that first. The map state means the
+            // player is in a game: the campaign a new character is made in never gets that far before it is replaced.
+            if (!Coop.OnPlayerPc || Agency.Channel == null || campaign == null || CharacterObject.PlayerCharacter?.HeroObject == null
+                || !(TaleWorlds.Core.Game.Current?.GameStateManager?.ActiveState is TaleWorlds.CampaignSystem.GameState.MapState))
                 return;
             if (!_askedFor.TryGetTarget(out var asked) || !ReferenceEquals(asked, campaign))
             {
