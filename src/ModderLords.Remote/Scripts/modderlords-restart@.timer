@@ -1,0 +1,8 @@
+[Unit]
+Description=Scheduled restarts of the Bannerlord Coop server (ModderLords profile %i)
+
+# When it fires comes from the profile's drop-in (modderlords-restart@<profile>.timer.d/interval.conf), written by
+# ModderLords: OnActiveSec, counted from the server's start, which restarts this timer. Without a drop-in the timer
+# has no trigger and does not start.
+[Timer]
+AccuracySec=30s

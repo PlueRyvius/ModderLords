@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using ModderLords.Coop.Launch;
 using ModderLords.Coop.Linux;
+using ModderLords.Coop.Live;
 
 namespace ModderLords.Remote;
 
@@ -12,6 +13,7 @@ public sealed record RemoteLayout(string Profile)
     public const string CoopUpload = Root + "/upload/coop";
     public const string ModsUpload = Root + "/upload/mods";
     public const string StartScript = Root + "/start.sh";
+    public const string RestartScript = Root + "/restart.sh";
     public const string User = "bannerlord";
 
     public string Server => $"{Root}/servers/{Profile}";
@@ -20,6 +22,13 @@ public sealed record RemoteLayout(string Profile)
     public string Log => $"{Data}/server.log";
     public string Console => $"{Data}/console.in";
     public string Unit => $"modderlords-coop@{Profile}.service";
+    /// <summary>The timer that restarts the server on schedule; its interval is a drop-in in <see cref="RestartTimerDropIn"/>.</summary>
+    public string RestartTimer => $"modderlords-restart@{Profile}.timer";
+    public string RestartTimerDropIn => $"/etc/systemd/system/{RestartTimer}.d";
+    /// <summary>The live settings folder the server's compat module polls (MODDERLORDS_LIVE_DIR), mirrored to this PC.</summary>
+    public string Live => $"{Data}/live";
+    /// <summary>The server's ban list; the server reads it from its user folder (BANNERLORD_USER_DIR, which is Data).</summary>
+    public string Bans => $"{Data}/{ModderLords.Coop.Admin.BanStore.RelativePath}";
 
     public static RemoteLayout For(string profileName) => new(RemoteHosts.Slug(profileName));
 }
@@ -68,8 +77,11 @@ public sealed record RemoteLaunchSpec(
                     break;
                 case HookSetup.SearchDirsVariable or HookSetup.SidecarVariable:
                     break; // rebuilt with the hook above
-                case HookSetup.DesktopDirVariable or "MODDERLORDS_LIVE_DIR":
-                    dropped.Add(key); // the game's desktop framework and live settings are not on the box (yet)
+                case HookSetup.DesktopDirVariable:
+                    dropped.Add(key); // the game's desktop framework is not on the box
+                    break;
+                case LiveProtocol.EnvVar:
+                    env[key] = layout.Live; // mirrored to the folder on this PC (RemoteLiveSync)
                     break;
                 default:
                     if (LooksLikeLocalPath(value)) dropped.Add(key);

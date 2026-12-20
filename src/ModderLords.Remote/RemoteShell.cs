@@ -20,7 +20,7 @@ public sealed class HostKeyChangedException(string expected, string actual) : Ex
 /// One SSH connection to a Linux host: commands, scripts and file uploads. Authenticates with ModderLords' own key
 /// (<see cref="RemoteKeys"/>), or once with a password or an existing key file to install it.
 /// </summary>
-public sealed class RemoteShell : IDisposable
+public sealed class RemoteShell : IDisposable, IRemoteFiles
 {
     private readonly SshClient _ssh;
     private readonly SftpClient _sftp;
@@ -149,6 +149,34 @@ public sealed class RemoteShell : IDisposable
     {
         if (!_sftp.Exists(remotePath)) return null;
         return _sftp.ReadAllText(remotePath);
+    }
+
+    public IReadOnlyList<RemoteFileInfo> List(string remoteDir)
+    {
+        if (!_sftp.Exists(remoteDir)) return [];
+        return _sftp.ListDirectory(remoteDir)
+            .Where(f => f.IsRegularFile)
+            .Select(f => new RemoteFileInfo(f.Name, f.LastWriteTimeUtc, f.Length))
+            .ToList();
+    }
+
+    public void Download(string remotePath, string localPath)
+    {
+        using var stream = File.Create(localPath);
+        _sftp.DownloadFile(remotePath, stream);
+    }
+
+    public void Upload(string localPath, string remotePath)
+    {
+        // Written beside it, then renamed over it: the server reads the whole file or the old one, never half.
+        var tmp = remotePath + ".tmp";
+        using (var stream = File.OpenRead(localPath)) _sftp.UploadFile(stream, tmp, canOverride: true);
+        _sftp.RenameFile(tmp, remotePath, isPosix: true);
+    }
+
+    public void Delete(string remotePath)
+    {
+        if (_sftp.Exists(remotePath)) _sftp.DeleteFile(remotePath);
     }
 
     /// <summary>Single-quotes a value for a POSIX shell.</summary>

@@ -9,6 +9,9 @@ User=bannerlord
 Group=bannerlord
 EnvironmentFile=/var/lib/modderlords/%i/launch.env
 ExecStart=/opt/modderlords/start.sh %i
+# Scheduled restarts: the timer counts from this start. It fails (ignored) when the profile has none.
+ExecStartPost=-+/usr/bin/systemctl restart modderlords-restart@%i.timer
+ExecStopPost=-+/usr/bin/systemctl stop modderlords-restart@%i.timer
 # ModderLords asks the server to stop through its console first; this is the fallback.
 KillSignal=SIGINT
 TimeoutStopSec=90

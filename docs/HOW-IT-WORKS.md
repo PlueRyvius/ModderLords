@@ -417,7 +417,8 @@ ModderLords adds its compat module right after it, and installs it on players' g
   holds the world still from the moment someone connects until they reach the map, then goes back to the speed it
   ran at.
 - **Server upkeep**: restart the server every N hours. The restart saves the campaign. Players are warned on screen
-  10 minutes and 1 minute before.
+  10 minutes and 1 minute before. For a server on a Linux machine, the machine does the restarts itself, so they
+  happen while ModderLords is closed too; the hours count from each start.
 - **Also export ModderLords.Compat to**: a folder, such as shared Dropbox or OneDrive, that always gets an up-to-date
   copy of the player module for friends to copy into their game.
 - **Gameplay rules** (need Settings sync):
@@ -448,7 +449,7 @@ ModderLords adds its compat module right after it, and installs it on players' g
 
 ### Hosting on a Linux machine
 <!-- help-tab: Host -->
-<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key -->
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban -->
 
 The server can run on a Linux machine instead of this PC: a rented VPS or a spare PC, so it stays up when your PC is
 off. It needs Ubuntu 22.04 or 24.04 or Debian 12 on a 64-bit Intel or AMD processor, and a login as root (or a user
@@ -472,8 +473,12 @@ here.
 - **Closing ModderLords** leaves the server running, which is the point of a server elsewhere. When ModderLords opens
   on that profile again, it reconnects: the Console fills with the server's output from the start of its run, and Stop
   works again.
-- **Not yet for a Linux server:** save backups (the Saves tab's versions), live mod settings and Host tab rules sent
-  while it runs. Settings saved before a launch still go with it.
+- **Mod settings and gameplay rules** work as for a server on this PC: the **Mod settings** tab and the Host tab's
+  **Gameplay rules** change the running server, while ModderLords is open.
+- **Bans** made on the **Characters** tab reach the machine at the next launch, and at once while ModderLords is open.
+- **Scheduled restarts** (**Restart every N hours**) are done by the machine, so they happen while ModderLords is
+  closed too, with the same warnings to players. With ModderLords open, it reconnects once the server is back.
+- **Not yet for a Linux server:** save backups (the Saves tab's versions).
 
 ## The Characters tab
 <!-- help-tab: Characters -->
@@ -780,7 +785,17 @@ server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|l
   running is attached to instead, because installing stops it.
   - When a profile is selected (including when the app opens), the app checks the unit over SSH and attaches when it
     is active. Closing the app disposes the host without stopping the server.
-  - Skipped for a Linux server: the local port check, save backups and the live-settings channel (a folder on this PC).
+  - Skipped for a Linux server: the local port check and save backups.
+  - The live-settings channel: the server's `MODDERLORDS_LIVE_DIR` is `/var/lib/modderlords/<profile>/live`, emptied at
+    each start but for the staged overrides.json. `RemoteLiveSync` keeps the folder on this PC in step with it every
+    second over SFTP (`LiveFolderMirror`): settings.json and acks come here, requests and overrides go there, and a
+    request the server took is removed here. The Mod settings tab and the Host tab's rules use the folder on this PC
+    unchanged. The same loop sends the ban list (`ModderLords/bans.json` in the server's user folder) when it changes.
+  - Scheduled restarts run on the machine. `restart.sh` warns players through the console (`modderlords.announce`) at
+    10 and 1 minutes, asks the server to stop, and starts it again. It is run by `modderlords-restart@<profile>.service`,
+    from a timer whose `OnActiveSec` (hours, less 10 minutes) is a drop-in per profile. The server unit restarts the
+    timer when it starts and stops it when it stops, so the hours count from each start. The app's own restart timer is
+    off for a Linux server; when the server stops without Stop pressed, the app reconnects once it is running again.
   - Coop's terms: a refusal on the box offers the same terms window; the relaunch writes `DS_ACCEPT_EULA` into the
     box's launch environment.
 - **Joining.** There is no Steam lobby on Linux, so players join by address (Direct IP).
