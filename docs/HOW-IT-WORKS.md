@@ -390,9 +390,9 @@ Two small in-game modules ship with ModderLords:
   **Settings sync** on the Server tab. **Launch client** installs and updates the player's copy, so nobody copies it
   by hand.
 
-When a player makes a new character on a server that is already running, ModderLords Compat runs the setup mods do
-when a character is made for them on the server too (Retinues' troop unlocks, for one), using the server's settings.
-Before, a player who joined a running server and made a character missed it.
+When a player makes a new character on a server that is already running, or joins again, ModderLords Compat lets
+mods that ask for it set that player up on the server too, using the server's settings. Before, a player who joined a
+running server and made a character missed the setup such a mod does when a character is made.
 
 Some mods also get a **standalone co-op compat module**: Bellum Civile (`BellumCivile.CoopCompat`) and Living Economy
 (`BetterEconomy.CoopCompat`). It
@@ -819,19 +819,27 @@ It was built first for TAOM, and Living Economy and Fourberie reuse it:
 
 ### A player who makes a character on a running server
 
-Mods often set a player up when their character is made: Retinues unlocks the clan's troops, others give starting
-items, gold or flags. They do it on the game's OnCharacterCreationIsOver event. In single player that fires once, for
-the one player. On a Coop server it fired when the server made its world, before any player existed. A joining
+Mods often set a player up when a campaign starts or a character is made: Retinues unlocks the clan's troops on the
+game's OnCharacterCreationIsOver event, others give starting items or flags, or loop over clans at session launch. On a
+Coop server all of that ran when the server made or loaded its world, before the player's hero existed. A joining
 player's own game makes their character in a campaign it then throws away (it loads the server's save next), and the
 server only adds the finished hero. So that setup never reached anyone who joined a running server, whatever the
 host's settings said.
 
-`NewPlayerSetup` (server) fixes it for every mod. Once a player hero that did not exist when the campaign loaded has a
-clan and a party, the server runs the mods' listeners on that event, every phase in the game's order, as that player
-(the player channel's `PlayerScope`: "the player", the player's clan and party are theirs for the call). The game's
-own listeners and Coop's are left alone: a listener counts as a mod's when its assembly was loaded from a module folder
-that is not the game's, an official one, Coop's or a shared library's. A hero that existed at load is never replayed,
-so rejoining or a server restart does not run it again. The log says `new player setup:` with each listener run.
+Replaying those events for the new player is not safe: a listener may assume a brand-new campaign (Retinues' doctrines
+listener resets every clan's doctrines). So a mod opts in. `NewPlayerSetup` (server) looks for a public static class
+named `CoopPlayerSetup` in every mod's assemblies, found by reflection and never referenced, as `HostSettings` is:
+
+- `NewPlayer`: once for each player hero that did not exist when the campaign loaded, once it has a clan and a party.
+  A hero from the save (a rejoin, a server restart, a taken-over single-player hero) never gets it.
+- `PlayerJoined`: each time a player comes online with their hero, rejoins included, after `NewPlayer`.
+
+Each takes nothing or the hero's StringId, and returns nothing or a line for the log (null: nothing done). Both run as
+that player (the player channel's `PlayerScope`: `Hero.MainHero`, `Clan.PlayerClan` and `MobileParty.MainParty` are
+theirs for the call), so a mod's single-player setup code works unchanged. The server log says `new player setup:`
+with what each mod did, and names the mods' OnCharacterCreationIsOver listeners that were not run, so a mod that
+needs the contract shows up there. A mod counts as one when its assembly was loaded from a module folder that is not
+the game's, an official one, Coop's or a shared library's.
 
 ### Per-mod support
 

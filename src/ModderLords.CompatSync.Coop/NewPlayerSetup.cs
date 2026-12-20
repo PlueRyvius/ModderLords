@@ -10,32 +10,46 @@ using TaleWorlds.CampaignSystem;
 namespace ModderLords.CompatSync.Coop;
 
 /// <summary>
-/// Server only: runs every mod's "character creation is over" handlers for a player who makes a character after the
-/// server loaded its campaign, as that player.
+/// Server only: lets a mod set up a player who makes a character, or joins, after the server loaded its campaign.
 /// <para>
-/// A mod sets a player up when their character is made: Retinues unlocks the clan's troops, others hand out starting
-/// items, gold or flags. In single player that event fires once, for the one player. On a Coop server it fired when the
-/// server made its world, before any player existed, and never again: a player's own game makes their character in a
-/// campaign it throws away (it loads the server's save next), and the server only adds the finished hero. So every
-/// player who joined a running server missed that setup, whatever the host's settings said.
+/// Mods set a player up when a campaign starts or a character is made: Retinues unlocks the clan's troops on
+/// OnCharacterCreationIsOver, others hand out starting items or flags, or loop over clans at session launch. On a Coop
+/// server all of that ran when the server made or loaded its world, before the player's hero existed. A joining
+/// player's own game makes their character in a campaign it then throws away (it loads the server's save next), and the
+/// server only adds the finished hero. So a player who joined a running server missed that setup.
 /// </para>
 /// <para>
-/// So once a new player hero has its clan and party, the server invokes the mods' listeners on the game's
-/// OnCharacterCreationIsOver event (each of its phases, in the game's order) inside <see cref="ServerRelay.PlayerScope"/>,
-/// so the mod's "the player" (Hero.MainHero, Clan.PlayerClan, MobileParty.MainParty) is that player. The game's own
-/// listeners and Coop's are left alone (<see cref="NewPlayerSetupPolicy"/>). A hero that existed when the campaign
-/// loaded is never replayed: it made its character before, and rejoining is not making one.
+/// Replaying those events is not safe: a listener may assume a brand-new campaign (Retinues' doctrines listener resets
+/// every clan's doctrines). So a mod opts in with a public static class <c>CoopPlayerSetup</c>, found by reflection and
+/// never referenced, as HostSettings is:
+/// <list type="bullet">
+/// <item><c>NewPlayer</c>: once for each player hero made after the server loaded (never for a hero that existed at load).</item>
+/// <item><c>PlayerJoined</c>: each time a player comes online with their hero, rejoins included, after any NewPlayer.</item>
+/// </list>
+/// Each may take no argument or the hero's StringId, and return void or a one-line report for the log (null: nothing
+/// done for this player, left out of the log). Both run inside
+/// <see cref="ServerRelay.PlayerScope"/>, so the mod's "the player" (Hero.MainHero, Clan.PlayerClan,
+/// MobileParty.MainParty) is that player and its single-player setup code works unchanged.
+/// </para>
+/// <para>
+/// When a new player makes a character, the log also names the mods' OnCharacterCreationIsOver listeners that were not
+/// run, so a mod that needs the contract shows up there.
 /// </para>
 /// </summary>
 public static class NewPlayerSetup
 {
+    private sealed class Contract
+    {
+        public string Mod = "";
+        public MethodInfo? NewPlayer;
+        public MethodInfo? Joined;
+    }
+
     private static readonly NewPlayerTracker<Hero> Tracker = new NewPlayerTracker<Hero>();
     private static Campaign? _campaign;
     private static DateTime _next;
     private static HashSet<string>? _skipped;
-
-    /// <summary>Player heroes replayed this server run, for the verification line.</summary>
-    internal static int Replayed { get; private set; }
+    private static List<Contract>? _contracts;
 
     /// <summary>From the adapter tick.</summary>
     public static void Tick()
@@ -49,7 +63,10 @@ public static class NewPlayerSetup
             if (heroes.Count == 0) return;   // not loaded yet
             _campaign = campaign;
             Tracker.Loaded(heroes);
-            Log.Info($"new player setup: watching for players who make a character on this server ({heroes.Count} heroes existed at load)");
+            var contracts = Contracts();
+            Log.Info($"new player setup: {heroes.Count} heroes existed at load; " + (contracts.Count == 0
+                ? "no mod offers CoopPlayerSetup"
+                : "CoopPlayerSetup from " + string.Join(", ", contracts.Select(c => c.Mod + " (" + Describe(c) + ")"))));
             return;
         }
 
@@ -57,76 +74,114 @@ public static class NewPlayerSetup
         if (now < _next) return;
         _next = now.AddSeconds(1);
         if (!ContainerProvider.TryResolve<IPlayerManager>(out var players)) return;
+        var online = new List<Hero>();
         foreach (var p in players.Players.ToList())
         {
             if (p.ControllerId == "Server" || PlayerHeroes.HeroFor(p.HeroId) is not { } hero) continue;
-            if (!Tracker.TakeNew(hero, hero.IsAlive && hero.Clan != null && hero.PartyBelongedTo != null)) continue;
-            Log.Info($"new player setup: {hero.Name} made a character on this server; " + Replay(hero));
+            var ready = hero.IsAlive && hero.Clan != null && hero.PartyBelongedTo != null;
+            if (Tracker.TakeNew(hero, ready)) OnNewPlayer(hero);
+            bool connected;
+            try { connected = players.TryGetPeer(p.ControllerId, out var peer) && peer is not null && players.IsConnected(p); }
+            catch { connected = false; }
+            if (ready && connected) online.Add(hero);
         }
+        foreach (var hero in Tracker.Joined(online)) Run(hero, "joined", c => c.Joined);
     }
 
-    /// <summary>Runs the mods' OnCharacterCreationIsOver listeners as <paramref name="hero"/>; returns what it did.</summary>
-    internal static string Replay(Hero hero)
+    private static void OnNewPlayer(Hero hero)
     {
-        var events = AccessTools.Property(typeof(Campaign), "CampaignEvents")?.GetValue(Campaign.Current, null);
-        var field = events is null ? null : AccessTools.Field(events.GetType(), "_onCharacterCreationIsOverEvent");
-        var ev = field?.GetValue(events);
-        if (ev is null) return "the game's OnCharacterCreationIsOver event was not found, nothing run";
-
-        var listeners = Listeners(ev, out var skipped);
-        if (listeners.Count == 0) return $"no mod listens to character creation ({skipped} game or Coop listener(s) left alone)";
-
-        // v1.5 invokes the event once per phase (0..OnCharacterCreationIsOverEventIndexMax-1); v1.4 once, with no argument.
-        var takesIndex = listeners[0].Action.GetType().GetGenericArguments().Length == 1;
-        var phases = takesIndex ? PhaseCount() : 1;
-        var failed = new List<string>();
-        using (new ServerRelay.PlayerScope(hero, hero.PartyBelongedTo))
-        {
-            for (var i = 0; i < phases; i++)
-                foreach (var (owner, action) in listeners)
-                {
-                    try { action.DynamicInvoke(takesIndex ? new object[] { i } : Array.Empty<object>()); }
-                    catch (Exception ex)
-                    {
-                        var who = owner?.GetType().FullName ?? "?";
-                        if (failed.Count < 5) failed.Add($"{who} (phase {i}): {ex.GetBaseException().Message}");
-                        Log.Warn($"new player setup: {who} failed for {hero.Name} in phase {i}: {ex.GetBaseException().Message}");
-                    }
-                }
-        }
-        Replayed++;
-        var owners = string.Join(", ", listeners.Select(l => l.Owner?.GetType().FullName ?? "?").Distinct());
-        return $"ran {listeners.Count} mod listener(s) as them over {phases} phase(s): {owners}" +
-               (failed.Count > 0 ? $"; {failed.Count} failure(s)" : "") + $"; {skipped} game or Coop listener(s) left alone";
+        Run(hero, "made a character on this server", c => c.NewPlayer);
+        var notRun = CreationListeners();
+        if (notRun.Count > 0)
+            Log.Info($"new player setup: not run for {hero.Name} (no CoopPlayerSetup): the character-creation listeners of {string.Join(", ", notRun)}");
     }
 
-    /// <summary>The mods' listeners on the event, in the order the game calls them.</summary>
-    private static List<(object? Owner, Delegate Action)> Listeners(object ev, out int skipped)
+    /// <summary>Calls the given method of every mod's contract as <paramref name="hero"/>, and logs what each did.</summary>
+    private static void Run(Hero hero, string what, Func<Contract, MethodInfo?> pick)
     {
-        skipped = 0;
-        var found = new List<(object?, Delegate)>();
-        var skippedFolders = SkippedFolders();
-        var rec = AccessTools.Field(ev.GetType(), "_nonSerializedListenerList")?.GetValue(ev);
-        while (rec != null)
+        var lines = new List<string>();
+        foreach (var c in Contracts())
         {
-            var t = rec.GetType();
-            var owner = AccessTools.Property(t, "Owner")?.GetValue(rec, null);
-            var action = AccessTools.Property(t, "Action")?.GetValue(rec, null) as Delegate;
-            if (action != null)
+            var m = pick(c);
+            if (m is null) continue;
+            try
             {
-                var location = SafeLocation((owner?.GetType() ?? action.Method.DeclaringType)?.Assembly);
-                if (NewPlayerSetupPolicy.IsModListener(location, skippedFolders)) found.Add((owner, action));
-                else skipped++;
+                object? result;
+                using (new ServerRelay.PlayerScope(hero, hero.PartyBelongedTo))
+                    result = m.Invoke(null, m.GetParameters().Length == 1 ? new object[] { hero.StringId } : Array.Empty<object>());
+                // A string method that returns null had nothing to do for this player: left out of the log.
+                if (m.ReturnType == typeof(string) && result is null) continue;
+                lines.Add(c.Mod + ": " + (result as string is { Length: > 0 } s ? s : "done"));
             }
-            rec = AccessTools.Field(t, "Next")?.GetValue(rec);
+            catch (Exception ex)
+            {
+                lines.Add(c.Mod + ": failed");
+                Log.Warn($"new player setup: {c.Mod}.{m.Name} failed for {hero.Name}: {ex.GetBaseException().Message}");
+            }
         }
-        return found;
+        Log.Info($"new player setup: {hero.Name} {what}" + (lines.Count == 0 ? "; no mod set them up" : "; " + string.Join("; ", lines)));
     }
 
-    private static int PhaseCount()
+    private static string Describe(Contract c) =>
+        string.Join(", ", new[] { c.NewPlayer?.Name, c.Joined?.Name }.Where(n => n != null));
+
+    /// <summary>Every loaded mod's CoopPlayerSetup, found once per server run.</summary>
+    private static List<Contract> Contracts()
     {
-        var max = AccessTools.Field(typeof(CampaignEvents), "OnCharacterCreationIsOverEventIndexMax");
-        return max?.IsLiteral == true && max.GetRawConstantValue() is int n && n > 0 ? n : 10;
+        if (_contracts != null) return _contracts;
+        var found = new List<Contract>();
+        var skipped = SkippedFolders();
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            if (!NewPlayerSetupPolicy.IsModAssembly(SafeLocation(asm), skipped)) continue;
+            Type[] types;
+            try { types = asm.GetTypes(); }
+            catch (ReflectionTypeLoadException ex) { types = ex.Types.Where(t => t != null).ToArray()!; }
+            catch { continue; }
+            foreach (var t in types)
+            {
+                if (t.Name != NewPlayerSetupPolicy.ContractClass || !t.IsPublic || !(t.IsAbstract && t.IsSealed)) continue;
+                var c = new Contract
+                {
+                    Mod = (NewPlayerSetupPolicy.ModuleFolder(SafeLocation(asm)) ?? asm.GetName().Name) + " " + t.FullName,
+                    NewPlayer = Method(t, NewPlayerSetupPolicy.NewPlayerMethod),
+                    Joined = Method(t, NewPlayerSetupPolicy.PlayerJoinedMethod),
+                };
+                if (c.NewPlayer != null || c.Joined != null) found.Add(c);
+                else Log.Warn($"new player setup: {t.FullName} has neither NewPlayer() nor PlayerJoined() as public static methods taking nothing or a string");
+            }
+        }
+        return _contracts = found;
+    }
+
+    private static MethodInfo? Method(Type t, string name) =>
+        t.GetMethods(BindingFlags.Public | BindingFlags.Static).FirstOrDefault(m => m.Name == name && !m.IsGenericMethod
+            && (m.GetParameters().Length == 0 || m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(string))
+            && (m.ReturnType == typeof(void) || m.ReturnType == typeof(string)));
+
+    /// <summary>The types of mods' listeners on OnCharacterCreationIsOver, for the "not run" line.</summary>
+    private static List<string> CreationListeners()
+    {
+        var names = new List<string>();
+        try
+        {
+            var events = AccessTools.Property(typeof(Campaign), "CampaignEvents")?.GetValue(Campaign.Current, null);
+            var ev = events is null ? null : AccessTools.Field(events.GetType(), "_onCharacterCreationIsOverEvent")?.GetValue(events);
+            var rec = ev is null ? null : AccessTools.Field(ev.GetType(), "_nonSerializedListenerList")?.GetValue(ev);
+            var skipped = SkippedFolders();
+            while (rec != null)
+            {
+                var t = rec.GetType();
+                var owner = AccessTools.Property(t, "Owner")?.GetValue(rec, null);
+                var action = AccessTools.Property(t, "Action")?.GetValue(rec, null) as Delegate;
+                var type = owner?.GetType() ?? action?.Method.DeclaringType;
+                if (type != null && NewPlayerSetupPolicy.IsModAssembly(SafeLocation(type.Assembly), skipped) && !names.Contains(type.FullName!))
+                    names.Add(type.FullName!);
+                rec = AccessTools.Field(t, "Next")?.GetValue(rec);
+            }
+        }
+        catch (Exception ex) { names.Add("(could not read the listeners: " + ex.GetBaseException().Message + ")"); }
+        return names;
     }
 
     private static HashSet<string> SkippedFolders()

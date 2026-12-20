@@ -4,15 +4,23 @@ using System.Collections.Generic;
 namespace ModderLords.CompatSync.Coop;
 
 /// <summary>
-/// The rules behind <see cref="NewPlayerSetup"/>, free of game types so the tests can check them: whose
-/// character-creation listeners are a mod's, and which player heroes are new to this server run.
+/// The rules behind <see cref="NewPlayerSetup"/>, free of game types so the tests can check them: which assemblies are
+/// a mod's, which player heroes are new to this server run, and which players just came online.
 /// </summary>
 public static class NewPlayerSetupPolicy
 {
+    /// <summary>The contract class a mod offers: a public static class of this name, in any namespace.</summary>
+    public const string ContractClass = "CoopPlayerSetup";
+
+    /// <summary>Called once for each player hero made after the server loaded its campaign.</summary>
+    public const string NewPlayerMethod = "NewPlayer";
+
+    /// <summary>Called each time a player comes online with their hero, a rejoin included.</summary>
+    public const string PlayerJoinedMethod = "PlayerJoined";
+
     /// <summary>
-    /// Module folders whose listeners are never replayed: the game's own modules (Coop already sets up a joining
-    /// player's hero for what the game itself does), Coop, the dedicated server, and the libraries every mod uses.
-    /// The game adds every module it marks official at run time.
+    /// Module folders that are never a mod's: the game's own modules, Coop, the dedicated server, and the libraries
+    /// every mod uses. The game adds every module it marks official at run time.
     /// </summary>
     public static readonly string[] SkippedModules =
     {
@@ -35,8 +43,8 @@ public static class NewPlayerSetupPolicy
         return null;
     }
 
-    /// <summary>True when a listener whose owner's assembly was loaded from <paramref name="assemblyLocation"/> is a mod's.</summary>
-    public static bool IsModListener(string? assemblyLocation, ICollection<string> skippedFolders)
+    /// <summary>True when an assembly loaded from <paramref name="assemblyLocation"/> belongs to a mod.</summary>
+    public static bool IsModAssembly(string? assemblyLocation, ICollection<string> skippedFolders)
     {
         var folder = ModuleFolder(assemblyLocation);
         if (folder is null) return false;
@@ -47,20 +55,23 @@ public static class NewPlayerSetupPolicy
 }
 
 /// <summary>
-/// Which player heroes get the replay, once each. A hero that existed when the campaign loaded made its character in
-/// an earlier server run (or is a single-player hero someone took over), so it is never new; a hero that appears later
-/// is. It is replayed once it has a clan and a party, which Coop gives a joining player's hero a moment after adding it.
+/// Which player heroes are new, once each, and which came online since the last look. A hero that existed when the
+/// campaign loaded made its character in an earlier server run (or is a single-player hero someone took over), so it
+/// is never new; a hero that appears later is, once it is <c>ready</c> (Coop gives a joining player's hero its clan
+/// and party a moment after adding it).
 /// </summary>
 public sealed class NewPlayerTracker<THero> where THero : class
 {
     private readonly HashSet<THero> _atLoad = new HashSet<THero>(ReferenceComparer.Instance);
     private readonly HashSet<THero> _handled = new HashSet<THero>(ReferenceComparer.Instance);
+    private HashSet<THero> _online = new HashSet<THero>(ReferenceComparer.Instance);
 
     /// <summary>The heroes in the world when the campaign finished loading. Forgets everything from a previous campaign.</summary>
     public void Loaded(IEnumerable<THero> heroes)
     {
         _atLoad.Clear();
         _handled.Clear();
+        _online = new HashSet<THero>(ReferenceComparer.Instance);
         foreach (var h in heroes) _atLoad.Add(h);
     }
 
@@ -72,6 +83,20 @@ public sealed class NewPlayerTracker<THero> where THero : class
         if (_atLoad.Contains(hero) || _handled.Contains(hero) || !ready) return false;
         _handled.Add(hero);
         return true;
+    }
+
+    /// <summary>
+    /// The heroes in <paramref name="onlineNow"/> (online players' heroes that are ready) that were not online at the
+    /// last call: players who joined since. A hero that goes offline and comes back is returned again.
+    /// </summary>
+    public List<THero> Joined(IEnumerable<THero> onlineNow)
+    {
+        var now = new HashSet<THero>(onlineNow, ReferenceComparer.Instance);
+        var joined = new List<THero>();
+        foreach (var h in now)
+            if (!_online.Contains(h)) joined.Add(h);
+        _online = now;
+        return joined;
     }
 
     private sealed class ReferenceComparer : IEqualityComparer<THero>

@@ -4,8 +4,8 @@ using Xunit;
 namespace ModderLords.Core.Tests;
 
 /// <summary>
-/// The rules behind NewPlayerSetup: on a Coop server, mods' character-creation listeners run again for each player who
-/// makes a character after load. Found 2026-12-20: Retinues' "Always Unlocked" troops never reached such a player.
+/// The rules behind NewPlayerSetup: on a Coop server, a mod's CoopPlayerSetup runs for each player who makes a
+/// character after load, and on each join. Found 2026-12-20: Retinues' "Always Unlocked" troops never reached such a player.
 /// </summary>
 public class NewPlayerSetupPolicyTests
 {
@@ -27,20 +27,20 @@ public class NewPlayerSetupPolicyTests
     [InlineData(@"D:\BL\Modules\Bannerlord.Harmony\bin\Win64_Shipping_Client\Bannerlord.Harmony.dll", false)]
     [InlineData(@"D:\BL\bin\Win64_Shipping_Server\TaleWorlds.CampaignSystem.dll", false)]
     [InlineData(null, false)]
-    public void Only_mods_listeners_are_replayed(string? location, bool replayed) =>
-        Assert.Equal(replayed, NewPlayerSetupPolicy.IsModListener(location, NewPlayerSetupPolicy.SkippedModules));
+    public void Only_mods_assemblies_count_as_a_mod(string? location, bool mod) =>
+        Assert.Equal(mod, NewPlayerSetupPolicy.IsModAssembly(location, NewPlayerSetupPolicy.SkippedModules));
 
     [Fact]
     public void A_folder_the_game_marks_official_is_skipped_too()
     {
         var skipped = new System.Collections.Generic.List<string>(NewPlayerSetupPolicy.SkippedModules) { "SomeOfficialDlc" };
-        Assert.False(NewPlayerSetupPolicy.IsModListener(@"D:\BL\Modules\SomeOfficialDlc\bin\x\Dlc.dll", skipped));
+        Assert.False(NewPlayerSetupPolicy.IsModAssembly(@"D:\BL\Modules\SomeOfficialDlc\bin\x\Dlc.dll", skipped));
     }
 
     private sealed class Hero { }
 
     [Fact]
-    public void A_hero_made_after_load_is_replayed_once_and_only_when_ready()
+    public void A_hero_made_after_load_gets_NewPlayer_once_and_only_when_ready()
     {
         var old = new Hero();
         var made = new Hero();
@@ -63,5 +63,20 @@ public class NewPlayerSetupPolicyTests
         tracker.Loaded(new[] { hero });
         Assert.False(tracker.TakeNew(hero, ready: true));
         Assert.Equal(1, tracker.AtLoad);
+    }
+
+    [Fact]
+    public void A_player_who_comes_online_is_joined_once_per_visit()
+    {
+        var a = new Hero();
+        var b = new Hero();
+        var tracker = new NewPlayerTracker<Hero>();
+        tracker.Loaded(new Hero[0]);
+
+        Assert.Equal(new[] { a }, tracker.Joined(new[] { a }));
+        Assert.Empty(tracker.Joined(new[] { a }));           // still online
+        Assert.Equal(new[] { b }, tracker.Joined(new[] { a, b }));
+        Assert.Empty(tracker.Joined(new[] { b }));           // a left
+        Assert.Equal(new[] { a }, tracker.Joined(new[] { a, b })); // a rejoined
     }
 }

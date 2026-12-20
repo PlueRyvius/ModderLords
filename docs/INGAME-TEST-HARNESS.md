@@ -684,11 +684,13 @@ shows; `near` lists that town's villager parties, `days` first runs the clock in
 `stash.deposit` / `stash.reopen` (both open the stash as the town menu does, so the party must be in the town).
 `game.whoAmI` also takes an optional `heroName` and fails if the hero is someone else.
 
-`creation.ranFor` (server, `CreationSteps.cs`): in a Coop test run the server listens to the game's
-OnCharacterCreationIsOver event from the campaign's load, as a mod's behaviour would, and records who `Hero.MainHero`
-was each time. The step waits (`timeoutSeconds`, default 60) until it ran as `heroName`, and reports how often
-(`value`) and for anyone (`total`); `expected` asks for an exact count. `session/new-player-setup` uses it: a player
-who makes a character on a running server gets mods' character-creation setup once, as them, and a rejoin adds none.
+`setup.calls` (server, `CreationSteps.cs`): in a Coop test run the server stands in for a mod two ways. Its
+`ModderLords.Testing.CoopPlayerSetup` offers the new-player contract, and it listens to the game's
+OnCharacterCreationIsOver event from the campaign's load without opting in. Each records who `Hero.MainHero` was. The
+step reads the counts for `heroName`: `newPlayer`, `joined`, `creationEvent`. `expectNewPlayer`, `expectJoined` and
+`expectCreationEvent` wait for an exact count, `expectJoinedMore` for joined above a number (`timeoutSeconds`, default
+60), and the counts must then hold still. `session/new-player-setup` uses it: a new player's NewPlayer runs once as
+them, a rejoin runs PlayerJoined again, and the plain listener never runs for them.
 
 World steps (`WorldSteps.cs`), from the main menu, for single-player runs:
 
