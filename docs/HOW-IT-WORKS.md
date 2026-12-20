@@ -865,7 +865,8 @@ On top of that channel each supported mod has its own layer:
   player, with the state mirrored back. All of it lives in the standalone module `coop-compat/BetterEconomyCoopCompat`,
   messages included: its records and players' clicks can't travel any other way, so it has its own versioned messages
   in a separate Coop adapter DLL (`BetterEconomy.CoopCompat.Coop.dll`), and a player's game starts relaying only after
-  the server accepts its hello. When the module is loaded, ModderLords.Compat's own Living Economy layer stays off.
+  the server accepts its hello. It says hello for every campaign it gets ready, so a player who leaves and joins again
+  without restarting the game is accepted again from the new connection. When the module is loaded, ModderLords.Compat's own Living Economy layer stays off.
   Settings sync still carries Living Economy's settings from the host.
 - **Fourberie**: each player's books, crimes, prompts and effects run on the server as that player and are mirrored
   back to them.

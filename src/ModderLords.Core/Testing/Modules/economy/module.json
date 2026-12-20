@@ -1,0 +1,6 @@
+{
+  "id": "economy",
+  "title": "Living Economy",
+  "description": "Living Economy with its Coop compat module (coop-compat/BetterEconomyCoopCompat) in Coop: a player's game is accepted by the server when it joins, and again when the player leaves and joins the same server without restarting the game.",
+  "requires": [ { "id": "BetterEconomy" }, { "id": "BetterEconomy.CoopCompat" } ]
+}

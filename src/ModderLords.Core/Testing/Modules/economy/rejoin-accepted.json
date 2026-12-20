@@ -1,0 +1,17 @@
+{
+  // Living Economy Coop Compat's server knows players by connection. A player who leaves and joins again without
+  // restarting the game gets a new connection, so their game must say hello again, or the server answers none of
+  // their clicks and sends them no records. The compat module writes to the game's own log, so the steps read that.
+  "api": 2,
+  "name": "rejoin-accepted",
+  "mode": "coop",
+  "newPlayer": true,
+  "world": "shared",
+  "description": "The player's game is accepted when it joins, and accepted again after the player leaves and joins the same server.",
+  "steps": [
+    { "id": "game.sawLog", "side": "client:1", "as": "first", "args": { "log": "game", "text": "[BetterEconomy.CoopCompat] the server accepted protocol", "timeoutSeconds": 120 } },
+    { "id": "coop.rejoin", "side": "client:1", "timeoutSeconds": 600 },
+    { "id": "game.sawLog", "side": "client:1", "args": { "log": "game", "text": "[BetterEconomy.CoopCompat] the server accepted protocol", "moreThan": "$first.count", "timeoutSeconds": 120 } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}
