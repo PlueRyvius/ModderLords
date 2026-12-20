@@ -848,6 +848,11 @@ heroId)`.
 A mod counts as one when its assembly was loaded from a module folder that is not the game's, an official one,
 Coop's or a shared library's.
 
+ModderLords' own per-mod support can declare a step the same way for a mod that offers none
+(`NewPlayerSetup.Declare(module, step, run)`); none does yet. An audit on 2026-12-20 of every supported mod's
+campaign-start listeners found no setup a late joiner misses that ModderLords does not already cover (TAOM's
+character-creation package comes from the TAOM layer's join grant).
+
 ### Per-mod support
 
 On top of that channel each supported mod has its own layer:

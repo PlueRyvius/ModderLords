@@ -30,6 +30,9 @@ namespace ModderLords.CompatSync.Coop;
 /// (Hero.MainHero, Clan.PlayerClan, MobileParty.MainParty) is that player. A step must touch that hero and clan only.
 /// </para>
 /// <para>
+/// ModderLords' own per-mod support can declare steps the same way for a mod that offers none (<see cref="Declare"/>).
+/// </para>
+/// <para>
 /// Each run is recorded in a ledger file per campaign (<see cref="StepLedger"/>, under the server's
 /// <c>ModderLords\new-player-setup</c> folder), so a rejoin, a reload or a restarted server never runs it again for that
 /// hero, a failed run included. Runs recorded after the loaded save was made are forgotten (the host went back to an
@@ -43,8 +46,38 @@ public static class NewPlayerSetup
     {
         public string Module = "";
         public List<string> Steps = new List<string>();
-        public MethodInfo Run = null!;
+        /// <summary>Runs one step for one hero id; returns the line for the log.</summary>
+        public Func<string, string, string?> Run = null!;
     }
+
+    /// <summary>Steps ModderLords' own per-mod support declares for a mod that offers no CoopPlayerSetup itself.</summary>
+    private static readonly List<Contract> Builtin = new List<Contract>();
+
+    /// <summary>
+    /// For ModderLords' per-mod support: declares a new-player step for <paramref name="module"/> (the mod's module
+    /// folder), run like a mod's own: once per new player hero, as them, recorded in the ledger. <paramref name="run"/>
+    /// gets the hero, must touch only that hero and clan, and returns a line for the log. Call it before the campaign
+    /// loads (a layer's install); a step declared later counts from the next campaign.
+    /// </summary>
+    internal static void Declare(string module, string step, Func<Hero, string?> run)
+    {
+        var refused = new List<string>();
+        if (NewPlayerSetupPolicy.CleanSteps(new[] { step }, refused).Count == 0) throw new ArgumentException("bad step name: " + step);
+        var c = Builtin.FirstOrDefault(b => b.Module == module);
+        if (c is null)
+        {
+            var steps = new Dictionary<string, Func<Hero, string?>>(StringComparer.Ordinal);
+            c = new Contract { Module = module };
+            c.Run = (name, heroId) => steps.TryGetValue(name, out var f) && PlayerHeroes.HeroFor(heroId) is { } h ? f(h) : "no such step or hero";
+            Builtin.Add(c);
+            BuiltinRuns[module] = steps;
+        }
+        if (!c.Steps.Contains(step)) c.Steps.Add(step);
+        BuiltinRuns[module][step] = run;
+    }
+
+    private static readonly Dictionary<string, Dictionary<string, Func<Hero, string?>>> BuiltinRuns =
+        new Dictionary<string, Dictionary<string, Func<Hero, string?>>>(StringComparer.Ordinal);
 
     private static readonly NewPlayerTracker<Hero> Tracker = new NewPlayerTracker<Hero>();
     private static readonly HashSet<Hero> Announced = new HashSet<Hero>();
@@ -70,7 +103,7 @@ public static class NewPlayerSetup
             Announced.Clear();
             _file = FileFor(campaign);
             _ledger = Load(_file);
-            _contracts = Contracts();
+            _contracts = Contracts().Concat(Builtin).ToList();
             var steps = _contracts.SelectMany(c => c.Steps.Select(s => NewPlayerSetupPolicy.StepId(c.Module, s))).ToList();
             Log.Info($"new player setup: {heroes.Count} heroes existed at load, {_ledger.Count} step run(s) recorded; " +
                      (steps.Count == 0 ? "no mod declares a step" : "steps: " + string.Join(", ", steps)));
@@ -116,7 +149,7 @@ public static class NewPlayerSetup
                 {
                     object? result;
                     using (new ServerRelay.PlayerScope(hero, hero.PartyBelongedTo))
-                        result = c.Run.Invoke(null, new object[] { step, heroId });
+                        result = c.Run(step, heroId);
                     Log.Info($"new player setup: ran {id} for {hero.Name} ({heroId}, clan {clanId}): {(result as string is { Length: > 0 } s ? s : "done")}");
                 }
                 catch (Exception ex)
@@ -160,7 +193,13 @@ public static class NewPlayerSetup
                 var refused = new List<string>();
                 var steps = NewPlayerSetupPolicy.CleanSteps(list, refused);
                 if (refused.Count > 0) Log.Warn($"new player setup: {module} step name(s) with '/' or a tab ignored: {string.Join(", ", refused)}");
-                if (steps.Count > 0) found.Add(new Contract { Module = module, Steps = steps, Run = run });
+                if (steps.Count > 0)
+                    found.Add(new Contract
+                    {
+                        Module = module,
+                        Steps = steps,
+                        Run = (step, heroId) => { try { return run.Invoke(null, new object[] { step, heroId }) as string; } catch (TargetInvocationException ex) when (ex.InnerException != null) { throw ex.InnerException; } },
+                    });
             }
         }
         return found;
