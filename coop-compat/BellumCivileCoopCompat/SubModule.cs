@@ -88,6 +88,7 @@ namespace BellumCivileCoopCompat
             try
             {
                 if (Coop.OnPlayerPc) ClientKingdoms.Tick();
+                if (Coop.OnPlayerPc) StateMirror.ClientTick();
                 if (Coop.OnServer) TreatyVote.Tick();
                 if (Coop.OnServer) Prompts.Tick();
                 if (Coop.OnServer) StateMirror.Tick();
