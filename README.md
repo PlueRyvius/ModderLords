@@ -250,8 +250,9 @@ about the players' game, which is the copy the host is handing out.
   with the one that fits the installed game, and the Folders window names the game version each server runs.
 - **Coop's terms**: Coop's server will not start until its host accepts Coop's EULA and licence. ModderLords shows
   both in full in a window of their own and starts the server once you agree; it never accepts them for you.
-- **Safety**: the server is tied to the launcher, so it can never linger headless if the launcher closes; errors are
-  logged instead of crashing the app.
+- **Safety**: a server on this PC is tied to the launcher, so it can never linger headless if the launcher closes; errors
+  are logged instead of crashing the app. A server on a Linux machine (Host tab, **Where the server runs**) is meant to
+  keep running, and the launcher reconnects to it.
 - **Server guards** (the bundled `DedicatedServer.ModderLordsCompat` module): single-player mods that open inquiries or
   screens on the headless server get their pop-ups answered and their screen pushes swallowed instead of crashing.
   Server-only; players need nothing extra.
@@ -634,6 +635,12 @@ Under **Advanced** there is one more:
 
 How the server runs once it is up. Everything here is saved with the profile.
 
+- **Where the server runs**: **This PC**, or a Linux machine (a VPS or a spare PC on Ubuntu 22.04/24.04 or Debian 12)
+  added with **Add Linux server…**. The password is used once, to install ModderLords' own SSH key, and never saved.
+  Each launch brings the machine up to date (TaleWorlds' Linux server, Coop and your mods; only what changed is sent).
+  The server keeps running when ModderLords closes, and ModderLords reconnects to it when it opens. Players join by
+  address (Direct IP), so the Steam settings are hidden for it. Save backups and live mod settings are for a server on
+  this PC only, for now.
 - **Server upkeep**: **Restart every N hours** stops the server (the stop saves the campaign) and launches it again;
   the Console and every player get a warning 10 minutes and 1 minute before. **Also export ModderLords.Compat to**
   keeps an up-to-date copy of the client module in a folder you choose (a shared Dropbox or OneDrive folder, say), so

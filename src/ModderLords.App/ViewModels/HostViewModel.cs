@@ -20,6 +20,7 @@ using ModderLords.Core.Smoke;
 using ModderLords.Coop.Saves;
 using ModderLords.Coop.Config;
 using ModderLords.App.Localization;
+using ModderLords.Remote;
 
 namespace ModderLords.App.ViewModels;
 
@@ -192,6 +193,8 @@ public partial class HostViewModel : ObservableObject
     internal void OnProfileSelected()
     {
         OnPropertyChanged(nameof(Profile));
+        RefreshServerLocations();
+        _ = ReattachIfRunningAsync();
         LiveSettings.Log ??= s => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, "[ModderLords] " + s));
         try { LiveSettings.OnProfileSelected(Profile.Name); }
         catch (Exception ex) { Messages.Add("mod settings: " + ex.Message); }
@@ -657,7 +660,7 @@ public partial class HostViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanLaunch))]
     private Task CreateNewWorld() => LaunchFlow(newWorld: true);
 
-    private async Task LaunchFlow(bool newWorld)
+    private async Task LaunchFlow(bool newWorld, bool attach = false)
     {
         // Either button disables both until the launch is under way or given up.
         _launching = true;
@@ -665,7 +668,7 @@ public partial class HostViewModel : ObservableObject
         CreateNewWorldCommand.NotifyCanExecuteChanged();
         try
         {
-            var launchProfile = await LaunchOnce(eulaAccepted: false, newWorld);
+            var launchProfile = await LaunchOnce(eulaAccepted: false, newWorld, attach);
             // Coop's server stopped for its terms: started once more only if the host read them and accepted.
             if (_eulaRefused && launchProfile is not null && OfferCoopTerms(launchProfile))
                 await LaunchOnce(eulaAccepted: true);
@@ -868,7 +871,7 @@ public partial class HostViewModel : ObservableObject
     /// <see cref="CoopEulaWindow"/>; that launch alone carries Coop's acceptance switch, and Coop records it itself.
     /// Returns the profile snapshot it launched.
     /// </summary>
-    private async Task<Profile?> LaunchOnce(bool eulaAccepted, bool newWorld = false)
+    private async Task<Profile?> LaunchOnce(bool eulaAccepted, bool newWorld = false, bool attach = false)
     {
         _eulaRefused = false;
         _stopRequested = false;
@@ -882,9 +885,26 @@ public partial class HostViewModel : ObservableObject
         var autoCreateWorld = false;
         try
         {
+            // A Linux server (Where the server runs, on the Host tab). One that is already running is reconnected to,
+            // never set up again: setting up stops the running server first.
+            var remote = RemoteHostOf(launchProfile);
+            if (remote is not null)
+            {
+                AddLine(LogCategory.Tool, $"[ModderLords] this profile's server runs on the Linux machine {remote.Name} ({remote.Describe()})");
+                if (!attach)
+                {
+                    Status = Loc.F("Connecting to {0}…", remote.Name);
+                    if (await Task.Run(() => IsRemoteServerActive(remote, launchProfile.Name)))
+                    {
+                        AddLine(LogCategory.Milestone, $"[ModderLords] the server is already running on {remote.Name}; reconnecting to it instead of starting another");
+                        attach = true;
+                    }
+                }
+            }
+
             // Asked once, before anything else: the answer decides the save name and whether the world is generated.
             // Not again for the relaunch after accepting Coop's terms, nor for an unattended scheduled restart.
-            if (!eulaAccepted && !_restarting && !await ConfirmNewWorld(launchProfile, newWorld))
+            if (!attach && !eulaAccepted && !_restarting && !await ConfirmNewWorld(launchProfile, newWorld))
             {
                 Status = Loc.T("Not launched.");
                 IsRunning = false;
@@ -895,7 +915,7 @@ public partial class HostViewModel : ObservableObject
             // Asked for either by the tick box or by TAOM, which cannot be served from the vanilla template at all.
             var worldPaths = LaunchSession.ResolvePaths(launchProfile);
             var hadSaveName = !string.IsNullOrWhiteSpace(launchProfile.SaveName);
-            autoCreateWorld = WorldCreationRun.Needed(launchProfile, name => SavePreparer.Exists(worldPaths, name),
+            if (!attach) autoCreateWorld = WorldCreationRun.Needed(launchProfile, name => SavePreparer.Exists(worldPaths, name),
                 isTaom => (isTaom ? "taom_" : "world_") + DateTime.Now.ToString("yyyyMMdd_HHmmss"),
                 m => AddLine(LogCategory.Tool, "[ModderLords] " + m));
             if (!hadSaveName && !string.IsNullOrWhiteSpace(launchProfile.SaveName))
@@ -903,10 +923,13 @@ public partial class HostViewModel : ObservableObject
                 Profile.SaveName = launchProfile.SaveName;
                 ProfileStore.Save(Profile);
             }
-            var pre = await Task.Run(() =>
+            var pre = attach ? [] : await Task.Run(() =>
             {
                 var paths = LaunchSession.ResolvePaths(launchProfile);
-                return Preflight.Run(paths, launchProfile.Server.JoinPort, launchProfile.Server.EnginePort, launchProfile.EnabledMods.Any());
+                // This PC's ports say nothing about a server on another machine.
+                return remote is null
+                    ? Preflight.Run(paths, launchProfile.Server.JoinPort, launchProfile.Server.EnginePort, launchProfile.EnabledMods.Any())
+                    : Preflight.Run(paths, -1, -1, launchProfile.EnabledMods.Any());
             });
             foreach (var p in pre) AddLine(p.Blocking ? LogCategory.Error : LogCategory.Warning, "[ModderLords] " + p.Message);
             if (pre.Any(p => p.Blocking))
@@ -916,7 +939,7 @@ public partial class HostViewModel : ObservableObject
                 return launchProfile;
             }
 
-            if (!await OfferToMoveServerModuleCopies(launchProfile))
+            if (!attach && !await OfferToMoveServerModuleCopies(launchProfile))
             {
                 Status = Loc.T("Not launched.");
                 IsRunning = false;
@@ -924,7 +947,7 @@ public partial class HostViewModel : ObservableObject
             }
 
             var chosenVersion = Saves.FirstOrDefault(r => r.Name.Equals(launchProfile.SaveName, StringComparison.OrdinalIgnoreCase))?.ChosenVersion?.Version;
-            if (chosenVersion is { IsCurrent: false })
+            if (!attach && chosenVersion is { IsCurrent: false })
             {
                 Status = Loc.T("Loading the chosen version of the save…");
                 try { await Task.Run(() => ApplyChosenVersion(LaunchSession.ResolvePaths(launchProfile), launchProfile.SaveName, chosenVersion)); }
@@ -937,7 +960,7 @@ public partial class HostViewModel : ObservableObject
                 }
             }
 
-            if (!await CheckSaveWarSails(launchProfile))
+            if (!attach && !await CheckSaveWarSails(launchProfile))
             {
                 Status = Loc.T("Not launched.");
                 IsRunning = false;
@@ -1049,29 +1072,61 @@ public partial class HostViewModel : ObservableObject
             }
 
             // Before the engine can write to it: this is the copy to go back to if the session ruins the world.
+            // A Linux server's world lives on that machine, so this PC's copies would not be of it.
             var backupPaths = prepared.Paths;
             var backupSave = launchProfile.SaveName;
-            await Task.Run(() => BackUpSave(backupPaths, backupSave, SaveBackups.Kind.Start, serverRunning: false));
+            if (remote is null) await Task.Run(() => BackUpSave(backupPaths, backupSave, SaveBackups.Kind.Start, serverRunning: false));
 
-            _engine = CreateServerHost();
-            await _engine.StartAsync(prepared.Plan);
-            _server.Attach(_engine);
+            if (remote is null)
+            {
+                _engine = CreateServerHost();
+                await _engine.StartAsync(prepared.Plan);
+            }
+            else
+            {
+                var setUp = prepared;
+                var accept = eulaAccepted;
+                var linux = new LinuxServerHost(remote, launchProfile.Name, (_, cancel) => SetUpLinuxServerAsync(remote, launchProfile, setUp, accept, cancel));
+                _engine = linux;
+                if (attach)
+                {
+                    Status = Loc.F("Reconnecting to the server on {0}…", remote.Name);
+                    if (!await linux.AttachAsync())
+                    {
+                        _engine = null;
+                        linux.Dispose();
+                        _launchLog?.Dispose(); _launchLog = null;
+                        Status = Loc.F("The server on {0} is not running.", remote.Name);
+                        AddLine(LogCategory.Tool, "[ModderLords] " + Status);
+                        IsRunning = false;
+                        return launchProfile;
+                    }
+                }
+                else
+                {
+                    Status = Loc.F("Setting up the server on {0}…", remote.Name);
+                    await linux.StartAsync(prepared.Plan);
+                }
+                AddLine(LogCategory.Milestone, $"[ModderLords] players join {remote.Address}:{launchProfile.Server.JoinPort} (Direct IP in Coop's server list). " +
+                    "The server keeps running when you close ModderLords; ModderLords reconnects to it when you open it again.");
+            }
             var reportWatch = _reportWatch = new ServerSessionWatch();
             var startedAt = _engine.StartedAt;
             _joinRefusalsSent.Clear();
             RecordRunningSession(prepared, launchProfile);
-            StartRunningBackups(backupPaths, backupSave);
+            if (remote is null) StartRunningBackups(backupPaths, backupSave);
             Performance.SessionStarted();
             // CPU and working set, from the host watching the server, so they cost the server nothing and work even
             // when the compat module is not loaded. Its own timer; never the dispatcher.
             _engine.SampleReady += r => Application.Current.Dispatcher.BeginInvoke(() => Performance.Apply(r));
-            Status = Loc.F("Engine pid {0}, loading…", _engine.ProcessId);
+            Status = remote is null ? Loc.F("Engine pid {0}, loading…", _engine.ProcessId) : Loc.F("Server on {0}, pid {1}, loading…", remote.Name, _engine.ProcessId);
             // A load that repeats one state forever produces no error and no exit. Say so instead of looking healthy.
             // The quiet period is per profile: a heavy mod can load for hours without anything being wrong.
             var stall = new LoadStallDetector(_engine.StartedAt,
                 launchProfile.StallWarningSeconds is { } secs ? TimeSpan.FromSeconds(secs) : null);
             LiveSettings.Log ??= s => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, "[ModderLords] " + s));
-            LiveSettings.OnLaunched(prepared.Plan.ExtraEnvironment.TryGetValue(LiveProtocol.EnvVar, out var liveDir) ? liveDir : null, launchProfile.SettingsSync, launchProfile.Name);
+            // The live channel is a folder on this PC, which a server on another machine cannot see.
+            LiveSettings.OnLaunched(remote is null && prepared.Plan.ExtraEnvironment.TryGetValue(LiveProtocol.EnvVar, out var liveDir) ? liveDir : null, launchProfile.SettingsSync, launchProfile.Name);
             _engine.LineReceived += line =>
             {
                 reportWatch.Observe(line.Text);
@@ -1122,13 +1177,16 @@ public partial class HostViewModel : ObservableObject
                 if (stall.Observe(line.Text, line.At) is { } warning)
                     Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Warning, "[ModderLords] " + warning));
             };
+            // After the handler above, which is the first listener: a Linux server keeps the lines it read before anyone
+            // listened (a reattach replays its whole log at once) and gives them to the first one.
+            _server.Attach(_engine);
             var code = await _engine.Exited;
             IsRunning = false;
             IsServing = false;
             _backupTimer?.Dispose(); _backupTimer = null;
             // The stop writes the save one last time; keep that state too. Skipped when nothing changed, so a server
             // that crashes while loading does not push good copies out.
-            await Task.Run(() => BackUpSave(backupPaths, backupSave, SaveBackups.Kind.Running, serverRunning: false));
+            if (remote is null) await Task.Run(() => BackUpSave(backupPaths, backupSave, SaveBackups.Kind.Running, serverRunning: false));
             _server.ReportExit(code);
             if (Performance.WriteSessionSummary(launchProfile.Name) is { } summary)
                 AddLine(LogCategory.Tool, "[ModderLords] performance summary written to " + summary);
@@ -1853,6 +1911,143 @@ public partial class HostViewModel : ObservableObject
     {
         if (_engine is { IsRunning: true }) await _engine.StopAsync(TimeSpan.FromSeconds(20));
     }
+
+    /// <summary>The running server is on a Linux machine, so closing ModderLords leaves it running.</summary>
+    public bool ServerKeepsRunning => _engine is LinuxServerHost { IsRunning: true };
+
+    /// <summary>Stops watching a Linux server without stopping it, for closing ModderLords (<see cref="ServerKeepsRunning"/>).</summary>
+    public void LeaveServerRunning()
+    {
+        if (_engine is not LinuxServerHost linux) return;
+        _launchLog?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {LogCategory.Tool,-10} [ModderLords] ModderLords closed; the server keeps running on the Linux machine");
+        _launchLog?.Flush();
+        linux.Dispose();
+    }
+
+    // ---- where the server runs ---------------------------------------------------------------------------
+
+    /// <summary>One choice under Where the server runs: <see cref="Value"/> is "" for this PC, or a Linux machine's name.</summary>
+    public sealed record ServerLocation(string Label, string Value);
+
+    public ObservableCollection<ServerLocation> ServerLocations { get; } = new();
+
+    /// <summary>The profile's choice (<see cref="ServerSettings.RemoteHost"/>); saved with the profile, like the Server tab.</summary>
+    public string ServerLocationValue
+    {
+        get => Profile.Server.RemoteHost ?? "";
+        set
+        {
+            var next = string.IsNullOrEmpty(value) ? null : value;
+            if (next == Profile.Server.RemoteHost) return;
+            Profile.Server.RemoteHost = next;
+            Main.IsDirty = true;
+            RaiseServerLocation();
+        }
+    }
+
+    /// <summary>The profile's server runs on a Linux machine: the Server tab hides what only a Windows server has.</summary>
+    public bool IsRemote => !string.IsNullOrEmpty(Profile.Server.RemoteHost);
+
+    /// <summary>The Host tab's note for a Linux server: where players join and what closing ModderLords does.</summary>
+    public string RemoteNote
+    {
+        get
+        {
+            if (Profile.Server.RemoteHost is not { Length: > 0 } name) return "";
+            if (RemoteHosts.Find(name) is not { } host || !host.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                return Loc.F("The Linux machine {0} is not in this PC's list. Add it again, or pick This PC.", name);
+            return Loc.F("Players join {0}:{1} with Direct IP in Coop's server list; there is no Steam listing for a Linux server. The first launch sets the machine up, and later launches send only what changed. The server keeps running when you close ModderLords, and ModderLords reconnects to it when you open it again. Save backups and live mod settings work for a server on this PC only, for now.",
+                host.Address, Profile.Server.JoinPort);
+        }
+    }
+
+    private void RaiseServerLocation()
+    {
+        OnPropertyChanged(nameof(ServerLocationValue));
+        OnPropertyChanged(nameof(IsRemote));
+        OnPropertyChanged(nameof(RemoteNote));
+    }
+
+    /// <summary>This PC, then every Linux machine added on this PC (and the profile's, if it was removed since).</summary>
+    internal void RefreshServerLocations()
+    {
+        ServerLocations.Clear();
+        ServerLocations.Add(new ServerLocation(Loc.T("This PC"), ""));
+        foreach (var h in RemoteHosts.All())
+            ServerLocations.Add(new ServerLocation(Loc.F("Linux server: {0} ({1})", h.Name, h.Describe()), h.Name));
+        if (Profile.Server.RemoteHost is { Length: > 0 } chosen && !ServerLocations.Any(l => l.Value.Equals(chosen, StringComparison.OrdinalIgnoreCase)))
+            ServerLocations.Add(new ServerLocation(Loc.F("Linux server: {0} (not on this PC)", chosen), chosen));
+        RaiseServerLocation();
+    }
+
+    [RelayCommand]
+    private void AddLinuxServer()
+    {
+        var window = new AddLinuxServerWindow { Owner = Application.Current.MainWindow };
+        if (window.ShowDialog() != true || window.Added is not { } host) return;
+        RefreshServerLocations();
+        if (!IsRunning) ServerLocationValue = host.Name;
+        AddLine(LogCategory.Tool, $"[ModderLords] added the Linux machine {host.Name} ({host.Describe()})");
+    }
+
+    /// <summary>The Linux machine a profile's server runs on, or null for this PC. Throws when it names one this PC does not know.</summary>
+    private static RemoteHost? RemoteHostOf(Profile profile)
+    {
+        if (profile.Server.RemoteHost is not { Length: > 0 } name) return null;
+        return RemoteHosts.Find(name) is { } host && host.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+            ? host
+            : throw new InvalidOperationException(Loc.F("Not launched: the Linux machine {0} is not in this PC's list. Add it again on the Host tab, or pick This PC.", name));
+    }
+
+    private static bool IsRemoteServerActive(RemoteHost host, string profileName)
+    {
+        using var shell = RemoteShell.Connect(host);
+        return new LinuxServerSetup(shell, _ => { }).IsActive(RemoteLayout.For(profileName));
+    }
+
+    /// <summary>
+    /// When the app opens on (or switches to) a profile whose server runs on a Linux machine and is running there,
+    /// reconnects to it: its log from the start of the run, its console and its players.
+    /// </summary>
+    private async Task ReattachIfRunningAsync()
+    {
+        if (_engine is not null || _launching || IsRunning) return;
+        RemoteHost? host;
+        try { host = RemoteHostOf(Profile); }
+        catch (InvalidOperationException) { return; }
+        if (host is null) return;
+        var name = Profile.Name;
+        bool active;
+        try { active = await Task.Run(() => IsRemoteServerActive(host, name)); }
+        catch (Exception ex)
+        {
+            AddLine(LogCategory.Warning, $"[ModderLords] could not reach {host.Name} to see whether this profile's server is running there: {ex.Message}");
+            return;
+        }
+        if (!active || Profile.Name != name || _engine is not null || _launching || IsRunning) return;
+        await LaunchFlow(newWorld: false, attach: true);
+    }
+
+    /// <summary>
+    /// Brings the Linux machine up to date before a start: packages and TaleWorlds' server, Coop's files and the mods
+    /// as this PC prepared them (only what changed is sent), then the server folder, launch files and service.
+    /// </summary>
+    private Task SetUpLinuxServerAsync(RemoteHost host, Profile profile, LaunchSession.Prepared prepared, bool acceptEula, CancellationToken cancel) => Task.Run(async () =>
+    {
+        void Say(string m) => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, $"[ModderLords] {host.Name}: {m}"));
+        using var shell = RemoteShell.Connect(host);
+        var setup = new LinuxServerSetup(shell, Say);
+        var layout = RemoteLayout.For(profile.Name);
+        Say("setting up the machine (packages, steamcmd, TaleWorlds' Linux server); the first time downloads about 2 GB");
+        var stock = await setup.ProvisionAsync(cancel);
+        Say($"TaleWorlds' Linux server {stock ?? "(version unknown)"} is installed");
+        var hook = HookSetup.LocateHook() ?? throw new InvalidOperationException("ModderLords.Hook.dll is missing next to ModderLords; reinstall ModderLords.");
+        await setup.UploadCoopAsync(prepared.Paths, hook, cancel);
+        var modIds = await setup.UploadModsAsync(prepared, cancel);
+        var spec = RemoteLaunchSpec.From(prepared.Plan, layout, modIds, acceptEula);
+        foreach (var d in spec.Dropped) Say("not used on Linux: " + d);
+        await setup.InstallAsync(layout, spec, modIds, prepared, profile.Server.JoinPort, cancel);
+    }, cancel);
 }
 
 /// <summary>One version of a save, as the Saves tab lists it under the save.</summary>
