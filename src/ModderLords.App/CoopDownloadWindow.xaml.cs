@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,8 +10,8 @@ using ModderLords.Core.Updates;
 namespace ModderLords.App;
 
 /// <summary>
-/// Asks whether to download Bannerlord Coop (the client module and/or the dedicated server), and on Yes downloads,
-/// checks and installs them with progress and a Cancel. Nothing is downloaded before Yes. The order keeps every
+/// Asks whether to download Bannerlord Coop (the client module and/or the dedicated server, each with its own tick box),
+/// and on Yes downloads, checks and installs the ticked ones with progress and a Cancel. Nothing is downloaded before Yes. The order keeps every
 /// failure harmless: the small client zip first, to check it fits the installed game before 2.6 GB is fetched; then
 /// the server into a new folder; the game's Modules\Coop is replaced last.
 /// </summary>
@@ -22,6 +22,8 @@ public partial class CoopDownloadWindow : Window
     private readonly string? _gameRoot;
     private readonly string? _gameVersion;
     private readonly Func<string, string?> _folderProblem;
+    private readonly CheckBox? _clientBox;
+    private readonly CheckBox? _serverBox;
     private CancellationTokenSource? _cancel;
     private bool _running;
     private bool _finished;
@@ -31,6 +33,12 @@ public partial class CoopDownloadWindow : Window
 
     /// <summary>The release does not fit this PC's game; the caller treats it as declined.</summary>
     public bool DoesNotFit { get; private set; }
+
+    /// <summary>The user said Yes with the game module unticked: the caller remembers it for this release.</summary>
+    public bool SkippedClient { get; private set; }
+
+    /// <summary>The user said Yes with the dedicated server unticked.</summary>
+    public bool SkippedServer { get; private set; }
 
     public bool ClientInstalled { get; private set; }
     public string? ServerInstalledAt { get; private set; }
@@ -45,29 +53,46 @@ public partial class CoopDownloadWindow : Window
         _gameVersion = gameVersion;
         _folderProblem = folderProblem;
 
-        Question.Text = offer.Kind == CoopOfferKind.FirstInstall
-            ? offer.Client
-                ? Loc.T("Download Coop and the Coop dedicated server?")
-                : Loc.T("Download the Coop dedicated server?")
-            : Loc.F("Coop {0} is available. Download it?", manifest.Tag);
-
-        var lines = new List<string>();
         if (offer.Client)
-            lines.Add(Loc.F("Coop {0} game module ({1}), into {2}", manifest.Tag, Size(manifest.Client.Bytes),
+            _clientBox = AddPart(Loc.F("Coop {0} game module ({1}), into {2}", manifest.Tag, Size(manifest.Client.Bytes),
                 gameRoot is null ? "Modules\\Coop" : CoopInstallPlanner.ClientFolder(gameRoot))
-                + (offer.ClientFrom is { } c ? Loc.F(", replacing {0}", c) : ""));
+                + (offer.ClientFrom is { } c ? Loc.F(", replacing {0}", c) : ""),
+                Loc.T("Every player needs it to join a Coop server."));
         if (offer.Server)
-            lines.Add(Loc.F("Coop {0} dedicated server ({1} download, about {2} installed)", manifest.Tag, Size(manifest.Server.Bytes),
+            _serverBox = AddPart(Loc.F("Coop {0} dedicated server ({1} download, about {2} installed)", manifest.Tag, Size(manifest.Server.Bytes),
                 Size(CoopInstallPlanner.ServerExtractEstimate(manifest.Server.Bytes)))
-                + (offer.ServerFrom is { } s ? Loc.F(". Your {0} server stays where it is.", s) : ""));
+                + (offer.ServerFrom is { } s ? Loc.F(". Your {0} server stays where it is.", s) : ""),
+                Loc.T("Only needed to host a server."));
         if (offer.Kind == CoopOfferKind.FirstInstall && !offer.Client)
-            lines.Add(Loc.T("The game module is not included: Bannerlord was not found, or its Modules\\Coop folder holds something ModderLords leaves alone."));
-        foreach (var line in lines)
-            Packages.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+            Packages.Children.Add(new TextBlock
+            {
+                Text = Loc.T("The game module is not included: Bannerlord was not found, or its Modules\\Coop folder holds something ModderLords leaves alone."),
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4),
+            });
 
-        ServerFolderPanel.Visibility = offer.Server ? Visibility.Visible : Visibility.Collapsed;
         ServerFolder.Text = defaultServerFolder;
         Validate();
+    }
+
+    /// <summary>Whether the game module is part of what Yes downloads.</summary>
+    public bool WantsClient => _clientBox?.IsChecked == true;
+
+    /// <summary>Whether the dedicated server is part of what Yes downloads.</summary>
+    public bool WantsServer => _serverBox?.IsChecked == true;
+
+    /// <summary>One package the offer holds: a tick box, ticked to start with, and a muted line saying who needs it.</summary>
+    private CheckBox AddPart(string text, string who)
+    {
+        var lines = new StackPanel();
+        lines.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
+        var whoLine = new TextBlock { Text = who, TextWrapping = TextWrapping.Wrap };
+        whoLine.SetResourceReference(TextBlock.ForegroundProperty, "MutedForeground");
+        lines.Children.Add(whoLine);
+        var box = new CheckBox { Content = lines, IsChecked = true, Margin = new Thickness(0, 0, 0, 6), VerticalContentAlignment = VerticalAlignment.Top };
+        box.Checked += (_, _) => Validate();
+        box.Unchecked += (_, _) => Validate();
+        Packages.Children.Add(box);
+        return box;
     }
 
     private static string Size(long bytes) => bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : $"{Math.Max(1, bytes >> 20)} MB";
@@ -76,11 +101,19 @@ public partial class CoopDownloadWindow : Window
 
     private bool Validate()
     {
-        string? problem = null;
-        if (_offer.Server) problem = _folderProblem(ServerFolder.Text.Trim());
+        // A first install's question names what is ticked; with nothing ticked it names the whole offer.
+        var (client, server) = WantsClient || WantsServer ? (WantsClient, WantsServer) : (_offer.Client, _offer.Server);
+        Question.Text = _offer.Kind == CoopOfferKind.FirstInstall
+            ? client
+                ? server ? Loc.T("Download Coop and the Coop dedicated server?") : Loc.T("Download Coop?")
+                : Loc.T("Download the Coop dedicated server?")
+            : Loc.F("Coop {0} is available. Download it?", _manifest.Tag);
+        ServerFolderPanel.Visibility = WantsServer ? Visibility.Visible : Visibility.Collapsed;
+        var problem = WantsServer ? _folderProblem(ServerFolder.Text.Trim()) : null;
         ShowProblem(problem);
-        YesButton.IsEnabled = problem is null;
-        return problem is null;
+        var ok = problem is null && (WantsClient || WantsServer);
+        YesButton.IsEnabled = ok;
+        return ok;
     }
 
     private void ShowProblem(string? text)
@@ -125,18 +158,21 @@ public partial class CoopDownloadWindow : Window
         if (_finished) { Close(); return; }
         if (!Validate()) return;
         if (SpaceProblem() is { } space) { ShowProblem(space); return; }
-        if (_offer.Client && Process.GetProcessesByName("Bannerlord").Length > 0)
+        if (WantsClient && Process.GetProcessesByName("Bannerlord").Length > 0)
         {
             ShowProblem(Loc.T("Close Bannerlord first: its Modules\\Coop folder is in use while the game runs."));
             return;
         }
 
+        SkippedClient = _offer.Client && !WantsClient;
+        SkippedServer = _offer.Server && !WantsServer;
         _running = true;
         _cancel = new CancellationTokenSource();
         ShowProblem(null);
         YesButton.Visibility = Visibility.Collapsed;
         NoButton.Content = Loc.T("Cancel");
         ServerFolder.IsEnabled = false;
+        Packages.IsEnabled = false;
         ServerFolderPanel.IsEnabled = false;
         ProgressPanel.Visibility = Visibility.Visible;
         try
@@ -169,8 +205,8 @@ public partial class CoopDownloadWindow : Window
     private string? SpaceProblem()
     {
         var downloads = CoopInstaller.DownloadDir(_manifest.Tag);
-        var toDownload = Remaining(_manifest.Client) + (_offer.Server ? Remaining(_manifest.Server) : 0);
-        var need = CoopInstallPlanner.SpaceNeeded(downloads, toDownload, _offer.Server ? ServerFolder.Text.Trim() : null,
+        var toDownload = (WantsClient ? Remaining(_manifest.Client) : 0) + (WantsServer ? Remaining(_manifest.Server) : 0);
+        var need = CoopInstallPlanner.SpaceNeeded(downloads, toDownload, WantsServer ? ServerFolder.Text.Trim() : null,
             CoopInstallPlanner.ServerExtractEstimate(_manifest.Server.Bytes));
         foreach (var (drive, bytes) in need)
         {
@@ -195,16 +231,18 @@ public partial class CoopDownloadWindow : Window
         using var http = UpdateInstaller.CreateDownloadClient();
         var downloads = CoopInstaller.DownloadDir(_manifest.Tag);
 
-        // 1. The client zip: small, and it says which game this release is for.
-        Step.Text = Loc.F("Downloading {0}…", _manifest.Client.Name);
-        var zip = await CoopPackageDownloader.DownloadAsync(_manifest.Client, downloads, http, Bytes(_manifest.Client.Bytes), ct);
+        // 1. The client zip: small, and it says which game this release is for. Only when the game module is wanted.
+        string? zip = null;
         StagedCoopClient? staged = null;
         try
         {
-            if (_gameRoot is not null)
+            if (WantsClient && _gameRoot is not null)
             {
+                Step.Text = Loc.F("Downloading {0}…", _manifest.Client.Name);
+                var clientZip = await CoopPackageDownloader.DownloadAsync(_manifest.Client, downloads, http, Bytes(_manifest.Client.Bytes), ct);
+                zip = clientZip;
                 Step.Text = Loc.T("Checking the game module…");
-                staged = await Task.Run(() => CoopInstaller.StageClient(zip, _manifest, _gameRoot), ct);
+                staged = await Task.Run(() => CoopInstaller.StageClient(clientZip, _manifest, _gameRoot), ct);
                 if (CoopInstaller.FitProblem(staged, _gameVersion, _manifest.Tag) is { } fit)
                 {
                     DoesNotFit = true;
@@ -213,7 +251,7 @@ public partial class CoopDownloadWindow : Window
             }
 
             // 2. The server, into its own new folder.
-            if (_offer.Server)
+            if (WantsServer)
             {
                 Step.Text = Loc.F("Downloading {0}…", _manifest.Server.Name);
                 var archive = await CoopPackageDownloader.DownloadAsync(_manifest.Server, downloads, http, Bytes(_manifest.Server.Bytes), ct);
@@ -226,7 +264,7 @@ public partial class CoopDownloadWindow : Window
             }
 
             // 3. Modules\Coop, last.
-            if (_offer.Client && staged is not null)
+            if (staged is not null)
             {
                 // Not cancelled from here: the server is already in place, and this is one rename.
                 Step.Text = Loc.T("Installing the game module…");
@@ -234,7 +272,7 @@ public partial class CoopDownloadWindow : Window
                 staged = null;
                 ClientInstalled = true;
             }
-            TryDeleteFile(zip);
+            if (zip is not null) TryDeleteFile(zip);
             try { if (Directory.Exists(downloads) && !Directory.EnumerateFileSystemEntries(downloads).Any()) Directory.Delete(downloads); }
             catch (Exception) { }
         }

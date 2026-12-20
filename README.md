@@ -77,11 +77,12 @@ ModderLords goes by the game version installed on your PC:
 ## Quick start: hosting a coop server
 
 Hosting needs **Bannerlord Coop** and its dedicated server. **If your PC has neither, ModderLords offers to download
-both** the first time it starts ("Download Coop and the Coop dedicated server?"): on Yes it fetches them from the Coop
+both** the first time it starts ("Download Coop and the Coop dedicated server?"). Each has a tick box, so a player who
+only joins servers can untick the 2.5 GB server and take just the game module. On Yes it fetches what is ticked from the Coop
 team's own GitHub release, checks each file's SHA-256, puts Coop in the game's `Modules\Coop` and the server in a
 folder you can change (by default `Documents\BannerlordCoop Dedicated Server v<version>`), and points your profile at
 it. When Coop publishes a newer release than the one you have, it offers that too; **Updates** asks again if you said
-No. Nothing is downloaded until you say Yes.
+No or unticked a part. Nothing is downloaded until you say Yes.
 
 You can also install Coop yourself: subscribe on the Steam Workshop (item 3770450698), whose dedicated server
 ModderLords finds automatically, or download it from [bannerlordcoop.com](https://bannerlordcoop.com/) and point

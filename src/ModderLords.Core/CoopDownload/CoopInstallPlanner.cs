@@ -1,4 +1,4 @@
-namespace ModderLords.Core.CoopDownload;
+﻿namespace ModderLords.Core.CoopDownload;
 
 /// <summary>A Coop client module found on this PC: its manifest id ("Coop" or "CoopNightly"), its version and folder.</summary>
 public sealed record InstalledCoopClient(string Id, string? Version, string Folder, bool IsWorkshop);
@@ -36,15 +36,32 @@ public static class CoopInstallPlanner
     /// The offer for <paramref name="latest"/>. A PC with no Coop client and no Coop server at all is offered both
     /// (first install). Otherwise only what is installed and older than the release is offered: a player without a
     /// server is never pushed a 2.6 GB server, and someone running the nightlies (CoopNightly) keeps them.
-    /// Nothing is offered for a release the user turned down (<paramref name="declinedTag"/>).
+    /// Nothing is offered for a release the user turned down (<paramref name="declinedTag"/>), and a part they left
+    /// unticked for a release (<paramref name="declinedClientTag"/>, <paramref name="declinedServerTag"/>) is left out.
     /// </summary>
     /// <param name="clientFolderBlocked">The game's Modules\Coop folder cannot take a release (a nightly or a link lives there).</param>
     public static CoopOffer Decide(CoopManifest latest, IReadOnlyList<InstalledCoopClient> clients, IReadOnlyList<InstalledCoopServer> servers,
-        string? declinedTag, bool clientFolderBlocked = false)
+        string? declinedTag, bool clientFolderBlocked = false, string? declinedClientTag = null, string? declinedServerTag = null)
     {
-        if (declinedTag is not null && CoopManifest.ParseVersion(declinedTag) is { } declined && CoopManifest.Compare(declined, latest.Version) >= 0)
-            return CoopOffer.Nothing;
+        if (Covers(declinedTag, latest)) return CoopOffer.Nothing;
+        var due = WhatIsDue(latest, clients, servers, clientFolderBlocked);
+        var client = due.Client && !Covers(declinedClientTag, latest);
+        var server = due.Server && !Covers(declinedServerTag, latest);
+        if (!client && !server) return CoopOffer.Nothing;
+        return due with
+        {
+            Client = client, Server = server,
+            ClientFrom = client ? due.ClientFrom : null, ServerFrom = server ? due.ServerFrom : null,
+        };
+    }
 
+    /// <summary>Whether a release the user answered (<paramref name="tag"/>) is this one or a later one.</summary>
+    private static bool Covers(string? tag, CoopManifest latest) =>
+        tag is not null && CoopManifest.ParseVersion(tag) is { } answered && CoopManifest.Compare(answered, latest.Version) >= 0;
+
+    private static CoopOffer WhatIsDue(CoopManifest latest, IReadOnlyList<InstalledCoopClient> clients, IReadOnlyList<InstalledCoopServer> servers,
+        bool clientFolderBlocked)
+    {
         if (clients.Count == 0 && servers.Count == 0)
             return new CoopOffer(CoopOfferKind.FirstInstall, Client: !clientFolderBlocked, Server: true);
 

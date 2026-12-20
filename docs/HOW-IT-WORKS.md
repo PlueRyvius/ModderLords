@@ -83,9 +83,10 @@ Press **Launch client** while the server runs. It matches your game's mod list t
 change before it makes one. [More](#hosting)
 
 ### Get Bannerlord Coop?
-<!-- help-keywords: install coop, download coop, coop missing, nightly, server package -->
+<!-- help-keywords: install coop, download coop, coop missing, nightly, server package, only the module, server only -->
 
-When ModderLords finds no Coop it offers **Download Coop**. Say Yes and it installs Coop and its dedicated server.
+When ModderLords finds no Coop it offers **Download Coop**. Tick what you want and say Yes: the Coop game module
+(every player needs it) and the dedicated server (only hosts need it).
 **Updates** on the top bar checks for a newer Coop too. [More](#getting-coop)
 
 ### Find out why the game or server crashed?
@@ -300,11 +301,15 @@ character as usual.
 - If the server log says *character takeover failed*, stop the server without saving and import the save again.
 
 ### Getting Coop
-<!-- help-keywords: install coop, download coop, nightly, server package, dedicated server, update coop -->
+<!-- help-keywords: install coop, download coop, nightly, server package, dedicated server, update coop, only the module, server only, untick -->
 
 If the PC has neither Coop nor its dedicated server, ModderLords offers to download both when it
-starts ("Download Coop"). On Yes it installs Coop in the game's `Modules\Coop` and the server in a folder you choose,
-and points the profile at it. When Coop publishes a newer release it offers that too. Nothing is downloaded until you
+starts ("Download Coop"). Each has a tick box, both ticked to start with: the game module (about 12 MB, which every
+player needs to join) and the dedicated server (a 2.5 GB download, only needed to host). Untick the one you don't want;
+**Yes** needs at least one ticked. On Yes it installs Coop in the game's `Modules\Coop` and the server in a folder you
+choose, and points the profile at it. When Coop publishes a newer release it offers that too, for the parts you have.
+A part you untick is not offered again for that release when ModderLords starts; **Updates** on the top bar offers it
+again. Nothing is downloaded until you
 say Yes, and Workshop or nightly copies of Coop are left alone. A Coop package you drop on the window is installed the
 same way: a release into `Modules\Coop`, a nightly into `Modules\CoopNightly` (the nightly it replaces is kept in
 `replaced-modules`), a dedicated server package into a new folder you name in the preview.

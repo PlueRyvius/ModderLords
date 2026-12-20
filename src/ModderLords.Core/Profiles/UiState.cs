@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ModderLords.Core.Profiles;
@@ -44,6 +44,15 @@ public sealed class UiState
     /// offered again on startup; a later release is, and the Updates button offers it whatever was said.
     /// </summary>
     public string? CoopDeclinedTag { get; set; }
+
+    /// <summary>
+    /// A Coop release whose game module the user left unticked in the download box: the module of that release is not
+    /// offered again on startup. A later release, or the Updates button, offers it again.
+    /// </summary>
+    public string? CoopDeclinedClientTag { get; set; }
+
+    /// <summary>The same as <see cref="CoopDeclinedClientTag"/> for the dedicated server.</summary>
+    public string? CoopDeclinedServerTag { get; set; }
 
     /// <summary>When the startup check for a Coop release last found nothing to offer, so it asks GitHub at most every few hours.</summary>
     public DateTime? LastCoopCheckUtc { get; set; }

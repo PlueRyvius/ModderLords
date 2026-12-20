@@ -173,6 +173,22 @@ public sealed class CoopDownloadTests : IDisposable
     }
 
     [Fact]
+    public void A_part_left_unticked_is_left_out_of_that_release_only()
+    {
+        var both = new[] { Client("Coop", "v0.1.7") };
+        var servers = new[] { Server("v0.1.7") };
+        Assert.Equal(new CoopOffer(CoopOfferKind.Update, true, false, "v0.1.7"),
+            CoopInstallPlanner.Decide(Latest, both, servers, null, declinedServerTag: "v0.1.8"));
+        Assert.Equal(new CoopOffer(CoopOfferKind.Update, false, true, null, "v0.1.7"),
+            CoopInstallPlanner.Decide(Latest, both, servers, null, declinedClientTag: "v0.1.8"));
+        Assert.Equal(CoopOffer.Nothing,
+            CoopInstallPlanner.Decide(Latest, both, servers, null, declinedClientTag: "v0.1.8", declinedServerTag: "v0.1.8"));
+        // Unticked for an older release: the newer one offers it again.
+        Assert.Equal(new CoopOffer(CoopOfferKind.Update, true, true, "v0.1.7", "v0.1.7"),
+            CoopInstallPlanner.Decide(Latest, both, servers, null, declinedServerTag: "v0.1.7"));
+    }
+
+    [Fact]
     public void A_declined_release_is_not_offered_again_but_a_newer_one_is()
     {
         Assert.Equal(CoopOffer.Nothing, CoopInstallPlanner.Decide(Latest, [], [], "v0.1.8"));
