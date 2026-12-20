@@ -64,10 +64,11 @@ friend opens the code with **Open a code**, or drops the file on their window, a
 to get them. [More](#share-codes)
 
 ### Host a Coop server?
-<!-- help-keywords: host, server, coop, multiplayer, co-op, dedicated server, friends, launch server -->
+<!-- help-keywords: host, server, coop, multiplayer, co-op, dedicated server, friends, launch server, firewall, .net host, allow access -->
 
-Tick the server's mods, pick a world on **Saves**, and press **Launch server**. Then send players your list from
-**Share**. [More](#hosting)
+Tick the server's mods, pick a world on **Saves**, and press **Launch server**. The first time, Windows may ask to let
+**.NET Host** through the firewall: that is the Coop server, so allow it. Then send players your list from **Share**.
+[More](#hosting)
 
 ### Start a new world with my mods and War Sails?
 <!-- help-keywords: new world, new save, new campaign, create new world, dlc, war sails, navaldlc, difficulty, vanilla world, no mods in save, generate, create world, load save, existing save -->
@@ -77,10 +78,11 @@ with your mods**, and **Make the world with War Sails** if you want it. **Launch
 picked on **Saves**. [More](#a-new-world)
 
 ### Play on the server I host, on the same PC?
-<!-- help-keywords: join, launch client, own server, same pc, connect -->
+<!-- help-keywords: join, launch client, own server, same pc, connect, direct, join co-op sandbox, password -->
 
 Press **Launch client** while the server runs. It matches your game's mod list to the server's first, and shows every
-change before it makes one. [More](#hosting)
+change before it makes one. The game opens at its main menu: choose **Join Co-op Sandbox**, then **Direct**, type the
+server's password and join. [More](#hosting)
 
 ### Get Bannerlord Coop?
 <!-- help-keywords: install coop, download coop, coop missing, nightly, server package, only the module, server only -->
@@ -219,17 +221,19 @@ The logs are read on this PC only and nothing is sent; **Copy** puts the summary
 to it unticked.
 
 ## Hosting
-<!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join, map mod, distance cache -->
+<!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join, map mod, distance cache, firewall, .net host -->
 
 1. Tick the server's mods on **Mods** and save.
 2. Pick a world on **Saves**, or use **Create new world** instead of **Launch server** in step 4 for a new one.
 3. Set a password on **Server** if you want one.
 4. Press **Launch server**. The status line reads *SERVING, waiting for clients* when it is ready. When the launch
    has to create its world first (TAOM, or **Generate a new world with the active mods** on Server), a progress bar on the top bar
-   follows it.
+   follows it. The first time a server starts, Windows may ask whether to let **.NET Host** through the firewall.
+   That is the Coop server: allow it, or players cannot reach it.
 5. Send players the list from **Share**.
 6. To play on the same PC, use **Launch client**. It also brings your game's mod list in line with the server's, and
-   shows you every change before it makes one.
+   shows you every change before it makes one. It doesn't join by itself: the game opens at its main menu, where you
+   choose **Join Co-op Sandbox**, then **Direct**, type the server's password and join.
 
 ModderLords never copies or edits your mods. It links them into the server, so Workshop updates arrive by
 themselves. The banner tells you when a mod updated, because the server needs a restart and players need the update too.
