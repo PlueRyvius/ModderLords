@@ -33,7 +33,7 @@ public static class FolderChecks
     {
         if (root is null)
             return detected is null
-                ? (false, "Not found automatically. Subscribe to Bannerlord Coop on the Steam Workshop, or browse to its DedicatedServer folder.")
+                ? (false, "Not found automatically. Click Updates on the top bar to download it, or browse to a DedicatedServer folder you already have (the Steam Workshop's Coop item includes one).")
                 : (true, "Automatic: " + detected + Runs(detected));
         if (!Directory.Exists(root)) return (false, "This folder does not exist.");
         var problems = ServerPaths.Create(root).Validate().ToList();

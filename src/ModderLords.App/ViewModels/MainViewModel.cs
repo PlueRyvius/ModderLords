@@ -467,6 +467,12 @@ public partial class MainViewModel : ObservableObject
     public bool IsHost => Mode == AppMode.Host;
 
     /// <summary>
+    /// Host mode with a dedicated server found by the last scan. Without one - a player who only joins servers - the
+    /// preview and Launch client work as a player's, from the profile's own mods.
+    /// </summary>
+    private bool HostsAServer => IsHost && Host is not null && !string.IsNullOrEmpty(ServerRoot);
+
+    /// <summary>
     /// App-wide, off by default: explicit legacy behavior gating and diagnostic tracing. It works
     /// for some behaviour-plus-settings mods only, so it is hidden and, when off, not applied at launch either.
     /// </summary>
@@ -2330,7 +2336,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             CollectProfileFromRows();
-            _preview = IsHost && Host is not null ? Host.PrepareServerPreview() : PrepareClientPreview();
+            _preview = HostsAServer ? Host!.PrepareServerPreview() : PrepareClientPreview();
             var p = _preview;
             LoadOrderPreview.Clear();
             foreach (var id in p.Order.ModuleIds) LoadOrderPreview.Add(id);
@@ -2775,15 +2781,16 @@ public partial class MainViewModel : ObservableObject
             }
 
             // Host mode joins the server this app is running, so the server's mod list is the one that must be
-            // matched; the client plan would happily launch a set the server rejects.
-            if (IsHost && Host is not null)
+            // matched; the client plan would happily launch a set the server rejects. With no server installed
+            // there is nothing to match, and the game starts with the profile's own mods, as in Player mode.
+            if (HostsAServer)
             {
-                if (!Host.SyncLauncherData()) return;
+                if (!Host!.SyncLauncherData()) return;
                 var client = Host.PrepareClientLaunch();
                 AppendClientLaunchLog(clientLog, client.Plan.Describe());
                 foreach (var message in client.Messages) AppendClientLaunchLog(clientLog, message);
                 var process = ClientLaunchSession.Start(client.Plan, note => { Log(LogCategory.Tool, "[ModderLords] " + note); AppendClientLaunchLog(clientLog, note); });
-                Status = Loc.F("Client started for server profile '{0}' (pid {1}).", Host.ClientProfile.Name, process.Id);
+                Status = Loc.F("Client started for server profile '{0}' (pid {1}).", Host!.ClientProfile.Name, process.Id);
                 AppendClientLaunchLog(clientLog, $"started pid={process.Id}");
                 WatchGame(process, client);
                 return;
