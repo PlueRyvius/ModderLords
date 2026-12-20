@@ -67,7 +67,7 @@ public sealed class LaunchSession
         var choice = ServerPaths.ChooseRoot(profile.DedicatedServerRoot, gameRoot);
         note = choice.Note;
         var root = choice.Root
-            ?? throw new InvalidOperationException("No DedicatedServer folder found. Subscribe to Bannerlord Coop on the workshop or set the path in the profile.");
+            ?? throw new InvalidOperationException("No Coop dedicated server found. Click Updates to download it, or point Folders… at one you already have (the Steam Workshop's Coop item includes one).");
         return ServerView.For(ServerPaths.Create(root));
     }
 
