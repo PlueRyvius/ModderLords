@@ -103,11 +103,14 @@ public partial class CoopDownloadWindow : Window
     {
         // A first install's question names what is ticked; with nothing ticked it names the whole offer.
         var (client, server) = WantsClient || WantsServer ? (WantsClient, WantsServer) : (_offer.Client, _offer.Server);
-        Question.Text = _offer.Kind == CoopOfferKind.FirstInstall
-            ? client
+        Question.Text = _offer.Kind switch
+        {
+            CoopOfferKind.FirstInstall => client
                 ? server ? Loc.T("Download Coop and the Coop dedicated server?") : Loc.T("Download Coop?")
-                : Loc.T("Download the Coop dedicated server?")
-            : Loc.F("Coop {0} is available. Download it?", _manifest.Tag);
+                : Loc.T("Download the Coop dedicated server?"),
+            CoopOfferKind.AddServer => Loc.T("Download the Coop dedicated server?"),
+            _ => Loc.F("Coop {0} is available. Download it?", _manifest.Tag),
+        };
         ServerFolderPanel.Visibility = WantsServer ? Visibility.Visible : Visibility.Collapsed;
         var problem = WantsServer ? _folderProblem(ServerFolder.Text.Trim()) : null;
         ShowProblem(problem);

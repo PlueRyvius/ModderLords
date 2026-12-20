@@ -65,6 +65,16 @@ public class CoopDownloadWindowTests
         window.Close();
     });
 
+    [Fact]
+    public void Updates_offering_a_skipped_server_asks_for_the_server() => Sta(() =>
+    {
+        var window = Window(new CoopOffer(CoopOfferKind.AddServer, false, true));
+        Assert.Equal("Download the Coop dedicated server?", ((TextBlock)window.FindName("Question")).Text);
+        // No "game module is not included" note: the player already has it.
+        Assert.Single(((StackPanel)window.FindName("Packages")).Children.OfType<FrameworkElement>());
+        window.Close();
+    });
+
     /// <summary>With MODDERLORDS_SNAPSHOT_DIR set, saves the box drawn with the app's light theme, for a look by eye.</summary>
     private static void Snapshot(Window window, string name)
     {
