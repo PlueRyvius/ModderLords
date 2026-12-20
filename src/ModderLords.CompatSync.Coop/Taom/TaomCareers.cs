@@ -32,6 +32,7 @@ internal sealed class CareerSyncComponent : ITaomComponent
     private static MethodInfo? _getCareer;
     private static MethodInfo? _getChoice;
     private static string _lastReported = "";
+    private static Campaign? _reportedIn;
     private static DateTime _nextReport = DateTime.MinValue;
 
     public string Id => "career-sync";
@@ -96,6 +97,13 @@ internal sealed class CareerSyncComponent : ITaomComponent
         _nextReport = DateTime.UtcNow.AddSeconds(3);
         var hero = TaomActions.MainHeroOrNull;
         if (hero == null) return;
+        // Once more for each campaign: the first report can come from the campaign a new character is made in, which
+        // the server never sees (it has no such hero yet), and a rejoin loads the server's save afresh.
+        if (!ReferenceEquals(Campaign.Current, _reportedIn))
+        {
+            _reportedIn = Campaign.Current;
+            _lastReported = "";
+        }
         var record = RecordFor(hero.StringId);
         if (record == null) return;
         var canonical = string.Join("|", record);
