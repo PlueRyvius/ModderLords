@@ -114,7 +114,8 @@ ModderLords finds automatically, or download it from [bannerlordcoop.com](https:
 5. Click **Launch server**. The first time, Coop's server asks you to accept its terms: the **Host** tab shows them
    in full, and once you have read them and agree, the server starts. ModderLords never accepts them for you. The
    Console tab shows progress; the status line reads *SERVING, waiting for clients* when
-   the server is ready. First load takes about a minute.
+   the server is ready. First load takes about a minute. The first time a server starts, Windows may ask whether to
+   let **.NET Host** through the firewall: that is the Coop server, so allow it, or players cannot reach it.
 
    ![The Console tab during startup, with the module-load lines classified and filterable by category](docs/images/console-tab.png)
 
@@ -124,7 +125,8 @@ ModderLords finds automatically, or download it from [bannerlordcoop.com](https:
    ![The Share tab: the exact mod list to hand players, with versions and Workshop links, and buttons to check or match this PC's launcher](docs/images/share-tab.png)
 
 7. Hosting and playing on the same PC? Use **Launch client** rather than Steam's Play button — see
-   [Playing on the machine that runs the server](#playing-on-the-machine-that-runs-the-server-host-mode).
+   [Playing on the machine that runs the server](#playing-on-the-machine-that-runs-the-server-host-mode). The game
+   opens at its main menu; join with **Join Co-op Sandbox**, then **Direct**, and the server's password.
 8. When you are done, click **Stop**. The server shuts down cleanly and autosaves.
 
 **A player rejected, a mod crashing the server, a port already in use?** [Troubleshooting](#troubleshooting).
