@@ -33,6 +33,12 @@ public sealed record SmokeReport(
     /// <summary>Where the report and the log slices were written; null until saved.</summary>
     public string? Folder { get; init; }
 
+    /// <summary>The player's game's ModderLords.Compat log was read, so <see cref="CharacterStarted"/> can be trusted.</summary>
+    public bool GameLogSeen { get; init; }
+
+    /// <summary>The player's game started making a character automatically: the world had no hero for this player.</summary>
+    public bool CharacterStarted { get; init; }
+
     public static SmokeVerdict OverallOf(IEnumerable<SmokeCheck> checks)
     {
         var list = checks.ToList();
