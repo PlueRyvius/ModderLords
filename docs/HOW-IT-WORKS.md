@@ -722,6 +722,15 @@ an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_d
   - Output goes to `/var/lib/modderlords/<profile>/server.log`.
   - The console reads from a FIFO next to it, so `stop` saves the world as it does locally.
   - The launch arguments and environment are the local plan's, rebuilt for Linux (`RemoteLaunchSpec`).
+- **Controlling it.** `LinuxServerHost` is the Linux server behind the Host tab's `IServerHost`, the same interface
+  `LocalServerHost` gives a server on this PC. Nothing uses it yet; the Host tab's choice comes next.
+  - Lines come from `tail -F --pid` on server.log, started once the process writes to this run's log. When the
+    connection drops while the server still runs, the tail resumes after the last line seen.
+  - Commands go into the console FIFO. Start and stop go through systemctl, and the exit code is systemd's record of
+    the run (128 + the signal when it was killed).
+  - CPU and memory come from `/proc` on the machine every 10 s, as a share of all its cores.
+  - Disposing it stops watching, not the server. `AttachAsync` picks a running server up again, with its log from
+    the first line of this run.
 - **Joining.** There is no Steam lobby on Linux, so players join by address (Direct IP).
 
 ## Inside ModderLords.Compat
