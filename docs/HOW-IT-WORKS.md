@@ -18,7 +18,7 @@ F1 on that tab opens it and the article offers to go there.
 # Part 1: Using it
 
 ## The big picture
-<!-- help-keywords: overview, what is, start, introduction, about -->
+<!-- help-keywords: overview, what is, start, introduction, about, video, tutorial, walkthrough, youtube, watch, setup, getting started -->
 
 ModderLords does two jobs:
 
@@ -31,6 +31,9 @@ The second job is the hard one. In Coop **the server runs the campaign**. Player
 them and ask the server when they want to change something. Most mods were written for single player and change the
 world directly, so in co-op they either do nothing, or do it only on one player's PC and leave everyone out of step.
 Most of ModderLords exists to fix that.
+
+**Prefer to watch?** The [setup video](https://www.youtube.com/watch?v=dyRXLNTYopo) (6 minutes) shows the whole setup: the download, playing with mods,
+then hosting a Coop server and joining it.
 
 ## How do I…
 <!-- help-keywords: how to, faq, questions, tasks -->
