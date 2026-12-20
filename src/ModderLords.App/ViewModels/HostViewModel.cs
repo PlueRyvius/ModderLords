@@ -68,7 +68,11 @@ public partial class HostViewModel : ObservableObject
     public string[] Regions { get; } = ["EU", "NA", "SA", "AS", "OC", "AF"];
     public ServerVisibility[] Visibilities { get; } = [ServerVisibility.Public, ServerVisibility.FriendsOnly, ServerVisibility.None];
 
-    private EngineProcess? _engine;
+    private IServerHost? _engine;
+    /// <summary>Makes the server this tab runs. Replaceable so a later host can run it somewhere else.</summary>
+    internal Func<IServerHost> CreateServerHost { get; set; } = () => new LocalServerHost();
+    /// <summary>The running server's lines, commands and exit, for the other tabs.</summary>
+    private readonly ServerHostRelay _server = new();
     /// <summary>
     /// Lines waiting to reach the console, capped. It used to be an unbounded queue draining at only
     /// 1500 lines per 250 ms tick, so any engine talking faster than 6000 lines/second grew it forever:
@@ -85,7 +89,6 @@ public partial class HostViewModel : ObservableObject
     /// is a formality: it exists so a duplicated or runaway sampler can never grow memory the way v0.8.3 did.
     /// </summary>
     private readonly BoundedQueue<PerfSample> _pendingPerf = new(1000);
-    private ProcessResourceSampler? _resources;
     /// <summary>Takes a running backup of the hosted save now and then while the server runs (see <see cref="SaveBackups"/>).</summary>
     private System.Threading.Timer? _backupTimer;
     private DateTime _lastPerfSave = DateTime.MinValue;
@@ -122,7 +125,7 @@ public partial class HostViewModel : ObservableObject
     private RepeatCollapser _repeats = new();
     private StartupNoiseFolder _startupNoise = new();
     private long _totalDropped;
-    private EngineProcess? _creationEngine;
+    private IServerHost? _creationEngine;
     private readonly System.Windows.Threading.DispatcherTimer _creationTimer;
     private DateTimeOffset? _creationStartedAt;
     private string _creationPhase = "starting";
@@ -140,9 +143,9 @@ public partial class HostViewModel : ObservableObject
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SetTimeCommand))] private bool _isServing;
 
     /// <summary>Any thread: every line the running server prints, for listeners such as the smoke test.</summary>
-    internal event Action<string>? ServerLineObserved;
+    internal event Action<string>? ServerLineObserved { add => _server.LineObserved += value; remove => _server.LineObserved -= value; }
     /// <summary>The server's engine exited, with its code.</summary>
-    internal event Action<int>? ServerExited;
+    internal event Action<int>? ServerExited { add => _server.Exited += value; remove => _server.Exited -= value; }
 
     /// <summary>Smoke test tab: this PC's game joins the server by itself and both sides are checked.</summary>
     public SmokeTestViewModel Smoke { get; private set; } = null!;
@@ -1009,7 +1012,7 @@ public partial class HostViewModel : ObservableObject
                         {
                             Started = creation =>
                             {
-                                _creationEngine = creation;
+                                _creationEngine = LocalServerHost.Wrap(creation);
                                 IsRunning = true;
                                 BeginCreationProgress(creation.StartedAt);
                             },
@@ -1050,21 +1053,18 @@ public partial class HostViewModel : ObservableObject
             var backupSave = launchProfile.SaveName;
             await Task.Run(() => BackUpSave(backupPaths, backupSave, SaveBackups.Kind.Start, serverRunning: false));
 
-            _engine = EngineProcess.Start(prepared.Plan);
+            _engine = CreateServerHost();
+            await _engine.StartAsync(prepared.Plan);
+            _server.Attach(_engine);
             var reportWatch = _reportWatch = new ServerSessionWatch();
             var startedAt = _engine.StartedAt;
             _joinRefusalsSent.Clear();
             RecordRunningSession(prepared, launchProfile);
             StartRunningBackups(backupPaths, backupSave);
             Performance.SessionStarted();
-            // CPU and working set come from the launcher watching the process, so they cost the server nothing and
-            // work even when the compat module is not loaded. Its own timer; never the dispatcher.
-            if (_engine.ProcessId is { } pid)
-            {
-                _resources = new ProcessResourceSampler(pid);
-                _resources.SampleReady += r => Application.Current.Dispatcher.BeginInvoke(() => Performance.Apply(r));
-                _resources.Start();
-            }
+            // CPU and working set, from the host watching the server, so they cost the server nothing and work even
+            // when the compat module is not loaded. Its own timer; never the dispatcher.
+            _engine.SampleReady += r => Application.Current.Dispatcher.BeginInvoke(() => Performance.Apply(r));
             Status = Loc.F("Engine pid {0}, loading…", _engine.ProcessId);
             // A load that repeats one state forever produces no error and no exit. Say so instead of looking healthy.
             // The quiet period is per profile: a heavy mod can load for hours without anything being wrong.
@@ -1074,7 +1074,6 @@ public partial class HostViewModel : ObservableObject
             LiveSettings.OnLaunched(prepared.Plan.ExtraEnvironment.TryGetValue(LiveProtocol.EnvVar, out var liveDir) ? liveDir : null, launchProfile.SettingsSync, launchProfile.Name);
             _engine.LineReceived += line =>
             {
-                ServerLineObserved?.Invoke(line.Text);
                 reportWatch.Observe(line.Text);
                 if (JoinRefusalWatch.Observe(line.Text) is { } mismatches)
                     Application.Current.Dispatcher.BeginInvoke(() => ReportJoinRefused(mismatches, DateTimeOffset.Now - startedAt, prepared));
@@ -1130,8 +1129,7 @@ public partial class HostViewModel : ObservableObject
             // The stop writes the save one last time; keep that state too. Skipped when nothing changed, so a server
             // that crashes while loading does not push good copies out.
             await Task.Run(() => BackUpSave(backupPaths, backupSave, SaveBackups.Kind.Running, serverRunning: false));
-            ServerExited?.Invoke(code);
-            _resources?.Dispose(); _resources = null;
+            _server.ReportExit(code);
             if (Performance.WriteSessionSummary(launchProfile.Name) is { } summary)
                 AddLine(LogCategory.Tool, "[ModderLords] performance summary written to " + summary);
             // A launch that never reached serving still says what was folded.
@@ -1151,6 +1149,7 @@ public partial class HostViewModel : ObservableObject
             AddLine(LogCategory.Milestone, "[ModderLords] " + Status);
             ReportSession(reportWatch, code, DateTimeOffset.Now - _engine.StartedAt, prepared);
             _launchLog?.Dispose(); _launchLog = null;
+            _server.Detach();
             _engine.Dispose(); _engine = null; _reportWatch = null;
         }
         catch (Exception ex)
@@ -1623,8 +1622,7 @@ public partial class HostViewModel : ObservableObject
     /// <summary>Sends one command to the running server, echoed in the Console like a typed one (the smoke test uses it).</summary>
     internal async Task SendServerCommandAsync(string command)
     {
-        if (_engine is null) throw new InvalidOperationException("The server is not running.");
-        await _engine.SendCommandAsync(command);
+        await _server.SendCommandAsync(command);
         AddLine(LogCategory.Command, "> " + command);
     }
 
