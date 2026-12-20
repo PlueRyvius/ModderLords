@@ -1,11 +1,12 @@
+using System.Linq;
 using ModderLords.CompatSync.Coop;
 using Xunit;
 
 namespace ModderLords.Core.Tests;
 
 /// <summary>
-/// The rules behind NewPlayerSetup: on a Coop server, a mod's CoopPlayerSetup runs for each player who makes a
-/// character after load, and on each join. Found 2026-12-20: Retinues' "Always Unlocked" troops never reached such a player.
+/// The rules behind NewPlayerSetup: on a Coop server, the steps a mod declares with CoopPlayerSetup run once for each
+/// player who makes a character after load. Found 2026-12-20: Retinues' "Always Unlocked" troops never reached such a player.
 /// </summary>
 public class NewPlayerSetupPolicyTests
 {
@@ -40,43 +41,50 @@ public class NewPlayerSetupPolicyTests
     private sealed class Hero { }
 
     [Fact]
-    public void A_hero_made_after_load_gets_NewPlayer_once_and_only_when_ready()
+    public void Only_a_hero_made_after_load_is_new()
     {
         var old = new Hero();
-        var made = new Hero();
         var tracker = new NewPlayerTracker<Hero>();
         tracker.Loaded(new[] { old });
-
-        Assert.False(tracker.TakeNew(old, ready: true));    // rejoining with a hero from before is not making one
-        Assert.False(tracker.TakeNew(made, ready: false));  // no clan or party yet
-        Assert.True(tracker.TakeNew(made, ready: true));
-        Assert.False(tracker.TakeNew(made, ready: true));   // once
-    }
-
-    [Fact]
-    public void A_new_campaign_starts_over()
-    {
-        var hero = new Hero();
-        var tracker = new NewPlayerTracker<Hero>();
-        tracker.Loaded(new Hero[0]);
-        Assert.True(tracker.TakeNew(hero, ready: true));
-        tracker.Loaded(new[] { hero });
-        Assert.False(tracker.TakeNew(hero, ready: true));
+        Assert.False(tracker.IsNew(old));          // rejoining, or a restart, is not making a character
+        Assert.True(tracker.IsNew(new Hero()));
         Assert.Equal(1, tracker.AtLoad);
     }
 
     [Fact]
-    public void A_player_who_comes_online_is_joined_once_per_visit()
+    public void A_step_runs_once_per_hero_and_survives_a_reload()
     {
-        var a = new Hero();
-        var b = new Hero();
-        var tracker = new NewPlayerTracker<Hero>();
-        tracker.Loaded(new Hero[0]);
+        var ledger = new StepLedger();
+        Assert.True(ledger.Mark("Retinues/unlock", "Player2863", "clan_p", 500, System.DateTime.UtcNow));
+        Assert.False(ledger.Mark("Retinues/unlock", "Player2863", "clan_p", 600, System.DateTime.UtcNow));
+        Assert.True(ledger.HasRun("Retinues/unlock", "Player2863"));
+        Assert.False(ledger.HasRun("Retinues/unlock", "Player"));
+        Assert.False(ledger.HasRun("Other/step", "Player2863"));
 
-        Assert.Equal(new[] { a }, tracker.Joined(new[] { a }));
-        Assert.Empty(tracker.Joined(new[] { a }));           // still online
-        Assert.Equal(new[] { b }, tracker.Joined(new[] { a, b }));
-        Assert.Empty(tracker.Joined(new[] { b }));           // a left
-        Assert.Equal(new[] { a }, tracker.Joined(new[] { a, b })); // a rejoined
+        var reloaded = StepLedger.Parse(ledger.Lines, nowTime: 900, out var forgotten);
+        Assert.Equal(0, forgotten);
+        Assert.True(reloaded.HasRun("Retinues/unlock", "Player2863"));
+    }
+
+    [Fact]
+    public void Runs_after_the_loaded_save_was_made_are_forgotten()
+    {
+        var ledger = new StepLedger();
+        ledger.Mark("M/a", "Player", "c", 100, System.DateTime.UtcNow);
+        ledger.Mark("M/b", "Player", "c", 300, System.DateTime.UtcNow);
+        var older = StepLedger.Parse(ledger.Lines.Concat(new[] { "broken line", "" }), nowTime: 200, out var forgotten);
+        Assert.Equal(1, forgotten);
+        Assert.True(older.HasRun("M/a", "Player"));
+        Assert.False(older.HasRun("M/b", "Player"));   // the host went back to a save from before it ran
+    }
+
+    [Fact]
+    public void Step_names_that_would_break_an_id_are_refused()
+    {
+        var refused = new System.Collections.Generic.List<string>();
+        var kept = NewPlayerSetupPolicy.CleanSteps(new[] { "unlock", " unlock ", "", null, "a/b", "x\ty", "retinues" }, refused);
+        Assert.Equal(new[] { "unlock", "retinues" }, kept);
+        Assert.Equal(new[] { "a/b", "x\ty" }, refused);
+        Assert.Equal("Retinues/unlock", NewPlayerSetupPolicy.StepId("Retinues", "unlock"));
     }
 }

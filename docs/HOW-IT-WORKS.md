@@ -390,8 +390,8 @@ Two small in-game modules ship with ModderLords:
   **Settings sync** on the Server tab. **Launch client** installs and updates the player's copy, so nobody copies it
   by hand.
 
-When a player makes a new character on a server that is already running, or joins again, ModderLords Compat lets
-mods that ask for it set that player up on the server too, using the server's settings. Before, a player who joined a
+When a player makes a new character on a server that is already running, ModderLords Compat runs the setup steps
+mods declare for a new player on the server too, once, using the server's settings. Before, a player who joined a
 running server and made a character missed the setup such a mod does when a character is made.
 
 Some mods also get a **standalone co-op compat module**: Bellum Civile (`BellumCivile.CoopCompat`) and Living Economy
@@ -826,20 +826,27 @@ player's own game makes their character in a campaign it then throws away (it lo
 server only adds the finished hero. So that setup never reached anyone who joined a running server, whatever the
 host's settings said.
 
-Replaying those events for the new player is not safe: a listener may assume a brand-new campaign (Retinues' doctrines
-listener resets every clan's doctrines). So a mod opts in. `NewPlayerSetup` (server) looks for a public static class
-named `CoopPlayerSetup` in every mod's assemblies, found by reflection and never referenced, as `HostSettings` is:
+Nothing is rerun by default. Replaying those events for the new player is not safe: a listener may assume a
+brand-new campaign (Retinues' doctrines listener resets every clan's doctrines), hand out gold twice or spawn world
+parties again. So a mod declares named steps, each for one player's hero and clan only. `NewPlayerSetup` (server)
+looks for a public static class named `CoopPlayerSetup` in every mod's assemblies, found by reflection and never
+referenced, as `HostSettings` is: `string[] Steps` (a static property or field) and `string Run(string step, string
+heroId)`.
 
-- `NewPlayer`: once for each player hero that did not exist when the campaign loaded, once it has a clan and a party.
-  A hero from the save (a rejoin, a server restart, a taken-over single-player hero) never gets it.
-- `PlayerJoined`: each time a player comes online with their hero, rejoins included, after `NewPlayer`.
+- A step runs for a player hero that did not exist when the campaign loaded, once it has a clan and a party. A hero
+  from the save (a rejoin, a restarted server, a taken-over single-player hero) never gets one.
+- It runs as that player (the player channel's `PlayerScope`: `Hero.MainHero`, `Clan.PlayerClan` and
+  `MobileParty.MainParty` are theirs for the call), so a mod's single-player setup code works unchanged. It must touch
+  that hero and clan only, never the whole world.
+- Each run, a failed one included, is recorded once per step and hero in a ledger per campaign
+  (`ModderLords\new-player-setup\<campaign id>.tsv` in the server's Bannerlord user folder), so a rejoin, a reload or a
+  restart never runs it again. Runs recorded at a campaign time later than the loaded save are forgotten: the host went
+  back to an older save, which never had them.
+- The server log says `new player setup:` with each step run, its hero and clan and the mod's answer, and names the
+  mods' OnCharacterCreationIsOver listeners that were not run, so a mod that needs a step shows up there.
 
-Each takes nothing or the hero's StringId, and returns nothing or a line for the log (null: nothing done). Both run as
-that player (the player channel's `PlayerScope`: `Hero.MainHero`, `Clan.PlayerClan` and `MobileParty.MainParty` are
-theirs for the call), so a mod's single-player setup code works unchanged. The server log says `new player setup:`
-with what each mod did, and names the mods' OnCharacterCreationIsOver listeners that were not run, so a mod that
-needs the contract shows up there. A mod counts as one when its assembly was loaded from a module folder that is not
-the game's, an official one, Coop's or a shared library's.
+A mod counts as one when its assembly was loaded from a module folder that is not the game's, an official one,
+Coop's or a shared library's.
 
 ### Per-mod support
 

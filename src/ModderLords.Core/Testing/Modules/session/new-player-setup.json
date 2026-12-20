@@ -1,21 +1,21 @@
 {
   // Mods set a player up when a character is made or a campaign starts (Retinues unlocks the clan's troops then). On a
   // Coop server that ran before any player existed, so a player who made a character on a running server never got it.
-  // A mod opts in with a CoopPlayerSetup class (NewPlayerSetup); the test run's own copy stands in for a mod's. Its
-  // NewPlayer must run once, as the new player; PlayerJoined once per join, again after a rejoin. A plain
-  // OnCharacterCreationIsOver listener that did not opt in must not run for them: replaying that event for everyone
-  // would reset Retinues' doctrines for every clan.
+  // A mod declares a step for that with CoopPlayerSetup (NewPlayerSetup); the test run's own copy stands in for a mod's.
+  // It must run once, as the new player, for nobody else; a rejoin must not run it again. A plain
+  // OnCharacterCreationIsOver listener that declared nothing must not run for them: replaying that event would reset
+  // Retinues' doctrines for every clan. session/save and session/reload check a restarted server does not run it again.
   "api": 2,
   "name": "new-player-setup",
   "mode": "coop",
   "newPlayer": true,
   "world": "shared",
-  "description": "A player who makes a character on a running server gets the setup a mod offers for new players, run as them, once; joining again runs the mod's join setup again but not the new-player one; listeners that did not opt in are left alone.",
+  "description": "A player who makes a character on a running server gets the new-player step a mod declares, run as them, once, and for nobody else; joining again does not run it again; listeners that declared nothing are left alone.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
-    { "id": "setup.calls", "side": "server", "as": "made", "args": { "heroName": "$me.heroName", "expectNewPlayer": "1", "expectJoined": "1", "expectCreationEvent": "0" } },
+    { "id": "setup.calls", "side": "server", "args": { "heroName": "$me.heroName", "expectStep": "1", "expectOthers": "0", "expectCreationEvent": "0" } },
     { "id": "coop.rejoin", "side": "client:1", "timeoutSeconds": 600 },
     { "id": "game.pause", "side": "server" },
-    { "id": "setup.calls", "side": "server", "args": { "heroName": "$me.heroName", "expectNewPlayer": "1", "expectJoinedMore": "$made.joined", "expectCreationEvent": "0" } }
+    { "id": "setup.calls", "side": "server", "args": { "heroName": "$me.heroName", "expectStep": "1", "expectOthers": "0", "expectCreationEvent": "0" } }
   ]
 }

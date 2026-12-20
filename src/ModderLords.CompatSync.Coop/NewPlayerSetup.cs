@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using GameInterface;
@@ -10,7 +11,8 @@ using TaleWorlds.CampaignSystem;
 namespace ModderLords.CompatSync.Coop;
 
 /// <summary>
-/// Server only: lets a mod set up a player who makes a character, or joins, after the server loaded its campaign.
+/// Server only: runs the setup steps mods declare for a player who makes a character after the server loaded its
+/// campaign, once per step and hero.
 /// <para>
 /// Mods set a player up when a campaign starts or a character is made: Retinues unlocks the clan's troops on
 /// OnCharacterCreationIsOver, others hand out starting items or flags, or loop over clans at session launch. On a Coop
@@ -19,37 +21,39 @@ namespace ModderLords.CompatSync.Coop;
 /// server only adds the finished hero. So a player who joined a running server missed that setup.
 /// </para>
 /// <para>
-/// Replaying those events is not safe: a listener may assume a brand-new campaign (Retinues' doctrines listener resets
-/// every clan's doctrines). So a mod opts in with a public static class <c>CoopPlayerSetup</c>, found by reflection and
-/// never referenced, as HostSettings is:
-/// <list type="bullet">
-/// <item><c>NewPlayer</c>: once for each player hero made after the server loaded (never for a hero that existed at load).</item>
-/// <item><c>PlayerJoined</c>: each time a player comes online with their hero, rejoins included, after any NewPlayer.</item>
-/// </list>
-/// Each may take no argument or the hero's StringId, and return void or a one-line report for the log (null: nothing
-/// done for this player, left out of the log). Both run inside
-/// <see cref="ServerRelay.PlayerScope"/>, so the mod's "the player" (Hero.MainHero, Clan.PlayerClan,
-/// MobileParty.MainParty) is that player and its single-player setup code works unchanged.
+/// Nothing is rerun by default: a campaign event's listeners may assume a brand-new campaign (Retinues' doctrines
+/// listener resets every clan's doctrines), hand out gold twice or spawn world parties again. Instead a mod declares
+/// named steps, each for one player's hero and clan, with a public static class <c>CoopPlayerSetup</c>, found by
+/// reflection and never referenced, as HostSettings is: <c>string[] Steps</c> (a static property or field) and
+/// <c>string Run(string step, string heroId)</c>. When a player hero that did not exist at load has a clan and a party,
+/// each step not yet run for that hero runs inside <see cref="ServerRelay.PlayerScope"/>, so the mod's "the player"
+/// (Hero.MainHero, Clan.PlayerClan, MobileParty.MainParty) is that player. A step must touch that hero and clan only.
 /// </para>
 /// <para>
-/// When a new player makes a character, the log also names the mods' OnCharacterCreationIsOver listeners that were not
-/// run, so a mod that needs the contract shows up there.
+/// Each run is recorded in a ledger file per campaign (<see cref="StepLedger"/>, under the server's
+/// <c>ModderLords\new-player-setup</c> folder), so a rejoin, a reload or a restarted server never runs it again for that
+/// hero, a failed run included. Runs recorded after the loaded save was made are forgotten (the host went back to an
+/// older save, which never had them). Every run is logged with its hero and clan, and when a new player arrives the log names
+/// the mods' OnCharacterCreationIsOver listeners that were not run, so a mod that needs a step shows up there.
 /// </para>
 /// </summary>
 public static class NewPlayerSetup
 {
     private sealed class Contract
     {
-        public string Mod = "";
-        public MethodInfo? NewPlayer;
-        public MethodInfo? Joined;
+        public string Module = "";
+        public List<string> Steps = new List<string>();
+        public MethodInfo Run = null!;
     }
 
     private static readonly NewPlayerTracker<Hero> Tracker = new NewPlayerTracker<Hero>();
+    private static readonly HashSet<Hero> Announced = new HashSet<Hero>();
     private static Campaign? _campaign;
     private static DateTime _next;
     private static HashSet<string>? _skipped;
-    private static List<Contract>? _contracts;
+    private static List<Contract> _contracts = new List<Contract>();
+    private static StepLedger _ledger = new StepLedger();
+    private static string? _file;
 
     /// <summary>From the adapter tick.</summary>
     public static void Tick()
@@ -63,10 +67,13 @@ public static class NewPlayerSetup
             if (heroes.Count == 0) return;   // not loaded yet
             _campaign = campaign;
             Tracker.Loaded(heroes);
-            var contracts = Contracts();
-            Log.Info($"new player setup: {heroes.Count} heroes existed at load; " + (contracts.Count == 0
-                ? "no mod offers CoopPlayerSetup"
-                : "CoopPlayerSetup from " + string.Join(", ", contracts.Select(c => c.Mod + " (" + Describe(c) + ")"))));
+            Announced.Clear();
+            _file = FileFor(campaign);
+            _ledger = Load(_file);
+            _contracts = Contracts();
+            var steps = _contracts.SelectMany(c => c.Steps.Select(s => NewPlayerSetupPolicy.StepId(c.Module, s))).ToList();
+            Log.Info($"new player setup: {heroes.Count} heroes existed at load, {_ledger.Count} step run(s) recorded; " +
+                     (steps.Count == 0 ? "no mod declares a step" : "steps: " + string.Join(", ", steps)));
             return;
         }
 
@@ -74,66 +81,61 @@ public static class NewPlayerSetup
         if (now < _next) return;
         _next = now.AddSeconds(1);
         if (!ContainerProvider.TryResolve<IPlayerManager>(out var players)) return;
-        var online = new List<Hero>();
         foreach (var p in players.Players.ToList())
         {
             if (p.ControllerId == "Server" || PlayerHeroes.HeroFor(p.HeroId) is not { } hero) continue;
-            var ready = hero.IsAlive && hero.Clan != null && hero.PartyBelongedTo != null;
-            if (Tracker.TakeNew(hero, ready)) OnNewPlayer(hero);
-            bool connected;
-            try { connected = players.TryGetPeer(p.ControllerId, out var peer) && peer is not null && players.IsConnected(p); }
-            catch { connected = false; }
-            if (ready && connected) online.Add(hero);
+            if (!Tracker.IsNew(hero) || !hero.IsAlive || hero.Clan is null || hero.PartyBelongedTo is null) continue;
+            if (Announced.Add(hero)) Announce(hero);
+            RunDue(hero);
         }
-        foreach (var hero in Tracker.Joined(online)) Run(hero, "joined", c => c.Joined);
     }
 
-    private static void OnNewPlayer(Hero hero)
+    private static void Announce(Hero hero)
     {
-        Run(hero, "made a character on this server", c => c.NewPlayer);
+        Log.Info($"new player setup: {hero.Name} ({hero.StringId}, clan {hero.Clan?.StringId}) made a character on this server");
         var notRun = CreationListeners();
         if (notRun.Count > 0)
-            Log.Info($"new player setup: not run for {hero.Name} (no CoopPlayerSetup): the character-creation listeners of {string.Join(", ", notRun)}");
+            Log.Info($"new player setup: character-creation listeners not run for {hero.Name} (no step declared for them): {string.Join(", ", notRun)}");
     }
 
-    /// <summary>Calls the given method of every mod's contract as <paramref name="hero"/>, and logs what each did.</summary>
-    private static void Run(Hero hero, string what, Func<Contract, MethodInfo?> pick)
+    /// <summary>Runs every declared step not yet recorded for <paramref name="hero"/>, as them, and records each.</summary>
+    private static void RunDue(Hero hero)
     {
-        var lines = new List<string>();
-        foreach (var c in Contracts())
-        {
-            var m = pick(c);
-            if (m is null) continue;
-            try
+        var heroId = hero.StringId;
+        var clanId = hero.Clan?.StringId ?? "";
+        var ran = false;
+        foreach (var c in _contracts)
+            foreach (var step in c.Steps)
             {
-                object? result;
-                using (new ServerRelay.PlayerScope(hero, hero.PartyBelongedTo))
-                    result = m.Invoke(null, m.GetParameters().Length == 1 ? new object[] { hero.StringId } : Array.Empty<object>());
-                // A string method that returns null had nothing to do for this player: left out of the log.
-                if (m.ReturnType == typeof(string) && result is null) continue;
-                lines.Add(c.Mod + ": " + (result as string is { Length: > 0 } s ? s : "done"));
+                var id = NewPlayerSetupPolicy.StepId(c.Module, step);
+                if (_ledger.HasRun(id, heroId)) continue;
+                // Recorded before it runs: a step that throws, or crashes the call half way, is not tried again.
+                _ledger.Mark(id, heroId, clanId, CampaignSeconds(), DateTime.UtcNow);
+                ran = true;
+                try
+                {
+                    object? result;
+                    using (new ServerRelay.PlayerScope(hero, hero.PartyBelongedTo))
+                        result = c.Run.Invoke(null, new object[] { step, heroId });
+                    Log.Info($"new player setup: ran {id} for {hero.Name} ({heroId}, clan {clanId}): {(result as string is { Length: > 0 } s ? s : "done")}");
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"new player setup: {id} failed for {hero.Name} ({heroId}, clan {clanId}); it will not be tried again: {ex.GetBaseException().Message}");
+                }
             }
-            catch (Exception ex)
-            {
-                lines.Add(c.Mod + ": failed");
-                Log.Warn($"new player setup: {c.Mod}.{m.Name} failed for {hero.Name}: {ex.GetBaseException().Message}");
-            }
-        }
-        Log.Info($"new player setup: {hero.Name} {what}" + (lines.Count == 0 ? "; no mod set them up" : "; " + string.Join("; ", lines)));
+        if (ran) Save();
     }
 
-    private static string Describe(Contract c) =>
-        string.Join(", ", new[] { c.NewPlayer?.Name, c.Joined?.Name }.Where(n => n != null));
-
-    /// <summary>Every loaded mod's CoopPlayerSetup, found once per server run.</summary>
+    /// <summary>Every loaded mod's CoopPlayerSetup that declares steps.</summary>
     private static List<Contract> Contracts()
     {
-        if (_contracts != null) return _contracts;
         var found = new List<Contract>();
         var skipped = SkippedFolders();
         foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (!NewPlayerSetupPolicy.IsModAssembly(SafeLocation(asm), skipped)) continue;
+            var location = SafeLocation(asm);
+            if (!NewPlayerSetupPolicy.IsModAssembly(location, skipped)) continue;
             Type[] types;
             try { types = asm.GetTypes(); }
             catch (ReflectionTypeLoadException ex) { types = ex.Types.Where(t => t != null).ToArray()!; }
@@ -141,23 +143,28 @@ public static class NewPlayerSetup
             foreach (var t in types)
             {
                 if (t.Name != NewPlayerSetupPolicy.ContractClass || !t.IsPublic || !(t.IsAbstract && t.IsSealed)) continue;
-                var c = new Contract
+                var module = NewPlayerSetupPolicy.ModuleFolder(location) ?? asm.GetName().Name;
+                var run = t.GetMethod("Run", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string), typeof(string) }, null);
+                object? names = null;
+                try
                 {
-                    Mod = (NewPlayerSetupPolicy.ModuleFolder(SafeLocation(asm)) ?? asm.GetName().Name) + " " + t.FullName,
-                    NewPlayer = Method(t, NewPlayerSetupPolicy.NewPlayerMethod),
-                    Joined = Method(t, NewPlayerSetupPolicy.PlayerJoinedMethod),
-                };
-                if (c.NewPlayer != null || c.Joined != null) found.Add(c);
-                else Log.Warn($"new player setup: {t.FullName} has neither NewPlayer() nor PlayerJoined() as public static methods taking nothing or a string");
+                    names = t.GetProperty("Steps", BindingFlags.Public | BindingFlags.Static)?.GetValue(null, null)
+                            ?? t.GetField("Steps", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+                }
+                catch (Exception ex) { Log.Warn($"new player setup: {t.FullName}.Steps failed: {ex.GetBaseException().Message}"); }
+                if (run is null || names is not string[] list)
+                {
+                    Log.Warn($"new player setup: {module} {t.FullName} needs public static string[] Steps and string Run(string step, string heroId); ignored");
+                    continue;
+                }
+                var refused = new List<string>();
+                var steps = NewPlayerSetupPolicy.CleanSteps(list, refused);
+                if (refused.Count > 0) Log.Warn($"new player setup: {module} step name(s) with '/' or a tab ignored: {string.Join(", ", refused)}");
+                if (steps.Count > 0) found.Add(new Contract { Module = module, Steps = steps, Run = run });
             }
         }
-        return _contracts = found;
+        return found;
     }
-
-    private static MethodInfo? Method(Type t, string name) =>
-        t.GetMethods(BindingFlags.Public | BindingFlags.Static).FirstOrDefault(m => m.Name == name && !m.IsGenericMethod
-            && (m.GetParameters().Length == 0 || m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(string))
-            && (m.ReturnType == typeof(void) || m.ReturnType == typeof(string)));
 
     /// <summary>The types of mods' listeners on OnCharacterCreationIsOver, for the "not run" line.</summary>
     private static List<string> CreationListeners()
@@ -184,6 +191,48 @@ public static class NewPlayerSetup
         return names;
     }
 
+    /// <summary>The campaign's clock in whole seconds, the ledger's "when" in game time.</summary>
+    private static long CampaignSeconds() => (long)Math.Floor(CampaignTime.Now.ToSeconds);
+
+    private static string? FileFor(Campaign campaign)
+    {
+        var dir = Environment.GetEnvironmentVariable("BANNERLORD_USER_DIR");
+        var id = campaign.UniqueGameId;
+        if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(id)) return null;
+        var safe = new string(id.Select(ch => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' ? ch : '_').ToArray());
+        return Path.Combine(dir, "ModderLords", "new-player-setup", safe + ".tsv");
+    }
+
+    private static StepLedger Load(string? file)
+    {
+        try
+        {
+            if (file != null && File.Exists(file))
+            {
+                var ledger = StepLedger.Parse(File.ReadAllLines(file), CampaignSeconds(), out var forgotten);
+                if (forgotten > 0) Log.Info($"new player setup: forgot {forgotten} step run(s) recorded after this save was made");
+                return ledger;
+            }
+        }
+        catch (Exception ex) { Log.Warn("new player setup: could not read " + file + ": " + ex.GetBaseException().Message); }
+        if (file is null) Log.Warn("new player setup: no folder to keep the step ledger in (BANNERLORD_USER_DIR); steps are kept once per server run only");
+        return new StepLedger();
+    }
+
+    private static void Save()
+    {
+        if (_file == null) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+            var tmp = _file + ".tmp";
+            File.WriteAllLines(tmp, _ledger.Lines);
+            if (File.Exists(_file)) File.Delete(_file);
+            File.Move(tmp, _file);
+        }
+        catch (Exception ex) { Log.Warn("new player setup: could not write " + _file + ": " + ex.GetBaseException().Message); }
+    }
+
     private static HashSet<string> SkippedFolders()
     {
         if (_skipped != null) return _skipped;
@@ -191,7 +240,7 @@ public static class NewPlayerSetup
         try
         {
             foreach (var m in TaleWorlds.ModuleManager.ModuleHelper.GetModules())
-                if (m.IsOfficial) set.Add(System.IO.Path.GetFileName(m.FolderPath.TrimEnd('/', '\\')));
+                if (m.IsOfficial) set.Add(Path.GetFileName(m.FolderPath.TrimEnd('/', '\\')));
         }
         catch (Exception ex) { Log.Warn("new player setup: could not list the official modules: " + ex.GetBaseException().Message); }
         return _skipped = set;
