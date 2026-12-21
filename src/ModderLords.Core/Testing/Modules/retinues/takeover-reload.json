@@ -1,0 +1,21 @@
+{
+  "api": 2, "name": "takeover-reload", "mode": "coop", "world": "hero-takeover-again", "newPlayer": true, "manual": true,
+  "description": "Spike: after a server restart on its own save, the player still has the hero.",
+  "requires": [{"id": "Retinues"}],
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "spike.controls", "side": "client:1", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "server", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "client:1", "continueOnFail": true},
+    {"compare": "spike.holdings", "sides": ["server", "client:1"], "as": "rejoined", "continueOnFail": true},
+    {"compare": "hero.parity", "sides": ["server", "client:1"], "continueOnFail": true, "args": {"hero": "main_hero"}},
+    {"id": "retinues.ensureTroops", "side": "client:1", "as": "troops", "continueOnFail": true},
+    {"compare": "retinues.troop", "sides": ["server", "client:1"], "as": "clanTroop", "continueOnFail": true, "args": {"troop": "$troops.basicRoot", "expectedName": "Hosted Guard"}},
+    {"id": "spike.runDays", "side": "server", "continueOnFail": true, "timeoutSeconds": 300, "args": {"days": 2}},
+    {"id": "spike.controls", "side": "client:1", "as": "controlsLater", "continueOnFail": true},
+    {"compare": "spike.holdings", "sides": ["server", "client:1"], "as": "later", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "server", "as": "laterServer", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

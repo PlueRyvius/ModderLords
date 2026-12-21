@@ -1,0 +1,18 @@
+{
+  "api": 2, "name": "mine-reload", "mode": "coop", "world": "mine-again", "newPlayer": true, "manual": true,
+  "description": "Spike: after a server restart on its own save, the player still has the real save's hero.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "spike.controls", "side": "client:1", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "server", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "client:1", "continueOnFail": true},
+    {"compare": "spike.holdings", "sides": ["server", "client:1"], "as": "joined", "continueOnFail": true},
+    {"compare": "hero.parity", "sides": ["server", "client:1"], "continueOnFail": true, "args": {"hero": "main_hero"}},
+    {"id": "spike.runDays", "side": "server", "continueOnFail": true, "timeoutSeconds": 300, "args": {"days": 2}},
+    {"id": "spike.controls", "side": "client:1", "as": "controlsLater", "continueOnFail": true},
+    {"compare": "spike.holdings", "sides": ["server", "client:1"], "as": "later", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "server", "as": "laterServer", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

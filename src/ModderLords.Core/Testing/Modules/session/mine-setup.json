@@ -1,0 +1,15 @@
+{
+  "api": 2, "name": "mine-setup", "mode": "singleplayer", "manual": true,
+  "description": "Spike: loads a copy of a real single-player save, records its hero and holdings, keeps it as a world.",
+  "steps": [
+    {"id": "game.toMainMenu", "side": "game", "timeoutSeconds": 300},
+    {"id": "game.loadSave", "side": "game", "timeoutSeconds": 900, "args": {"name": "mltest-andy-save"}},
+    {"id": "game.pause", "side": "game"},
+    {"id": "spike.claim", "side": "game"},
+    {"id": "game.whoAmI", "side": "game", "as": "me"},
+    {"id": "spike.holdings", "side": "game", "continueOnFail": true},
+    {"id": "hero.parity", "side": "game", "continueOnFail": true, "args": {"heroName": "$me.heroName"}},
+    {"id": "game.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.keepWorld", "side": "game", "timeoutSeconds": 600, "args": {"name": "mine"}}
+  ]
+}

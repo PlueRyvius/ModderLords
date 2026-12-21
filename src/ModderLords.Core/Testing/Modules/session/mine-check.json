@@ -1,0 +1,28 @@
+{
+  "api": 2, "name": "mine-check", "mode": "coop", "world": "mine-claimed", "newPlayer": true, "manual": true,
+  "description": "Spike: the joining player takes over the real save's hero.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "spike.controls", "side": "client:1", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "server", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "client:1", "continueOnFail": true},
+    {"compare": "spike.holdings", "sides": ["server", "client:1"], "as": "joined", "continueOnFail": true},
+    {"compare": "hero.parity", "sides": ["server", "client:1"], "continueOnFail": true, "args": {"hero": "main_hero"}},
+    {"id": "settlement.leave", "side": "client:1", "continueOnFail": true},
+    {"id": "party.toTownGate", "side": "server", "continueOnFail": true, "args": {"heroName": "$me.heroName", "town": "town_EN1"}},
+    {"id": "settlement.enter", "side": "client:1", "continueOnFail": true, "args": {"town": "town_EN1"}},
+    {"id": "settlement.leave", "side": "client:1", "continueOnFail": true},
+    {"id": "spike.runDays", "side": "server", "continueOnFail": true, "timeoutSeconds": 360, "args": {"days": 3}},
+    {"compare": "spike.holdings", "sides": ["server", "client:1"], "as": "afterDays", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "server", "as": "afterDaysServer", "continueOnFail": true},
+    {"id": "battle.placeEnemy", "side": "server", "as": "enemy", "continueOnFail": true, "args": {"heroName": "$me.heroName", "escort": 20}},
+    {"id": "battle.fight", "side": "client:1", "as": "fight", "continueOnFail": true, "timeoutSeconds": 900, "args": {"enemy": "$enemy.value", "battleSeconds": 480, "men": 21}},
+    {"id": "game.pause", "side": "server", "continueOnFail": true},
+    {"id": "spike.controls", "side": "client:1", "as": "controlsLater", "continueOnFail": true},
+    {"compare": "spike.holdings", "sides": ["server", "client:1"], "as": "later", "continueOnFail": true},
+    {"id": "spike.holdings", "side": "server", "as": "laterServer", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true},
+    {"id": "coop.saveWorld", "side": "server", "timeoutSeconds": 600, "args": {"world": "mine-again"}}
+  ]
+}

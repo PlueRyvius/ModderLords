@@ -1,0 +1,21 @@
+{
+  "api": 2, "name": "takeover-setup", "mode": "singleplayer", "manual": true,
+  "description": "Spike: a single-player hero with gold, a town, a companion, troops and a renamed clan troop; keeps the world.",
+  "requires": [{"id": "Retinues"}],
+  "steps": [
+    {"id": "retinues.preset", "side": "game", "args": {"preset": "Default"}},
+    {"id": "game.whoAmI", "side": "game", "as": "me"},
+    {"id": "game.pause", "side": "game"},
+    {"id": "hero.addGold", "side": "game", "args": {"heroName": "$me.heroName", "amount": 54321}},
+    {"id": "retinues.giveFief", "side": "game", "args": {"heroName": "$me.heroName", "town": "town_EN1"}},
+    {"id": "retinues.ensureTroops", "side": "game", "as": "troops"},
+    {"id": "retinues.rename", "side": "game", "args": {"troop": "$troops.basicRoot", "name": "Takeover Guard"}},
+    {"id": "retinues.addTroops", "side": "game", "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 30}},
+    {"id": "spike.companion", "side": "game"},
+    {"id": "spike.holdings", "side": "game"},
+    {"id": "hero.parity", "side": "game", "args": {"heroName": "$me.heroName"}},
+    {"id": "retinues.clanTroops", "side": "game", "args": {"heroName": "$me.heroName"}},
+    {"id": "game.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.keepWorld", "side": "game", "args": {"name": "hero-takeover"}}
+  ]
+}

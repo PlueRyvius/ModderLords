@@ -53,6 +53,7 @@ internal static class BuiltInSteps
         InGameTests.Register("stash.reopen", StepSide.Client, StashReopen);
         ParitySteps.Register();
         WorldSteps.Register();
+        SpikeSteps.Register();
         ErrorSteps.Register();
         SessionSteps.Register();
         BattleSteps.Register();
