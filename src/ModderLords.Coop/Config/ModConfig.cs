@@ -55,13 +55,62 @@ public static class ModConfig
         return File.Exists(p) ? p : null;
     }
 
+    /// <summary>
+    /// The CoopData copy, made from the package's template when there is none. An existing copy is kept, and settings
+    /// the template has and the copy lacks are added with the template's values (<see cref="AddMissing"/>).
+    /// </summary>
     public static string EnsureExists(ServerPaths paths)
     {
-        if (File.Exists(paths.ModConfigPath)) return paths.ModConfigPath;
+        if (File.Exists(paths.ModConfigPath))
+        {
+            AddMissing(paths);
+            return paths.ModConfigPath;
+        }
         var template = TemplatePath(paths) ?? throw new FileNotFoundException("No mod-config template found in the server package.");
         Directory.CreateDirectory(paths.CoopDataDir);
         File.Copy(template, paths.ModConfigPath);
         return paths.ModConfigPath;
+    }
+
+    /// <summary>
+    /// The CoopData copy is made once and kept across Coop updates, so a copy made by an older Coop lacks settings a
+    /// newer package added, such as <c>modOptions.warSails</c> (Coop for v1.5.7). This adds each one the copy lacks with
+    /// the template's value (Coop's default), leaving every value already there alone, with a backup first. Returns how
+    /// many were added. A file that cannot be read or parsed is left as it is.
+    /// </summary>
+    public static int AddMissing(ServerPaths paths)
+    {
+        var template = TemplatePath(paths);
+        if (template is null || !File.Exists(paths.ModConfigPath)) return 0;
+        if (Path.GetFullPath(template).Equals(Path.GetFullPath(paths.ModConfigPath), StringComparison.OrdinalIgnoreCase)) return 0;
+        try
+        {
+            var text = File.ReadAllText(paths.ModConfigPath);
+            var have = CommentedJson.Leaves(text).Select(l => l.Path).ToHashSet(StringComparer.Ordinal);
+            var added = 0;
+            foreach (var leaf in CommentedJson.Leaves(File.ReadAllText(template)))
+            {
+                if (have.Contains(leaf.Path)) continue;
+                if (CommentedJson.AddScalar(text, leaf.Path, leaf.RawValue) is not { } updated) continue;
+                text = updated;
+                added++;
+            }
+            if (added == 0) return 0;
+            CommentedJson.Leaves(text); // still parses
+            Write(paths, paths.ModConfigPath, text);
+            return added;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { return 0; }
+    }
+
+    private static void Write(ServerPaths paths, string file, string text)
+    {
+        var backupDir = Path.Combine(paths.DataDir, "config-backups", DateTime.Now.ToString("yyyyMMdd-HHmmssfff"));
+        Directory.CreateDirectory(backupDir);
+        File.Copy(file, Path.Combine(backupDir, "mod-config.json"), overwrite: true);
+        var tmp = file + ".tmp";
+        File.WriteAllText(tmp, text, new UTF8Encoding(false));
+        File.Move(tmp, file, overwrite: true);
     }
 
     public static IReadOnlyList<Setting> Read(ServerPaths paths)
@@ -82,12 +131,7 @@ public static class ModConfig
             if (updated != text) { text = updated; n++; }
         }
         if (n == 0) return 0;
-        var backupDir = Path.Combine(paths.DataDir, "config-backups", DateTime.Now.ToString("yyyyMMdd-HHmmssfff"));
-        Directory.CreateDirectory(backupDir);
-        File.Copy(file, Path.Combine(backupDir, "mod-config.json"), overwrite: true);
-        var tmp = file + ".tmp";
-        File.WriteAllText(tmp, text, new UTF8Encoding(false));
-        File.Move(tmp, file, overwrite: true);
+        Write(paths, file, text);
         return n;
     }
 

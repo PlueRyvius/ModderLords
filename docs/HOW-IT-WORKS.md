@@ -634,6 +634,11 @@ ModderLords leaves those to them.
 Coop's v1.5.7 server packages include War Sails (NavalDLC). The server loads it only
 when `modOptions.warSails` in the server's `mod-config.json` is on (off by default), as Coop's own host does.
 
+Whether a Coop build can run War Sails is read from its package (a NavalDLC module and the `warSails` switch in its
+own `mod-config.default.json`), not from your saved `CoopData\mod-config.json`. That saved copy is made once and kept
+when Coop updates, so ModderLords adds any setting a newer Coop added (such as `warSails`) with Coop's default, keeping
+your values and a backup under `config-backups`. Updating Coop needs nothing else for War Sails to be offered.
+
 A save remembers whether it was made with War Sails, and Coop won't load it with the setting the other way round (exit
 code 9). So before **Launch Server & Client** or a server-only launch, ModderLords reads the chosen save and compares.
 When they disagree, a **War Sails** box offers to turn the setting on or off to match the save and launch (**OK**), or
