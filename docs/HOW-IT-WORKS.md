@@ -148,7 +148,8 @@ another world. [More](#the-characters-tab)
 Press **Want a mod in Coop? Request it here** on the bottom bar. It opens the commissions board in your browser:
 request a mod there, or donate toward one already on it. Donations pay for the AI compute a Coop patch takes, and every
 patch is released free for everyone. For one mod, right-click it on **Mods** and choose **Request a Coop patch for this
-mod…**. On **Thank you**, each suggested mod has **Donate toward it**.
+mod…**. On **Supported mods**, a mod that only partly works has **Donate toward full Coop support**. On **Thank you**,
+each suggested mod has **Donate toward it**.
 [More](#the-commissions-board)
 
 ### Change the language?
@@ -406,9 +407,11 @@ Donations pay for the AI compute a patch takes, not for the patch: every patch i
 donors get no early access or extras. When a mod's donations are enough, its patch is built, tested in a real Coop
 game and released. The board is not affiliated with the mods' authors.
 
-ModderLords links to it in three places:
+ModderLords links to it in four places:
 
 - **Want a mod in Coop? Request it here**, in the middle of the bottom bar, opens the board.
+- **Donate toward full Coop support**, on each **Supported mods** card marked **Partly works** or **Does not work**,
+  opens the board at that mod. A banner at the top of that tab opens the board itself.
 - **Request a Coop patch for this mod…**, in the right-click menu on **Mods**, opens the board at the selected mod.
   Use it for a mod whose **Compat** column says **Broken** or **Unknown**.
 - **Donate toward it**, on each suggested mod on **Thank you**, opens the board at that mod. **Open the commissions
@@ -577,7 +580,7 @@ to every player. Edits are refused while the hero is in a battle or a siege.
 
 ## The Supported mods tab
 <!-- help-tab: Supported mods -->
-<!-- help-keywords: compatible, compatibility, works in coop, taom, bellum, fourberie, living economy -->
+<!-- help-keywords: compatible, compatibility, works in coop, taom, bellum, fourberie, living economy, commission, donate, request, full coop support -->
 
 A card for each mod ModderLords knows: whether it works, works with Settings sync, works partly, or is broken, plus
 what works, what to turn on and what does not work. Mods you have installed are listed first, in two columns, with a
@@ -592,6 +595,10 @@ read, and stays that way. The highlights:
 - **Improved Garrisons**, **Modular Smithing 2**, **CoopMarriage**, **CoopModPatch** and art packs work. Frameworks
   are kept for Coop's join check.
 - **Europe 1100**'s own code still crashes the server.
+
+A banner at the top opens the [commissions board](#the-commissions-board), for a mod that is missing here or only
+partly works. Cards marked **Partly works** or **Does not work** have a gold **Donate toward full Coop support** button
+that opens the board at that mod.
 
 ## Smaller things worth knowing
 <!-- help-keywords: tips, misc -->
