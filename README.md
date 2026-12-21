@@ -511,6 +511,11 @@ version are one row.
 
 Stock server modules and Coop itself are never listed.
 
+For a mod that does not work in Coop yet, right-click it and choose **Request a Coop patch for this mod…**. It opens the
+[commissions board](docs/HOW-IT-WORKS.md#the-commissions-board) at that mod, to request a Coop patch or donate toward
+one. **Want a mod in Coop? Request it here** on the bottom bar opens the board itself, and each
+suggestion on the **Thank you** tab has **Donate toward it**.
+
 | Column | Meaning |
 |---|---|
 | On | Load this mod (single click). |

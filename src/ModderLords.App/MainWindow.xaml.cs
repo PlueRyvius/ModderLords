@@ -637,6 +637,13 @@ public partial class MainWindow : Window
     }
 
     // A WPF Hyperlink raises this instead of navigating; without UseShellExecute nothing opens.
+    /// <summary>The bottom bar's commissions board button.</summary>
+    private void CommissionsBoard_Click(object sender, RoutedEventArgs e)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ModderLords.Core.ThankYou.CommissionsBoard.Url) { UseShellExecute = true }); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, Loc.T("Could not open the link"), MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
     private void Hyperlink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }

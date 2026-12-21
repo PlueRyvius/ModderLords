@@ -1864,6 +1864,7 @@ public partial class MainViewModel : ObservableObject
         RemoveModCommand.NotifyCanExecuteChanged();
         OpenModFolderCommand.NotifyCanExecuteChanged();
         SetSourceLinkCommand.NotifyCanExecuteChanged();
+        RequestCoopPatchCommand.NotifyCanExecuteChanged();
         EditModFoldersCommand.NotifyCanExecuteChanged();
     }
 
@@ -1981,6 +1982,23 @@ public partial class MainViewModel : ObservableObject
             found.Add((id, wanted, installed[0].Version));
         }
         return found;
+    }
+
+    /// <summary>
+    /// The Mods tab's right-click "Request a Coop patch for this mod…": opens the commissions board at the selected mod,
+    /// by its name and its download link (the one set with Set download link…, else its Workshop page).
+    /// CommissionsBoard.ForMod sends only a Nexus or Workshop page.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSetSourceLink))]
+    private void RequestCoopPatch()
+    {
+        if (SelectedMod is not { IsGameModule: false } row) return;
+        var link = Profile.Mods.FirstOrDefault(m => m.Id.Equals(row.Id, StringComparison.OrdinalIgnoreCase))?.DownloadUrl
+                   ?? ClientManifest.WorkshopUrl(row.Folder);
+        var name = string.IsNullOrWhiteSpace(row.Module.Info?.Name) ? row.Id : row.Module.Info.Name;
+        var url = ModderLords.Core.ThankYou.CommissionsBoard.ForMod(name, link);
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex) { Status = Loc.F("Could not open the commissions board: {0}", ex.Message); }
     }
 
     /// <summary>Records where the selected mod can be downloaded, so exported lists can tell importers.</summary>
