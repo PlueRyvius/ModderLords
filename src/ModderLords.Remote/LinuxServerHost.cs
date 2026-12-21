@@ -221,7 +221,13 @@ public sealed class LinuxServerHost : IServerHost
     public async Task<int> StopAsync(TimeSpan graceful)
     {
         if (!_started) throw new InvalidOperationException("This server was never started.");
-        if (_running) await Task.Run(() => _control.StopAsync(graceful));
+        if (_running)
+        {
+            try { await Task.Run(() => _control.StopAsync(graceful)); }
+            // The server exited while it was being stopped (the unit can take a while longer to finish, e.g. its save
+            // backup), and whoever watched the exit closed this host: the stop is done, and Exited says how it ended.
+            catch (ObjectDisposedException) when (_exit.Task.IsCompleted) { }
+        }
         return await Exited;
     }
 
