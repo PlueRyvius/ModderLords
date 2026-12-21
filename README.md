@@ -636,7 +636,8 @@ Under **Advanced** there is one more:
 How the server runs once it is up. Everything here is saved with the profile.
 
 - **Where the server runs**: **This PC**, or a Linux machine (a VPS or a spare PC on Ubuntu 22.04/24.04 or Debian 12)
-  added with **Add Linux server…**. The password is used once, to install ModderLords' own SSH key, and never saved.
+  added with **Add Linux server…**. It shows once **Are you Cool?** is ticked at the bottom of the **Thank you** tab.
+  The password is used once, to install ModderLords' own SSH key, and never saved.
   Each launch brings the machine up to date (TaleWorlds' Linux server, Coop and your mods; only what changed is sent).
   The server keeps running when ModderLords closes, and ModderLords reconnects to it when it opens. Players join by
   address (Direct IP), so the Steam settings are hidden for it. Save backups and live mod settings are for a server on

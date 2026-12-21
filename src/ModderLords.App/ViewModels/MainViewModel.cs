@@ -478,6 +478,9 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     [ObservableProperty] private bool _experimentalCompat;
 
+    /// <summary>"Are you Cool?" (Thank you tab, <see cref="UiState.AreYouCool"/>): shows the Host tab's Where the server runs choice.</summary>
+    [ObservableProperty] private bool _areYouCool;
+
     /// <summary>Subscribe to an imported list's missing Workshop mods through Steam. Opt-in, remembered in UiState.</summary>
     [ObservableProperty] private bool _autoSubscribeWorkshop;
 
@@ -510,6 +513,8 @@ public partial class MainViewModel : ObservableObject
         foreach (var row in Mods) row.ShowExperimental = show;
         if (!show) OnPropertyChanged(nameof(RoleChoices));
     }
+
+    partial void OnAreYouCoolChanged(bool value) => Host?.RaiseServerLocation();
 
     partial void OnExperimentalCompatChanged(bool value)
     {
