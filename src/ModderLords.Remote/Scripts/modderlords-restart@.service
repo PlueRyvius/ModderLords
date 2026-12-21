@@ -1,0 +1,6 @@
+[Unit]
+Description=Scheduled restart of the Bannerlord Coop server (ModderLords profile %i)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/modderlords/restart.sh %i

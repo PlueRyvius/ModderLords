@@ -640,8 +640,9 @@ How the server runs once it is up. Everything here is saved with the profile.
   The password is used once, to install ModderLords' own SSH key, and never saved.
   Each launch brings the machine up to date (TaleWorlds' Linux server, Coop and your mods; only what changed is sent).
   The server keeps running when ModderLords closes, and ModderLords reconnects to it when it opens. Players join by
-  address (Direct IP), so the Steam settings are hidden for it. Save backups and live mod settings are for a server on
-  this PC only, for now.
+  address (Direct IP), so the Steam settings are hidden for it. Mod settings, gameplay rules and bans reach it as they do
+  a server on this PC, and the machine does the scheduled restarts itself, so they happen while ModderLords is closed.
+  Save backups are for a server on this PC only, for now.
 - **Server upkeep**: **Restart every N hours** stops the server (the stop saves the campaign) and launches it again;
   the Console and every player get a warning 10 minutes and 1 minute before. **Also export ModderLords.Compat to**
   keeps an up-to-date copy of the client module in a folder you choose (a shared Dropbox or OneDrive folder, say), so

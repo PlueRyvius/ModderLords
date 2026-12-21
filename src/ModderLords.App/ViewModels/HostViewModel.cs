@@ -1112,6 +1112,13 @@ public partial class HostViewModel : ObservableObject
                 }
                 AddLine(LogCategory.Milestone, $"[ModderLords] players join {remote.Address}:{launchProfile.Server.JoinPort} (Direct IP in Coop's server list). " +
                     "The server keeps running when you close ModderLords; ModderLords reconnects to it when you open it again.");
+                // Mod settings, the Host tab's rules and the ban list reach the machine through a folder on this PC
+                // that is kept in step with the one there.
+                _liveSync = new RemoteLiveSync(remote, launchProfile.SettingsSync ? LiveProtocol.LiveDirFor(launchProfile.Name) : null,
+                    RemoteLayout.For(launchProfile.Name).Live,
+                    LocalBansPath(launchProfile) is { } bans ? [(bans, RemoteLayout.For(launchProfile.Name).Bans)] : [],
+                    alreadySent: attach,
+                    problem: m => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Warning, $"[ModderLords] {remote.Name}: mod settings and the ban list could not be synced ({m}); retrying")));
             }
             var reportWatch = _reportWatch = new ServerSessionWatch();
             var startedAt = _engine.StartedAt;
@@ -1128,8 +1135,9 @@ public partial class HostViewModel : ObservableObject
             var stall = new LoadStallDetector(_engine.StartedAt,
                 launchProfile.StallWarningSeconds is { } secs ? TimeSpan.FromSeconds(secs) : null);
             LiveSettings.Log ??= s => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, "[ModderLords] " + s));
-            // The live channel is a folder on this PC, which a server on another machine cannot see.
-            LiveSettings.OnLaunched(remote is null && prepared.Plan.ExtraEnvironment.TryGetValue(LiveProtocol.EnvVar, out var liveDir) ? liveDir : null, launchProfile.SettingsSync, launchProfile.Name);
+            // The live channel is a folder on this PC; for a Linux server, the one _liveSync keeps in step with the machine's.
+            LiveSettings.OnLaunched(remote is not null ? (launchProfile.SettingsSync ? LiveProtocol.LiveDirFor(launchProfile.Name) : null)
+                : prepared.Plan.ExtraEnvironment.TryGetValue(LiveProtocol.EnvVar, out var liveDir) ? liveDir : null, launchProfile.SettingsSync, launchProfile.Name);
             _engine.LineReceived += line =>
             {
                 reportWatch.Observe(line.Text);
@@ -1211,7 +1219,10 @@ public partial class HostViewModel : ObservableObject
             ReportSession(reportWatch, code, DateTimeOffset.Now - _engine.StartedAt, prepared);
             _launchLog?.Dispose(); _launchLog = null;
             _server.Detach();
+            _liveSync?.Dispose(); _liveSync = null;
             _engine.Dispose(); _engine = null; _reportWatch = null;
+            // The machine restarts the server on schedule (restart.sh), so a stop nobody asked for here may be one.
+            if (remote is not null && !_stopRequested && launchProfile.AutoRestartHours > 0) _ = FollowRemoteRestartAsync(remote, launchProfile.Name);
         }
         catch (Exception ex)
         {
@@ -1469,6 +1480,13 @@ public partial class HostViewModel : ObservableObject
     {
         if (!value) TimeStatus = "";
         _warned10 = _warned1 = false;
+        // A Linux server's restarts are the machine's own (restart.sh), so they happen while ModderLords is closed too.
+        if (value && Profile.AutoRestartHours > 0 && _engine is LinuxServerHost)
+        {
+            _restartDueAt = null;
+            AddLine(LogCategory.Tool, $"[ModderLords] the Linux machine restarts the server every {Profile.AutoRestartHours} h, counted from this start, warning players 10 minutes and 1 minute before");
+            return;
+        }
         _restartDueAt = value && Profile.AutoRestartHours > 0 ? DateTime.Now.AddHours(Profile.AutoRestartHours) : null;
         if (_restartDueAt is { } due)
             AddLine(LogCategory.Tool, $"[ModderLords] scheduled restart at {due:HH:mm} (every {Profile.AutoRestartHours} h)");
@@ -1924,7 +1942,39 @@ public partial class HostViewModel : ObservableObject
         if (_engine is not LinuxServerHost linux) return;
         _launchLog?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {LogCategory.Tool,-10} [ModderLords] ModderLords closed; the server keeps running on the Linux machine");
         _launchLog?.Flush();
+        _liveSync?.Dispose(); _liveSync = null;
         linux.Dispose();
+    }
+
+    /// <summary>Keeps the live settings folder and the ban list in step with a Linux server's while it runs.</summary>
+    private RemoteLiveSync? _liveSync;
+
+    /// <summary>The ban list on this PC (the Characters tab's), sent to a Linux server.</summary>
+    private static string? LocalBansPath(Profile profile)
+    {
+        try { return new ModderLords.Coop.Admin.BanStore(LaunchSession.ResolvePaths(profile).DataDir).Path; }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>
+    /// A Linux server stopped while this PC watched it and nobody pressed Stop here: a scheduled restart on the
+    /// machine does that. Reconnects once it is running again, for up to five minutes.
+    /// </summary>
+    private async Task FollowRemoteRestartAsync(RemoteHost host, string profileName)
+    {
+        AddLine(LogCategory.Tool, $"[ModderLords] the server on {host.Name} stopped; if this is its scheduled restart, ModderLords reconnects once it is back");
+        for (var i = 0; i < 60; i++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            if (Profile.Name != profileName || _engine is not null || _launching || IsRunning) return;
+            bool active;
+            try { active = await Task.Run(() => IsRemoteServerActive(host, profileName)); }
+            catch (Exception) { continue; }
+            if (!active) continue;
+            AddLine(LogCategory.Milestone, $"[ModderLords] the server on {host.Name} is running again; reconnecting");
+            await LaunchFlow(newWorld: false, attach: true);
+            return;
+        }
     }
 
     // ---- where the server runs ---------------------------------------------------------------------------
@@ -1965,7 +2015,7 @@ public partial class HostViewModel : ObservableObject
             if (Profile.Server.RemoteHost is not { Length: > 0 } name) return "";
             if (RemoteHosts.Find(name) is not { } host || !host.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                 return Loc.F("The Linux machine {0} is not in this PC's list. Add it again, or pick This PC.", name);
-            return Loc.F("Players join {0}:{1} with Direct IP in Coop's server list; there is no Steam listing for a Linux server. The first launch sets the machine up, and later launches send only what changed. The server keeps running when you close ModderLords, and ModderLords reconnects to it when you open it again. Save backups and live mod settings work for a server on this PC only, for now.",
+            return Loc.F("Players join {0}:{1} with Direct IP in Coop's server list; there is no Steam listing for a Linux server. The first launch sets the machine up, and later launches send only what changed. The server keeps running when you close ModderLords, and ModderLords reconnects to it when you open it again. Scheduled restarts are done by the machine, so they happen while ModderLords is closed too. Save backups work for a server on this PC only, for now.",
                 host.Address, Profile.Server.JoinPort);
         }
     }
@@ -2056,7 +2106,10 @@ public partial class HostViewModel : ObservableObject
         var modIds = await setup.UploadModsAsync(prepared, cancel);
         var spec = RemoteLaunchSpec.From(prepared.Plan, layout, modIds, acceptEula);
         foreach (var d in spec.Dropped) Say("not used on Linux: " + d);
-        await setup.InstallAsync(layout, spec, modIds, prepared, profile.Server.JoinPort, cancel);
+        await setup.InstallAsync(layout, spec, modIds, prepared, profile.Server.JoinPort, cancel,
+            restartHours: profile.AutoRestartHours,
+            localLiveDir: profile.SettingsSync ? LiveProtocol.LiveDirFor(profile.Name) : null,
+            localBans: LocalBansPath(profile));
     }, cancel);
 }
 

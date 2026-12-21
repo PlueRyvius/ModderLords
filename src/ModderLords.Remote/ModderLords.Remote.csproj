@@ -26,6 +26,7 @@
     <!-- Run on the Linux box; embedded so the app carries them. LF line endings are enforced in code. -->
     <EmbeddedResource Include="Scripts\*.sh" LogicalName="ModderLords.Remote.Scripts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Scripts\*.service" LogicalName="ModderLords.Remote.Scripts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Scripts\*.timer" LogicalName="ModderLords.Remote.Scripts.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

@@ -89,8 +89,12 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
     /// Builds the profile's server folder and writes its launch files, config and save, then installs the unit.
     /// Stops the profile's server first if it is running.
     /// </summary>
+    /// <param name="restartHours">Restart the server every so many hours, on the machine (0: never). See <see cref="InstallRestarts"/>.</param>
+    /// <param name="localLiveDir">This launch's live settings folder on this PC: the folder on the machine starts
+    /// empty but for what is staged here (overrides.json). Null when Settings sync is off.</param>
+    /// <param name="localBans">The ban list on this PC, sent so the server refuses the same players.</param>
     public async Task InstallAsync(RemoteLayout layout, RemoteLaunchSpec spec, IReadOnlyList<string> modIds, LaunchSession.Prepared prepared,
-        int joinPort, CancellationToken cancel = default)
+        int joinPort, CancellationToken cancel = default, int restartHours = 0, string? localLiveDir = null, string? localBans = null)
     {
         if (IsActive(layout)) { progress("stopping the running server first"); await StopAsync(layout, TimeSpan.FromSeconds(60)); }
 
@@ -117,16 +121,46 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
             if (CopyIfPresent(Path.Combine(prepared.Paths.SavesDir, save + ".sav"), $"{data}/Game Saves/{save}.sav", overwrite: false))
                 progress($"world {save}: sent from this PC");
         }
+        // A fresh live folder each start, as on this PC, so nothing from the last run is taken for this one.
+        Must(shell.Run($"rm -rf {Q(layout.Live)} && mkdir -p {Q(layout.Live)} {Q(data)}/ModderLords"), "create the live settings folder");
+        if (localLiveDir is not null) new LiveFolderMirror(shell, localLiveDir, layout.Live).SyncOnce();
+        if (localBans is not null && File.Exists(localBans)) { shell.Upload(localBans, layout.Bans); progress("ban list: sent from this PC"); }
         Must(shell.Run($"chown -R {RemoteLayout.User}:{RemoteLayout.User} {Q(data)} && chmod 600 {Q(data)}/launch.env {Q(data)}/launch.args"), "set the data folder's owner");
 
         shell.WriteText(RemoteLayout.StartScript, Scripts.Read("start.sh"));
         shell.WriteText("/etc/systemd/system/modderlords-coop@.service", Scripts.Read("modderlords-coop@.service"));
-        Must(shell.Run($"chmod 755 {RemoteLayout.StartScript} && systemctl daemon-reload"), "install the service");
+        InstallRestarts(layout, restartHours);
+        Must(shell.Run($"chmod 755 {RemoteLayout.StartScript} {RemoteLayout.RestartScript} && systemctl daemon-reload"), "install the service");
+        if (restartHours > 0) progress($"scheduled restarts: every {restartHours} h, done on the machine, so also while ModderLords is closed");
         // Opened only where a firewall is already on; one that is off is left off.
         var ufw = shell.Run($"command -v ufw >/dev/null && ufw status | grep -q '^Status: active' && ufw allow {joinPort}/udp || true");
         if (ufw.Output.Contains("Rule", StringComparison.Ordinal)) progress($"firewall: opened UDP {joinPort}");
         progress($"installed {layout.Unit}");
     }
+
+    /// <summary>
+    /// Scheduled restarts run on the machine (restart.sh), so they happen while ModderLords is closed too. The timer
+    /// fires ten minutes before the restart is due, for the warnings; it counts from each start of the server, which
+    /// restarts it. Zero hours removes the profile's interval and stops its timer.
+    /// </summary>
+    public void InstallRestarts(RemoteLayout layout, int hours)
+    {
+        shell.WriteText(RemoteLayout.RestartScript, Scripts.Read("restart.sh"));
+        shell.WriteText("/etc/systemd/system/modderlords-restart@.service", Scripts.Read("modderlords-restart@.service"));
+        shell.WriteText("/etc/systemd/system/modderlords-restart@.timer", Scripts.Read("modderlords-restart@.timer"));
+        if (hours > 0)
+        {
+            Must(shell.Run($"mkdir -p {Q(layout.RestartTimerDropIn)}"), "set up scheduled restarts");
+            shell.WriteText(layout.RestartTimerDropIn + "/interval.conf", RestartInterval(hours));
+        }
+        else
+        {
+            shell.Run($"systemctl stop {Q(layout.RestartTimer)} 2>/dev/null; rm -rf {Q(layout.RestartTimerDropIn)}");
+        }
+    }
+
+    /// <summary>The timer's drop-in: it fires ten minutes before the restart is due, counted from the server's start.</summary>
+    public static string RestartInterval(int hours) => $"[Timer]\nOnActiveSec={hours * 60 - 10}min\n";
 
     private bool CopyIfPresent(string local, string remote, bool overwrite)
     {

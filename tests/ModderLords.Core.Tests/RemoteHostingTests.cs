@@ -103,6 +103,36 @@ public class RemoteHostingTests : IDisposable
     }
 
     [Fact]
+    public void Live_settings_use_a_folder_on_the_machine()
+    {
+        var spec = RemoteLaunchSpec.From(Plan(new Dictionary<string, string>
+        {
+            [ModderLords.Coop.Live.LiveProtocol.EnvVar] = @"C:\Users\me\AppData\Local\ModderLords\live\Linux",
+        }), Layout, [], acceptEula: false);
+
+        Assert.Equal("/var/lib/modderlords/linux-test/live", spec.Environment[ModderLords.Coop.Live.LiveProtocol.EnvVar]);
+        Assert.DoesNotContain(ModderLords.Coop.Live.LiveProtocol.EnvVar, spec.Dropped);
+        Assert.Equal("/var/lib/modderlords/linux-test/ModderLords/bans.json", Layout.Bans);
+    }
+
+    [Fact]
+    public void A_scheduled_restart_is_warned_ten_minutes_ahead_by_the_machine_itself()
+    {
+        Assert.Equal("[Timer]\nOnActiveSec=230min\n", LinuxServerSetup.RestartInterval(4));
+        Assert.Equal("modderlords-restart@linux-test.timer", Layout.RestartTimer);
+
+        var unit = Scripts.Read("modderlords-coop@.service");
+        Assert.Contains("ExecStartPost=-+/usr/bin/systemctl restart modderlords-restart@%i.timer", unit);
+        Assert.Contains("ExecStopPost=-+/usr/bin/systemctl stop modderlords-restart@%i.timer", unit);
+        Assert.Contains("ExecStart=/opt/modderlords/restart.sh %i", Scripts.Read("modderlords-restart@.service"));
+        Assert.Contains("[Timer]", Scripts.Read("modderlords-restart@.timer"));
+        var script = Scripts.Read("restart.sh");
+        Assert.Contains("modderlords.announce", script);
+        Assert.Contains("The server restarts in 10 minutes. The campaign is saved first; rejoin once it is back.", script);
+        Assert.DoesNotContain("\r", script);
+    }
+
+    [Fact]
     public void A_variable_naming_a_folder_on_this_pc_is_left_out_and_said()
     {
         var spec = RemoteLaunchSpec.From(Plan(new Dictionary<string, string>
