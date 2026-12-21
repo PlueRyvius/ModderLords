@@ -61,7 +61,7 @@ public static class LaunchDecisions
         {
             var stock = prepared.Catalog.Modules.Any(x => x.IsStock && x.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase));
             var coop = ModderLords.Core.Export.ClientManifest.CoopClientModuleIds.Contains(mod.Id);
-            DecisionRecord.Record($"server.mod.{mod.Id}", "left out",
+            DecisionRecord.Record($"server.mod.{mod.Id}", coop || stock ? DecisionRecord.ServerCopy : "left out",
                 coop ? "The Coop mod itself: the server runs its own copy from the server package."
                 : stock ? "The server package already has its own copy of this module."
                 : "Ticked in the profile but not found on this PC, so the server can't load it.",
