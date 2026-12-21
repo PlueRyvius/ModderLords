@@ -401,6 +401,11 @@ Two small in-game modules ship with ModderLords:
   **Settings sync** on the Server tab. **Launch client** installs and updates the player's copy, so nobody copies it
   by hand.
 
+  A player's copy only updates when they start the game from ModderLords (Play or Launch client). Their ModderLords
+  must also be the same version as the host's: a newer ModderLords ships a newer ModderLords Compat, and Coop refuses
+  the join when the versions differ. When that happens, the host's Console says which player copy differs and to
+  update ModderLords. Dropping the player's logs onto ModderLords says the same.
+
 When a player makes a new character on a server that is already running, ModderLords Compat runs the setup steps
 mods declare for a new player on the server too, once, using the server's settings. Before, a player who joined a
 running server and made a character missed the setup such a mod does when a character is made.

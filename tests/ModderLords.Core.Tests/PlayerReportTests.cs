@@ -124,6 +124,16 @@ public sealed class PlayerReportTests
     public void Other_lines_and_refusals_are_not_reported(string line) => Assert.Null(JoinRefusalWatch.Observe(line));
 
     [Fact]
+    public void Only_modules_ModderLords_installs_count_as_its_own()
+    {
+        var found = JoinRefusalWatch.FromModderLords([
+            new ReportedMismatch("ModderLords.Compat", "v0.1.67", "v0.1.66"), new ReportedMismatch("BetterTime", "v1", "v2"),
+            new ReportedMismatch("bellumcivile.coopcompat", "v1", null)]);
+        Assert.Equal(["ModderLords.Compat", "bellumcivile.coopcompat"], found.Select(f => f.Id));
+        Assert.Equal("ModderLords.Compat (server v0.1.67, player v0.1.66)", JoinRefusalWatch.Describe(found[0]));
+    }
+
+    [Fact]
     public void The_same_differences_in_another_order_are_one_key()
     {
         var a = new[] { new ReportedMismatch("A", "1", "2"), new ReportedMismatch("B", null, null) };
