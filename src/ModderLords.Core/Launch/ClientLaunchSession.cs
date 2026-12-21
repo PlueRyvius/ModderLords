@@ -1,4 +1,4 @@
-using ModderLords.Core.Compat;
+﻿using ModderLords.Core.Compat;
 using ModderLords.Core.Modules;
 using System.Collections.Immutable;
 using ModderLords.Core.Profiles;
@@ -51,6 +51,11 @@ public static class ClientLaunchSession
         ModuleCatalog catalog;
         if (scanned is { } s) (catalog, gameRoot) = s;
         else catalog = Scan(profile, out gameRoot);
+        Support.DecisionRecord.Record("client.game", gameRoot is null ? "none" : "found",
+            gameRoot is null ? "Bannerlord install not found. Set the game folder in the profile."
+            : profile.GameRoot is not null ? "The game folder set in the profile." : "The first Steam library holding Bannerlord.",
+            ("gameRoot", gameRoot), ("profileFolder", profile.GameRoot),
+            ("gameVersion", gameRoot is null ? null : CoopGameSupport.GameVersion(gameRoot)));
         if (gameRoot is null)
             throw new InvalidOperationException("Bannerlord install not found. Set the game folder in the profile.");
         messages.AddRange(catalog.Problems.Select(p => "catalog: " + p));
@@ -99,6 +104,17 @@ public static class ClientLaunchSession
         // A Coop built for another game version crashes this game as it loads; say so before it does.
         if (mods.FirstOrDefault(m => CoopGameSupport.IsCoop(m.Id)) is { } coop && CoopGameSupport.Warning(coop, gameRoot, installedOfficials) is { } coopWarning)
             messages.Add(coopWarning);
+        {
+            var loaded = mods.FirstOrDefault(m => CoopGameSupport.IsCoop(m.Id));
+            var swapped = coopAt >= 0 && loaded is not null && !profile.Mods.Any(p => p.Enabled && p.Id.Equals(loaded.Id, StringComparison.OrdinalIgnoreCase));
+            var warning = loaded is null ? null : CoopGameSupport.Warning(loaded, gameRoot, installedOfficials);
+            Support.DecisionRecord.Record("client.coop", loaded is null ? "not used" : warning is not null ? "mismatched" : swapped ? "swapped" : "loaded",
+                loaded is null ? "The profile loads no Coop mod."
+                : warning ?? (swapped ? $"The profile names another Coop, built for a different game version; {loaded.Id} is built for this one and loads in its place."
+                    : $"{loaded.Id} is built for this game version."),
+                ("coop", loaded?.Id), ("version", loaded?.Version.ToString()), ("builtFor", loaded is null ? null : CoopGameSupport.BuiltFor(loaded)),
+                ("gameVersion", thisGame), ("folder", loaded?.FolderPath));
+        }
 
         var order = LoadOrder.Compute(officials, mods, preferredOrder, LoadOrder.Profile.Client,
             profile.ManualLoadOrder ? LoadOrder.OrderPolicy.Manual : LoadOrder.OrderPolicy.Suggest,

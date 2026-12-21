@@ -200,6 +200,8 @@ internal static class SupportReportService
         if (Environment.UserName.Length >= 4) secrets.Add(Environment.UserName);
         if (Environment.MachineName.Length >= 4) secrets.Add(Environment.MachineName);
         AddStructuredConfiguration(serverPaths, generated, warnings, new SupportRedactor(tokens, secrets));
+        AddServerDetails(profile, serverPaths, generated);
+        generated.Add(new SupportGeneratedText("decisions.json", DecisionRecord.ToJson(), 100, true));
 
         var categories = sources.GroupBy(s => FriendlyCategory(s.Category))
             .Select(g => new SupportCategoryEstimate(g.Key, DetailFor(g.Key), SupportBundleBuilder.EstimateSourceBytes(g)))
@@ -251,6 +253,9 @@ internal static class SupportReportService
         AddRecent(result, launcherLogs, "creation-*.log", 4, "world creation diagnostics", 95);
         AddRecent(result, launcherLogs, "creation-*.json", 2, "world creation diagnostics", 95);
         AddIfFile(result, Path.Combine(launcherLogs, "app-errors.log"), "application errors", 100);
+        AddIfFile(result, Path.Combine(launcherLogs, DecisionRecord.FileName), DecisionCategory, 98);
+        AddIfFile(result, Path.Combine(launcherLogs, DecisionRecord.OldFileName), DecisionCategory, 60);
+        AddIfFile(result, Path.Combine(ProfileStore.RootDir, "ui-state.json"), "app settings", 85);
 
         if (paths is not null)
         {
@@ -396,6 +401,57 @@ internal static class SupportReportService
         }
     }
 
+    /// <summary>
+    /// The server that would run: where its package is, the Coop and game versions it carries (not the player's), and
+    /// what it can run. A report otherwise has only this PC's game and Coop client versions.
+    /// </summary>
+    private static void AddServerDetails(Profile profile, ServerPaths? paths, List<SupportGeneratedText> generated)
+    {
+        object value;
+        try
+        {
+            value = paths is null
+                ? new { Found = false, Remote = !string.IsNullOrWhiteSpace(profile.Server.RemoteHost) }
+                : new
+                {
+                    Found = Directory.Exists(paths.DedicatedServerRoot),
+                    Remote = !string.IsNullOrWhiteSpace(profile.Server.RemoteHost),
+                    Root = paths.DedicatedServerRoot,
+                    paths.ViewRoot,
+                    CoopVersion = ModderLords.Core.CoopDownload.CoopInstaller.ServerCoopVersion(paths.DedicatedServerRoot),
+                    GameVersion = ManifestVersion(Path.Combine(paths.StockModulesRoot, "Native", "SubModule.xml")),
+                    StockModules = Directory.Exists(paths.StockModulesRoot)
+                        ? Directory.GetDirectories(paths.StockModulesRoot).Select(Path.GetFileName).OrderBy(n => n).ToArray()
+                        : [],
+                    WarSailsInPackage = Directory.Exists(Path.Combine(paths.StockModulesRoot, SaveWarSailsCheck.WarSailsModuleId)),
+                    CanRunWarSails = SaveWarSailsCheck.BuildCanRun(paths),
+                    GameplayTemplate = ModConfig.TemplatePath(paths),
+                    GameplayConfigExists = File.Exists(paths.ModConfigPath),
+                    WarSailsOn = File.Exists(paths.ModConfigPath) && LaunchSession.WarSailsOn(paths),
+                };
+        }
+        catch (Exception ex)
+        {
+            value = new { Error = ex.GetType().Name + ": " + ex.Message };
+        }
+        generated.Add(new SupportGeneratedText("configuration/server.json",
+            JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }), 100, true));
+    }
+
+    private static string? ManifestVersion(string subModuleXml)
+    {
+        try
+        {
+            if (!File.Exists(subModuleXml)) return null;
+            var doc = new System.Xml.XmlDocument();
+            doc.Load(subModuleXml);
+            return (doc.SelectSingleNode("/Module/Version") as System.Xml.XmlElement)?.GetAttribute("value");
+        }
+        catch { return null; }
+    }
+
+    public const string DecisionCategory = "decision record";
+
     private static bool SensitiveSetting(string path) =>
         new[] { "password", "passwd", "token", "secret", "credential", "authorization", "cookie", "webhook", "apiKey", "accessKey" }
             .Any(key => path.Contains(key, StringComparison.OrdinalIgnoreCase));
@@ -442,7 +498,8 @@ internal static class SupportReportService
         "engine crash metadata" => "Crash metadata",
         "compatibility traces" or "compatibility recipes" => "Compatibility diagnostics",
         ModLogCategory => "Mod logs",
-        "configuration" => "Configuration files",
+        "configuration" or "app settings" => "Configuration files",
+        DecisionCategory => "Decision record",
         _ => value,
     };
 
@@ -452,7 +509,8 @@ internal static class SupportReportService
         "Server and engine logs" => "Recent Coop server output, the game's own logs from the last few starts, and Bannerlord error logs",
         "Crash metadata" => "Text/JSON/XML from the newest crash folder; never minidumps",
         "Mod logs" => "Logs your mods wrote in the last three days (ModLogs and the game's log folder)",
-        "Configuration files" => "Server and gameplay configuration, passed through secret redaction",
+        "Configuration files" => "Server, gameplay and app settings, passed through secret redaction",
+        "Decision record" => "What ModderLords chose to show, hide, allow or refuse, and why, from this and recent runs",
         _ => "Recent relevant text diagnostics",
     };
 

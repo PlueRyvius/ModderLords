@@ -114,6 +114,11 @@ public static class ClientManifest
             if (server.Any(s => s.Id.Equals(kv.Key, StringComparison.OrdinalIgnoreCase))) continue;
             result.Add(new ClientCheck(kv.Key, null, kv.Value.version, true, kv.Key.Equals("NavalDLC", StringComparison.OrdinalIgnoreCase) ? "DLC must be disabled" : "enabled on client but not on server"));
         }
+        var bad = result.Where(r => r.Verdict != "ok").ToList();
+        Support.DecisionRecord.Record("client.matchesServer", bad.Count == 0 ? "matches" : "differs",
+            bad.Count == 0 ? "This PC's launcher matches the server's mod list."
+            : $"This PC's launcher differs from the server's mod list in {bad.Count} place(s): " + string.Join("; ", bad.Take(5).Select(r => $"{r.Id}: {r.Verdict}")) + ".",
+            bad.Select((r, i) => ($"{i + 1:D2}", (object?)$"{r.Id}: {r.Verdict} (server {r.ServerVersion ?? "-"}, this PC {r.ClientVersion ?? "-"})")).ToArray());
         return result;
     }
 

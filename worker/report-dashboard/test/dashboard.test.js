@@ -248,7 +248,8 @@ test("logs sent from Report a problem have their own list, since they have no re
   const crash = add(db, {});
   db.raw.prepare("INSERT INTO report_bundles VALUES ('with-a-report', ?, ?, 2048, ?)").run(crash, day(0), day(0));
   db.raw.prepare("INSERT INTO report_bundles VALUES ('2e8k-xgvk-ex6y-46te', NULL, ?, 630778, ?)").run(day(1), day(1));
-  db.raw.prepare("INSERT INTO bundle_summaries VALUES ('2e8k-xgvk-ex6y-46te', ?)").run(JSON.stringify({ description: "Party names <i>wrong</i>", mode: "Host", game: "v1.5.7", mods: 44, warnings: 6, lastLaunch: "Engine exited <b>badly</b>" }));
+  db.raw.prepare("INSERT INTO bundle_summaries VALUES ('2e8k-xgvk-ex6y-46te', ?)").run(JSON.stringify({ description: "Party names <i>wrong</i>", mode: "Host", game: "v1.5.7", coop: "v0.1.10", serverCoop: "v0.1.8", mods: 44, warnings: 6, lastLaunch: "Engine exited <b>badly</b>",
+    decisions: ["host.newWorld.warSails: hidden. <No> War Sails."] }));
   db.raw.prepare("INSERT INTO report_bundles VALUES ('never-sent', NULL, ?, NULL, NULL)").run(day(0));
   // A player's send and the host's from the same Steam lobby link to each other; one from another lobby does not.
   db.raw.prepare("INSERT INTO report_bundles VALUES ('host-send', NULL, ?, 100, ?)").run(day(2), day(2));
@@ -266,7 +267,8 @@ test("logs sent from Report a problem have their own list, since they have no re
   assert.match(text, /\u201cParty names &lt;i&gt;wrong&lt;\/i&gt;\u201d/, "the player's words, escaped");
   assert.match(text, /href="\/bundle\/2e8k-xgvk-ex6y-46te"/);
   assert.match(text, /616 KB/);
-  assert.match(text, /Host · game v1\.5\.7 · 44 mods/);
+  assert.match(text, /Host · game v1\.5\.7 · Coop v0\.1\.10 · server Coop v0\.1\.8 · 44 mods/);
+  assert.match(text, /ModderLords chose:<\/b><ul><li>host\.newWorld\.warSails: hidden\. &lt;No&gt; War Sails\.<\/li>/, "the choices, escaped");
   assert.match(text, /Engine exited &lt;b&gt;badly&lt;\/b&gt;/);
   assert.match(text, /6 warnings before it/);
   const row = (id) => new RegExp(`<tr id="send-${id}">[\\s\\S]*?</tr>`).exec(text)?.[0] ?? "";

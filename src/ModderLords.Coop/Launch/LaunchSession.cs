@@ -73,6 +73,7 @@ public sealed class LaunchSession
     {
         var gameRoot = profile.GameRoot ?? ModuleCatalog.FindGameRoot(ServerPaths.SteamLibraries().ToList());
         var choice = ServerPaths.ChooseRoot(profile.DedicatedServerRoot, gameRoot);
+        LaunchDecisions.RecordServerChoice(profile, gameRoot, choice);
         note = choice.Note;
         return choice.Root is { } root ? ServerView.For(ServerPaths.Create(root)) : null;
     }
@@ -273,6 +274,21 @@ public sealed class LaunchSession
 
     public static Prepared Prepare(Profile profile, bool applySideEffects = true, bool allowWorldCreation = false,
         (ModuleCatalog Catalog, string? GameRoot)? scanned = null, bool experimentalCompat = false)
+    {
+        if (!applySideEffects) return PrepareCore(profile, applySideEffects, allowWorldCreation, scanned, experimentalCompat);
+        Prepared prepared;
+        try { prepared = PrepareCore(profile, applySideEffects, allowWorldCreation, scanned, experimentalCompat); }
+        catch (InvalidOperationException ex)
+        {
+            LaunchDecisions.RecordRefused(profile, ex);
+            throw;
+        }
+        LaunchDecisions.RecordPrepared(profile, prepared);
+        return prepared;
+    }
+
+    private static Prepared PrepareCore(Profile profile, bool applySideEffects, bool allowWorldCreation,
+        (ModuleCatalog Catalog, string? GameRoot)? scanned, bool experimentalCompat)
     {
         var compatDb = CompatDb.Current;
         var messages = new List<string>();
