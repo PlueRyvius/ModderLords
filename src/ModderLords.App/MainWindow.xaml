@@ -238,11 +238,11 @@
                     <!-- The commissions board, in the empty middle of the bar: players ask for a mod to be made to work in
                          Coop and donate toward it. The column after it is star-sized but capped, so on a wide window the
                          button floats toward the middle and on a narrow one both sides give way equally. -->
-                    <Button Grid.Column="1" Style="{StaticResource CoopPatchButton}" VerticalAlignment="Center" Margin="12,0,0,0" Padding="14,4"
+                    <Button Grid.Column="1" Style="{StaticResource CoopPatchButton}" VerticalAlignment="Center" Margin="12,0,0,0" Padding="22,7" FontSize="16"
                             Click="CommissionsBoard_Click"
                             ToolTip="{l:T 'Opens the ModderLords commissions board in your browser. Ask for a mod to be made to work in Coop, or donate toward one already asked for. Every patch is released free for everyone.'}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xEA86;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="&#xEA86;" FontFamily="Segoe MDL2 Assets" FontSize="18" VerticalAlignment="Center" Margin="0,0,10,0" />
                             <TextBlock Text="{l:T 'Want a mod in Coop? Request it here'}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
