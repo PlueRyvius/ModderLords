@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         // F1 opens the help at the tab in front.
         InputBindings.Add(new KeyBinding(new CommunityToolkit.Mvvm.Input.RelayCommand(() => ShowHelp(CurrentTabName())), Key.F1, ModifierKeys.None));
         ViewModel.ExperimentalCompat = _ui.ExperimentalCompat;
+        ViewModel.AreYouCool = _ui.AreYouCool;
         ViewModel.AutoSubscribeWorkshop = _ui.AutoSubscribeWorkshop;
         ViewModel.AlwaysSubscribeCoop = _ui.AlwaysSubscribeCoop;
         ViewModel.SendServerReports = _ui.SendServerReports;
@@ -113,6 +114,11 @@ public partial class MainWindow : Window
         {
             ApplyModeToColumns(ViewModel.Mode == AppMode.Host);
             _ui.ExperimentalCompat = ViewModel.ExperimentalCompat;
+            UiStateStore.Save(_ui);
+        }
+        if (e.PropertyName == nameof(MainViewModel.AreYouCool))
+        {
+            _ui.AreYouCool = ViewModel.AreYouCool;
             UiStateStore.Save(_ui);
         }
         if (e.PropertyName == nameof(MainViewModel.AutoSubscribeWorkshop))

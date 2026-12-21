@@ -670,29 +670,33 @@
                     <Grid Margin="4">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="900" /><ColumnDefinition Width="*" MaxWidth="700" /></Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,24,0">
-                            <!-- Saved per profile (ServerSettings.RemoteHost). A Linux server is ModderLords.Remote's
-                                 LinuxServerHost behind the same IServerHost as a server on this PC. -->
-                            <TextBlock Text="{l:T 'Where the server runs'}" FontWeight="Bold" FontSize="14" Margin="0,0,0,6" />
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                <ComboBox ItemsSource="{Binding ServerLocations}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                          SelectedValue="{Binding ServerLocationValue}" MinWidth="320"
-                                          ToolTip="{l:T 'This PC runs the server here, as before. A Linux server runs it on a machine you log in to over SSH, such as a VPS: ModderLords sets it up and sends Coop and your mods. Changes take effect at the next launch.'}">
-                                    <ComboBox.Style>
-                                        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ComboBox.Style>
-                                </ComboBox>
-                                <Button Content="{l:T 'Add Linux server…'}" Command="{Binding AddLinuxServerCommand}" Margin="8,0,0,0" />
+                            <!-- Hidden until "Are you Cool?" is ticked on the Thank you tab (UiState.AreYouCool), unless the
+                                 profile already runs on a Linux server. -->
+                            <StackPanel Visibility="{Binding ShowServerLocation, Converter={StaticResource BoolToVis}}">
+                                <!-- Saved per profile (ServerSettings.RemoteHost). A Linux server is ModderLords.Remote's
+                                     LinuxServerHost behind the same IServerHost as a server on this PC. -->
+                                <TextBlock Text="{l:T 'Where the server runs'}" FontWeight="Bold" FontSize="14" Margin="0,0,0,6" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <ComboBox ItemsSource="{Binding ServerLocations}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                              SelectedValue="{Binding ServerLocationValue}" MinWidth="320"
+                                              ToolTip="{l:T 'This PC runs the server here, as before. A Linux server runs it on a machine you log in to over SSH, such as a VPS: ModderLords sets it up and sends Coop and your mods. Changes take effect at the next launch.'}">
+                                        <ComboBox.Style>
+                                            <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ComboBox.Style>
+                                    </ComboBox>
+                                    <Button Content="{l:T 'Add Linux server…'}" Command="{Binding AddLinuxServerCommand}" Margin="8,0,0,0" />
+                                </StackPanel>
+                                <Border Margin="0,4,0,4" Padding="8,6" BorderThickness="1" BorderBrush="{DynamicResource WarningForeground}"
+                                        Visibility="{Binding IsRemote, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding RemoteNote}" TextWrapping="Wrap" />
+                                </Border>
+                                <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,0,0,16"
+                                           Text="{l:T 'Saved with the profile (Save, or Launch). It cannot change while the server is running.'}" />
                             </StackPanel>
-                            <Border Margin="0,4,0,4" Padding="8,6" BorderThickness="1" BorderBrush="{DynamicResource WarningForeground}"
-                                    Visibility="{Binding IsRemote, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{Binding RemoteNote}" TextWrapping="Wrap" />
-                            </Border>
-                            <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,0,0,16"
-                                       Text="{l:T 'Saved with the profile (Save, or Launch). It cannot change while the server is running.'}" />
 
                             <TextBlock Text="{l:T 'Server upkeep'}" FontWeight="Bold" FontSize="14" Margin="0,0,0,6" />
                             <Grid Margin="0,0,0,4">

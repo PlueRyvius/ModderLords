@@ -78,6 +78,12 @@ public sealed class UiState
     /// </summary>
     public bool SendServerReports { get; set; } = true;
 
+    /// <summary>
+    /// "Are you Cool?" at the bottom of the Thank you tab. Off by default; on shows the Host tab's Where the server runs
+    /// choice (a Linux server). A profile already set to a Linux server shows it either way. Per install, not per profile.
+    /// </summary>
+    public bool AreYouCool { get; set; }
+
     /// <summary>The Supported mods tab's "For every mod" box was folded away. Open until someone closes it.</summary>
     public bool SupportedGeneralCollapsed { get; set; }
 

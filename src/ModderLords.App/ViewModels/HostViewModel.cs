@@ -1951,6 +1951,12 @@ public partial class HostViewModel : ObservableObject
     /// <summary>The profile's server runs on a Linux machine: the Server tab hides what only a Windows server has.</summary>
     public bool IsRemote => !string.IsNullOrEmpty(Profile.Server.RemoteHost);
 
+    /// <summary>
+    /// Show Where the server runs: only once "Are you Cool?" is ticked on the Thank you tab, or when the profile already
+    /// runs on a Linux server (so it can be switched back to This PC).
+    /// </summary>
+    public bool ShowServerLocation => Main.AreYouCool || IsRemote;
+
     /// <summary>The Host tab's note for a Linux server: where players join and what closing ModderLords does.</summary>
     public string RemoteNote
     {
@@ -1964,11 +1970,12 @@ public partial class HostViewModel : ObservableObject
         }
     }
 
-    private void RaiseServerLocation()
+    internal void RaiseServerLocation()
     {
         OnPropertyChanged(nameof(ServerLocationValue));
         OnPropertyChanged(nameof(IsRemote));
         OnPropertyChanged(nameof(RemoteNote));
+        OnPropertyChanged(nameof(ShowServerLocation));
     }
 
     /// <summary>This PC, then every Linux machine added on this PC (and the profile's, if it was removed since).</summary>

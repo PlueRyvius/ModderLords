@@ -74,9 +74,10 @@ Tick the server's mods, pick a world on **Saves**, and press **Launch server**. 
 [More](#hosting)
 
 ### Host on a Linux server or VPS?
-<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, rent a server, 24/7, always on, another machine -->
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, rent a server, 24/7, always on, another machine, are you cool, cool -->
 
-On the **Host** tab, press **Add Linux server…** and give its address, user and password, then pick it under **Where
+First tick **Are you Cool?** at the bottom of the **Thank you** tab; until then the Host tab doesn't show it. Then, on
+the **Host** tab, press **Add Linux server…** and give its address, user and password, then pick it under **Where
 the server runs** and press **Launch server**. ModderLords sets the machine up and sends Coop and your mods. The
 server keeps running when you close ModderLords, and players join it by address. [More](#hosting-on-a-linux-machine)
 
@@ -164,7 +165,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 | **Share** | The exact mod list to send players (as a file, or as a short share code such as `ML-7KQ2XD`), and a check that a PC matches the server. [More](../README.md#share) |
 | **Performance** | Tick rate, frame times, CPU, memory and network, compared with this session's own normal range. [More](../README.md#performance) |
 | **Supported mods** | Which popular mods work in co-op, and how ModderLords supports each. [Below](#the-supported-mods-tab) |
-| **Thank you** | The donors who support ModderLords, the work that went into it, and a place to suggest the next mod to make work with Coop and vote on others' suggestions. |
+| **Thank you** | The donors who support ModderLords, the work that went into it, and a place to suggest the next mod to make work with Coop and vote on others' suggestions. **Are you Cool?** at the bottom shows the Host tab's Linux server choice. |
 
 ## The top bar, bottom bar and banners
 <!-- help-keywords: buttons, toolbar, top bar, status, theme, dark, light, folders, game not found, unblock, blocked, banner -->
@@ -412,8 +413,9 @@ ModderLords adds its compat module right after it, and installs it on players' g
 <!-- help-keywords: pause, speed, time, restart, upkeep, gameplay rules, presets, freeze, protect kingdoms, perks, age, aging, old age, offline, away, while you were away, summary, news, rejoin -->
 
 - **Where the server runs**: **This PC**, or a Linux machine you added with **Add Linux server…**. Saved with the
-  profile; it cannot change while the server runs. [Hosting on a Linux machine](#hosting-on-a-linux-machine)
-  says how that works.
+  profile; it cannot change while the server runs. It shows only once **Are you Cool?** is ticked at the bottom of the
+  **Thank you** tab, or when the profile already runs on a Linux server.
+  [Hosting on a Linux machine](#hosting-on-a-linux-machine) says how that works.
 - **Campaign time**: Pause, 1x and 2x buttons that work while the server runs. **Pause while a player is joining**
   holds the world still from the moment someone connects until they reach the map, then goes back to the speed it
   ran at.
@@ -456,6 +458,8 @@ off. It needs Ubuntu 22.04 or 24.04 or Debian 12 on a 64-bit Intel or AMD proces
 that can use sudo without a password). Coop and your mods still have to be on this PC: ModderLords sends them from
 here.
 
+- **Showing it.** Tick **Are you Cool?** at the bottom of the **Thank you** tab. It is saved for this PC, not per
+  profile. Until then the Host tab hides **Where the server runs**, unless the profile already uses a Linux server.
 - **Adding the machine.** On the **Host** tab, press **Add Linux server…**. Give it a name, its address, the SSH port
   (usually 22), the user and the password.
   - ModderLords shows the machine's SSH key to confirm. Your provider's panel usually shows the same key. If it ever
