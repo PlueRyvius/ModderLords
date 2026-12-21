@@ -121,6 +121,9 @@ To try the tab against a local worker (`npx wrangler dev`), start ModderLords wi
 
 - Every field is checked and the list is re-written from the known ones; an unknown field is refused. The app's
   read-only `CoopPositionUnknown` and `ClientOptionalIds` are accepted and dropped. `ExportedAt` keeps only the day.
+- `ServerAddress` (optional): where players join a host's Linux server with Direct IP, `address:port` (IPv6 in
+  brackets). Anything else is refused. An app from before this field never sends it; an app that sends it to a
+  worker from before it shares the list again without it.
 - Nothing about the sender is stored with a list. A list is deleted 90 days after it was last read (reading moves
   that forward, at most once a day); sharing clears out expired ones.
 - 10 lists an hour and 30 a day per sender, 2000 a day in all; 120 lookups an hour per sender, so codes (six

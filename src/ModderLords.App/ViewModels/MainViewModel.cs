@@ -2567,7 +2567,10 @@ public partial class MainViewModel : ObservableObject
         RefreshPreview();
         var shared = IsHost ? Host?.ClientTarget : null;
         var modules = shared?.Modules ?? _preview?.Modules;
-        return modules is null ? null : ModListFile.From(modules, IsHost ? Host?.ClientProfile ?? Profile : Profile, "ModderLords");
+        if (modules is null) return null;
+        var file = ModListFile.From(modules, IsHost ? Host?.ClientProfile ?? Profile : Profile, "ModderLords");
+        // A Linux server has no Steam listing: the list says where to join it.
+        return IsHost && Host?.ServerAddressForPlayers is { } address ? file with { ServerAddress = address } : file;
     }
 
     // ---- export ------------------------------------------------------------------------------------
@@ -2618,6 +2621,8 @@ public partial class MainViewModel : ObservableObject
     /// <summary>The rest of an import once the list is read: from the file picker, a dropped file or a share code.</summary>
     internal void ImportListFrom(ModListFile file, string label)
     {
+        if (file.ServerAddress is { } address)
+            Log(LogCategory.Tool, $"[ModderLords] {label}: the host's server is at {address}; join it with Direct IP in Coop's server list");
         var win = new ImportListWindow(file, label, ProfileStore.List().ToList(), AutoSubscribeWorkshop, AlwaysSubscribeCoop) { Owner = Application.Current.MainWindow };
         if (win.ShowDialog() != true) return;
         AutoSubscribeWorkshop = win.AutoSubscribe;

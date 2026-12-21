@@ -2096,6 +2096,16 @@ public partial class HostViewModel : ObservableObject
     /// </summary>
     public bool ShowServerLocation => Main.AreYouCool || IsRemote;
 
+    /// <summary>
+    /// Where players join this profile's server with Direct IP ("address:port"), for share codes: known for a server on
+    /// a Linux machine. Null for a server on this PC, whose players find it on Steam (and whose public address this PC
+    /// does not know).
+    /// </summary>
+    public string? ServerAddressForPlayers =>
+        Profile.Server.RemoteHost is { Length: > 0 } name && RemoteHosts.Find(name) is { } host && host.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+            ? ModListFile.FormatServerAddress(host.Address, Profile.Server.JoinPort)
+            : null;
+
     /// <summary>The Host tab's note for a Linux server: where players join and what closing ModderLords does.</summary>
     public string RemoteNote
     {

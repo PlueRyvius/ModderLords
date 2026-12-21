@@ -7,6 +7,12 @@
     <DockPanel Margin="10">
         <TextBlock DockPanel.Dock="Top" x:Name="Header" FontWeight="Bold" Margin="0,0,0,2" TextWrapping="Wrap" />
         <TextBlock DockPanel.Dock="Top" x:Name="SourceLine" Foreground="{DynamicResource MutedForeground}" Margin="0,0,0,8" TextWrapping="Wrap" />
+        <!-- A list from a host whose server runs on a Linux machine says where to join it (no Steam listing there). -->
+        <DockPanel DockPanel.Dock="Top" x:Name="ServerRow" Visibility="Collapsed" Margin="0,0,0,8">
+            <TextBlock Text="{l:T 'Join the host\&#x27;s server with Direct IP in Coop\&#x27;s server list:'}" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="{l:T 'Copy'}" Click="CopyAddress_Click" MinWidth="60" Margin="6,0,0,0" />
+            <TextBox x:Name="ServerAddress" IsReadOnly="True" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center" />
+        </DockPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Right" FlowDirection="RightToLeft">
             <Button Content="{l:T 'Cancel'}" IsCancel="True" MinWidth="80" Margin="4,0" />

@@ -26,6 +26,11 @@ public partial class ImportListWindow : Window
                       + (file.Coop is null ? "" : $", Coop {file.Coop.Version}");
         SourceLine.Text = $"{path}\nExported {file.ExportedAt.LocalDateTime:g}"
                           + (file.ExportedBy is null ? "" : $" by {file.ExportedBy}") + ". Listed in load order.";
+        if (file.ServerAddress is { } address)
+        {
+            ServerAddress.Text = address;
+            ServerRow.Visibility = Visibility.Visible;
+        }
         // Roles in the Mods tab's words. Run with the tick is "Server only" there; a tick on any other role is kept
         // beside it, because it does not change what that role is.
         Listing.Text = string.Join("\n", file.Mods.Select((m, i) =>
@@ -38,6 +43,12 @@ public partial class ImportListWindow : Window
         var name = suggested;
         for (var n = 2; existingProfiles.Contains(name, StringComparer.OrdinalIgnoreCase); n++) name = $"{suggested} ({n})";
         ProfileName.Text = name;
+    }
+
+    private void CopyAddress_Click(object sender, RoutedEventArgs e)
+    {
+        try { Clipboard.SetText(ServerAddress.Text); }
+        catch (System.Runtime.InteropServices.ExternalException) { /* busy clipboard: the address is selectable too */ }
     }
 
     private void Import_Click(object sender, RoutedEventArgs e)
