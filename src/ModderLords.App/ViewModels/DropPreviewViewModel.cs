@@ -37,7 +37,9 @@ public partial class DropModRow : ObservableObject
 
     /// <summary>Missing requirements and warnings, one per line; empty when there are none.</summary>
     public string Details => string.Join(Environment.NewLine,
-        (Plan.MissingDependencies.Count == 0 ? [] : new[] { Loc.F("Needs {0}, which is not installed.", string.Join(", ", Plan.MissingDependencies)) })
+        (Plan.MissingDependencies.Count == 0 ? [] : new[] { Plan.MissingDependencies.Count == 1
+            ? Loc.F("Needs {0}, which is not installed.", Plan.MissingDependencies[0])
+            : Loc.F("Needs {0}, which are not installed.", string.Join(", ", Plan.MissingDependencies)) })
         .Concat(Plan.Sides.Count > 1 ? [Loc.T("Ships separate client and server copies; both are kept.")] : [])
         .Concat(Plan.Warnings));
 

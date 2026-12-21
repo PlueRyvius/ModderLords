@@ -468,7 +468,10 @@ the server too. `--keep-client` leaves the game open.
 2. With a world (`--world`, or the suite's `"world"`, which wins), `<data>\test-worlds\NAME.sav` (and its Coop session file) is
    copied over the server's `mltest-NAME` save (the last run's copy is deleted, not kept), and the server loads that.
    Without one, a profile whose world ModderLords generates uses its own test world (Worlds, above; `--new-world`
-   makes it again), and any other profile's save is used as it is.
+   makes it again), and any other profile's save is copied fresh, with its Coop session file, over the server's
+   `mltest-own-<save>` (built 2026-12-20). The server's shutdown save then lands on that copy, never on the profile's
+   own: before, a run on the save itself wrote it back with the test players in its session file, and the next run's
+   `newPlayer` suites joined as those players' heroes.
 3. A run folder is created under `<data>\tests\`. The server is started with `MODDERLORDS_TEST_RUN` in its launch
    plan; the player's game with `/modderlords-test` (plus the smoke test's automatic join).
 4. Once the game is on the campaign map, the steps run in order. Then the game and server are closed.
@@ -522,6 +525,13 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   another game. A suite with `"newPlayer": true` (core, and the `session` suites, which check the join and the hero a
   player gets) and a suite with `"after"` start from their usual world. If no hero save is made, every launch starts
   from the plain world as before.
+  **A new player is new (built 2026-12-20):** a launch with a `newPlayer` suite that starts from the run's world (the
+  profile's save, its generated test world or `--world`; not a suite's own `"world"`, not `"after"`) takes the test
+  players out of its fresh copy's Coop session file before the server starts: this PC's Steam accounts, and those ids
+  ending in `-N` (client:N). Their heroes stay in the world, unowned. A suite's own world is used as it is, since one
+  kept with the test player's hero on purpose (`session/takeover-reload`) needs it. If such a launch's player still
+  makes no character (the game's ModderLords.Compat log shows none started), the launcher adds a failed step,
+  `harness.newPlayer` on `launcher`: the suite tested a returning player.
   A suite with `"after"` continues the world another
   suite kept with `coop.saveWorld`: it gets the launch after that suite's, its server starts on the kept save (and
   Coop's session file), and it starts with that launch's values (`"$suite/step.key"`). The launcher keeps the save as
@@ -682,6 +692,15 @@ shows; `near` lists that town's villager parties, `days` first runs the clock in
 `stash.deposit` / `stash.reopen` (both open the stash as the town menu does, so the party must be in the town).
 `game.whoAmI` also takes an optional `heroName` and fails if the hero is someone else.
 
+`setup.calls` (server, `CreationSteps.cs`): in a Coop test run the server stands in for a mod two ways. Its
+`ModderLords.Testing.CoopPlayerSetup` declares a new-player step (named anew in each server process, since test worlds
+are copies of one save), and a listener on the game's OnCharacterCreationIsOver event, added at the campaign's load,
+declares nothing. Each records who `Hero.MainHero` and `Clan.PlayerClan` were. The step reads the counts for
+`heroName`: `step`, `creationEvent`, and `others` (step runs for anyone else). `expectStep`, `expectCreationEvent` and
+`expectOthers` wait for an exact count (`timeoutSeconds`, default 60), and the counts must then hold still.
+`session/new-player-setup` checks a new player gets the step once, as them, and a rejoin adds none; `session/save` and
+`session/reload` check a restarted server runs none.
+
 World steps (`WorldSteps.cs`), from the main menu, for single-player runs:
 
 - `game.createWorld` (`name`, optional `overwrite`): starts a new Sandbox campaign as the main menu's Sandbox button
@@ -726,7 +745,9 @@ Parity steps (`ParitySteps.cs`), for what quietly differs between the sides:
   (`text`) waits until a message or pop-up containing `text` has been shown at any time in the run, for a mod that must
   tell the player something ("that is off in co-op"); one shown while the game joined counts. `game.sawLog` (`text`)
   waits for a line containing `text` among the last 2000 of this side's ModderLords.Compat log, for a handler that
-  shows nothing on screen. `game.holdPopup` (`title`) leaves a notice whose title starts with `title` open instead of
+  shows nothing on screen; with `log: game` it reads the game's own log instead (`rgl_log_<pid>.txt`, where the
+  standalone co-op compat modules write), waits for `atLeast` matching lines (default 1, or more than `moreThan`, an
+  earlier step's `count`) and reports `count`. `game.holdPopup` (`title`) leaves a notice whose title starts with `title` open instead of
   closing it (below), and `game.closePopup` (`title`) answers it once it is on screen and stops holding it.
   `game.screenshot` (`name`, `delaySeconds` default 3) saves the game's screen as `evidence/shots/<name>.bmp`: with
   them, a suite shows a person what a pop-up looks like (the `away` module's away-story and away-quiet do).
@@ -808,7 +829,7 @@ All JSON Lines, one writer per file, UTF-8.
 | `run.json` | launcher | `{api, runId, suite, token}` |
 | `control.jsonl` | launcher | `{"op":"step","seq":N,"side":"client:1","step":"id","args":{...},"timeoutMs":N}`, finally `{"op":"end"}` |
 | `results-server.jsonl`, `results-client-1.jsonl` | that game | first `{"op":"hello","side","api","steps":[...],"versions":{game,coop,modderlords},"refused"?}`, then per step `{"op":"result","seq","step","side","status":"pass"/"fail","message","values":{...},"log":[...],"ms"}` |
-| `evidence\...` | games | dumps and screenshots |
+| `evidence\...` | games | dumps and screenshots; `evidence\video\` holds clips and contact sheets (`video.*` steps) |
 | `report.txt`, `report.json` | launcher | the outcome |
 
 A game's switch value is `folder|side|token`; it refuses a run whose `run.json` token differs, and a server switch
@@ -821,6 +842,7 @@ on a player's game (or the reverse).
 | `src/ModderLords.CompatSync/Testing/InGameTests.cs` | The hook API: `InGameTests`, `StepContext`, `StepWait`. TaleWorlds-free. |
 | `.../Testing/StepRunner.cs`, `TestAgent.cs` | Runs a step's waits; reads control lines, writes results. TaleWorlds-free, linked into the tests. |
 | `.../Testing/TestHost.cs`, `BuiltInSteps.cs` | The game's part: the switch, screenshot, versions; the built-in steps. |
+| `.../Testing/VideoSteps.cs` | Filming: `video.*` (ffmpeg on a background thread), `camera.set` and `mission.immortal` (applied every frame from `TestHost.Tick`), `hero.equip`. |
 | `src/ModderLords.Core/Testing/` | Suite parsing, the sequencer, the run folder, the report, the catalog (`test --list`); the test modules in `Modules/<module>/`. |
 | `src/ModderLords.Core/Smoke/SmokeRunner.cs` | `WhileOnMap` and `ExtraLaunchArguments`: the test runs inside the smoke test's join. |
 | `src/ModderLords.Coop/Testing/InGameTestRun.cs` | The run: suite selection, launches, worlds, reports. Shared by the CLI and the Tests tab. |

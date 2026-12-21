@@ -1,0 +1,17 @@
+{
+  // A player who joins gets the server's Bellum state straight away. Their PC asks for it once it has the server's
+  // campaign (StateMirror.ClientTick); before, the state came only with the server's next game day, so a player who
+  // joined saw what their own PC had until then. The server is paused first, so no new day sends it either. Fails
+  // without the ask: the compat module never logs the ask, and nothing is applied while the server is paused.
+  "api": 2,
+  "name": "state-on-join",
+  "mode": "coop",
+  "newPlayer": true,
+  "description": "A player who makes a character and joins gets the server's Bellum state without waiting for the next game day.",
+  "steps": [
+    { "id": "game.pause", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1", "args": { "expect": "State: asked the server for Bellum's state (joined)|State: applied the server's", "waitSeconds": 60 } },
+    { "compare": "bellum.factions", "sides": ["server", "client:1"] },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

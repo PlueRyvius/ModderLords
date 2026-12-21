@@ -558,6 +558,12 @@
                                     <!-- Row details are measured with unlimited width, so text only wraps with a width of its own. -->
                                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" MaxWidth="730" HorizontalAlignment="Left" Margin="0,0,0,4" Foreground="{DynamicResource MutedForeground}"
                                                Text="{l:T 'Click the version the next Launch should load. The top one, the save as it is now, is used unless you pick another. Choosing an older one changes nothing until you press Launch; then the save as it is now is backed up and the chosen version takes its place.'}" />
+                                    <!-- A Linux server's versions are on that machine; this brings the chosen one to this PC. -->
+                                    <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="8,2"
+                                            Content="{l:T 'Copy this version to this PC'}"
+                                            Command="{Binding DataContext.CopyVersionToThisPcCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                            Visibility="{Binding DataContext.IsRemote, RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="{l:T 'Puts the version chosen above in this save\&#x27;s place on this PC, with its player file. The copy that was here is backed up first. The machine keeps its own copy; nothing there changes.'}" />
                                     <!-- SelectedItem names UpdateSourceTrigger: inside a DataGrid row a binding otherwise waits for the
                                          row to commit an edit, which a read-only grid never does. -->
                                     <DataGrid ItemsSource="{Binding Versions}" SelectedItem="{Binding ChosenVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -607,10 +613,11 @@
                         <TextBox Text="{Binding Profile.Server.JoinPort}" />
                         <TextBlock Text="{l:T 'Password (empty = open)'}" VerticalAlignment="Center" />
                         <TextBox Text="{Binding Profile.Server.Password}" />
-                        <TextBlock Text="{l:T 'Steam discoverability'}" VerticalAlignment="Center" />
-                        <CheckBox IsChecked="{Binding Profile.Server.Steam}" HorizontalAlignment="Left" />
-                        <TextBlock Text="{l:T 'Steam visibility'}" VerticalAlignment="Center" />
-                        <ComboBox ItemsSource="{Binding Visibilities}" SelectedItem="{Binding Profile.Server.Visibility}" />
+                        <!-- Hidden for a Linux server: TaleWorlds' Linux server has no Steam library, so players join by address. -->
+                        <TextBlock Text="{l:T 'Steam discoverability'}" VerticalAlignment="Center" Visibility="{Binding IsRemote, Converter={StaticResource InverseBoolToVis}}" />
+                        <CheckBox IsChecked="{Binding Profile.Server.Steam}" HorizontalAlignment="Left" Visibility="{Binding IsRemote, Converter={StaticResource InverseBoolToVis}}" />
+                        <TextBlock Text="{l:T 'Steam visibility'}" VerticalAlignment="Center" Visibility="{Binding IsRemote, Converter={StaticResource InverseBoolToVis}}" />
+                        <ComboBox ItemsSource="{Binding Visibilities}" SelectedItem="{Binding Profile.Server.Visibility}" Visibility="{Binding IsRemote, Converter={StaticResource InverseBoolToVis}}" />
                         <TextBlock Text="{l:T 'Autosave minutes (0 = off)'}" VerticalAlignment="Center" />
                         <TextBox Text="{Binding Profile.Server.AutosaveMinutes}" />
                         <TextBlock Text="{l:T 'Server guards (Compat module)'}" VerticalAlignment="Center" ToolTip="{l:T 'Loads the launcher\&#x27;s DedicatedServer.ModderLordsCompat module on the server: answers inquiries and swallows screen pushes so single-player mods do not crash the headless host. Server-only; players need nothing.'}" />
@@ -669,6 +676,34 @@
                     <Grid Margin="4">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="900" /><ColumnDefinition Width="*" MaxWidth="700" /></Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,24,0">
+                            <!-- Hidden until "Are you Cool?" is ticked on the Thank you tab (UiState.AreYouCool), unless the
+                                 profile already runs on a Linux server. -->
+                            <StackPanel Visibility="{Binding ShowServerLocation, Converter={StaticResource BoolToVis}}">
+                                <!-- Saved per profile (ServerSettings.RemoteHost). A Linux server is ModderLords.Remote's
+                                     LinuxServerHost behind the same IServerHost as a server on this PC. -->
+                                <TextBlock Text="{l:T 'Where the server runs'}" FontWeight="Bold" FontSize="14" Margin="0,0,0,6" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <ComboBox ItemsSource="{Binding ServerLocations}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                              SelectedValue="{Binding ServerLocationValue}" MinWidth="320"
+                                              ToolTip="{l:T 'This PC runs the server here, as before. A Linux server runs it on a machine you log in to over SSH, such as a VPS: ModderLords sets it up and sends Coop and your mods. Changes take effect at the next launch.'}">
+                                        <ComboBox.Style>
+                                            <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ComboBox.Style>
+                                    </ComboBox>
+                                    <Button Content="{l:T 'Add Linux server…'}" Command="{Binding AddLinuxServerCommand}" Margin="8,0,0,0" />
+                                </StackPanel>
+                                <Border Margin="0,4,0,4" Padding="8,6" BorderThickness="1" BorderBrush="{DynamicResource WarningForeground}"
+                                        Visibility="{Binding IsRemote, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding RemoteNote}" TextWrapping="Wrap" />
+                                </Border>
+                                <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,0,0,16"
+                                           Text="{l:T 'Saved with the profile (Save, or Launch). It cannot change while the server is running.'}" />
+                            </StackPanel>
+
                             <TextBlock Text="{l:T 'Server upkeep'}" FontWeight="Bold" FontSize="14" Margin="0,0,0,6" />
                             <Grid Margin="0,0,0,4">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="320" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>

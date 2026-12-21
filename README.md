@@ -15,6 +15,8 @@ works: ModderLords picks the Coop build that fits the game version you have inst
 
 **New here?** [How ModderLords works](docs/HOW-IT-WORKS.md) is the overview: every feature in plain words, then how it works underneath.
 
+**Prefer to watch?** The [setup video](https://www.youtube.com/watch?v=dyRXLNTYopo) (6 minutes) goes from the download to playing with mods, then to hosting a Coop server and joining it.
+
 **Start here:** [Quick start](#quick-start) · [Hosting a coop server](#quick-start-hosting-a-coop-server) · [Hosting a map-replacing mod](#hosting-a-map-replacing-mod) · [Troubleshooting](#troubleshooting)
 
 **Reference:** [What it does](#what-it-does) · [Requirements](#requirements) · [Install](#install) · [What is in the download](#what-is-in-the-download) · [Player mode and Host mode](#player-mode-and-host-mode) · [Playing on the machine that runs the server](#playing-on-the-machine-that-runs-the-server-host-mode) · [Performance](#performance) · [Sharing a mod list](#sharing-a-mod-list) · [The tabs](#the-tabs) · [App settings](#app-settings) · [Where things live](#where-things-live) · [Notes](#notes) · [Settings sync](#settings-sync-optional-players-install-one-extra-mod) · [Server-only logic](#server-only-logic-layer-1-needs-settings-sync-on) · [Mod settings](#mod-settings-host-side-live-or-offline) · [Compatibility database](#compatibility-database) · [Licence](#licence)
@@ -77,11 +79,12 @@ ModderLords goes by the game version installed on your PC:
 ## Quick start: hosting a coop server
 
 Hosting needs **Bannerlord Coop** and its dedicated server. **If your PC has neither, ModderLords offers to download
-both** the first time it starts ("Download Coop and the Coop dedicated server?"): on Yes it fetches them from the Coop
+both** the first time it starts ("Download Coop and the Coop dedicated server?"). Each has a tick box, so a player who
+only joins servers can untick the 2.5 GB server and take just the game module. On Yes it fetches what is ticked from the Coop
 team's own GitHub release, checks each file's SHA-256, puts Coop in the game's `Modules\Coop` and the server in a
 folder you can change (by default `Documents\BannerlordCoop Dedicated Server v<version>`), and points your profile at
 it. When Coop publishes a newer release than the one you have, it offers that too; **Updates** asks again if you said
-No. Nothing is downloaded until you say Yes.
+No or unticked a part. Nothing is downloaded until you say Yes.
 
 You can also install Coop yourself: subscribe on the Steam Workshop (item 3770450698), whose dedicated server
 ModderLords finds automatically, or download it from [bannerlordcoop.com](https://bannerlordcoop.com/) and point
@@ -113,7 +116,8 @@ ModderLords finds automatically, or download it from [bannerlordcoop.com](https:
 4. Click **Launch server**. The first time, Coop's server asks you to accept its terms: a **Bannerlord Coop server
    terms** window shows them in full, and once you have read them and agree, **Accept and start the server** starts it. ModderLords never accepts them for you. The
    Console tab shows progress; the status line reads *SERVING, waiting for clients* when
-   the server is ready. First load takes about a minute.
+   the server is ready. First load takes about a minute. The first time a server starts, Windows may ask whether to
+   let **.NET Host** through the firewall: that is the Coop server, so allow it, or players cannot reach it.
 
    ![The Console tab during startup, with the module-load lines classified and filterable by category](docs/images/console-tab.png)
 
@@ -123,7 +127,8 @@ ModderLords finds automatically, or download it from [bannerlordcoop.com](https:
    ![The Share tab: the exact mod list to hand players, with versions and Workshop links, and buttons to check or match this PC's launcher](docs/images/share-tab.png)
 
 6. Hosting and playing on the same PC? Use **Launch client** rather than Steam's Play button — see
-   [Playing on the machine that runs the server](#playing-on-the-machine-that-runs-the-server-host-mode).
+   [Playing on the machine that runs the server](#playing-on-the-machine-that-runs-the-server-host-mode). The game
+   opens at its main menu; join with **Join Co-op Sandbox**, then **Direct**, and the server's password.
 7. When you are done, click **Stop**. The server shuts down cleanly and autosaves.
 
 **A player rejected, a mod crashing the server, a port already in use?** [Troubleshooting](#troubleshooting).
@@ -245,8 +250,9 @@ about the players' game, which is the copy the host is handing out.
   with the one that fits the installed game, and the Folders window names the game version each server runs.
 - **Coop's terms**: Coop's server will not start until its host accepts Coop's EULA and licence. ModderLords shows
   both in full in a window of their own and starts the server once you agree; it never accepts them for you.
-- **Safety**: the server is tied to the launcher, so it can never linger headless if the launcher closes; errors are
-  logged instead of crashing the app.
+- **Safety**: a server on this PC is tied to the launcher, so it can never linger headless if the launcher closes; errors
+  are logged instead of crashing the app. A server on a Linux machine (Host tab, **Where the server runs**) is meant to
+  keep running, and the launcher reconnects to it.
 - **Server guards** (the bundled `DedicatedServer.ModderLordsCompat` module): single-player mods that open inquiries or
   screens on the headless server get their pop-ups answered and their screen pushes swallowed instead of crashing.
   Server-only; players need nothing extra.
@@ -638,6 +644,14 @@ Under **Advanced** there is one more:
 
 How the server runs once it is up. Everything here is saved with the profile.
 
+- **Where the server runs**: **This PC**, or a Linux machine (a VPS or a spare PC on Ubuntu 22.04/24.04 or Debian 12)
+  added with **Add Linux server…**. It shows once **Are you Cool?** is ticked at the bottom of the **Thank you** tab.
+  The password is used once, to install ModderLords' own SSH key, and never saved.
+  Each launch brings the machine up to date (TaleWorlds' Linux server, Coop and your mods; only what changed is sent).
+  The server keeps running when ModderLords closes, and ModderLords reconnects to it when it opens. Players join by
+  address (Direct IP), so the Steam settings are hidden for it. Mod settings, gameplay rules and bans reach it as they do
+  a server on this PC, and the machine does the scheduled restarts and save backups itself, so they happen while
+  ModderLords is closed. The Saves tab lists the backups there, and can copy one to this PC.
 - **Server upkeep**: **Restart every N hours** stops the server (the stop saves the campaign) and launches it again;
   the Console and every player get a warning 10 minutes and 1 minute before. **Also export ModderLords.Compat to**
   keeps an up-to-date copy of the client module in a folder you choose (a shared Dropbox or OneDrive folder, say), so
@@ -793,7 +807,8 @@ host setup it needs, and its limits.
 Left: the exact mod list to hand somebody, with Workshop links where known, plus **Copy**, **Export…**
 and **Import…**. **Get share code** turns the list into a short code such as `ML-7KQ2XD` instead of a file, and
 **Open a code** reads one somebody gave you, then goes on as Import does. What a code sends is the list Export writes
-and nothing else; it is kept until 90 days after it was last used.
+and nothing else; it is kept until 90 days after it was last used. For a server on a Linux machine the list also says
+where to join it (address and join port, for Direct IP), and the import window shows it with a Copy button.
 
 Right: **Check my client** reads this PC's Bannerlord launcher selection and reports what the Coop
 validator would say (missing, not enabled, version differs, extra mod enabled, DLC enabled), and **Match server…**

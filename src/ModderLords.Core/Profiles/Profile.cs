@@ -65,6 +65,11 @@ public sealed class ServerSettings
     public int AutosaveMinutes { get; set; } = 5;
     public bool LogFile { get; set; } = true;
     public ServerVisibility Visibility { get; set; } = ServerVisibility.Public;
+    /// <summary>
+    /// Where the server runs: null for this PC, or the name of a Linux machine in remote\hosts.json
+    /// (ModderLords.Remote). A Linux server keeps running when ModderLords closes, and players join it by address.
+    /// </summary>
+    public string? RemoteHost { get; set; }
     // Diagnostics only, and deliberately NOT persisted: JsonIgnore means these are always off when the
     // app opens, whatever a profile file happens to contain. With one of these on the engine prints
     // hundreds of thousands of lines a second, so a trace switch that survived a restart — silently, in a

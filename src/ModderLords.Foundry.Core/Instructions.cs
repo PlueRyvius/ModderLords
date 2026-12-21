@@ -29,7 +29,18 @@ public static class Instructions
           weekly events also run on players' games.
         - A player's game may not raise an event the server raises, such as a battle ending, and Coop replaces some game
           methods completely. Check the event before relying on it.
+        - A player's character is made after the campaign has already started and loaded on the server. Whatever a mod
+          does once at campaign start (`OnNewGameCreated`, `OnGameStart`, `OnSessionLaunched`, a loop over every clan or
+          hero) has already run, so it never happens for that player's clan or hero. Retinues' always-unlocked troops
+          were missed this way. Check every start-up step; it is the `campaign-start` pattern. Rerunning a whole start-up
+          event is not the fix: say which part is per clan or per hero and safe to run once more, and which is not.
         - A joining player gets the save once. After that, a mod's own data is never sent again unless something sends it.
+          A player's game should ask for it as soon as it joins: a server that pushes once a game day sends nothing while
+          it is paused.
+        - A player's game makes a new character in a campaign of its own, then throws it away and loads the server's. A
+          player can also leave and join again without restarting the game. So anything a player's game sends or says once
+          per game session (a hello, a report, a "send only what changed" check) can go to a campaign the server never
+          sees, or never be sent from the new connection. Do it again for each campaign; it is the `rejoin` pattern.
         - Coop refuses or ignores most new heroes, clans, parties and game objects made on a player's PC.
         - Players and the server must run the same list of mods.
         - Nobody sits at a server: no window on it is ever answered.

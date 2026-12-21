@@ -18,7 +18,7 @@ F1 on that tab opens it and the article offers to go there.
 # Part 1: Using it
 
 ## The big picture
-<!-- help-keywords: overview, what is, start, introduction, about -->
+<!-- help-keywords: overview, what is, start, introduction, about, video, tutorial, walkthrough, youtube, watch, setup, getting started -->
 
 ModderLords does two jobs:
 
@@ -31,6 +31,9 @@ The second job is the hard one. In Coop **the server runs the campaign**. Player
 them and ask the server when they want to change something. Most mods were written for single player and change the
 world directly, so in co-op they either do nothing, or do it only on one player's PC and leave everyone out of step.
 Most of ModderLords exists to fix that.
+
+**Prefer to watch?** The [setup video](https://www.youtube.com/watch?v=dyRXLNTYopo) (6 minutes) shows the whole setup: the download, playing with mods,
+then hosting a Coop server and joining it.
 
 ## How do I…
 <!-- help-keywords: how to, faq, questions, tasks -->
@@ -64,10 +67,19 @@ friend opens the code with **Open a code**, or drops the file on their window, a
 to get them. [More](#share-codes)
 
 ### Host a Coop server?
-<!-- help-keywords: host, server, coop, multiplayer, co-op, dedicated server, friends, launch server -->
+<!-- help-keywords: host, server, coop, multiplayer, co-op, dedicated server, friends, launch server, firewall, .net host, allow access -->
 
-Tick the server's mods, pick a world on **Saves**, and press **Launch server**. Then send players your list from
-**Share**. [More](#hosting)
+Tick the server's mods, pick a world on **Saves**, and press **Launch server**. The first time, Windows may ask to let
+**.NET Host** through the firewall: that is the Coop server, so allow it. Then send players your list from **Share**.
+[More](#hosting)
+
+### Host on a Linux server or VPS?
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, rent a server, 24/7, always on, another machine, are you cool, cool -->
+
+First tick **Are you Cool?** at the bottom of the **Thank you** tab; until then the Host tab doesn't show it. Then, on
+the **Host** tab, press **Add Linux server…** and give its address, user and password, then pick it under **Where
+the server runs** and press **Launch server**. ModderLords sets the machine up and sends Coop and your mods. The
+server keeps running when you close ModderLords, and players join it by address. [More](#hosting-on-a-linux-machine)
 
 ### Start a new world with my mods and War Sails?
 <!-- help-keywords: new world, new save, new campaign, create new world, dlc, war sails, navaldlc, difficulty, vanilla world, no mods in save, generate, create world, load save, existing save -->
@@ -77,15 +89,17 @@ with your mods**, and **Make the world with War Sails** if you want it. **Launch
 picked on **Saves**. [More](#a-new-world)
 
 ### Play on the server I host, on the same PC?
-<!-- help-keywords: join, launch client, own server, same pc, connect -->
+<!-- help-keywords: join, launch client, own server, same pc, connect, direct, join co-op sandbox, password -->
 
 Press **Launch client** while the server runs. It matches your game's mod list to the server's first, and shows every
-change before it makes one. [More](#hosting)
+change before it makes one. The game opens at its main menu: choose **Join Co-op Sandbox**, then **Direct**, type the
+server's password and join. [More](#hosting)
 
 ### Get Bannerlord Coop?
-<!-- help-keywords: install coop, download coop, coop missing, nightly, server package -->
+<!-- help-keywords: install coop, download coop, coop missing, nightly, server package, only the module, server only -->
 
-When ModderLords finds no Coop it offers **Download Coop**. Say Yes and it installs Coop and its dedicated server.
+When ModderLords finds no Coop it offers **Download Coop**. Tick what you want and say Yes: the Coop game module
+(every player needs it) and the dedicated server (only hosts need it).
 **Updates** on the top bar checks for a newer Coop too. [More](#getting-coop)
 
 ### Find out why the game or server crashed?
@@ -151,7 +165,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 | **Share** | The exact mod list to send players (as a file, or as a short share code such as `ML-7KQ2XD`), and a check that a PC matches the server. [More](../README.md#share) |
 | **Performance** | Tick rate, frame times, CPU, memory and network, compared with this session's own normal range. [More](../README.md#performance) |
 | **Supported mods** | Which popular mods work in co-op, and how ModderLords supports each. [Below](#the-supported-mods-tab) |
-| **Thank you** | The donors who support ModderLords, the work that went into it (and what building it with Claude Code took), and a place to suggest the next mod to make work with Coop and vote on others' suggestions. |
+| **Thank you** | The donors who support ModderLords, the work that went into it (and what building it with Claude Code took), and a place to suggest the next mod to make work with Coop and vote on others' suggestions. **Are you Cool?** at the bottom shows the Host tab's Linux server choice. |
 
 ## The top bar, bottom bar and banners
 <!-- help-keywords: buttons, toolbar, top bar, status, theme, dark, light, folders, game not found, unblock, blocked, banner -->
@@ -220,17 +234,19 @@ The logs are read on this PC only and nothing is sent; **Copy** puts the summary
 to it unticked.
 
 ## Hosting
-<!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join, map mod, distance cache -->
+<!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join, map mod, distance cache, firewall, .net host -->
 
 1. Tick the server's mods on **Mods** and save.
 2. Pick a world on **Saves**, or use **Create new world** instead of **Launch server** in step 4 for a new one.
 3. Set a password on **Server** if you want one.
 4. Press **Launch server**. The status line reads *SERVING, waiting for clients* when it is ready. When the launch
    has to create its world first (TAOM, or **Generate a new world with the active mods** on Server), a progress bar on the top bar
-   follows it.
+   follows it. The first time a server starts, Windows may ask whether to let **.NET Host** through the firewall.
+   That is the Coop server: allow it, or players cannot reach it.
 5. Send players the list from **Share**.
 6. To play on the same PC, use **Launch client**. It also brings your game's mod list in line with the server's, and
-   shows you every change before it makes one.
+   shows you every change before it makes one. It doesn't join by itself: the game opens at its main menu, where you
+   choose **Join Co-op Sandbox**, then **Direct**, type the server's password and join.
 
 ModderLords never copies or edits your mods. It links them into the server, so Workshop updates arrive by
 themselves. The banner tells you when a mod updated, because the server needs a restart and players need the update too.
@@ -256,8 +272,9 @@ it shows the same box only when there is nothing to load yet (no save name, or a
     doesn't run while the world is made, so anything they set up when a campaign starts is missing from it for good.
   - that some mods read their settings only when a campaign starts, with **Review mod settings** (when Settings sync
     is on), which closes the box, launches nothing and opens the Mod settings tab.
-- **Make the world with War Sails**: `modOptions.warSails` in `mod-config.json` (off by default). The tick box is offered
-  only when the installed Coop server can run War Sails; otherwise the box says the world is made without it. A world copied from Coop's vanilla world gets War Sails from Coop's War
+- **Make the world with War Sails**: `modOptions.warSails` in `mod-config.json` (off by default). Shown only when the
+  installed Coop server can run War Sails: Coop's build for Bannerlord v1.5.7 or later. Owning War Sails is not
+  enough; with an older server the box says so and points at **Updates** and **Folders…**. A world copied from Coop's vanilla world gets War Sails from Coop's War
   Sails template (`default_new_game_warsails.sav`); a server with no such template needs **Make the world with your
   mods** for it, and the box says so. Coop's server ships War Sails whether or not you own it, so when your own game
   has no War Sails (no `Modules\NavalDLC` in the game folder) the box starts with it unticked and says you couldn't
@@ -302,11 +319,15 @@ character as usual.
 - If the server log says *character takeover failed*, stop the server without saving and import the save again.
 
 ### Getting Coop
-<!-- help-keywords: install coop, download coop, nightly, server package, dedicated server, update coop -->
+<!-- help-keywords: install coop, download coop, nightly, server package, dedicated server, update coop, only the module, server only, untick -->
 
 If the PC has neither Coop nor its dedicated server, ModderLords offers to download both when it
-starts ("Download Coop"). On Yes it installs Coop in the game's `Modules\Coop` and the server in a folder you choose,
-and points the profile at it. When Coop publishes a newer release it offers that too. Nothing is downloaded until you
+starts ("Download Coop"). Each has a tick box, both ticked to start with: the game module (about 12 MB, which every
+player needs to join) and the dedicated server (a 2.5 GB download, only needed to host). Untick the one you don't want;
+**Yes** needs at least one ticked. On Yes it installs Coop in the game's `Modules\Coop` and the server in a folder you
+choose, and points the profile at it. When Coop publishes a newer release it offers that too, for the parts you have.
+A part you untick is not offered again for that release when ModderLords starts; **Updates** on the top bar offers it
+again. Nothing is downloaded until you
 say Yes, and Workshop or nightly copies of Coop are left alone. A Coop package you drop on the window is installed the
 same way: a release into `Modules\Coop`, a nightly into `Modules\CoopNightly` (the nightly it replaces is kept in
 `replaced-modules`), a dedicated server package into a new folder you name in the preview.
@@ -368,7 +389,7 @@ own server copy of the game leaves out: `EmAssetPackages`, `GUI`, `Music`, `Scen
 these as **Client only**; choose **Server + Client** to give one back.
 
 ### The two ModderLords modules
-<!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy -->
+<!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy, new character, character creation, joining player, starting troops -->
 
 Two small in-game modules ship with ModderLords:
 
@@ -380,6 +401,10 @@ Two small in-game modules ship with ModderLords:
   **Settings sync** on the Server tab. **Launch client** installs and updates the player's copy, so nobody copies it
   by hand.
 
+When a player makes a new character on a server that is already running, ModderLords Compat runs the setup steps
+mods declare for a new player on the server too, once, using the server's settings. Before, a player who joined a
+running server and made a character missed the setup such a mod does when a character is made.
+
 Some mods also get a **standalone co-op compat module**: Bellum Civile (`BellumCivile.CoopCompat`) and Living Economy
 (`BetterEconomy.CoopCompat`). It
 works without ModderLords, so it can be shared with players on other launchers. When the mod is on the server's list,
@@ -389,11 +414,16 @@ ModderLords adds its compat module right after it, and installs it on players' g
 <!-- help-tab: Host -->
 <!-- help-keywords: pause, speed, time, restart, upkeep, gameplay rules, presets, freeze, protect kingdoms, perks, age, aging, old age, offline, away, while you were away, summary, news, rejoin -->
 
+- **Where the server runs**: **This PC**, or a Linux machine you added with **Add Linux server…**. Saved with the
+  profile; it cannot change while the server runs. It shows only once **Are you Cool?** is ticked at the bottom of the
+  **Thank you** tab, or when the profile already runs on a Linux server.
+  [Hosting on a Linux machine](#hosting-on-a-linux-machine) says how that works.
 - **Campaign time**: Pause, 1x and 2x buttons that work while the server runs. **Pause while a player is joining**
   holds the world still from the moment someone connects until they reach the map, then goes back to the speed it
   ran at.
 - **Server upkeep**: restart the server every N hours. The restart saves the campaign. Players are warned on screen
-  10 minutes and 1 minute before.
+  10 minutes and 1 minute before. For a server on a Linux machine, the machine does the restarts itself, so they
+  happen while ModderLords is closed too; the hours count from each start.
 - **Also export ModderLords.Compat to**: a folder, such as shared Dropbox or OneDrive, that always gets an up-to-date
   copy of the player module for friends to copy into their game.
 - **Gameplay rules** (need Settings sync):
@@ -421,6 +451,45 @@ ModderLords adds its compat module right after it, and installs it on players' g
 - **Mod presets** (need Settings sync and a running server): one button per preset for mods that offer host presets,
   such as Retinues 2.0's Default, Freeform and Realistic. A preset rewrites that mod's settings on the server, which in
   co-op are every player's rules, so it asks first. The mod saves the result and the settings sync sends it to players.
+
+### Hosting on a Linux machine
+<!-- help-tab: Host -->
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save -->
+
+The server can run on a Linux machine instead of this PC: a rented VPS or a spare PC, so it stays up when your PC is
+off. It needs Ubuntu 22.04 or 24.04 or Debian 12 on a 64-bit Intel or AMD processor, and a login as root (or a user
+that can use sudo without a password). Coop and your mods still have to be on this PC: ModderLords sends them from
+here.
+
+- **Showing it.** Tick **Are you Cool?** at the bottom of the **Thank you** tab. It is saved for this PC, not per
+  profile. Until then the Host tab hides **Where the server runs**, unless the profile already uses a Linux server.
+- **Adding the machine.** On the **Host** tab, press **Add Linux server…**. Give it a name, its address, the SSH port
+  (usually 22), the user and the password.
+  - ModderLords shows the machine's SSH key to confirm. Your provider's panel usually shows the same key. If it ever
+    changes, ModderLords refuses to connect, because that is what someone in the middle would look like.
+  - The password is used once, to install a key ModderLords makes for that machine, and is never saved.
+- **Using it.** Pick it under **Where the server runs**, then press **Launch server** as usual.
+  - Each launch first brings the machine up to date. The first time it installs a few packages and downloads
+    TaleWorlds' Linux server (about 2 GB), then sends Coop and your mods. Later launches send only what changed.
+  - The Console shows each step, then the server's own output, as for a server on this PC. Stop, the console,
+    players, kicks and bans work the same way.
+  - The world goes up from this PC the first time. After that the machine's copy is the live one.
+- **Joining.** There is no Steam listing for a Linux server. Players join by address, with **Direct IP** in Coop's
+  server list: the machine's address and the join port from the **Server** tab. The Server tab hides the Steam
+  settings for it. If the machine has a firewall (ufw) on, the join port is opened.
+- **Closing ModderLords** leaves the server running, which is the point of a server elsewhere. When ModderLords opens
+  on that profile again, it reconnects: the Console fills with the server's output from the start of its run, and Stop
+  works again.
+- **Mod settings and gameplay rules** work as for a server on this PC: the **Mod settings** tab and the Host tab's
+  **Gameplay rules** change the running server, while ModderLords is open.
+- **Bans** made on the **Characters** tab reach the machine at the next launch, and at once while ModderLords is open.
+- **Scheduled restarts** (**Restart every N hours**) are done by the machine, so they happen while ModderLords is
+  closed too, with the same warnings to players. With ModderLords open, it reconnects once the server is back.
+- **Save backups** are taken by the machine too: before each start, every hour while the server runs, and after it
+  stops. Open a save on the **Saves** tab with **+** to see its versions on the machine, and pick one for the next
+  launch to load; the save there is copied aside first. **Copy this version to this PC** puts the chosen version in
+  that save's place here (the copy here is backed up first), to keep it or to host it on this PC again. A save the
+  machine does not have yet lists no versions.
 
 ## The Characters tab
 <!-- help-tab: Characters -->
@@ -498,7 +567,8 @@ given.
 <!-- help-keywords: backup, restore, older save, rollback, revert -->
 
 Copies of the hosted save at start, hourly while running, and after stopping. Pick an older one
-on the Saves tab and the next launch loads it.
+on the Saves tab and the next launch loads it. For a server on a Linux machine the copies are made and kept on that
+machine; see Hosting on a Linux machine.
 
 ### I have a problem
 <!-- help-keywords: report a problem, report, bug, support, zip, logs, send logs, issue, crash, error, which mod, broken screen, black screen, turn off mod, describe, description, not a crash, something weird -->
@@ -550,13 +620,18 @@ differ are reported too, the latter with which mods and versions differed. After
 that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. The Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
 
 ### Share codes
-<!-- help-keywords: share code, code, ML-, mod list, friend, open a code -->
+<!-- help-keywords: share code, code, ML-, mod list, friend, open a code, server address, direct ip, join address -->
 
 **Get share code** on the Share tab sends the list Export would write (its name, the mods with
 their versions, roles and download links, and where Coop loads; nothing else) to ModderLords' server and shows a
 code such as `ML-7KQ2XD`. A player types it into **Open a code** and gets the same import as from the file. Nothing
 is sent until you press the button, nothing about you is kept with the list, and a list is deleted 90 days after
 its code was last used.
+
+When the profile's server runs on a Linux machine, the list (code or exported file) also carries where to join it:
+the machine's address and the join port, such as `203.0.113.7:4200`. There is no Steam listing for such a server, so
+the import window shows that address with a **Copy** button, for **Direct IP** in Coop's server list. The password
+is never in the list. A server on this PC adds no address: players find it on Steam.
 
 ### Languages
 <!-- help-keywords: language, chinese, 中文, translation -->
@@ -580,6 +655,11 @@ ModderLords leaves those to them.
 
 Coop's v1.5.7 server packages include War Sails (NavalDLC). The server loads it only
 when `modOptions.warSails` in the server's `mod-config.json` is on (off by default), as Coop's own host does.
+
+Whether a Coop build can run War Sails is read from its package (a NavalDLC module and the `warSails` switch in its
+own `mod-config.default.json`), not from your saved `CoopData\mod-config.json`. That saved copy is made once and kept
+when Coop updates, so ModderLords adds any setting a newer Coop added (such as `warSails`) with Coop's default, keeping
+your values and a backup under `config-backups`. Updating Coop needs nothing else for War Sails to be offered.
 
 A save remembers whether it was made with War Sails, and Coop won't load it with the setting the other way round (exit
 code 9). So before **Launch server** starts the server, ModderLords reads the chosen save and compares.
@@ -613,6 +693,7 @@ The "Mod change detected" box stays away there too (v1.5.7 changed the file it r
 | `ModderLords.Core` | The mod loader: module catalogue, load order, profiles, the compatibility database, support bundles. No Coop code. |
 | `ModderLords.Coop` | Hosting: finding the server, preparing a launch, running and watching the engine, server and gameplay config, saves. |
 | `ModderLords.App` | The WPF desktop app. `ModderLords.Cli` is the same engine from a command line. |
+| `ModderLords.Remote` | A profile's server on a Linux machine, over SSH ([below](#a-server-on-a-linux-machine)). |
 | `ModderLords.Hook` | A startup hook loaded into the server engine that finds mods' DLLs. It patches nothing. |
 | `ModderLords.Compat` | The server guards module, id `DedicatedServer.ModderLordsCompat` (net472, server only). Not the `ModderLords.Compat` module the next two rows build. |
 | `ModderLords.CompatSync` | The `ModderLords.Compat` module's entry point. It references nothing of Coop's. |
@@ -687,6 +768,71 @@ map mod's own cache is swapped in, with a permanent backup of the original. That
 writes inside the server package. It is decided on every launch, not set: `DistanceCacheOverride.Needed` is true when
 an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_distance_cache_Default.bin`, and
 `Sync` puts SandBox's original back on the first launch without one. [Why](../README.md#hosting-a-map-replacing-mod).
+
+### A server on a Linux machine
+
+`ModderLords.Remote` sets up and runs a profile's server on a Linux machine over SSH, from the Host tab (**Where the
+server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|logs|send`.
+
+- **Access.** `remote add` uses the password once, to install an SSH key that ModderLords makes. The key is kept in
+  `remote\` under the profiles folder, encrypted for the Windows user. The machine's host key is trusted on first use
+  and pinned in `remote\hosts.json`. If it changes later, the connection is refused.
+- **The server.** TaleWorlds' own Linux dedicated server (Steam app 1863440, an anonymous steamcmd download), with
+  the Coop package from this PC laid over it. `LinuxServerLayout` picks which files go and rewrites the starter's
+  `deps.json` for Linux.
+  - The bin folder keeps its Windows name, `Win64_Shipping_Server`, and `Linux64_Shipping_Server` links to it. Mods
+    tell where they run from that name.
+  - `ModderLords.Hook` gives the CPU fault signals back to .NET, because the engine takes them and Harmony patching
+    needs them. It also answers `0Harmony` with Coop's own build.
+  - No mod is changed for Linux.
+- **The mods.** `LaunchSession.Prepare` runs on this PC exactly as for a local launch. Each mod is then uploaded as the
+  engine would see it, through its links.
+  - The upload is by hash: a manifest on the machine lists what it has, and only changed files go, as one archive.
+  - The server folder is built from hard links: the stock server, then Coop, then the mods.
+- **Running.** A systemd unit, `modderlords-coop@<profile>`, runs the server as its own user, `bannerlord`, and it
+  keeps running when ModderLords closes.
+  - Output goes to `/var/lib/modderlords/<profile>/server.log`.
+  - The console reads from a FIFO next to it, so `stop` saves the world as it does locally.
+  - The launch arguments and environment are the local plan's, rebuilt for Linux (`RemoteLaunchSpec`).
+- **Controlling it.** `LinuxServerHost` is the Linux server behind the Host tab's `IServerHost`, the same interface
+  `LocalServerHost` gives a server on this PC. `HostViewModel` makes one when the profile's `Server.RemoteHost` names
+  a machine in `remote\hosts.json`.
+  - Lines come from `tail -F --pid` on server.log, started once the process writes to this run's log. When the
+    connection drops while the server still runs, the tail resumes after the last line seen.
+  - Commands go into the console FIFO. Start and stop go through systemctl, and the exit code is systemd's record of
+    the run (128 + the signal when it was killed).
+  - CPU and memory come from `/proc` on the machine every 10 s, as a share of all its cores.
+  - Disposing it stops watching, not the server. `AttachAsync` picks a running server up again, with its log from
+    the first line of this run.
+- **The Host tab.** A launch runs `LaunchSession.Prepare` on this PC as usual, then `LinuxServerHost`'s prepare step
+  does what `remote setup` does: provision, upload Coop and the mods, install the unit. A server that is already
+  running is attached to instead, because installing stops it.
+  - When a profile is selected (including when the app opens), the app checks the unit over SSH and attaches when it
+    is active. Closing the app disposes the host without stopping the server.
+  - Skipped for a Linux server: the local port check and this PC's save backups.
+  - Save backups run on the machine. `backup.sh` keeps the same scheme as `SaveBackups`: the .sav and its session file,
+    as `ModderLords/save-backups/<save>/<UTC stamp>-<kind>.sav` in the server's user folder, only when the save changed,
+    pruned per kind. The server unit runs it before each start (`ExecStartPre`) and after each stop, and starts
+    `modderlords-backup@<profile>.timer` for hourly copies, which skip a save written in the last 30 s. The save to
+    copy is named in `save.name`, written at each setup. The Saves tab lists the versions over SFTP
+    (`RemoteSaveVersions`); a chosen one is put in place by `backup.sh restore` during the next setup, while the
+    server is stopped, and **Copy this version to this PC** downloads one in place of the save here.
+  - The live-settings channel: the server's `MODDERLORDS_LIVE_DIR` is `/var/lib/modderlords/<profile>/live`, emptied at
+    each start but for the staged overrides.json. `RemoteLiveSync` keeps the folder on this PC in step with it every
+    second over SFTP (`LiveFolderMirror`): settings.json and acks come here, requests and overrides go there, and a
+    request the server took is removed here. The Mod settings tab and the Host tab's rules use the folder on this PC
+    unchanged. The same loop sends the ban list (`ModderLords/bans.json` in the server's user folder) when it changes.
+  - Scheduled restarts run on the machine. `restart.sh` warns players through the console (`modderlords.announce`) at
+    10 and 1 minutes, asks the server to stop, and starts it again. It is run by `modderlords-restart@<profile>.service`,
+    from a timer whose `OnActiveSec` (hours, less 10 minutes) is a drop-in per profile. The server unit restarts the
+    timer when it starts and stops it when it stops, so the hours count from each start. The app's own restart timer is
+    off for a Linux server; when the server stops without Stop pressed, the app reconnects once it is running again.
+  - Coop's terms: a refusal on the box offers the same terms window; the relaunch writes `DS_ACCEPT_EULA` into the
+    box's launch environment.
+- **Joining.** There is no Steam lobby on Linux, so players join by address (Direct IP). The Share tab's list carries
+  it as `ModListFile.ServerAddress` (`HostViewModel.ServerAddressForPlayers`: the machine's address and the join
+  port); the share server checks it like every other field, and `SharedListClient` shares again without it when a
+  share server from before the field refuses it.
 
 ## Inside ModderLords.Compat
 
@@ -768,6 +914,42 @@ It was built first for TAOM, and Living Economy and Fourberie reuse it:
 - **Relay**: some vanilla actions that Coop does not carry are captured on the player's game and replayed on the
   server.
 
+### A player who makes a character on a running server
+
+Mods often set a player up when a campaign starts or a character is made: Retinues unlocks the clan's troops on the
+game's OnCharacterCreationIsOver event, others give starting items or flags, or loop over clans at session launch. On a
+Coop server all of that ran when the server made or loaded its world, before the player's hero existed. A joining
+player's own game makes their character in a campaign it then throws away (it loads the server's save next), and the
+server only adds the finished hero. So that setup never reached anyone who joined a running server, whatever the
+host's settings said.
+
+Nothing is rerun by default. Replaying those events for the new player is not safe: a listener may assume a
+brand-new campaign (Retinues' doctrines listener resets every clan's doctrines), hand out gold twice or spawn world
+parties again. So a mod declares named steps, each for one player's hero and clan only. `NewPlayerSetup` (server)
+looks for a public static class named `CoopPlayerSetup` in every mod's assemblies, found by reflection and never
+referenced, as `HostSettings` is: `string[] Steps` (a static property or field) and `string Run(string step, string
+heroId)`.
+
+- A step runs for a player hero that did not exist when the campaign loaded, once it has a clan and a party. A hero
+  from the save (a rejoin, a restarted server, a taken-over single-player hero) never gets one.
+- It runs as that player (the player channel's `PlayerScope`: `Hero.MainHero`, `Clan.PlayerClan` and
+  `MobileParty.MainParty` are theirs for the call), so a mod's single-player setup code works unchanged. It must touch
+  that hero and clan only, never the whole world.
+- Each run, a failed one included, is recorded once per step and hero in a ledger per campaign
+  (`ModderLords\new-player-setup\<campaign id>.tsv` in the server's Bannerlord user folder), so a rejoin, a reload or a
+  restart never runs it again. Runs recorded at a campaign time later than the loaded save are forgotten: the host went
+  back to an older save, which never had them.
+- The server log says `new player setup:` with each step run, its hero and clan and the mod's answer, and names the
+  mods' OnCharacterCreationIsOver listeners that were not run, so a mod that needs a step shows up there.
+
+A mod counts as one when its assembly was loaded from a module folder that is not the game's, an official one,
+Coop's or a shared library's.
+
+ModderLords' own per-mod support can declare a step the same way for a mod that offers none
+(`NewPlayerSetup.Declare(module, step, run)`); none does yet. An audit on 2026-12-20 of every supported mod's
+campaign-start listeners found no setup a late joiner misses that ModderLords does not already cover (TAOM's
+character-creation package comes from the TAOM layer's join grant).
+
 ### Per-mod support
 
 On top of that channel each supported mod has its own layer:
@@ -780,7 +962,8 @@ On top of that channel each supported mod has its own layer:
   player, with the state mirrored back. All of it lives in the standalone module `coop-compat/BetterEconomyCoopCompat`,
   messages included: its records and players' clicks can't travel any other way, so it has its own versioned messages
   in a separate Coop adapter DLL (`BetterEconomy.CoopCompat.Coop.dll`), and a player's game starts relaying only after
-  the server accepts its hello. When the module is loaded, ModderLords.Compat's own Living Economy layer stays off.
+  the server accepts its hello. It says hello for every campaign it gets ready, so a player who leaves and joins again
+  without restarting the game is accepted again from the new connection. When the module is loaded, ModderLords.Compat's own Living Economy layer stays off.
   Settings sync still carries Living Economy's settings from the host.
 - **Fourberie**: each player's books, crimes, prompts and effects run on the server as that player and are mirrored
   back to them.
@@ -979,6 +1162,9 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
 - **More than one player**: a Coop suite that names `client:2` (or higher) starts that many players' games on one PC.
   So they join as separate players, each extra game reports its own Coop player id. That patch is installed only when
   the test switch names client:2 or higher; normal play and hosting never install it.
+- **Filming**: a suite can record the game window to an MP4 (with ffmpeg, which ModderLords does not ship) and frame
+  the shot: gear on the hero, the hero unhurt, a camera that orbits the hero in a battle. The clip, and a contact
+  sheet of stills, go in the run folder's evidence (the `video` module).
 
 Each run leaves a report, evidence and each side's logs in a run folder; the newest 50 are kept, and a crash dump
 for a week. Test mode is off unless the launch switches

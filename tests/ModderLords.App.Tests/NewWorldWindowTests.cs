@@ -38,7 +38,7 @@ public class NewWorldWindowTests
 
         Assert.Equal("In this world (60)", ((TextBlock)window.FindName("ModsHeading")).Text);
         Assert.Equal(60, items.Items.Count);
-        Assert.Equal("Test mod 3 (dependency only)", ((NewWorldWindow.ModLine)items.Items[2]).Text);
+        Assert.Equal("Test mod 3 (client only)", ((NewWorldWindow.ModLine)items.Items[2]).Text);
         Assert.True(((NewWorldWindow.ModLine)items.Items[2]).Muted);
         // The column is as tall as the settings, and the list inside it scrolls.
         Assert.Equal(settings.ActualHeight, ((FrameworkElement)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(list))).ActualHeight, 1);

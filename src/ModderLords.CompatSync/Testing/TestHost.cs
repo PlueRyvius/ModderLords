@@ -91,6 +91,8 @@ internal static class TestHost
         if (_agent == null) return;
         if (_agent.Ended && _agent.Next is { } next) HandOver(next);
         if (_agent.Ended) return;
+        // A mod's behaviour listens from the campaign's load; so does the probe, before any player joins.
+        if (_isServer) CreationSteps.Probe();
         // The join signal exists on a player's game only. Arm it once every module has loaded: Coop's broker builds Coop's
         // logger when first touched, and touching it before Coop's own load sets up its log empties Coop's log (run 5,
         // where this ran on the server before Coop loaded).
@@ -103,6 +105,7 @@ internal static class TestHost
             CoopWatch.ArmJoin();
         }
         _agent.Tick(now);
+        VideoSteps.Tick();
     }
 
     /// <summary>

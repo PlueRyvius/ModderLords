@@ -72,4 +72,45 @@ public class CommentedJsonTests
         Assert.Equal("\"Easy\"", ModConfig.Encode(JsonValueKind.String, "Easy"));
         Assert.Throws<FormatException>(() => ModConfig.Encode(JsonValueKind.Number, "abc"));
     }
+
+    [Fact]
+    public void AddScalar_appends_to_the_parent_object_and_keeps_the_rest()
+    {
+        var updated = CommentedJson.AddScalar(Sample, "modOptions.warSails", "false")!;
+        var leaves = CommentedJson.Leaves(updated);
+        Assert.Contains(leaves, l => l.Path == "modOptions.warSails" && l.RawValue == "false");
+        Assert.Contains(leaves, l => l.Path == "modOptions.note");
+        Assert.Contains("    \"warSails\": false", updated); // indented like the entry before it
+        Assert.StartsWith(Sample[..Sample.IndexOf("\"note\"")], updated);
+        Assert.Null(CommentedJson.AddScalar(Sample, "missing.warSails", "false"));
+        Assert.Contains(CommentedJson.Leaves(CommentedJson.AddScalar(Sample, "top", "1")!), l => l.Path == "top");
+    }
+
+    [Fact]
+    public void AddMissing_fills_settings_an_older_saved_copy_lacks()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ml-addmissing-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = new ModderLords.Coop.Launch.ServerPaths(root, Path.Combine(root, "data"), Path.Combine(root, "coopdata"));
+            var coop = Path.Combine(paths.StockModulesRoot, "Coop");
+            Directory.CreateDirectory(coop);
+            File.WriteAllText(Path.Combine(coop, "mod-config.default.json"),
+                "{ \"modOptions\": { \"battleSize\": 1000, \"warSails\": false }, \"newSection\": { \"x\": 1 } }");
+            Directory.CreateDirectory(paths.CoopDataDir);
+            File.WriteAllText(paths.ModConfigPath, "{\n  \"modOptions\": {\n    // mine\n    \"battleSize\": 500\n  }\n}");
+
+            Assert.Equal(1, ModConfig.AddMissing(paths));
+            var leaves = CommentedJson.Leaves(File.ReadAllText(paths.ModConfigPath));
+            Assert.Contains(leaves, l => l.Path == "modOptions.battleSize" && l.RawValue == "500");
+            Assert.Contains(leaves, l => l.Path == "modOptions.warSails" && l.RawValue == "false");
+            Assert.Contains("// mine", File.ReadAllText(paths.ModConfigPath));
+            Assert.Equal(0, ModConfig.AddMissing(paths));
+
+            // Turning War Sails on now works on the old copy.
+            Assert.Equal(1, ModConfig.Apply(paths, [("modOptions.warSails", "true")]));
+            Assert.True(ModderLords.Coop.Launch.LaunchSession.WarSailsOn(paths));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
 }

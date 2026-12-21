@@ -1,0 +1,23 @@
+{
+  // The pattern for filming a model or an effect (docs/WRITING-TEST-MODULES.md, "Filming"): put the items on the hero,
+  // arm the framing (immortal, an orbiting camera), start the recording so it waits for the battle, fight it, then wait
+  // for the clip. The clip and its contact sheet are in the run folder's evidence\video. Swap the items for a mod's own.
+  "api": 2,
+  "name": "film-gear",
+  "mode": "singleplayer",
+  "manual": true,
+  "description": "Films the hero on foot in vanilla lamellar armor in a battle, the camera turning round him: evidence\\video\\gear.mp4 and gear-sheet.png.",
+  "steps": [
+    { "id": "game.pause", "side": "game" },
+    { "id": "game.whoAmI", "side": "game", "as": "me" },
+    { "id": "hero.equip", "side": "game", "args": { "items": "plumed_lamellar_helmet eastern_lamellar_armor lamellar_shoulders lamellar_plate_gauntlets lamellar_plate_boots vlandia_sword_1_t2", "onFoot": true } },
+    { "id": "mission.immortal", "side": "game" },
+    { "id": "camera.set", "side": "game", "args": { "distance": 3.5, "angle": 30, "height": 1.1, "rise": 0.5, "orbitSeconds": 16 } },
+    { "id": "video.start", "side": "game", "args": { "name": "gear", "seconds": 16, "inMission": true, "afterSeconds": 5, "sheetEvery": 2 } },
+    { "id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": { "heroName": "$me.heroName", "escort": 6, "alone": true } },
+    { "id": "battle.fight", "side": "game", "timeoutSeconds": 600, "args": { "enemy": "$enemy.value", "battleSeconds": 300, "lingerSeconds": 25 } },
+    { "id": "video.wait", "side": "game", "args": { "name": "gear" } },
+    { "id": "camera.set", "side": "game", "args": { "off": true } },
+    { "id": "mission.immortal", "side": "game", "args": { "on": false } }
+  ]
+}

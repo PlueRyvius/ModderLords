@@ -55,7 +55,7 @@ public class TestPlanTests
     {
         var modules = TestSuites.Modules();
         Assert.Equal("core", modules[0].Id);
-        Assert.Equal(["core", "aging", "away", "bellum", "messages", "parity", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "the-armor", "world"], modules.Select(m => m.Id));
+        Assert.Equal(["core", "aging", "away", "bellum", "economy", "messages", "parity", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "the-armor", "video", "world"], modules.Select(m => m.Id));
         // The smithing module (Modular Smithing 2): a new world (armor), an ongoing one (upgrade), and the manual
         // suite that keeps the upgrade world.
         var smithing = TestSuites.Module("smithing")!;
@@ -151,7 +151,7 @@ public class TestPlanTests
         var picked = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, [], modules: ["sync"]);
         Assert.Equal(["core", "hero-level", "sync-basics"], picked.Select(p => p.Name));
         var none = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, []);
-        Assert.Equal(["core", "parity", "both-perks", "battle", "rejoin", "stash", "hero-level", "sync-basics", "save", "reload"], none.Select(p => p.Name));
+        Assert.Equal(["core", "parity", "both-perks", "battle", "new-player-setup", "rejoin", "stash", "hero-level", "sync-basics", "save", "reload"], none.Select(p => p.Name));
         var notes = new List<string>();
         var single = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: true, onlyMod: null, withOthers: false, notes, modules: ["sync", "world"]);
         Assert.Equal(["core", "sp-world"], single.Select(p => p.Name));
@@ -295,7 +295,7 @@ public class TestPlanTests
         var picked = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, notes, modules: ["session"]);
         // The shared suites ride on core's launch; save needs a fresh world, and reload follows it in a launch of its own.
         var launches = SuiteSelection.CoopLaunches(picked);
-        Assert.Equal([["core", "battle", "rejoin"], ["save"], ["reload"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
+        Assert.Equal([["core", "battle", "new-player-setup", "rejoin"], ["save"], ["reload"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
         Assert.Equal("save", launches[2][0].After);
 
         // Its references to the suite before are left as they are, for the values that launch reported.
@@ -517,6 +517,42 @@ public class TestPlanTests
         Assert.True(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([plain]));
         Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([plain with { NewPlayer = true }]));
         Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([plain with { After = "own" }]));
+    }
+
+    [Fact]
+    public void A_new_player_launch_on_the_run_world_has_its_test_players_taken_out()
+    {
+        var plain = TestPlan.Parse("""{ "api": 2, "name": "plain", "mode": "coop", "steps": [ { "id": "x", "side": "server" } ] }""");
+        var fresh = plain with { Name = "fresh", NewPlayer = true };
+
+        Assert.True(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([fresh]));
+        // A shared newPlayer suite makes its whole launch one.
+        Assert.True(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([plain, fresh with { World = TestPlan.SharedWorld }]));
+        Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([plain]));
+        // A suite's own world, or a kept one, keeps its players: session/takeover-reload needs the taken-over hero back.
+        Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([fresh with { World = "takeover-again" }]));
+        Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsAsNewPlayer([fresh with { After = "save" }]));
+        // The profile's save is never run in place.
+        Assert.Equal("mltest-own-mltest-coop018", ModderLords.Coop.Testing.InGameTestRun.OwnSaveCopy("mltest-coop018"));
+    }
+
+    [Fact]
+    public void A_new_player_who_made_no_character_fails_the_launch()
+    {
+        var report = new TestReport
+        {
+            Suite = "selected", RunId = "run1", Started = DateTimeOffset.Now,
+            Steps = [new StepReport { Index = 3, Step = "game.whoAmI", Side = "client:1", Outcome = CoreOutcome.Pass, Suite = "new-player-setup" }],
+        };
+        var failed = ModderLords.Coop.Testing.InGameTestRun.NewPlayerCheck(report, gameLogSeen: true, characterStarted: false);
+        Assert.NotNull(failed);
+        Assert.Equal(CoreOutcome.Fail, failed!.Outcome);
+        Assert.Equal(4, failed.Index);
+        Assert.False((report with { Steps = [.. report.Steps, failed] }).Passed);
+
+        Assert.Null(ModderLords.Coop.Testing.InGameTestRun.NewPlayerCheck(report, gameLogSeen: true, characterStarted: true));
+        // Without the game's log there is no telling.
+        Assert.Null(ModderLords.Coop.Testing.InGameTestRun.NewPlayerCheck(report, gameLogSeen: false, characterStarted: false));
     }
 
     [Fact]

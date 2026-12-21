@@ -27,8 +27,9 @@ public static class ExitCodeExplainer
         4 => "Coop module verification failed: engine\\Modules\\Coop was modified or replaced. Re-verify the workshop item.",
         // Coop's server asks for its EULA on the console, and a server ModderLords starts has no console to ask on,
         // so a host's first launch ends here. Accepting is the host's decision; ModderLords never does it for them.
-        6 => "Coop's server needs its EULA accepted before it starts, and it cannot ask while ModderLords runs it. The Host tab shows "
-             + "Coop's EULA.md and LICENSE.txt to read and accept. Or read them in the server folder and, if you agree, run "
+        6 => "Coop's server needs its EULA accepted before it starts, and it cannot ask while ModderLords runs it. Host from the app "
+             + "and it opens Coop's EULA.md and LICENSE.txt in the Bannerlord Coop server terms window to read and accept. "
+             + "Or read them in the server folder and, if you agree, run "
              + "ServerTUI.exe (BannerlordCoopServer.exe before Coop 0.1.9) once from that folder and accept there. Then host again.",
         // From Coop's v1.5.7 server packages (their release-info.txt), which carry War Sails.
         9 => "The save's War Sails mode disagrees with the server: the save was made with War Sails and modOptions.warSails in mod-config.json is off, or the other way round.",

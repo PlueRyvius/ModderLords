@@ -24,7 +24,7 @@ public sealed record InGameTestOptions
     public IReadOnlyCollection<string>? Modules { get; init; }
     public string? OnlyMod { get; init; }
     public bool WithOthers { get; init; }
-    /// <summary>A test world (a name under test-worlds), copied fresh for every launch; null for the profile's save.</summary>
+    /// <summary>A test world (a name under test-worlds), copied fresh for every launch; null for a fresh copy of the profile's save.</summary>
     public string? World { get; init; }
     /// <summary>Generate the profile's test world again even when the kept one still fits (ProfileTestWorld).</summary>
     public bool NewWorld { get; init; }
@@ -247,7 +247,7 @@ public static class InGameTestRun
         for (int n = 0; n < launches.Count && !cancel.IsCancellationRequested; n++)
         {
             say($"[ModderLords] launch {n + 1}/{launches.Count}: {string.Join(", ", launches[n].Select(p => p.Name))}");
-            var composed = SuiteSelection.Compose(LaunchName(n), launches[n], SuiteSelection.CoopSetup) with { Loads = loads };
+            var composed = SuiteSelection.Compose(LaunchName(n), launches[n], SuiteSelection.CoopSetup) with { Loads = loads, NewPlayer = StartsAsNewPlayer(launches[n]) };
             var launchOptions = ForLaunch(options, launches[n]);
             if (launches[n][0].After is { } after)
             {
@@ -422,6 +422,43 @@ public static class InGameTestRun
     /// </summary>
     public static bool StartsOnRunWorld(IReadOnlyList<TestPlan> launch) =>
         launch[0].After is null && launch[0].NamedWorld is null && !launch.Any(s => s.NewPlayer);
+
+    /// <summary>
+    /// Whether a Coop launch's player must join as a new player: a suite in it says <c>"newPlayer": true</c> and the
+    /// launch starts from the run's world (a profile's save or <c>--world</c>). The run's world may already list the
+    /// test players (the server writes a world back with Coop's session file; a host has played on a profile's save), so
+    /// they are taken out of its fresh copy. A suite's own world and a kept one (After) are used as they are: one kept
+    /// with the test player's hero on purpose (<c>session/takeover-reload</c>) is why.
+    /// </summary>
+    public static bool StartsAsNewPlayer(IReadOnlyList<TestPlan> launch) =>
+        launch[0].After is null && launch[0].NamedWorld is null && launch.Any(s => s.NewPlayer);
+
+    /// <summary>
+    /// The save a Coop run with no test world copies the profile's save to, fresh for each launch, so the server's
+    /// shutdown save never lands on the profile's own: tests change the world they run on.
+    /// </summary>
+    public static string OwnSaveCopy(string saveName) => "mltest-own-" + saveName;
+
+    /// <summary>Step name of the launcher's own check that a new player made a character.</summary>
+    public const string NewPlayerCheckStep = "harness.newPlayer";
+
+    /// <summary>
+    /// The launcher's check for a launch whose player had to be new (<see cref="StartsAsNewPlayer"/>): a failed step
+    /// when the game reached the map, its ModderLords.Compat log was read, and no character was made, so the player came
+    /// back as a hero the world already had and the suite tested a returning player. Null when it passed or cannot tell.
+    /// </summary>
+    public static StepReport? NewPlayerCheck(TestReport report, bool gameLogSeen, bool characterStarted)
+    {
+        if (!gameLogSeen || characterStarted || report.Steps.Count == 0) return null;
+        return new StepReport
+        {
+            Index = report.Steps.Max(s => s.Index) + 1,
+            Step = NewPlayerCheckStep,
+            Side = "launcher",
+            Outcome = StepOutcome.Fail,
+            Message = "a newPlayer suite's player made no character: they joined as a hero the world already had, so the suite tested a returning player",
+        };
+    }
 
     /// <summary>
     /// Copies each save a passed <c>game.keepWorld</c> step reported (values <c>keptSave</c> and <c>keptWorld</c>)
@@ -761,6 +798,53 @@ public static class InGameTestRun
             catch (Exception ex) { return Stop("could not copy the test world: " + ex.Message); }
             profile.SaveName = "mltest-" + world;
         }
+        else if (!string.IsNullOrWhiteSpace(profile.SaveName))
+        {
+            // No test world: the profile's save, copied fresh like one. Run in place, the server's shutdown save (and
+            // Coop's session file, with the test players in it) would be written back over the profile's own, and the
+            // next run would start from that.
+            try
+            {
+                var copy = OwnSaveCopy(profile.SaveName);
+                var own = SavePreparer.SavePath(paths, profile.SaveName);
+                if (File.Exists(own))
+                {
+                    var imported = SavePreparer.ImportFrom(own, paths, copy, overwrite: true, testCopy: true);
+                    foreach (var w in imported.Warnings) say("[ModderLords] WARNING " + w);
+                    say($"[ModderLords] the profile's save {profile.SaveName} copied fresh -> {imported.SavePath}; the profile's own is left alone");
+                }
+                else
+                {
+                    // No save yet: the launch makes the copy from Coop's template, as it would have made the profile's.
+                    var stale = SavePreparer.SavePath(paths, copy);
+                    foreach (var file in new[] { stale, SavePreparer.SessionPath(stale) }) File.Delete(file);
+                }
+                profile.SaveName = copy;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+            {
+                return Stop("could not copy the profile's save: " + ex.Message);
+            }
+        }
+
+        // A launch whose player must be new: the test players come out of the fresh copy's session file, whatever
+        // earlier runs (or a host playing on the save) left in it.
+        var newPlayer = StartsAsNewPlayer([testPlan]);
+        if (newPlayer)
+        {
+            try
+            {
+                var accounts = SteamAccounts.OnThisPc().Select(a => a.Id).ToList();
+                var dropped = SavePreparer.DropTestPlayers(SavePreparer.SessionPath(SavePreparer.SavePath(paths, profile.SaveName)), accounts);
+                if (dropped.Count > 0)
+                    say($"[ModderLords] new player: took {dropped.Count} test player(s) out of this world's co-op session file ({string.Join(", ", dropped)}), so the player makes a character"
+                        + (accounts.Count == 0 ? "; no Steam account was found on this PC, so every player was taken out" : ""));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+            {
+                return Stop("could not take the test players out of the world's co-op session file: " + ex.Message);
+            }
+        }
 
         LaunchSession.Prepared prepared;
         try { prepared = LaunchSession.Prepare(profile); }
@@ -944,6 +1028,9 @@ public static class InGameTestRun
             else if (!extra.HasExited) await CloseGame(extra);
             if (KeepExtraLog(side, channel.Folder) is { } keptLog) say($"[ModderLords] {side}'s log kept: {keptLog}");
         }
+        // A player who had to be new and made no character came back as a hero the world had: the report fails.
+        if (newPlayer && testReport is not null && NewPlayerCheck(testReport, smokeReport.GameLogSeen, smokeReport.CharacterStarted) is { } notNew)
+            testReport = testReport with { Steps = [.. testReport.Steps, notNew] };
         say("");
         say(smokeReport.ToText());
         if (testReport is null) say("[ModderLords] the game never reached the campaign map, so no step ran; see the smoke report above.");

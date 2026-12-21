@@ -9,6 +9,8 @@
   "description": "A new server loads the world session/save kept; the player joins and plays the same hero, with the gold and grain they had, on both sides.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    // A restarted server must not run the new-player step again for a hero from its save, nor for anyone else.
+    { "id": "setup.calls", "side": "server", "args": { "heroName": "$save/me.heroName", "expectStep": "0", "expectOthers": "0", "timeoutSeconds": "10" } },
     { "id": "hero.gold", "side": "client:1", "as": "sameHero", "args": { "heroName": "$save/me.heroName", "expected": "$save/gold.value" } },
     { "compare": "hero.parity", "sides": ["server", "client:1"], "args": { "heroName": "$save/me.heroName" }, "continueOnFail": true },
     { "compare": "hero.gold", "sides": ["server", "client:1"], "args": { "heroName": "$save/me.heroName" } },

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using ModderLords.App.Localization;
 using ModderLords.Core.CoopDownload;
@@ -38,7 +38,10 @@ public static class CoopDownloadOffer
 
         var profile = main.Profile;
         var look = await Task.Run(() => Look(profile));
-        var offer = CoopInstallPlanner.Decide(latest, look.Clients, look.Servers, userAsked ? null : ui.CoopDeclinedTag, look.ClientBlocked is not null);
+        var offer = userAsked
+            ? CoopInstallPlanner.Decide(latest, look.Clients, look.Servers, null, look.ClientBlocked is not null, offerMissingServer: true)
+            : CoopInstallPlanner.Decide(latest, look.Clients, look.Servers, ui.CoopDeclinedTag, look.ClientBlocked is not null,
+                ui.CoopDeclinedClientTag, ui.CoopDeclinedServerTag);
         if (offer.Kind == CoopOfferKind.None)
         {
             if (!userAsked)
@@ -67,6 +70,13 @@ public static class CoopDownloadOffer
         if (win.Declined || win.DoesNotFit)
         {
             ui.CoopDeclinedTag = latest.Tag;
+            UiStateStore.Save(ui);
+        }
+        else if (win.SkippedClient || win.SkippedServer)
+        {
+            // A part left unticked is not offered again for this release on startup; Updates still offers it.
+            if (win.SkippedClient) ui.CoopDeclinedClientTag = latest.Tag;
+            if (win.SkippedServer) ui.CoopDeclinedServerTag = latest.Tag;
             UiStateStore.Save(ui);
         }
         if (look.ClientBlocked is { } blocked && offer.Server) main.Log(LogCategory.Tool, "[ModderLords] Coop: " + blocked);

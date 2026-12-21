@@ -23,7 +23,7 @@ namespace BellumCivileCoopCompat
     // it rebuilds after a load. Game objects (heroes, clans, kingdoms, settlements) travel as their ids; Bellum's own
     // records travel as the fields the game's save system would write ([SaveableField]).
     //
-    // Sent to every connected player each game day, and to one player when they ask (on joining, or opening a screen).
+    // Sent to every connected player each game day, and to one player when they ask (their PC asks on joining: ClientTick).
     public static class StateMirror
     {
         /// <summary>The behaviours whose state players' screens read.</summary>
@@ -68,6 +68,39 @@ namespace BellumCivileCoopCompat
 
         /// <summary>Player's PC: asks the server for its Bellum state now.</summary>
         public static bool Request() => Agency.ToServer("state");
+
+        private static WeakReference<Campaign> _askedFor = new WeakReference<Campaign>(null);
+        private static int _asks, _appliedWhenAsked;
+        private static DateTime _askedAt;
+
+        /// <summary>
+        /// Player's PC, every few seconds: asks for the server's state once for each campaign, as soon as the channel is
+        /// there. Without it a player who joins sees what their PC had until the server's next game day. A player's PC
+        /// gets two campaigns: the one a new character is made in, which it throws away, then the server's; it asks only
+        /// once the player is on the map, and again for each campaign that gets there. If nothing has arrived 20 seconds
+        /// after asking (the server had no hero for them yet), it asks again, three times at most.
+        /// </summary>
+        public static void ClientTick()
+        {
+            var campaign = Campaign.Current;
+            // Hero.MainHero throws until the player character exists, so ask for that first. The map state means the
+            // player is in a game: the campaign a new character is made in never gets that far before it is replaced.
+            if (!Coop.OnPlayerPc || Agency.Channel == null || campaign == null || CharacterObject.PlayerCharacter?.HeroObject == null
+                || !(TaleWorlds.Core.Game.Current?.GameStateManager?.ActiveState is TaleWorlds.CampaignSystem.GameState.MapState))
+                return;
+            if (!_askedFor.TryGetTarget(out var asked) || !ReferenceEquals(asked, campaign))
+            {
+                _askedFor = new WeakReference<Campaign>(campaign);
+                _asks = 0;
+            }
+            else if (_asks >= 3 || _applied > _appliedWhenAsked || DateTime.UtcNow < _askedAt.AddSeconds(20))
+                return;
+            if (!Request()) return;
+            _asks++;
+            _appliedWhenAsked = _applied;
+            _askedAt = DateTime.UtcNow;
+            SubModule.Log("State: asked the server for Bellum's state (" + (_asks == 1 ? "joined" : "nothing arrived, ask " + _asks) + ").");
+        }
 
         /// <summary>Server, every few seconds: once a game day, every connected player gets the state.</summary>
         public static void Tick()

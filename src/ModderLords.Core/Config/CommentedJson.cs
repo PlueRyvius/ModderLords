@@ -41,6 +41,59 @@ public static class CommentedJson
         return string.Concat(text.AsSpan(0, start), rawValue, text.AsSpan(end));
     }
 
+    /// <summary>
+    /// Adds the scalar at <paramref name="path"/> (dotted) with <paramref name="rawValue"/> (already JSON-encoded) as
+    /// the last entry of its parent object, on its own line with the indentation of the entry before it. Returns null
+    /// when the parent object is not in the file. The path must not be present already.
+    /// </summary>
+    public static string? AddScalar(string text, string path, string rawValue)
+    {
+        var parts = path.Split('.');
+        int open;
+        if (parts.Length == 1)
+        {
+            open = 0;
+            SkipTrivia(text, ref open);
+            if (open >= text.Length || text[open] != '{') throw new InvalidDataException("root is not an object");
+        }
+        else
+        {
+            try { open = LocateValue(text, parts[..^1]).start; }
+            catch (KeyNotFoundException) { return null; }
+            if (text[open] != '{') return null;
+        }
+
+        // Walk the parent object to its last entry.
+        int i = open + 1, lastEnd = open + 1, lastKey = -1;
+        while (true)
+        {
+            SkipTrivia(text, ref i);
+            if (i >= text.Length) throw new InvalidDataException("unexpected end");
+            if (text[i] == '}') break;
+            if (text[i] == ',') { i++; continue; }
+            var keyStart = i;
+            ReadString(text, ref i);
+            SkipTrivia(text, ref i);
+            if (text[i] != ':') throw new InvalidDataException($"expected ':' at {i}");
+            i++;
+            SkipValue(text, ref i);
+            lastEnd = i;
+            lastKey = keyStart;
+        }
+
+        var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        string indent;
+        if (lastKey >= 0)
+        {
+            var lineStart = text.LastIndexOf('\n', lastKey) + 1;
+            indent = text[lineStart..lastKey];
+            if (indent.Any(c => !char.IsWhiteSpace(c))) indent = "  ";
+        }
+        else indent = "  ";
+        var entry = newline + indent + JsonSerializer.Serialize(parts[^1]) + ": " + rawValue;
+        return string.Concat(text.AsSpan(0, lastEnd), lastKey >= 0 ? "," : "", entry, text.AsSpan(lastEnd));
+    }
+
     // ---- scanner --------------------------------------------------------------------------------------------
 
     private static (int start, int end) LocateValue(string s, string[] path)

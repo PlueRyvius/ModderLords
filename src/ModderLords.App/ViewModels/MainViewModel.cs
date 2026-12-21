@@ -467,10 +467,19 @@ public partial class MainViewModel : ObservableObject
     public bool IsHost => Mode == AppMode.Host;
 
     /// <summary>
+    /// Host mode with a dedicated server found by the last scan. Without one - a player who only joins servers - the
+    /// preview and Launch client work as a player's, from the profile's own mods.
+    /// </summary>
+    private bool HostsAServer => IsHost && Host is not null && !string.IsNullOrEmpty(ServerRoot);
+
+    /// <summary>
     /// App-wide, off by default: explicit legacy behavior gating and diagnostic tracing. It works
     /// for some behaviour-plus-settings mods only, so it is hidden and, when off, not applied at launch either.
     /// </summary>
     [ObservableProperty] private bool _experimentalCompat;
+
+    /// <summary>"Are you Cool?" (Thank you tab, <see cref="UiState.AreYouCool"/>): shows the Host tab's Where the server runs choice.</summary>
+    [ObservableProperty] private bool _areYouCool;
 
     /// <summary>Subscribe to an imported list's missing Workshop mods through Steam. Opt-in, remembered in UiState.</summary>
     [ObservableProperty] private bool _autoSubscribeWorkshop;
@@ -504,6 +513,8 @@ public partial class MainViewModel : ObservableObject
         foreach (var row in Mods) row.ShowExperimental = show;
         if (!show) OnPropertyChanged(nameof(RoleChoices));
     }
+
+    partial void OnAreYouCoolChanged(bool value) => Host?.RaiseServerLocation();
 
     partial void OnExperimentalCompatChanged(bool value)
     {
@@ -1142,14 +1153,14 @@ public partial class MainViewModel : ObservableObject
         LoadOrderPreview.Clear();
         try
         {
-            // Player mode has no dedicated server to resolve, and asking for one throws when it is not installed —
-            // which is the normal case for someone using this purely as a mod loader.
-            ServerPaths? paths = null;
+            // With no dedicated server installed - the normal case for a player, who only joins servers - the game's
+            // own mods are scanned as a player's: the Mods tab, drops and Launch client still work, and only the
+            // hosting parts wait for a server.
+            var paths = IsHost && Host is not null ? LaunchSession.TryResolvePaths(Profile, out _) : null;
             ModuleCatalog catalog;
             string? gameRoot;
-            if (IsHost && Host is not null)
+            if (paths is not null)
             {
-                paths = LaunchSession.ResolvePaths(Profile);
                 ServerRoot = paths.DedicatedServerRoot;
                 catalog = LaunchSession.Scan(Profile, paths, out gameRoot);
             }
@@ -1158,6 +1169,7 @@ public partial class MainViewModel : ObservableObject
                 ServerRoot = "";
                 catalog = ClientLaunchSession.Scan(Profile, out gameRoot);
             }
+            var noServer = IsHost && paths is null ? Loc.T(LaunchSession.NoServerMessage) : null;
             GameRoot = gameRoot ?? "(game install not found)";
             ScannedCatalog = (catalog, gameRoot);
             Messages.Clear();
@@ -1169,6 +1181,7 @@ public partial class MainViewModel : ObservableObject
             if (db.DownloadedAtUtc is { } downloaded)
                 Messages.Add($"compat db: using the database downloaded {downloaded.ToLocalTime():yyyy-MM-dd HH:mm} in place of the bundled one");
             foreach (var m in LegacyModuleNotice(gameRoot, paths)) Messages.Add(m);
+            if (noServer is not null) Messages.Add(noServer);
             CoopVersion = catalog.Modules.FirstOrDefault(m => m.IsStock && m.FolderName == "Coop")?.Version;
 
             // One row per module id AND version. The same mod routinely exists in the game's Modules folder and in
@@ -1188,7 +1201,7 @@ public partial class MainViewModel : ObservableObject
                                                   && (!stockIds.Contains(m.Id) || ClientManifest.CoopClientModuleIds.Contains(m.Id)))
                 .GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-            var side = IsHost && Host is not null ? ModuleSelector.ModuleSide.Server : ModuleSelector.ModuleSide.Client;
+            var side = paths is not null ? ModuleSelector.ModuleSide.Server : ModuleSelector.ModuleSide.Client;
 
             Mods.Clear();
 
@@ -1337,7 +1350,7 @@ public partial class MainViewModel : ObservableObject
                 Host?.RefreshDrift();
                 Host?.LoadGameplay();
             }
-            Status = Loc.F("{0} installed mods enabled, "
+            Status = noServer ?? Loc.F("{0} installed mods enabled, "
                    + "{1} selected modules missing, "
                    + "{2} game modules", modRows.Count(r => r.Enabled && !r.IsMissing), Mods.Count(r => r.IsMissing && r.Enabled), Mods.Count(r => r.IsGameModule && r.Enabled && !r.IsMissing));
         }
@@ -2328,7 +2341,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             CollectProfileFromRows();
-            _preview = IsHost && Host is not null ? Host.PrepareServerPreview() : PrepareClientPreview();
+            _preview = HostsAServer ? Host!.PrepareServerPreview() : PrepareClientPreview();
             var p = _preview;
             LoadOrderPreview.Clear();
             foreach (var id in p.Order.ModuleIds) LoadOrderPreview.Add(id);
@@ -2554,7 +2567,10 @@ public partial class MainViewModel : ObservableObject
         RefreshPreview();
         var shared = IsHost ? Host?.ClientTarget : null;
         var modules = shared?.Modules ?? _preview?.Modules;
-        return modules is null ? null : ModListFile.From(modules, IsHost ? Host?.ClientProfile ?? Profile : Profile, "ModderLords");
+        if (modules is null) return null;
+        var file = ModListFile.From(modules, IsHost ? Host?.ClientProfile ?? Profile : Profile, "ModderLords");
+        // A Linux server has no Steam listing: the list says where to join it.
+        return IsHost && Host?.ServerAddressForPlayers is { } address ? file with { ServerAddress = address } : file;
     }
 
     // ---- export ------------------------------------------------------------------------------------
@@ -2605,6 +2621,8 @@ public partial class MainViewModel : ObservableObject
     /// <summary>The rest of an import once the list is read: from the file picker, a dropped file or a share code.</summary>
     internal void ImportListFrom(ModListFile file, string label)
     {
+        if (file.ServerAddress is { } address)
+            Log(LogCategory.Tool, $"[ModderLords] {label}: the host's server is at {address}; join it with Direct IP in Coop's server list");
         var win = new ImportListWindow(file, label, ProfileStore.List().ToList(), AutoSubscribeWorkshop, AlwaysSubscribeCoop) { Owner = Application.Current.MainWindow };
         if (win.ShowDialog() != true) return;
         AutoSubscribeWorkshop = win.AutoSubscribe;
@@ -2773,15 +2791,16 @@ public partial class MainViewModel : ObservableObject
             }
 
             // Host mode joins the server this app is running, so the server's mod list is the one that must be
-            // matched; the client plan would happily launch a set the server rejects.
-            if (IsHost && Host is not null)
+            // matched; the client plan would happily launch a set the server rejects. With no server installed
+            // there is nothing to match, and the game starts with the profile's own mods, as in Player mode.
+            if (HostsAServer)
             {
-                if (!Host.SyncLauncherData()) return;
+                if (!Host!.SyncLauncherData()) return;
                 var client = Host.PrepareClientLaunch();
                 AppendClientLaunchLog(clientLog, client.Plan.Describe());
                 foreach (var message in client.Messages) AppendClientLaunchLog(clientLog, message);
                 var process = ClientLaunchSession.Start(client.Plan, note => { Log(LogCategory.Tool, "[ModderLords] " + note); AppendClientLaunchLog(clientLog, note); });
-                Status = Loc.F("Client started for server profile '{0}' (pid {1}).", Host.ClientProfile.Name, process.Id);
+                Status = Loc.F("Client started for server profile '{0}' (pid {1}).", Host!.ClientProfile.Name, process.Id);
                 AppendClientLaunchLog(clientLog, $"started pid={process.Id}");
                 WatchGame(process, client);
                 return;

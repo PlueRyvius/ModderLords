@@ -49,12 +49,34 @@ public static class SaveBackups
     public sealed record Backup(string SavePath, string SaveName, DateTime TakenAt, Kind Kind)
     {
         public string? SessionPath => File.Exists(SavePreparer.SessionPath(SavePath)) ? SavePreparer.SessionPath(SavePath) : null;
-        public string Label => $"{TakenAt:yyyy-MM-dd HH:mm} " + Kind switch
-        {
-            Kind.Start => "server start",
-            Kind.Running => "while running",
-            _ => "before an older version was loaded",
-        };
+        public string Label => LabelFor(TakenAt, Kind);
+    }
+
+    /// <summary>How the Saves tab names a backup taken at <paramref name="at"/> (local time).</summary>
+    public static string LabelFor(DateTime at, Kind kind) => $"{at:yyyy-MM-dd HH:mm} " + kind switch
+    {
+        Kind.Start => "server start",
+        Kind.Running => "while running",
+        _ => "before an older version was loaded",
+    };
+
+    /// <summary>How the Saves tab names Coop's own previous copy number <paramref name="n"/> of a save.</summary>
+    public static string CoopCopyLabel(DateTime at, int n) =>
+        $"{at:yyyy-MM-dd HH:mm} Coop's {(n == 1 ? "previous save" : n == 2 ? "save before that" : $"copy {n}")}";
+
+    /// <summary>
+    /// When and why a backup was taken, from its file name (&lt;yyyyMMdd-HHmmss&gt;-&lt;kind&gt;.sav); null for a file
+    /// that does not follow the naming. The time is as written: local here, UTC on a Linux machine (backup.sh).
+    /// </summary>
+    public static (DateTime At, Kind Kind)? ParseName(string fileName)
+    {
+        if (!fileName.EndsWith(".sav", StringComparison.OrdinalIgnoreCase)) return null;
+        var name = Path.GetFileNameWithoutExtension(fileName);
+        var dash = name.LastIndexOf('-');
+        if (dash <= 0) return null;
+        if (!DateTime.TryParseExact(name[..dash], StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)) return null;
+        Kind? kind = name[(dash + 1)..] switch { "start" => Kind.Start, "running" => Kind.Running, "replaced" => Kind.Replaced, _ => null };
+        return kind is null ? null : (at, kind.Value);
     }
 
     public static string Root(ServerPaths paths) => Path.Combine(paths.DataDir, "ModderLords", "save-backups");
@@ -123,9 +145,14 @@ public static class SaveBackups
     /// One loadable state of a save: the save itself, one of Coop's own previous copies beside it, or one of ours.
     /// <see cref="Day"/> and the label are for display; <see cref="SavePath"/> is what <see cref="LoadVersion"/> copies.
     /// </summary>
-    public sealed record SaveVersion(string SavePath, VersionKind Kind, DateTime WrittenAt, string Label, Backup? Backup = null)
+    /// <param name="OnMachine">A version on a Linux machine: <see cref="SavePath"/> is a path there, and
+    /// <paramref name="MachineHasSession"/> says whether its session file was there when it was listed.</param>
+    public sealed record SaveVersion(string SavePath, VersionKind Kind, DateTime WrittenAt, string Label, Backup? Backup = null,
+        bool OnMachine = false, bool MachineHasSession = false)
     {
-        public string? SessionPath => File.Exists(SavePreparer.SessionPath(SavePath)) ? SavePreparer.SessionPath(SavePath) : null;
+        public string? SessionPath => OnMachine
+            ? (MachineHasSession ? SavePreparer.SessionPath(SavePath) : null)
+            : File.Exists(SavePreparer.SessionPath(SavePath)) ? SavePreparer.SessionPath(SavePath) : null;
         public bool IsCurrent => Kind == VersionKind.Current;
     }
 
@@ -156,8 +183,7 @@ public static class SaveBackups
             var copy = new FileInfo(Path.Combine(paths.SavesDir, $"{saveName}.backup{n}.sav"));
             if (!copy.Exists) continue;
             var at = copy.LastWriteTime;
-            older.Add(new SaveVersion(copy.FullName, VersionKind.CoopPrevious, at,
-                $"{at:yyyy-MM-dd HH:mm} Coop's {(n == 1 ? "previous save" : n == 2 ? "save before that" : $"copy {n}")}"));
+            older.Add(new SaveVersion(copy.FullName, VersionKind.CoopPrevious, at, CoopCopyLabel(at, n)));
         }
         older.AddRange(List(paths, saveName).Select(b => new SaveVersion(b.SavePath, VersionKind.Backup, b.TakenAt, b.Label, b)));
         var versions = new List<SaveVersion>
@@ -215,15 +241,8 @@ public static class SaveBackups
         }
     }
 
-    private static Backup? Parse(string path, string saveName)
-    {
-        var name = Path.GetFileNameWithoutExtension(path);
-        var dash = name.LastIndexOf('-');
-        if (dash <= 0) return null;
-        if (!DateTime.TryParseExact(name[..dash], StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)) return null;
-        Kind? kind = name[(dash + 1)..] switch { "start" => Kind.Start, "running" => Kind.Running, "replaced" => Kind.Replaced, _ => null };
-        return kind is null ? null : new Backup(path, saveName, at, kind.Value);
-    }
+    private static Backup? Parse(string path, string saveName) =>
+        ParseName(Path.GetFileName(path)) is { } p ? new Backup(path, saveName, p.At, p.Kind) : null;
 
     private static void CopyAtomically(string from, string to)
     {

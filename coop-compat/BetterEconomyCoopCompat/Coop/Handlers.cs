@@ -60,7 +60,6 @@ namespace BetterEconomyCoopCompat.Handlers
         private readonly IMessageBroker broker;
         private readonly INetwork network;
         private int sequence;
-        private bool helloSent;
 
         public LeClientHandler(IMessageBroker broker, INetwork network)
         {
@@ -88,10 +87,17 @@ namespace BetterEconomyCoopCompat.Handlers
 
         private void HandleCampaignReady(MessagePayload<CampaignReady> payload) => SayHello();
 
+        /// <summary>
+        /// Says hello for each campaign this PC gets ready, not once per handler. Coop keeps the session's container
+        /// across a disconnect, so a player who leaves and joins again keeps this handler; the server, though, knows
+        /// players by connection and never accepted the new one. CampaignReady also fires for the campaign a new
+        /// character is made in, before the server's save loads, so the first hello's full-state request could land
+        /// on a campaign that is thrown away. Until the server answers this hello, clicks stay local.
+        /// </summary>
         private void SayHello()
         {
-            if (!Net.LayerActive || helloSent) return;
-            helloSent = true;
+            if (!Net.LayerActive) return;
+            Net.Ready = false;
             network.SendAll(new LeHello { ProtocolVersion = Net.ProtocolVersion });
         }
 
@@ -160,7 +166,12 @@ namespace BetterEconomyCoopCompat.Handlers
             Net.Broadcast = (behaviour, data) =>
             {
                 List<NetPeer> peers;
-                lock (accepted) peers = accepted.ToList();
+                lock (accepted)
+                {
+                    // A player who left keeps no place: they say hello again from their new connection.
+                    accepted.RemoveWhere(p => p.ConnectionState != ConnectionState.Connected);
+                    peers = accepted.ToList();
+                }
                 foreach (var peer in peers)
                     network.Send(peer, new LeState { Behaviour = behaviour, Payload = data, ProtocolVersion = Net.ProtocolVersion });
             };

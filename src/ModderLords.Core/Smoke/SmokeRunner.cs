@@ -326,7 +326,11 @@ public sealed class SmokeRunner
     {
         var checks = Locked(() => SmokeEvaluator.Evaluate(_observer, facts));
         if (facts.Cancelled) notes.Add("The test was cancelled.");
-        var report = new SmokeReport(started, DateTimeOffset.Now - started, SmokeReport.OverallOf(checks), checks, notes);
+        var report = new SmokeReport(started, DateTimeOffset.Now - started, SmokeReport.OverallOf(checks), checks, notes)
+        {
+            GameLogSeen = Locked(() => _observer.CompatSeen),
+            CharacterStarted = Locked(() => _observer.CreatingCharacter),
+        };
         try
         {
             var folder = Path.Combine(_options.ReportRoot, started.ToString("yyyyMMdd-HHmmss"));

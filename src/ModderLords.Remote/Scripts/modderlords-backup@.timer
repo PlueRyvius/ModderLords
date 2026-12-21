@@ -1,0 +1,8 @@
+[Unit]
+Description=Hourly save backups of the Bannerlord Coop server (ModderLords profile %i)
+
+# Started by the server's unit when it starts and stopped when it stops, so the hours count from each start.
+[Timer]
+OnActiveSec=1h
+OnUnitActiveSec=1h
+AccuracySec=1min

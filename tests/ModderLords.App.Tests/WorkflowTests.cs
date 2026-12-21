@@ -969,6 +969,39 @@ public class WorkflowTests
     });
 
     [Fact]
+    public void HostWithNoServerInstalledStillListsTheGamesMods() => Sta(() =>
+    {
+        // A player who took only the Coop game module has no server: the Mods tab must still list the game's mods.
+        using var fixture = new Fixture(); fixture.Module("PlayerMod");
+        // Not this PC's own list of servers ModderLords downloaded.
+        ModderLords.Core.CoopDownload.CoopInstaller.InstallsFileOverride = Path.Combine(fixture.Root, "coop-installs.json");
+        ServerPaths.NightlyInstallerRootOverride = Path.Combine(fixture.Root, "no-nightly");
+        try
+        {
+            var vm = fixture.ViewModel();
+            vm.Profile.DedicatedServerRoot = null;      // a new profile: no server chosen, none found
+            vm.Mode = AppMode.Host;
+            vm.Rescan();
+            Assert.Contains(vm.Mods, m => m.Id == "PlayerMod");
+            Assert.Contains(vm.Mods, m => m.Id == "Native" && m.IsGameModule);
+            Assert.NotNull(vm.ScannedCatalog);
+            Assert.Equal(LaunchSession.NoServerMessage, vm.Status);
+            Assert.Equal("", vm.ServerRoot);
+            // The preview is a player's, from the profile's own mods: no second, "preview:" copy of the message.
+            Assert.Single(vm.Messages, m => m.Contains(LaunchSession.NoServerMessage));
+            vm.Mods.Single(m => m.Id == "PlayerMod").Enabled = true;
+            vm.RefreshPreview();
+            Assert.Contains("PlayerMod", vm.LoadOrderPreview);
+            Assert.DoesNotContain(vm.Messages, m => m.StartsWith("preview:"));
+        }
+        finally
+        {
+            ModderLords.Core.CoopDownload.CoopInstaller.InstallsFileOverride = null;
+            ServerPaths.NightlyInstallerRootOverride = null;
+        }
+    });
+
+    [Fact]
     public void MissingDlcRequirementSurvivesRescanAndExport() => Sta(() =>
     {
         using var fixture = new Fixture();
@@ -2358,4 +2391,68 @@ public class WorkflowTests
             ProfileStore.Delete(other, keepCopy: false);
         }
     });
+
+    [Fact]
+    public void Where_the_server_runs_lists_this_PC_and_the_Linux_machines_and_saves_the_choice_on_the_profile() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        var name = "box-" + Guid.NewGuid().ToString("N")[..8];
+        ModderLords.Remote.RemoteHosts.Save(new ModderLords.Remote.RemoteHost(name, "203.0.113.7", 2222, "root", "fingerprint"));
+        var vm = fixture.ViewModel(); vm.Rescan(); vm.Mode = AppMode.Host;
+        var host = vm.Host!;
+        host.RefreshServerLocations();
+
+        Assert.Equal("", host.ServerLocations[0].Value);
+        Assert.Contains(host.ServerLocations, l => l.Value == name && l.Label.Contains("root@203.0.113.7:2222"));
+        Assert.Equal("", host.ServerLocationValue);
+        Assert.False(host.IsRemote);
+
+        vm.IsDirty = false;
+        host.ServerLocationValue = name;
+        Assert.Equal(name, vm.Profile.Server.RemoteHost);
+        Assert.True(host.IsRemote);
+        Assert.True(vm.IsDirty);
+        Assert.Contains("203.0.113.7:" + vm.Profile.Server.JoinPort, host.RemoteNote);
+        Assert.Contains("keeps running", host.RemoteNote);
+
+        host.ServerLocationValue = "";
+        Assert.Null(vm.Profile.Server.RemoteHost);
+        Assert.False(host.IsRemote);
+        Assert.Equal("", host.RemoteNote);
+    });
+
+    [Fact]
+    public void A_profile_naming_a_Linux_machine_this_PC_does_not_know_says_so() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        var vm = fixture.ViewModel(); vm.Rescan(); vm.Mode = AppMode.Host;
+        var host = vm.Host!;
+        vm.Profile.Server.RemoteHost = "gone-" + Guid.NewGuid().ToString("N")[..8];
+        host.RefreshServerLocations();
+
+        Assert.Contains(host.ServerLocations, l => l.Value == vm.Profile.Server.RemoteHost && l.Label.Contains("not on this PC"));
+        Assert.True(host.IsRemote);
+        Assert.Contains("not in this PC's list", host.RemoteNote);
+    });
+
+    [Theory]
+    [InlineData("box", "203.0.113.7", "22", "root", true)]
+    [InlineData("", "203.0.113.7", "22", "root", false)]
+    [InlineData("box", "", "22", "root", false)]
+    [InlineData("box", "203.0.113 .7", "22", "root", false)]
+    [InlineData("box", "203.0.113.7", "0", "root", false)]
+    [InlineData("box", "203.0.113.7", "ssh", "root", false)]
+    [InlineData("box", "203.0.113.7", "22", " ", false)]
+    public void Add_Linux_server_explains_a_field_it_cannot_use(string name, string address, string port, string user, bool ok) =>
+        Assert.Equal(ok, AddLinuxServerWindow.Problem(name, address, port, user) is null);
+
+    [Fact]
+    public void Where_the_server_runs_is_kept_in_the_profile_file()
+    {
+        var profile = new Profile { Name = "remote-roundtrip-" + Guid.NewGuid().ToString("N")[..8] };
+        profile.Server.RemoteHost = "potato";
+        ProfileStore.Save(profile);
+        try { Assert.Equal("potato", ProfileStore.Load(profile.Name)!.Server.RemoteHost); }
+        finally { ProfileStore.Delete(profile.Name, keepCopy: false); }
+    }
 }

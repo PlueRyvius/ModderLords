@@ -92,6 +92,7 @@ internal static class StartupHook
 
     public static void Initialize()
     {
+        FaultSignals.Keep();
         _dirs = ReadDirs();
         _desktopDir = Environment.GetEnvironmentVariable(DesktopDirVariable);
         if (!string.IsNullOrEmpty(_desktopDir) && !Directory.Exists(_desktopDir)) _desktopDir = null;

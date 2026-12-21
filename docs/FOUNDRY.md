@@ -46,6 +46,32 @@ Many Coop problems start with the world, the engine or the server, not a player.
   the cleared ones to read again, picked at random by the app. Any still left are shown above the decision. They are a
   warning and don't stop it.
 
+**Late joiners and campaign-start setup.** In Coop a player's character is made after the campaign has started on the
+server. Anything a mod sets up once at campaign start never happens for that player's clan or hero. We first missed
+this with Retinues' always-unlocked troops, in December 2026. The Foundry covers it in three places so no assessment
+skips it:
+- the `campaign-start` pattern, with its standard fix and test;
+- the joining area, which asks for every start-up step and whether it also happens for a later character;
+- a line in the Coop facts Claude is given.
+
+The fix is never to rerun a whole start-up event: that can give things twice or redo world setup. Only the part that
+belongs to one clan or hero runs, once, for each new player.
+
+**Joining and rejoining.** Looking for more late-joiner gaps across the supported mods turned up three of the same
+kind, on the player's side:
+- Living Economy's player side said hello to the server once per game session, so a player who left and joined again
+  might never be answered.
+- Bellum Civile's server sent its state once a game day and nothing asked for it on joining, so a joining player saw
+  stale state until the next day, or for as long as the server stayed paused.
+- The TAOM layer reported a player's career only when it changed since the last report of the game session. The first
+  report could come from the campaign a new character is made in, which the server never sees.
+
+Not all three are confirmed in game yet; the Living Economy and TAOM ones were rated likely. The lesson holds either
+way: a player's game makes a character in a campaign it throws away, and can rejoin without restarting, so anything it
+does once per game session must happen again for each campaign it loads, and it should ask for the server's state on
+joining. The Foundry covers this with the `rejoin` pattern, two questions in the joining area, and a line in the Coop
+facts.
+
 The list misses anything wired up by a name built while running, and shows those patches only as "a method it picks while
 running". Being on the list as read means Claude said it read the part, not that the answer is right. Crashes, timing and
 speed still need an in-game test.

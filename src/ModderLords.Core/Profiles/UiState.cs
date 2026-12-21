@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ModderLords.Core.Profiles;
@@ -45,6 +45,15 @@ public sealed class UiState
     /// </summary>
     public string? CoopDeclinedTag { get; set; }
 
+    /// <summary>
+    /// A Coop release whose game module the user left unticked in the download box: the module of that release is not
+    /// offered again on startup. A later release, or the Updates button, offers it again.
+    /// </summary>
+    public string? CoopDeclinedClientTag { get; set; }
+
+    /// <summary>The same as <see cref="CoopDeclinedClientTag"/> for the dedicated server.</summary>
+    public string? CoopDeclinedServerTag { get; set; }
+
     /// <summary>When the startup check for a Coop release last found nothing to offer, so it asks GitHub at most every few hours.</summary>
     public DateTime? LastCoopCheckUtc { get; set; }
 
@@ -68,6 +77,12 @@ public sealed class UiState
     /// personal is in it (see ModderLords.Core.Reports.ServerReport). Per install, not per profile.
     /// </summary>
     public bool SendServerReports { get; set; } = true;
+
+    /// <summary>
+    /// "Are you Cool?" at the bottom of the Thank you tab. Off by default; on shows the Host tab's Where the server runs
+    /// choice (a Linux server). A profile already set to a Linux server shows it either way. Per install, not per profile.
+    /// </summary>
+    public bool AreYouCool { get; set; }
 
     /// <summary>The Supported mods tab's "For every mod" box was folded away. Open until someone closes it.</summary>
     public bool SupportedGeneralCollapsed { get; set; }

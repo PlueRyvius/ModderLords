@@ -1,0 +1,5 @@
+{
+  "id": "video",
+  "title": "Video",
+  "description": "Manual: films the player's hero in a battle with ffmpeg (video.record and its framing steps), for a person or an agent to judge how gear or an effect looks in motion. Needs ffmpeg on PATH or from winget (Gyan.FFmpeg) on the PC that runs the game, in its signed-in desktop."
+}

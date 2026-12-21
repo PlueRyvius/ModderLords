@@ -22,7 +22,7 @@ public sealed record BanRecord
 public sealed class BanStore
 {
     /// <summary>Must match the module's AdminWire.BansFile (a test checks).</summary>
-    public const string RelativePath = "ModderLords\\bans.json";
+    public const string RelativePath = "ModderLords/bans.json";
     public const string SharedDefaultId = "DefaultId";
 
     private static readonly JsonSerializerOptions Json = new()

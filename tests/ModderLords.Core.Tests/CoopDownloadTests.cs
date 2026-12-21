@@ -173,6 +173,37 @@ public sealed class CoopDownloadTests : IDisposable
     }
 
     [Fact]
+    public void Updates_offers_the_server_to_a_player_who_has_only_the_game_module()
+    {
+        var current = new[] { Client("Coop", "v0.1.8") };
+        // Startup never pushes a server on a player.
+        Assert.Equal(CoopOffer.Nothing, CoopInstallPlanner.Decide(Latest, current, [], null));
+        // Updates (the user asked) offers it on its own, and with a newer game module when one is due.
+        Assert.Equal(new CoopOffer(CoopOfferKind.AddServer, false, true),
+            CoopInstallPlanner.Decide(Latest, current, [], null, offerMissingServer: true));
+        Assert.Equal(new CoopOffer(CoopOfferKind.Update, true, true, "v0.1.7"),
+            CoopInstallPlanner.Decide(Latest, [Client("Coop", "v0.1.7")], [], null, offerMissingServer: true));
+        // A PC that has a server is unchanged.
+        Assert.Equal(CoopOffer.Nothing, CoopInstallPlanner.Decide(Latest, current, [Server("v0.1.8")], null, offerMissingServer: true));
+    }
+
+    [Fact]
+    public void A_part_left_unticked_is_left_out_of_that_release_only()
+    {
+        var both = new[] { Client("Coop", "v0.1.7") };
+        var servers = new[] { Server("v0.1.7") };
+        Assert.Equal(new CoopOffer(CoopOfferKind.Update, true, false, "v0.1.7"),
+            CoopInstallPlanner.Decide(Latest, both, servers, null, declinedServerTag: "v0.1.8"));
+        Assert.Equal(new CoopOffer(CoopOfferKind.Update, false, true, null, "v0.1.7"),
+            CoopInstallPlanner.Decide(Latest, both, servers, null, declinedClientTag: "v0.1.8"));
+        Assert.Equal(CoopOffer.Nothing,
+            CoopInstallPlanner.Decide(Latest, both, servers, null, declinedClientTag: "v0.1.8", declinedServerTag: "v0.1.8"));
+        // Unticked for an older release: the newer one offers it again.
+        Assert.Equal(new CoopOffer(CoopOfferKind.Update, true, true, "v0.1.7", "v0.1.7"),
+            CoopInstallPlanner.Decide(Latest, both, servers, null, declinedServerTag: "v0.1.7"));
+    }
+
+    [Fact]
     public void A_declined_release_is_not_offered_again_but_a_newer_one_is()
     {
         Assert.Equal(CoopOffer.Nothing, CoopInstallPlanner.Decide(Latest, [], [], "v0.1.8"));

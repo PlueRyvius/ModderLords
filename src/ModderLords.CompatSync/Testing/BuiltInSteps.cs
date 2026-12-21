@@ -73,6 +73,8 @@ internal static class BuiltInSteps
         BattleSteps.Register();
         LiveSteps.Register();
         TakeoverSteps.Register();
+        VideoSteps.Register();
+        CreationSteps.Register();
     }
 
     // ---- game ------------------------------------------------------------------------------------------------
@@ -553,13 +555,35 @@ internal static class BuiltInSteps
         yield break;
     }
 
-    /// <summary>Waits for a line containing <c>text</c> in this game's ModderLords.Compat log (the last 2000 lines).</summary>
+    /// <summary>
+    /// Waits for a line containing <c>text</c> in this game's ModderLords.Compat log (the last 2000 lines). With
+    /// <c>log: game</c> it reads the game's own log instead (<c>rgl_log_&lt;pid&gt;.txt</c>, where mods' Debug.Print lines
+    /// go, the standalone co-op compat modules' included), and waits until at least <c>atLeast</c> lines (default 1)
+    /// contain the text (or more than <c>moreThan</c>, an earlier step's <c>count</c>); it reports how many as <c>count</c>.
+    /// </summary>
     private static IEnumerable<StepWait?> SawLog(StepContext ctx)
     {
         var text = ctx.Arg("text");
+        var timeout = TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 30));
+        if (ctx.Arg("log", "compat") == "game")
+        {
+            var atLeast = ctx.HasArg("moreThan") ? ctx.ArgInt("moreThan", 0) + 1 : ctx.ArgInt("atLeast", 1);
+            var count = 0;
+            string? last = null;
+            yield return ctx.Until(() =>
+            {
+                var lines = (ErrorSteps.Read(ErrorSteps.GameLogPath, ctx) ?? "").Split('\n').Where(l => l.IndexOf(text, StringComparison.Ordinal) >= 0).ToList();
+                count = lines.Count;
+                last = lines.LastOrDefault()?.TrimEnd('\r');
+                return count >= atLeast;
+            }, $"{atLeast} line(s) containing '{text}' in the game's log", timeout);
+            ctx.Report("count", count);
+            ctx.Report("value", last);
+            yield break;
+        }
         string? found = null;
         yield return ctx.Until(() => (found = ModderLords.CompatSync.Log.FindRecent(text)) != null,
-            $"a ModderLords.Compat log line containing '{text}'", TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 30)));
+            $"a ModderLords.Compat log line containing '{text}'", timeout);
         ctx.Report("value", found);
     }
 

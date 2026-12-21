@@ -71,6 +71,24 @@ public class ServerAdminTests : IDisposable
     }
 
     [Fact]
+    public void The_ban_list_path_works_on_a_Linux_server()
+    {
+        // On Linux a backslash is part of the file name, so "ModderLords\bans.json" would never be found there.
+        Assert.DoesNotContain('\\', AdminWire.BansFile);
+        Assert.Equal("ModderLords/bans.json", AdminWire.BansFile);
+
+        var dir = Path.Combine(Path.GetTempPath(), "ml-bans-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new BanStore(dir);
+            Directory.CreateDirectory(Path.Combine(dir, "ModderLords"));
+            File.WriteAllText(Path.Combine(dir, "ModderLords", "bans.json"), "{}");
+            Assert.True(File.Exists(store.Path));
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void A_line_that_is_not_a_reply_is_ignored()
     {
         Assert.Null(AdminClient.Parse("@DS@{\"ev\":\"players\",\"list\":[]}"));

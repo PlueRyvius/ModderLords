@@ -95,10 +95,10 @@ public static class TaomLaunchPolicy
         // manual route. LaunchSession prints the "will be created automatically" line instead when it can.
         if (string.IsNullOrWhiteSpace(saveName))
             return "TAOM needs a campaign save created with TAOM loaded. Leave the save name empty to have the launcher " +
-                   "create one, or create the campaign in Bannerlord and use Import client save.";
+                   "create one, or create the campaign in Bannerlord and bring it across with Import a world from the game on the Saves tab.";
         if (!saveExists(saveName))
             return $"TAOM save '{saveName}' was not found. Clear the save name to have the launcher create a campaign, " +
-                   "or create it in Bannerlord with TAOM loaded and use Import client save.";
+                   "or create it in Bannerlord with TAOM loaded and bring it across with Import a world from the game on the Saves tab.";
         return null;
     }
 }

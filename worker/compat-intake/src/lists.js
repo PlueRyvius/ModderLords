@@ -33,7 +33,10 @@ const LIMITS = {
 const ID = /^[\p{L}\p{N}_.\-+ ()'&]+$/u;
 const VERSION = /^[A-Za-z0-9_.\-+ ]*$/;
 const FOLDER = /^[\p{L}\p{N}_.\-+ ()'&]+$/u;
-const TOP = new Set(["FormatVersion", "ExportedBy", "ExportedAt", "Name", "Coop", "Mods", "ClientOfficialModules"]);
+const TOP = new Set(["FormatVersion", "ExportedBy", "ExportedAt", "Name", "Coop", "Mods", "ClientOfficialModules", "ServerAddress"]);
+// Where players join a host's server with Direct IP: a host name or IPv4 address, or a bracketed IPv6 one, and a port.
+// The app (ModListFile.IsServerAddress) applies the same rule.
+const ADDRESS = /^(?:[A-Za-z0-9](?:[A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?|\[[0-9A-Fa-f:.]{2,45}\]):[0-9]{1,5}$/;
 // Read-only properties ModListFile also writes; worked out again from Mods on reading, so dropped here.
 const DERIVED = new Set(["CoopPositionUnknown", "ClientOptionalIds"]);
 const ENTRY = new Set(["Id", "Version", "Source", "Role", "ServerAuthoritative", "ServerExcludedFolders", "ClientExcludedFolders"]);
@@ -62,6 +65,12 @@ export function validateList(input) {
   if (input.ClientOfficialModules != null) {
     if (!Array.isArray(input.ClientOfficialModules) || input.ClientOfficialModules.length > 50) bad("ClientOfficialModules must be a short list.");
     else out.ClientOfficialModules = input.ClientOfficialModules.map((id, i) => text(id, 100, ID, `ClientOfficialModules[${i}]`, bad));
+  }
+  if (input.ServerAddress != null) {
+    const port = typeof input.ServerAddress === "string" ? Number(input.ServerAddress.slice(input.ServerAddress.lastIndexOf(":") + 1)) : 0;
+    if (typeof input.ServerAddress !== "string" || input.ServerAddress.length > 260 || !ADDRESS.test(input.ServerAddress) || port < 1 || port > 65535)
+      bad("ServerAddress must be an address and a port, such as 203.0.113.7:4200.");
+    else out.ServerAddress = input.ServerAddress;
   }
   return problems.length ? { problems } : { list: out };
 }
