@@ -674,14 +674,19 @@ public static class Steps
     /// <summary>
     /// Player: opens the troop editor on a troop, as the map bar's Troops button does (in Player mode), waits for its
     /// screen, and leaves it again. The editor builds every page's view of the troop, so a troop this game cannot
-    /// show fails here through retinues.noErrors.
+    /// show fails here through retinues.noErrors. With <c>keep</c> "true" it leaves the editor open for the next
+    /// steps; with <c>close</c> "true" it only closes an editor left open (no troop needed).
     /// </summary>
     private static IEnumerable<StepWait?> EditorScreen(StepContext ctx)
     {
-        var troop = TroopArg(ctx);
-        EditorLauncher.Launch(EditorLaunchArgs.Player(troop.AssignedMapFaction ?? Player.Clan, troop));
-        yield return ctx.Until(() => ActiveState is EditorGameState, "the troop editor to open", TimeSpan.FromSeconds(20));
-        yield return ctx.Delay(TimeSpan.FromSeconds(2));
+        if (ctx.Arg("close", "false") != "true")
+        {
+            var troop = TroopArg(ctx);
+            EditorLauncher.Launch(EditorLaunchArgs.Player(troop.AssignedMapFaction ?? Player.Clan, troop));
+            yield return ctx.Until(() => ActiveState is EditorGameState, "the troop editor to open", TimeSpan.FromSeconds(20));
+            yield return ctx.Delay(TimeSpan.FromSeconds(2));
+            if (ctx.Arg("keep", "false") == "true") yield break;
+        }
         var manager = TaleWorlds.Core.Game.Current?.GameStateManager;
         if (manager?.ActiveState is EditorGameState) manager.PopState();
         yield return ctx.Until(() => !(ActiveState is EditorGameState), "the troop editor to close", TimeSpan.FromSeconds(10));
@@ -867,7 +872,7 @@ public static class Steps
     /// default), as picking it in the equipment list does, and answers the purchase pop-up with Confirm. <c>item</c> is
     /// optional: without it, the cheapest item the editor allows there, other than the current one. Reports the
     /// item and the gold it cost (<c>cost</c>). With <c>unowned</c> "true" the pick also skips items the clan has in
-    /// stock or wears already, so the edit is one the editor charges for.
+    /// stock or wears already, so the edit is one the editor charges for. With <c>itemType</c> (an ItemObject.ItemTypeEnum name, e.g. "Shield") it picks only that kind.
     /// </summary>
     private static IEnumerable<StepWait?> Equip(StepContext ctx)
     {
@@ -893,11 +898,12 @@ public static class Steps
                 ? WItem.Get(ctx.Arg("item"))
                 : MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
                     .Where(i => i.Value > 0 && Equipment.IsItemFitsToSlot(slot, i) && i.StringId != current)
+                    .Where(i => !ctx.HasArg("itemType") || i.ItemType.ToString() == ctx.Arg("itemType"))
                     .OrderBy(i => i.Value).ThenBy(i => i.StringId)
                     .Select(i => WItem.Get(i))
                     .FirstOrDefault(w => w != null && action.Reason(w) == null && (owned.Count == 0 || (w.Stock == 0 && !owned.Contains(w.StringId))));
         }
-        ctx.Assert(item != null, $"the editor allows no item in {troop.StringId}'s {slot}");
+        ctx.Assert(item != null, $"the editor allows no {(ctx.HasArg("itemType") ? ctx.Arg("itemType") + " " : "")}item in {troop.StringId}'s {slot}");
         var goldBefore = Player.Gold;
         ctx.Log($"equipping {item!.StringId} ({item.Value} value, stock {item.Stock}) in {slot}; gold {goldBefore}");
         foreach (var wait in RunAction(ctx, troop, "EquipItem", item, new[] { "y?" }, slot)) yield return wait;

@@ -1,0 +1,38 @@
+{
+  // A player reported that the host's live preset change left their game unable to edit until they reconnected. The
+  // server's settings reached the player's game as session values, which skipped what a change in the settings menu
+  // runs (listeners, the editor's UI events), so an open editor kept the old rules. Here the editor stays open while
+  // the host applies Freeform and then Default, and the player keeps editing through both.
+  "api": 2,
+  "name": "live-preset-editor",
+  "mode": "coop",
+  "description": "With the troop editor open on the player's game, the host applies Freeform and then Default live; the player's game takes each preset's values, and skill and equipment edits made in the still-open editor go through after each.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "live.preset", "side": "server", "args": { "mod": "Retinues", "name": "Default" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "EquipmentCostsMoney", "expected": "True" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "client:1", "as": "troops" },
+    { "id": "retinues.giveSkillPoints", "side": "server", "args": { "troop": "$troops.basicRoot", "amount": 10 } },
+    { "id": "retinues.editorScreen", "side": "client:1", "args": { "troop": "$troops.basicRoot", "keep": "true" } },
+    // Freeform while the editor is open.
+    { "id": "live.preset", "side": "server", "args": { "mod": "Retinues", "name": "Freeform" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "EquipmentCostsMoney", "expected": "False" } },
+    { "id": "retinues.skillUp", "side": "client:1", "args": { "troop": "$troops.basicRoot", "skill": "OneHanded" } },
+    { "id": "retinues.equip", "side": "client:1", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
+    // Back to Default, still in the same editor.
+    { "id": "live.preset", "side": "server", "args": { "mod": "Retinues", "name": "Default" } },
+    { "id": "retinues.option", "side": "client:1", "args": { "option": "EquipmentCostsMoney", "expected": "True" } },
+    { "id": "retinues.skillUp", "side": "client:1", "args": { "troop": "$troops.basicRoot", "skill": "Polearm" } },
+    { "id": "retinues.equip", "side": "client:1", "args": { "troop": "$troops.basicRoot", "slot": "Body" } },
+    { "id": "retinues.editorScreen", "side": "client:1", "args": { "close": "true" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.noErrors", "side": "server" },
+    { "id": "retinues.noErrors", "side": "client:1" }
+  ]
+}

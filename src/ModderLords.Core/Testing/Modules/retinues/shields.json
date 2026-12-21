@@ -1,0 +1,34 @@
+{
+  // A player's game crashed while they edited a troop's shield under the Freeform preset in Coop; the server kept
+  // running and the player could not make it happen again. No other suite equips a shield. Here the player equips
+  // shields in each weapon slot under Freeform, swaps one for another and takes one off, as the report describes.
+  "api": 2,
+  "name": "shields",
+  "mode": "both",
+  "description": "Under Freeform, a player's custom troop takes a shield in each of its four weapon slots, swaps one for another and takes one off; the server and the player's game agree on the troop after each change.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "live.preset", "side": "game", "mode": "coop", "args": { "mod": "Retinues", "name": "Freeform" } },
+    { "id": "retinues.preset", "side": "game", "mode": "singleplayer", "args": { "preset": "Freeform" } },
+    { "id": "retinues.option", "side": "player", "args": { "option": "EquipmentCostsMoney", "expected": "False" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "id": "retinues.editorScreen", "side": "player", "args": { "troop": "$troops.basicRoot", "keep": "true" } },
+    { "id": "retinues.equip", "side": "player", "as": "s0", "args": { "troop": "$troops.basicRoot", "slot": "Weapon0", "itemType": "Shield" } },
+    { "id": "retinues.equip", "side": "player", "args": { "troop": "$troops.basicRoot", "slot": "Weapon1", "itemType": "Shield" } },
+    { "id": "retinues.equip", "side": "player", "args": { "troop": "$troops.basicRoot", "slot": "Weapon2", "itemType": "Shield" } },
+    { "id": "retinues.equip", "side": "player", "args": { "troop": "$troops.basicRoot", "slot": "Weapon3", "itemType": "Shield" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "mode": "coop", "args": { "troop": "$troops.basicRoot" } },
+    // Swap the first shield for another, then take the second off.
+    { "id": "retinues.equip", "side": "player", "args": { "troop": "$troops.basicRoot", "slot": "Weapon0", "itemType": "Shield" } },
+    { "id": "retinues.unequip", "side": "player", "args": { "troop": "$troops.basicRoot", "slot": "Weapon1" } },
+    { "id": "retinues.editorScreen", "side": "player", "args": { "close": "true" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "mode": "coop", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.noErrors", "side": "game" },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop" }
+  ]
+}
