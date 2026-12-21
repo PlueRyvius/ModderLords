@@ -2815,6 +2815,7 @@ public partial class MainViewModel : ObservableObject
                 Status = Loc.F("Client started for server profile '{0}' (pid {1}).", Host!.ClientProfile.Name, process.Id);
                 AppendClientLaunchLog(clientLog, $"started pid={process.Id}");
                 WatchGame(process, client);
+                WatchForUpdateRequest(process);
                 return;
             }
 
@@ -2835,6 +2836,7 @@ public partial class MainViewModel : ObservableObject
             Log(LogCategory.Tool, $"[ModderLords] Play: {prepared.Plan.Exe} (pid {p.Id})");
             AppendClientLaunchLog(clientLog, $"started pid={p.Id}");
             WatchGame(p, prepared);
+            WatchForUpdateRequest(p);
         }
         catch (Exception ex)
         {
@@ -2842,6 +2844,95 @@ public partial class MainViewModel : ObservableObject
             Log(LogCategory.Error, "[ModderLords] Play: " + ex);
             AppendClientLaunchLog(clientLog, "FAILED\n" + ex);
         }
+    }
+
+    // ---- the player's game refused over ModderLords' own module ------------------------------------------
+
+    /// <summary>
+    /// While the game Play or Launch client started runs, waits for its note that Coop refused the join over a module
+    /// ModderLords installs (<see cref="ClientUpdateRequest"/>), then fixes it: closes the game, installs the server's
+    /// version (updating ModderLords itself when it does not carry it yet) and starts the game again.
+    /// </summary>
+    private void WatchForUpdateRequest(System.Diagnostics.Process process)
+    {
+        var pid = process.Id;
+        var path = ClientUpdateRequest.FilePath;
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (!process.HasExited)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(1));
+                    if (ClientUpdateRequest.TryRead(path, pid) is not { } note) continue;
+                    try { File.Delete(path); } catch (Exception) { }
+                    await dispatcher.InvokeAsync(() => HandleUpdateRequestAsync(note, process)).Task.Unwrap();
+                    return;
+                }
+            }
+            catch (Exception ex) { _ = dispatcher.BeginInvoke(() => Log(LogCategory.Tool, "[ModderLords] join update watch stopped: " + ex.Message)); }
+        });
+    }
+
+    /// <summary>What the game's note asks for (see <see cref="WatchForUpdateRequest"/>). Runs on the UI thread.</summary>
+    internal async Task HandleUpdateRequestAsync(ClientUpdateRequest.Note note, System.Diagnostics.Process game)
+    {
+        string Bundled(string id) => (id.Equals(LaunchSession.SyncModuleId, StringComparison.OrdinalIgnoreCase)
+            ? LaunchSession.LocateSyncModule() : LaunchSession.LocateCompanion(id))?.Version!;
+        var what = string.Join(", ", note.Modules.Select(m => $"{m.Id} (server {m.Server}, this game {m.Client ?? "none"})"));
+        var action = ClientUpdateRequest.Decide(note, Bundled);
+        Log(LogCategory.Tool, $"[ModderLords] Coop refused the join over {what}.");
+        switch (action)
+        {
+            case ClientUpdateRequest.Action.ServerOlder:
+                Status = Loc.T("The server runs an older ModderLords than you. Ask the host to update ModderLords.");
+                Log(LogCategory.Warning, "[ModderLords] " + Status);
+                return;
+            case ClientUpdateRequest.Action.Reinstall:
+                Status = Loc.T("Restarting Bannerlord with the server's version of ModderLords' module…");
+                Log(LogCategory.Tool, "[ModderLords] " + Status);
+                await CloseGameAsync(game);
+                var root = ClientLauncher.ResolveGameRoot(Profile);
+                var installs = await Task.Run(() => new[] { ClientModuleInstaller.Ensure(root) }
+                    .Concat(ClientModuleInstaller.EnsureCompanions(note.Modules.Select(m => m.Id), root)).ToList());
+                foreach (var r in installs) Log(r.Outcome == ClientModuleInstaller.InstallOutcome.Failed ? LogCategory.Warning : LogCategory.Tool, "[ModderLords] " + r.Message);
+                LaunchClient();
+                return;
+            case ClientUpdateRequest.Action.UpdateModderLords:
+                var release = await UpdateViewModel.FindNewerAsync();
+                if (release is null || Update is not { } update)
+                {
+                    Status = Loc.T("The server runs a newer ModderLords than the latest release. Ask the host which version to install.");
+                    Log(LogCategory.Warning, "[ModderLords] " + Status);
+                    return;
+                }
+                Status = Loc.F("The server runs a newer ModderLords. Updating to {0}, then restarting Bannerlord…", ModderLords.Core.Updates.UpdateChecker.Format(release.Version));
+                Log(LogCategory.Tool, "[ModderLords] " + Status);
+                await CloseGameAsync(game);
+                if (!await update.InstallAsync(release, play: true))
+                    Log(LogCategory.Warning, "[ModderLords] The update did not install, so Bannerlord was not restarted. Update ModderLords, then press Play.");
+                return;
+        }
+    }
+
+    private static async Task CloseGameAsync(System.Diagnostics.Process game)
+    {
+        try
+        {
+            if (game.HasExited) return;
+            // The game sits on Coop's refusal pop-up: no campaign is open on a client, so nothing is lost.
+            game.Kill();
+            await game.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        }
+        catch (Exception) { }
+    }
+
+    /// <summary>Started by the updater with <see cref="App.PlayArg"/>: the game again, as the refused join left off.</summary>
+    internal void PlayAfterUpdate()
+    {
+        Log(LogCategory.Tool, "[ModderLords] Updated to join the server; starting Bannerlord.");
+        LaunchClient();
     }
 
     // ---- the player's game crashing --------------------------------------------------------------------

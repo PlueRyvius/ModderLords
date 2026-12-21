@@ -403,8 +403,14 @@ Two small in-game modules ship with ModderLords:
 
   A player's copy only updates when they start the game from ModderLords (Play or Launch client). Their ModderLords
   must also be the same version as the host's: a newer ModderLords ships a newer ModderLords Compat, and Coop refuses
-  the join when the versions differ. When that happens, the host's Console says which player copy differs and to
-  update ModderLords. Dropping the player's logs onto ModderLords says the same.
+  the join when the versions differ.
+
+  **Updates itself to join.** When Coop refuses a game started from ModderLords because the server has a newer
+  ModderLords Compat (or co-op compat module), ModderLords closes the game, installs the server's version and starts
+  the game again. If this ModderLords does not have that version yet, it updates itself to the latest release first,
+  then starts the game. Join the server again from the game's server list. If the server's copy is older, nothing
+  changes, and the status bar says the host should update. The host's Console also says which copy differed.
+  Dropping the player's logs onto ModderLords says the same.
 
 When a player makes a new character on a server that is already running, ModderLords Compat runs the setup steps
 mods declare for a new player on the server too, once, using the server's settings. Before, a player who joined a
@@ -854,6 +860,14 @@ The module the server and every player load. It is split in two because of how t
 - **`ModderLords.CompatSync.Coop.dll`** holds everything that touches Coop. `CompatSync` loads it by hand once Coop's
   assemblies are present. Before anything uses a Coop type, `CoopProbe` checks every type and member it needs by
   name. If Coop changed, the adapter stays off with a warning instead of crashing the game.
+
+**Join refused over our own module** (`JoinRefusalNotice`, in `CompatSync`, client only): Coop shows its refusal
+reason on screen and in a pop-up, and writes it to no log the player's ModderLords reads. The notice listens to the
+game's `InformationManager.DisplayMessageInternal` and `OnShowInquiry` events (no patch). When the reason names
+`ModderLords.Compat` or a bundled co-op compat module, it writes `ModLogs\ModderLords.update-request-client.json`
+with the game's pid and each module's server and client version. ModderLords watches for that file while a game it
+started runs (`ClientUpdateRequest`). Then it reinstalls and restarts the game, or updates itself and restarts with
+`--play`, which starts the game once the window is up.
 
 Inside the adapter:
 

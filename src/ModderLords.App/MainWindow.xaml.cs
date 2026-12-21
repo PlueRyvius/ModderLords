@@ -70,6 +70,7 @@ public partial class MainWindow : Window
         {
             ShowProfileProblem();
             await ViewModel.EnsureClientModuleAtStartupAsync();
+            if (App.PlayAfterStart) ViewModel.PlayAfterUpdate();
             try { if (ViewModel.Update is { } update) await update.CheckOnStartupAsync(); }
             catch (Exception) { }
             // After ModderLords' own update: Coop and its dedicated server for a PC without them, or a newer Coop release.

@@ -84,6 +84,8 @@ public sealed class SyncSubModule : MBSubModuleBase
         catch (Exception ex) { Log.Warn("settings hints failed: " + ex.GetBaseException().Message); }
         try { LiveSettings.Init(); }
         catch (Exception ex) { Log.Warn("live settings init failed: " + ex.GetBaseException().Message); }
+        try { JoinRefusalNotice.Arm(); }
+        catch (Exception ex) { Log.Warn("join refusal note failed to arm: " + ex.GetBaseException().Message); }
         try { ModderLords.Testing.TestHost.Init(); }
         catch (Exception ex) { Log.Warn("test run setup failed: " + ex.GetBaseException().Message); }
     }

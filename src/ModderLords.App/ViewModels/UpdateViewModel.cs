@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -120,16 +120,34 @@ public partial class UpdateViewModel : ObservableObject
     private async Task UpdateNow()
     {
         if (Available is not { } release || IsBusy) return;
+        await InstallAsync(release, play: false);
+    }
+
+    /// <summary>The newest release when it is newer than this copy (a skipped one included); null when none or unreachable.</summary>
+    internal static async Task<ReleaseInfo?> FindNewerAsync()
+    {
+        using var http = UpdateChecker.CreateCheckClient();
+        var result = await UpdateChecker.CheckAsync(http, Running, null);
+        return result.Reached ? result.Release : null;
+    }
+
+    /// <summary>
+    /// Downloads and installs <paramref name="release"/>, then restarts ModderLords; with <paramref name="play"/> the new
+    /// copy starts the game. Returns false, having said why, when it cannot update in place.
+    /// </summary>
+    internal async Task<bool> InstallAsync(ReleaseInfo release, bool play)
+    {
+        if (IsBusy) return false;
         if (_main.Host is { } host && (host.IsRunning || host.IsLaunching))
         {
             MessageBox.Show(Loc.T("Stop the server before updating. Updating restarts ModderLords."), Loc.T("Update"), MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            return false;
         }
         if (IsDevBuild)
         {
             OpenPage(release.PageUrl);
             _main.Status = "This is a dev build, which is never updated in place; opened the release page instead.";
-            return;
+            return false;
         }
 
         var installer = UpdateInstaller.ForThisApp();
@@ -140,9 +158,9 @@ public partial class UpdateViewModel : ObservableObject
                             "you own (for example C:\\Games\\ModderLords) so it can update itself next time.", installer.InstallDir),
                 Loc.T("Update"), MessageBoxButton.OK, MessageBoxImage.Information);
             OpenPage(release.PageUrl);
-            return;
+            return false;
         }
-        if (!_main.ResolveUnsavedChanges()) return;
+        if (!_main.ResolveUnsavedChanges()) return false;
 
         IsBusy = true;
         try
@@ -157,14 +175,17 @@ public partial class UpdateViewModel : ObservableObject
             var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = installer.InstallDir };
             start.ArgumentList.Add("--updated-from");
             start.ArgumentList.Add(UpdateChecker.Format(Running));
+            if (play) start.ArgumentList.Add(App.PlayArg);
             Process.Start(start);
             Application.Current.Shutdown();
+            return true;
         }
         catch (Exception ex)
         {
             ProgressText = "";
             MessageBox.Show(Loc.F("The update did not install: {0}\n\nModderLords is unchanged. You can download the new version " +
                             "from the release page instead.", ex.Message), Loc.T("Update"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
         }
         finally { IsBusy = false; }
     }
