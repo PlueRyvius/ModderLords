@@ -452,7 +452,7 @@ ModderLords adds its compat module right after it, and installs it on players' g
 
 ### Hosting on a Linux machine
 <!-- help-tab: Host -->
-<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban -->
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save -->
 
 The server can run on a Linux machine instead of this PC: a rented VPS or a spare PC, so it stays up when your PC is
 off. It needs Ubuntu 22.04 or 24.04 or Debian 12 on a 64-bit Intel or AMD processor, and a login as root (or a user
@@ -483,7 +483,11 @@ here.
 - **Bans** made on the **Characters** tab reach the machine at the next launch, and at once while ModderLords is open.
 - **Scheduled restarts** (**Restart every N hours**) are done by the machine, so they happen while ModderLords is
   closed too, with the same warnings to players. With ModderLords open, it reconnects once the server is back.
-- **Not yet for a Linux server:** save backups (the Saves tab's versions).
+- **Save backups** are taken by the machine too: before each start, every hour while the server runs, and after it
+  stops. Open a save on the **Saves** tab with **+** to see its versions on the machine, and pick one for the next
+  launch to load; the save there is copied aside first. **Copy this version to this PC** puts the chosen version in
+  that save's place here (the copy here is backed up first), to keep it or to host it on this PC again. A save the
+  machine does not have yet lists no versions.
 
 ## The Characters tab
 <!-- help-tab: Characters -->
@@ -561,7 +565,8 @@ given.
 <!-- help-keywords: backup, restore, older save, rollback, revert -->
 
 Copies of the hosted save at start, hourly while running, and after stopping. Pick an older one
-on the Saves tab and the next launch loads it.
+on the Saves tab and the next launch loads it. For a server on a Linux machine the copies are made and kept on that
+machine; see Hosting on a Linux machine.
 
 ### I have a problem
 <!-- help-keywords: report a problem, report, bug, support, zip, logs, send logs, issue, crash, error, which mod, broken screen, black screen, turn off mod, describe, description, not a crash, something weird -->
@@ -795,7 +800,14 @@ server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|l
   running is attached to instead, because installing stops it.
   - When a profile is selected (including when the app opens), the app checks the unit over SSH and attaches when it
     is active. Closing the app disposes the host without stopping the server.
-  - Skipped for a Linux server: the local port check and save backups.
+  - Skipped for a Linux server: the local port check and this PC's save backups.
+  - Save backups run on the machine. `backup.sh` keeps the same scheme as `SaveBackups`: the .sav and its session file,
+    as `ModderLords/save-backups/<save>/<UTC stamp>-<kind>.sav` in the server's user folder, only when the save changed,
+    pruned per kind. The server unit runs it before each start (`ExecStartPre`) and after each stop, and starts
+    `modderlords-backup@<profile>.timer` for hourly copies, which skip a save written in the last 30 s. The save to
+    copy is named in `save.name`, written at each setup. The Saves tab lists the versions over SFTP
+    (`RemoteSaveVersions`); a chosen one is put in place by `backup.sh restore` during the next setup, while the
+    server is stopped, and **Copy this version to this PC** downloads one in place of the save here.
   - The live-settings channel: the server's `MODDERLORDS_LIVE_DIR` is `/var/lib/modderlords/<profile>/live`, emptied at
     each start but for the staged overrides.json. `RemoteLiveSync` keeps the folder on this PC in step with it every
     second over SFTP (`LiveFolderMirror`): settings.json and acks come here, requests and overrides go there, and a

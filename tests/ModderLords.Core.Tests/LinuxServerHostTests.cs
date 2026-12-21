@@ -30,7 +30,8 @@ public class LinuxServerHostTests
 
         public bool IsActive() { lock (Gate) return Active; }
         public void Start() { lock (Gate) { Active = true; Starts++; Code = null; } }
-        public Task StopAsync(TimeSpan graceful) { Print("stopping"); Exit(0); return Task.CompletedTask; }
+        public Func<FakeBox, Task>? StopHook;
+        public Task StopAsync(TimeSpan graceful) { if (StopHook is { } hook) return hook(this); Print("stopping"); Exit(0); return Task.CompletedTask; }
         public bool Send(string command) { lock (Gate) { if (!Active) return false; Sent.Add(command); return true; } }
         public int? MainPid() { lock (Gate) return Active ? Pid : null; }
         public int? ExitCode() { lock (Gate) return Code; }
@@ -117,6 +118,23 @@ public class LinuxServerHostTests
         Assert.Contains(lines, l => l.StartsWith("[ModderLords] lost the connection"));
         box.Exit(0);
         await host.Exited.WaitAsync(Wait);
+    }
+
+    [Fact]
+    public async Task A_stop_still_waiting_on_the_unit_when_the_host_is_closed_ends_with_the_exit_code()
+    {
+        var box = new FakeBox();
+        var host = Host(box);
+        await host.StartAsync(Plan());
+        // As the app does: the process exits, the app closes the host, and the stop's next look at the unit fails.
+        box.StopHook = async b =>
+        {
+            b.Exit(0);
+            await host.Exited.WaitAsync(Wait);
+            host.Dispose();
+            throw new ObjectDisposedException("Renci.SshNet.SshClient");
+        };
+        Assert.Equal(0, await host.StopAsync(TimeSpan.FromSeconds(1)).WaitAsync(Wait));
     }
 
     [Fact]

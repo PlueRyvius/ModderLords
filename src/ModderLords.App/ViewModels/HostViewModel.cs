@@ -297,6 +297,7 @@ public partial class HostViewModel : ObservableObject
         }
         SelectedSave = Saves.FirstOrDefault(s => s.Name.Equals(Profile.SaveName, StringComparison.OrdinalIgnoreCase));
         RefreshClientSaves();
+        LoadRemoteVersions();
     }
 
     partial void OnSelectedSaveChanged(SaveRow? value)
@@ -387,6 +388,8 @@ public partial class HostViewModel : ObservableObject
     /// <summary>Fills a save's version list, shown under it on the Saves tab. Must run on the UI thread.</summary>
     private void LoadVersions(SaveRow row, ServerPaths paths)
     {
+        // A Linux server's worlds and their backups are on that machine (LoadRemoteVersions).
+        if (IsRemote) return;
         var keep = row.ChosenVersion?.Version.SavePath;
         _loadingVersions = true;
         try
@@ -433,6 +436,87 @@ public partial class HostViewModel : ObservableObject
                 LoadVersions(row, paths);
             }
         });
+    }
+
+    private int _remoteVersionsGeneration;
+
+    /// <summary>
+    /// For a Linux server: lists each save's versions on the machine (the world there, Coop's previous copies and
+    /// backup.sh's copies) under its row, in the background. A save the machine does not have yet lists none.
+    /// </summary>
+    internal void LoadRemoteVersions()
+    {
+        if (Profile.Server.RemoteHost is not { Length: > 0 } name || RemoteHosts.Find(name) is not { } host
+            || !host.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) return;
+        var profileName = Profile.Name;
+        var rows = Saves.ToList();
+        if (rows.Count == 0) return;
+        var generation = ++_remoteVersionsGeneration;
+        Task.Run(() =>
+        {
+            using var shell = RemoteShell.Connect(host);
+            var layout = RemoteLayout.For(profileName);
+            return rows.Select(r => (Row: r, Versions: RemoteSaveVersions.List(shell, layout, r.Name))).ToList();
+        }).ContinueWith(t => Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (generation != _remoteVersionsGeneration || Profile.Name != profileName) return;
+            if (t.Exception is { } ex)
+            {
+                AddLine(LogCategory.Tool, $"[ModderLords] could not list the save versions on {host.Name}: {ex.InnerException?.Message ?? ex.Message}");
+                return;
+            }
+            foreach (var (row, versions) in t.Result)
+            {
+                var keep = row.ChosenVersion?.Version.SavePath;
+                _loadingVersions = true;
+                try
+                {
+                    row.Versions.Clear();
+                    foreach (var v in versions) row.Versions.Add(SaveVersionRow.FromMachine(v));
+                    row.VersionsChanged(keep);
+                }
+                finally { _loadingVersions = false; }
+            }
+        }), TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// Copies the version chosen under a save from the Linux machine to this PC, in that save's place here (the copy
+    /// here is backed up first). To keep a world from the machine, or to host it on this PC again.
+    /// </summary>
+    [RelayCommand]
+    private async Task CopyVersionToThisPc(SaveRow? row)
+    {
+        if (row?.ChosenVersion?.Version is not { OnMachine: true } version) return;
+        if (Profile.Server.RemoteHost is not { Length: > 0 } name || RemoteHosts.Find(name) is not { } host) return;
+        if (version.IsCurrent && IsRunning)
+        {
+            Status = Loc.T("The server is writing that save while it runs. Stop it first, or pick one of the backups under it.");
+            return;
+        }
+        var paths = LaunchSession.ResolvePaths(Profile);
+        var saveName = row.Name;
+        var local = SavePreparer.SavePath(paths, saveName);
+        Status = Loc.F("Copying '{0}' ({1}) from {2}…", saveName, version.Label, host.Name);
+        try
+        {
+            var kept = await Task.Run(() =>
+            {
+                var backup = File.Exists(local) ? SaveBackups.Take(paths, saveName, SaveBackups.Kind.Replaced, DateTime.Now, always: true) : null;
+                using var shell = RemoteShell.Connect(host);
+                RemoteSaveVersions.Download(shell, version, local);
+                return backup;
+            });
+            AddLine(LogCategory.Tool, $"[ModderLords] copied '{saveName}' ({version.Label}) from {host.Name} to {local}"
+                + (kept is null ? "" : $"; the copy that was here is backed up ({kept.Label})"));
+            Status = Loc.F("'{0}' ({1}) is now on this PC too.", saveName, version.Label);
+            RefreshSaves(paths);
+        }
+        catch (Exception ex)
+        {
+            AddLine(LogCategory.Warning, $"[ModderLords] could not copy '{saveName}' from {host.Name}: {ex.Message}");
+            Status = Loc.F("Could not copy '{0}' from {1}: {2}", saveName, host.Name, ex.Message);
+        }
     }
 
     /// <summary>The player's own saves, for seeding the server with a world built by the real game (see SavePreparer.ImportFrom).</summary>
@@ -948,7 +1032,8 @@ public partial class HostViewModel : ObservableObject
             }
 
             var chosenVersion = Saves.FirstOrDefault(r => r.Name.Equals(launchProfile.SaveName, StringComparison.OrdinalIgnoreCase))?.ChosenVersion?.Version;
-            if (!attach && chosenVersion is { IsCurrent: false })
+            // A version on a Linux machine is put in place there, by the setup before the server starts.
+            if (!attach && chosenVersion is { IsCurrent: false, OnMachine: false } && remote is null)
             {
                 Status = Loc.T("Loading the chosen version of the save…");
                 try { await Task.Run(() => ApplyChosenVersion(LaunchSession.ResolvePaths(launchProfile), launchProfile.SaveName, chosenVersion)); }
@@ -1089,7 +1174,8 @@ public partial class HostViewModel : ObservableObject
             {
                 var setUp = prepared;
                 var accept = eulaAccepted;
-                var linux = new LinuxServerHost(remote, launchProfile.Name, (_, cancel) => SetUpLinuxServerAsync(remote, launchProfile, setUp, accept, cancel));
+                var restore = chosenVersion is { IsCurrent: false, OnMachine: true } ? chosenVersion : null;
+                var linux = new LinuxServerHost(remote, launchProfile.Name, (_, cancel) => SetUpLinuxServerAsync(remote, launchProfile, setUp, accept, cancel, restore));
                 _engine = linux;
                 if (attach)
                 {
@@ -1995,6 +2081,9 @@ public partial class HostViewModel : ObservableObject
             Profile.Server.RemoteHost = next;
             Main.IsDirty = true;
             RaiseServerLocation();
+            // The saves' versions are this PC's or the machine's, by where the server runs.
+            try { RefreshSaves(LaunchSession.ResolvePaths(Profile)); }
+            catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] could not list the saves: " + ex.Message); }
         }
     }
 
@@ -2015,7 +2104,7 @@ public partial class HostViewModel : ObservableObject
             if (Profile.Server.RemoteHost is not { Length: > 0 } name) return "";
             if (RemoteHosts.Find(name) is not { } host || !host.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                 return Loc.F("The Linux machine {0} is not in this PC's list. Add it again, or pick This PC.", name);
-            return Loc.F("Players join {0}:{1} with Direct IP in Coop's server list; there is no Steam listing for a Linux server. The first launch sets the machine up, and later launches send only what changed. The server keeps running when you close ModderLords, and ModderLords reconnects to it when you open it again. Scheduled restarts are done by the machine, so they happen while ModderLords is closed too. Save backups work for a server on this PC only, for now.",
+            return Loc.F("Players join {0}:{1} with Direct IP in Coop's server list; there is no Steam listing for a Linux server. The first launch sets the machine up, and later launches send only what changed. The server keeps running when you close ModderLords, and ModderLords reconnects to it when you open it again. Scheduled restarts and save backups are done by the machine, so they happen while ModderLords is closed too; the Saves tab lists the backups there.",
                 host.Address, Profile.Server.JoinPort);
         }
     }
@@ -2092,7 +2181,8 @@ public partial class HostViewModel : ObservableObject
     /// Brings the Linux machine up to date before a start: packages and TaleWorlds' server, Coop's files and the mods
     /// as this PC prepared them (only what changed is sent), then the server folder, launch files and service.
     /// </summary>
-    private Task SetUpLinuxServerAsync(RemoteHost host, Profile profile, LaunchSession.Prepared prepared, bool acceptEula, CancellationToken cancel) => Task.Run(async () =>
+    private Task SetUpLinuxServerAsync(RemoteHost host, Profile profile, LaunchSession.Prepared prepared, bool acceptEula, CancellationToken cancel,
+        SaveBackups.SaveVersion? restore = null) => Task.Run(async () =>
     {
         void Say(string m) => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, $"[ModderLords] {host.Name}: {m}"));
         using var shell = RemoteShell.Connect(host);
@@ -2109,7 +2199,15 @@ public partial class HostViewModel : ObservableObject
         await setup.InstallAsync(layout, spec, modIds, prepared, profile.Server.JoinPort, cancel,
             restartHours: profile.AutoRestartHours,
             localLiveDir: profile.SettingsSync ? LiveProtocol.LiveDirFor(profile.Name) : null,
-            localBans: LocalBansPath(profile));
+            localBans: LocalBansPath(profile),
+            restoreVersion: restore?.SavePath);
+        if (restore is not null)
+            await Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                // The chosen state is now the save itself, on the machine.
+                if (Saves.FirstOrDefault(r => r.Name.Equals(profile.SaveName, StringComparison.OrdinalIgnoreCase)) is { } row) row.ChosenVersion = null;
+                LoadRemoteVersions();
+            });
     }, cancel);
 }
 
@@ -2130,4 +2228,8 @@ public sealed class SaveVersionRow
         try { length = new FileInfo(v.SavePath).Length; } catch (IOException) { }
         return new SaveVersionRow { Version = v, Day = header?.DayLong.ToString("0") ?? "?", Size = $"{length / (1024.0 * 1024):0.0} MB" };
     }
+
+    /// <summary>A version on a Linux machine: its day is in the file there, which is not read for the list.</summary>
+    public static SaveVersionRow FromMachine(RemoteSaveVersion v) =>
+        new() { Version = v.Version, Day = "-", Size = $"{v.Size / (1024.0 * 1024):0.0} MB" };
 }

@@ -14,6 +14,7 @@ public sealed record RemoteLayout(string Profile)
     public const string ModsUpload = Root + "/upload/mods";
     public const string StartScript = Root + "/start.sh";
     public const string RestartScript = Root + "/restart.sh";
+    public const string BackupScript = Root + "/backup.sh";
     public const string User = "bannerlord";
 
     public string Server => $"{Root}/servers/{Profile}";
@@ -29,6 +30,14 @@ public sealed record RemoteLayout(string Profile)
     public string Live => $"{Data}/live";
     /// <summary>The server's ban list; the server reads it from its user folder (BANNERLORD_USER_DIR, which is Data).</summary>
     public string Bans => $"{Data}/{ModderLords.Coop.Admin.BanStore.RelativePath}";
+
+    /// <summary>The worlds the server hosts (its Game Saves).</summary>
+    public string Saves => $"{Data}/Game Saves";
+    /// <summary>Names the save backup.sh copies: the one this profile hosts.</summary>
+    public string SaveNameFile => $"{Data}/save.name";
+    /// <summary>The save backups of one world, as backup.sh names them (see SaveBackups for the Windows side).</summary>
+    public string BackupsFor(string saveName) => $"{Data}/ModderLords/save-backups/{saveName}";
+    public string BackupTimer => $"modderlords-backup@{Profile}.timer";
 
     public static RemoteLayout For(string profileName) => new(RemoteHosts.Slug(profileName));
 }

@@ -94,7 +94,8 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
     /// empty but for what is staged here (overrides.json). Null when Settings sync is off.</param>
     /// <param name="localBans">The ban list on this PC, sent so the server refuses the same players.</param>
     public async Task InstallAsync(RemoteLayout layout, RemoteLaunchSpec spec, IReadOnlyList<string> modIds, LaunchSession.Prepared prepared,
-        int joinPort, CancellationToken cancel = default, int restartHours = 0, string? localLiveDir = null, string? localBans = null)
+        int joinPort, CancellationToken cancel = default, int restartHours = 0, string? localLiveDir = null, string? localBans = null,
+        string? restoreVersion = null)
     {
         if (IsActive(layout)) { progress("stopping the running server first"); await StopAsync(layout, TimeSpan.FromSeconds(60)); }
 
@@ -121,6 +122,15 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
             if (CopyIfPresent(Path.Combine(prepared.Paths.SavesDir, save + ".sav"), $"{data}/Game Saves/{save}.sav", overwrite: false))
                 progress($"world {save}: sent from this PC");
         }
+        shell.WriteText(layout.SaveNameFile, (prepared.Plan.SaveName ?? "") + "\n");
+        shell.WriteText(RemoteLayout.BackupScript, Scripts.Read("backup.sh"));
+        Must(shell.Run($"chmod 755 {RemoteLayout.BackupScript}"), "install the save backups");
+        if (restoreVersion is not null)
+        {
+            var restored = shell.Run($"{RemoteLayout.BackupScript} {Q(layout.Profile)} restore {Q(restoreVersion)}");
+            foreach (var line in restored.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)) progress(line.Replace("[ModderLords] ", ""));
+            Must(restored, "load the chosen version of the world");
+        }
         // A fresh live folder each start, as on this PC, so nothing from the last run is taken for this one.
         Must(shell.Run($"rm -rf {Q(layout.Live)} && mkdir -p {Q(layout.Live)} {Q(data)}/ModderLords"), "create the live settings folder");
         if (localLiveDir is not null) new LiveFolderMirror(shell, localLiveDir, layout.Live).SyncOnce();
@@ -129,6 +139,8 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
 
         shell.WriteText(RemoteLayout.StartScript, Scripts.Read("start.sh"));
         shell.WriteText("/etc/systemd/system/modderlords-coop@.service", Scripts.Read("modderlords-coop@.service"));
+        shell.WriteText("/etc/systemd/system/modderlords-backup@.service", Scripts.Read("modderlords-backup@.service"));
+        shell.WriteText("/etc/systemd/system/modderlords-backup@.timer", Scripts.Read("modderlords-backup@.timer"));
         InstallRestarts(layout, restartHours);
         Must(shell.Run($"chmod 755 {RemoteLayout.StartScript} {RemoteLayout.RestartScript} && systemctl daemon-reload"), "install the service");
         if (restartHours > 0) progress($"scheduled restarts: every {restartHours} h, done on the machine, so also while ModderLords is closed");
