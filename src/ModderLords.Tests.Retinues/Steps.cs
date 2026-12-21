@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -88,6 +88,7 @@ public static class Steps
         InGameTests.Register("retinues.lockedItem", StepSide.Server, LockedItem);
         InGameTests.Register("retinues.unlock", StepSide.Server, Unlock);
         InGameTests.Register("retinues.isUnlocked", StepSide.Any, IsUnlocked);
+        InGameTests.Register("retinues.starterItems", StepSide.Any, StarterItems);
         InGameTests.Register("retinues.stock", StepSide.Any, StockStep);
         InGameTests.Register("retinues.discard", StepSide.Client, Discard);
         InGameTests.Register("retinues.toTown", StepSide.Server, ToTown);
@@ -1114,6 +1115,50 @@ public static class Steps
         item.Unlock();
         ctx.Report("value", item.IsUnlocked);
         yield break;
+    }
+
+    /// <summary>
+    /// Any: the starter items Retinues unlocks for a hero's clan culture (<c>heroName</c>). For each starter slot it
+    /// counts the unlocked items of that culture or of no culture, as that hero (so the hero's own pool under Unlock
+    /// Sharing), and fails when a slot has fewer than Retinues' DefaultUnlockedAmountPerSlot. A slot the game has no
+    /// such items for is logged and skipped. Reports <c>culture</c>, <c>serverCulture</c> (the main hero's) and
+    /// <c>lowest</c>. With <c>otherCulture</c> true (run it on the server), it fails when the hero's culture is the main
+    /// hero's, where the check proves nothing for a joining player of another culture.
+    /// </summary>
+    private static IEnumerable<StepWait?> StarterItems(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var culture = hero.Clan?.Culture ?? throw new StepFailedException($"{hero.Name} has no clan culture");
+        if (ctx.Arg("otherCulture", "false") == "true" && culture == Hero.MainHero?.Clan?.Culture)
+            throw new StepFailedException($"{hero.Name}'s clan is {culture.StringId}, the same culture as the main hero's, so this proves nothing about other cultures");
+        var target = Configuration.DefaultUnlockedAmountPerSlot.Value;
+        var slots = new[]
+        {
+            EquipmentIndex.Head, EquipmentIndex.Cape, EquipmentIndex.Body, EquipmentIndex.Gloves, EquipmentIndex.Leg,
+            EquipmentIndex.Horse, EquipmentIndex.HorseHarness, EquipmentIndex.Weapon0,
+        };
+        bool Mine(WItem it) => it.Culture?.Base == null || it.Culture.Base == culture;
+        string Short()
+        {
+            using (Player.ActAs(hero))
+                return string.Join(", ", slots.Where(sl => WItem.GetEquipmentsForSlot(sl).Any(Mine))
+                    .Where(sl => WItem.GetUnlockedItems(sl).Count(Mine) < target)
+                    .Select(sl => sl + "=" + WItem.GetUnlockedItems(sl).Count(Mine)));
+        }
+        if (ctx.Arg("expected", "true") == "true")
+            yield return ctx.Until(() => Short().Length == 0, $"{culture.Name} starter items for {hero.Name} ({target} a slot)", Sync);
+        var lowest = int.MaxValue;
+        using (Player.ActAs(hero))
+            foreach (var sl in slots)
+            {
+                var n = WItem.GetUnlockedItems(sl).Count(Mine);
+                ctx.Log($"{sl}: {n} unlocked {culture.StringId}/neutral item(s)");
+                lowest = Math.Min(lowest, n);
+            }
+        ctx.Report("culture", culture.StringId);
+        ctx.Report("serverCulture", Hero.MainHero?.Clan?.Culture?.StringId ?? "");
+        ctx.Report("lowest", lowest);
+        ctx.Report("value", Short().Length == 0);
     }
 
     /// <summary>

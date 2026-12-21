@@ -1,0 +1,30 @@
+{
+  // A Coop player's hero appears after the server has loaded the campaign, so Retinues' character-creation and
+  // game-load setup never ran for it (fork PR: CoopJoinUnlock). A new player must still get their clan culture's
+  // starter items, and after leaving and joining again (no server restart) keep their clan troops and retinue.
+  "api": 2,
+  "name": "join-setup",
+  "mode": "coop",
+  "newPlayer": true,
+  // The server's hero is Empire (test worlds), so the player's character is made Battanian: the gap was a joining
+  // player of another culture getting none of their own culture's starter items.
+  "playerCulture": "battania",
+  "requires": [ { "id": "Retinues" } ],
+  "description": "A player who creates a character on a running server gets their own culture's starter items; after a fief and a rejoin without a server restart they still have their clan troops and starter items, the same on both sides.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.starterItems", "side": "server", "as": "start", "args": { "heroName": "$me.heroName", "otherCulture": "true" } },
+    { "id": "retinues.starterItems", "side": "client:1", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "client:1" },
+    { "id": "coop.rejoin", "side": "client:1", "timeoutSeconds": 600 },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.ensureTroops", "side": "client:1" },
+    { "id": "retinues.starterItems", "side": "client:1", "args": { "heroName": "$me.heroName" } },
+    { "compare": "retinues.clanTroops", "sides": ["server", "client:1"], "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

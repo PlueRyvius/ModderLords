@@ -247,7 +247,10 @@ public static class InGameTestRun
         for (int n = 0; n < launches.Count && !cancel.IsCancellationRequested; n++)
         {
             say($"[ModderLords] launch {n + 1}/{launches.Count}: {string.Join(", ", launches[n].Select(p => p.Name))}");
-            var composed = SuiteSelection.Compose(LaunchName(n), launches[n], SuiteSelection.CoopSetup) with { Loads = loads };
+            var composed = SuiteSelection.Compose(LaunchName(n), launches[n], SuiteSelection.CoopSetup) with
+            {
+                Loads = loads, PlayerCulture = launches[n].Select(p => p.PlayerCulture).FirstOrDefault(c => c is not null),
+            };
             var launchOptions = ForLaunch(options, launches[n]);
             if (launches[n][0].After is { } after)
             {

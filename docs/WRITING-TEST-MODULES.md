@@ -305,6 +305,8 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
 - **A new player in Coop:** a Coop run starts most fresh-world suites from its hero save, where the test player's hero
   already exists, so a suite's world is fresh but the player is not new to it. A suite that checks the join itself or
   a character just made says `"newPlayer": true` (core and the `session` suites do) and starts from the plain world.
+  The character is made with a random culture; `"playerCulture": "<culture id>"` (such as `battania`) picks one, and
+  such a suite starts its own launch. `retinues/join-setup` is the example.
 - **Taking over a single-player hero:** a Coop suite with `"takeover": true` imports its world (one kept in single
   player) with the test player chosen to take over its character, as the Saves tab does. `session/takeover-setup`,
   `session/takeover-check` and `session/takeover-reload` are the example, run one after another with `--suite`.

@@ -523,7 +523,8 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   hero. The save is the run's only and is deleted when the run ends: a later run may load other mods, another Coop or
   another game. A suite with `"newPlayer": true` (core, and the `session` suites, which check the join and the hero a
   player gets) and a suite with `"after"` start from their usual world. If no hero save is made, every launch starts
-  from the plain world as before.
+  from the plain world as before. A suite with `"playerCulture"` starts its own launch, and its run.json carries the
+  culture, which the player's game picks when the join makes its character (otherwise the culture is random).
   A suite with `"after"` continues the world another
   suite kept with `coop.saveWorld`: it gets the launch after that suite's, its server starts on the kept save (and
   Coop's session file), and it starts with that launch's values (`"$suite/step.key"`). The launcher keeps the save as

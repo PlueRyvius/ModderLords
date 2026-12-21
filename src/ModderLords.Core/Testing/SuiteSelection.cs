@@ -184,8 +184,9 @@ public static class SuiteSelection
         foreach (var suite in suites)
         {
             // A suite with more than one player's game starts a launch of its own, even on a shared world: every game
-            // starts and joins with the launch. Suites sharing its world after it run in that launch.
-            if (launches.Count == 0 || !suite.SharesWorld || suite.Clients > 1) launches.Add([]);
+            // starts and joins with the launch. Suites sharing its world after it run in that launch. A suite that picks
+            // the player's culture starts one too, so no other suite's character takes it.
+            if (launches.Count == 0 || !suite.SharesWorld || suite.Clients > 1 || suite.PlayerCulture is not null) launches.Add([]);
             launches[^1].Add(suite);
         }
         return launches;
