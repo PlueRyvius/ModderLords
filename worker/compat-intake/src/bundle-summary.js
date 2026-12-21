@@ -53,7 +53,7 @@ export async function readText(bytes, entry) {
 /** The summary of a ZIP, or null when nothing in it could be read. Never throws. */
 /** Outcomes that take nothing away; the summary lists only the others. Keep in step with DecisionRecord.NormalOutcomes. */
 const NORMAL = new Set(["shown", "allowed", "included", "picked", "found", "loaded", "matches", "clean", "not used",
-  "client only", "dependency only", "as shipped"]);
+  "client only", "dependency only", "as shipped", "opt-in off"]);
 
 export async function summarize(bytes) {
   try {

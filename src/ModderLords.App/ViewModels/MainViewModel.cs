@@ -501,7 +501,7 @@ public partial class MainViewModel : ObservableObject
         get
         {
             var show = IsHost && ExperimentalCompat;
-            DecisionRecord.Shown("mods.experimentalColumns", show,
+            DecisionRecord.OptIn("mods.experimentalColumns", show,
                 show ? "Experimental compatibility is on (Server tab, Advanced)."
                 : IsHost ? "Experimental compatibility is off (Server tab, Advanced), so Server-only logic isn't offered." : "Only shown in Host mode.",
                 ("host", IsHost), ("experimental", ExperimentalCompat));

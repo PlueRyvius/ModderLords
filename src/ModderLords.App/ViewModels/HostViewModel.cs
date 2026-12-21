@@ -2118,7 +2118,7 @@ public partial class HostViewModel : ObservableObject
         get
         {
             var show = Main.AreYouCool || IsRemote;
-            DecisionRecord.Shown("host.serverLocation", show,
+            DecisionRecord.OptIn("host.serverLocation", show,
                 show ? IsRemote ? "This profile's server runs on a Linux machine." : "\"Are you Cool?\" is ticked on the Thank you tab."
                      : "Linux servers are shown once \"Are you Cool?\" is ticked on the Thank you tab.",
                 ("areYouCool", Main.AreYouCool), ("remote", IsRemote));

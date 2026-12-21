@@ -33,8 +33,15 @@ public static class DecisionRecord
     public static readonly IReadOnlySet<string> NormalOutcomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "shown", "allowed", "included", "picked", "found", "loaded", "matches", "clean", "not used",
-        "client only", "dependency only", "as shipped",
+        "client only", "dependency only", "as shipped", OptInOff,
     };
+
+    /// <summary>An opt-in feature left off, as it is by default: hidden, but nothing anyone lost.</summary>
+    public const string OptInOff = "opt-in off";
+
+    /// <summary>An opt-in feature: shown when turned on, otherwise <see cref="OptInOff"/>, which reports don't list.</summary>
+    public static bool OptIn(string key, bool on, string reason, params (string Name, object? Value)[] inputs) =>
+        Record(key, on ? "shown" : OptInOff, reason, inputs);
 
     /// <summary>Whether an outcome took something away: anything not in <see cref="NormalOutcomes"/>.</summary>
     public static bool IsNotable(Decision decision) => !NormalOutcomes.Contains(decision.Outcome);
