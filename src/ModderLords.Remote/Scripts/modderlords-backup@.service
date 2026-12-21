@@ -1,0 +1,8 @@
+[Unit]
+Description=Save backup of the Bannerlord Coop server (ModderLords profile %i)
+
+[Service]
+Type=oneshot
+User=bannerlord
+Group=bannerlord
+ExecStart=/opt/modderlords/backup.sh %i running
