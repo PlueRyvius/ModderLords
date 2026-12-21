@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using ModderLords.Core.Profiles;
 using ModderLords.Core.Workshop;
@@ -38,6 +38,7 @@ public partial class App : Application
         // After an in-app update the previous exe was renamed to .old because it was still running; it has exited now.
         var i = Array.IndexOf(e.Args, "--updated-from");
         if (i >= 0 && i + 1 < e.Args.Length) UpdatedFrom = e.Args[i + 1];
+        PlayAfterStart = e.Args.Contains(PlayArg);
         try { ModderLords.Core.Updates.UpdateInstaller.ForThisApp().CleanUpAfterUpdate(); }
         catch (Exception ex) { LogCrash(ex); }
         // A game started last time may have outlived ModderLords; its intro video goes back once no game is running.
@@ -62,6 +63,12 @@ public partial class App : Application
                 }
             });
     }
+
+    /// <summary>Starts the game once the window is up: the updater passes it when it updated to let a refused join through.</summary>
+    public const string PlayArg = "--play";
+
+    /// <summary>True when started with <see cref="PlayArg"/>.</summary>
+    public static bool PlayAfterStart { get; private set; }
 
     /// <summary>The version this copy replaced, when it was just started by the updater; null on a normal start.</summary>
     public static string? UpdatedFrom { get; private set; }

@@ -109,6 +109,23 @@ public static partial class JoinRefusalWatch
     /// <summary>The one reason a join-refused report gives: Coop's module check, the only refusal reported.</summary>
     public const string Reason = "module validation";
 
+    /// <summary>
+    /// The modules ModderLords itself installs on players' games: ModderLords.Compat and the standalone co-op compat
+    /// modules. A player never updates these by hand, so a difference in one means their ModderLords is older or newer
+    /// than the host's, or the game was started without it (Steam, the game's launcher), which skips the install.
+    /// Kept in step with LaunchSession's SyncModuleId and CompanionModules by a test.
+    /// </summary>
+    public static readonly IReadOnlySet<string> LauncherModules =
+        new HashSet<string>(["ModderLords.Compat", "BellumCivile.CoopCompat", "BetterEconomy.CoopCompat"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The differences in modules ModderLords installs (<see cref="LauncherModules"/>); empty when none.</summary>
+    public static IReadOnlyList<ReportedMismatch> FromModderLords(IEnumerable<ReportedMismatch> mismatches) =>
+        mismatches.Where(m => LauncherModules.Contains(m.Id)).ToList();
+
+    /// <summary>One difference as the player reads it: "ModderLords.Compat (server v0.1.67, player v0.1.66)".</summary>
+    public static string Describe(ReportedMismatch m, string thisSide = "player") =>
+        $"{m.Id} (server {m.Server ?? "none"}, {thisSide} {m.Client ?? "none"})";
+
     /// <summary>The same differences, in any order, are one key: a player trying again is not a new report.</summary>
     public static string Key(IEnumerable<ReportedMismatch> mismatches) =>
         string.Join("\n", mismatches.Select(m => $"{m.Id}@{m.Server}@{m.Client}").Order(StringComparer.Ordinal));

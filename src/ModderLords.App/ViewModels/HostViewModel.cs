@@ -1225,6 +1225,7 @@ public partial class HostViewModel : ObservableObject
             var reportWatch = _reportWatch = new ServerSessionWatch();
             var startedAt = _engine.StartedAt;
             _joinRefusalsSent.Clear();
+            _updateHintsSaid.Clear();
             RecordRunningSession(prepared, launchProfile);
             if (remote is null) StartRunningBackups(backupPaths, backupSave);
             Performance.SessionStarted();
@@ -1244,7 +1245,11 @@ public partial class HostViewModel : ObservableObject
             {
                 reportWatch.Observe(line.Text);
                 if (JoinRefusalWatch.Observe(line.Text) is { } mismatches)
-                    Application.Current.Dispatcher.BeginInvoke(() => ReportJoinRefused(mismatches, DateTimeOffset.Now - startedAt, prepared));
+                    Application.Current.Dispatcher.BeginInvoke(() =>
+                    {
+                        SayUpdateModderLords(mismatches);
+                        ReportJoinRefused(mismatches, DateTimeOffset.Now - startedAt, prepared);
+                    });
                 if (CoopEula.IsRefusalLine(line.Text)) _eulaRefused = true;
                 if (line.Text.Contains("Applying server time control", StringComparison.Ordinal) || line.Text.Contains(SmokeSignals.ServerEventMarker, StringComparison.Ordinal))
                     Application.Current.Dispatcher.BeginInvoke(() => ObserveTime(line.Text));
@@ -1690,6 +1695,25 @@ public partial class HostViewModel : ObservableObject
         catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] refused-join report skipped: " + ex.Message); return null; }
         return SendReport(report, send);
     }
+
+    /// <summary>
+    /// A player refused over a module ModderLords installs (<see cref="JoinRefusalWatch.LauncherModules"/>) has a
+    /// different ModderLords, or started the game without it: says so in the Console, whatever the report setting, once
+    /// per distinct difference a launch.
+    /// </summary>
+    internal void SayUpdateModderLords(IReadOnlyList<ReportedMismatch> mismatches)
+    {
+        var ours = JoinRefusalWatch.FromModderLords(mismatches);
+        if (ours.Count == 0 || !_updateHintsSaid.Add(JoinRefusalWatch.Key(ours))) return;
+        AddLine(LogCategory.Warning, "[ModderLords] " + Loc.F(
+            "A player could not join because their {0} differs from the server's. They should update ModderLords to this version ({1}), then start the game from ModderLords (Play or Launch client), which installs it.",
+            string.Join(", ", ours.Select(o => JoinRefusalWatch.Describe(o))), OwnVersion()));
+    }
+
+    private static string OwnVersion() =>
+        typeof(HostViewModel).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "?";
+
+    private readonly HashSet<string> _updateHintsSaid = new(StringComparer.Ordinal);
 
     /// <summary>Refused joins reported per launch at most; the differences are already in the first few.</summary>
     internal const int MaxJoinRefusalReports = 5;
