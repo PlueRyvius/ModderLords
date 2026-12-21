@@ -124,7 +124,7 @@ public partial class NewWorldWindow : Window
             : Loc.T("From the Mods tab, in load order.");
         ModsScroll.Visibility = generates ? Visibility.Visible : Visibility.Collapsed;
         WarSailsText.Text = !NewWorldChoices.OffersWarSails(_current)
-            ? Loc.T("This Coop server cannot run War Sails, so the world is made without it.")
+            ? Loc.T("This Coop server is too old for War Sails, so the world is made without it. Owning War Sails isn't enough: the server needs Coop's build for Bannerlord v1.5.7 or later. Click Updates in the main window to get it, or point Folders… at a newer Coop server you already have.")
             : _current.HostHasWarSails == false
                 ? Loc.T("Your game doesn't have War Sails, so you couldn't join a world made with it. Every player needs the DLC. Tick it only to host for players who own it.")
                 : Loc.T("The world remembers this, and Coop will not load it with War Sails the other way round. Players join with War Sails on when this is on, and off when it is off.");

@@ -270,7 +270,8 @@ it shows the same box only when there is nothing to load yet (no save name, or a
   - that some mods read their settings only when a campaign starts, with **Review mod settings** (when Settings sync
     is on), which closes the box, launches nothing and opens the Mod settings tab.
 - **Make the world with War Sails**: `modOptions.warSails` in `mod-config.json` (off by default). Shown only when the
-  installed Coop server can run War Sails. A world copied from Coop's vanilla world gets War Sails from Coop's War
+  installed Coop server can run War Sails: Coop's build for Bannerlord v1.5.7 or later. Owning War Sails is not
+  enough; with an older server the box says so and points at **Updates** and **Folders…**. A world copied from Coop's vanilla world gets War Sails from Coop's War
   Sails template (`default_new_game_warsails.sav`); a server with no such template needs **Make the world with your
   mods** for it, and the box says so. Coop's server ships War Sails whether or not you own it, so when your own game
   has no War Sails (no `Modules\NavalDLC` in the game folder) the box starts with it unticked and says you couldn't
