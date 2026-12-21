@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using ModderLords.Core.Support;
+using System.Diagnostics;
 using System.Net.NetworkInformation;
 
 using ModderLords.Core.Compat;
@@ -47,6 +48,11 @@ public static class Preflight
         var free = FreeDiskGb(paths.DataDir);
         if (free is < 2) list.Add(new Problem($"Only {free:0.#} GB free on the drive holding the saves.", false));
 
+        var blocking = list.Where(p => p.Blocking).Select(p => p.Message).ToList();
+        DecisionRecord.Allowed("server.preflight", blocking.Count == 0,
+            blocking.Count == 0 ? "The checks before starting passed." : string.Join(" ", blocking),
+            list.Select((p, i) => ($"{i + 1:D2}", (object?)((p.Blocking ? "blocks: " : "warns: ") + p.Message)))
+                .Append(("joinPort", joinPort)).Append(("freeGb", free)).ToArray());
         return list;
     }
 

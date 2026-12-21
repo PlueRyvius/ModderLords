@@ -10,6 +10,7 @@ using ModderLords.Core.Modules;
 using ModderLords.Core.Overlay;
 using ModderLords.Core.Perf;
 using ModderLords.Core.Profiles;
+using ModderLords.Core.Support;
 using ModderLords.Core.Saves;
 using ModderLords.Coop.Compat;
 using ModderLords.Coop.Config;
@@ -87,20 +88,28 @@ public static class ModConfig
         {
             var text = File.ReadAllText(paths.ModConfigPath);
             var have = CommentedJson.Leaves(text).Select(l => l.Path).ToHashSet(StringComparer.Ordinal);
-            var added = 0;
+            var added = new List<string>();
             foreach (var leaf in CommentedJson.Leaves(File.ReadAllText(template)))
             {
                 if (have.Contains(leaf.Path)) continue;
                 if (CommentedJson.AddScalar(text, leaf.Path, leaf.RawValue) is not { } updated) continue;
                 text = updated;
-                added++;
+                added.Add($"{leaf.Path} = {leaf.RawValue}");
             }
-            if (added == 0) return 0;
+            if (added.Count == 0) return 0;
             CommentedJson.Leaves(text); // still parses
             Write(paths, paths.ModConfigPath, text);
-            return added;
+            DecisionRecord.Record("server.gameplaySettings.added", "changed",
+                $"The server's gameplay settings were made by an older Coop and lacked {added.Count} setting(s) this Coop has; they were added with Coop's defaults and the old file backed up in config-backups.",
+                added.Select((a, i) => ($"{i + 1:D2}", (object?)a)).Append(("template", template)).ToArray());
+            return added.Count;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { return 0; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            DecisionRecord.Record("server.gameplaySettings.added", "failed",
+                "The server's gameplay settings could not be checked against this Coop's: " + e.Message, ("file", paths.ModConfigPath));
+            return 0;
+        }
     }
 
     private static void Write(ServerPaths paths, string file, string text)

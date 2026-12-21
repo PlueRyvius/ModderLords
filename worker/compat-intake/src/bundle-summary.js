@@ -51,6 +51,10 @@ export async function readText(bytes, entry) {
 }
 
 /** The summary of a ZIP, or null when nothing in it could be read. Never throws. */
+/** Outcomes that take nothing away; the summary lists only the others. Keep in step with DecisionRecord.NormalOutcomes. */
+const NORMAL = new Set(["shown", "allowed", "included", "picked", "found", "loaded", "matches", "clean", "not used",
+  "client only", "dependency only", "as shipped", "opt-in off"]);
+
 export async function summarize(bytes) {
   try {
     const list = entries(bytes);
@@ -67,6 +71,15 @@ export async function summarize(bytes) {
     const lines = launch ? launch.split(/\r?\n/) : [];
     const milestone = lines.filter((l) => /\bMilestone\b/.test(l)).at(-1);
     const warned = launch && /(\d+) warning\(s\) were raised before this launch/.exec(launch);
+    // The server that would run (configuration/server.json), and the choices ModderLords made that took something away:
+    // hidden, refused, left out (decisions.json, src/ModderLords.Core/Support/DecisionRecord.cs). Normal outcomes are
+    // left out so the few that matter show.
+    const server = (await json("configuration/server.json")) ?? {};
+    const record = await json("decisions.json");
+    const decisions = Array.isArray(record?.Latest)
+      ? record.Latest.filter((d) => d && typeof d.Outcome === "string" && !NORMAL.has(d.Outcome.toLowerCase()))
+          .slice(0, 12).map((d) => clip(`${d.Key}: ${d.Outcome}. ${d.Reason ?? ""}`, 300))
+      : [];
     const summary = {
       description: clip(description, 1000),
       // A code for the Steam lobby this PC hosted or joined (src/ModderLords.Core/Support/LobbyLink.cs): the same code
@@ -77,6 +90,8 @@ export async function summarize(bytes) {
       modderLords: clip(env.ModderLordsVersion, 40),
       game: clip(env.BannerlordVersion, 40),
       coop: clip(env.CoopVersion, 40),
+      serverCoop: clip(server.CoopVersion, 40),
+      decisions: decisions.length ? decisions : null,
       mods: Array.isArray(modules?.EffectiveLoadOrder) ? modules.EffectiveLoadOrder.length : null,
       triage: clip(triage?.split(/\r?\n/)[0], 200),
       launches: launches.length,

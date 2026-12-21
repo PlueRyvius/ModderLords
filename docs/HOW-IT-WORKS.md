@@ -571,7 +571,7 @@ on the Saves tab and the next launch loads it. For a server on a Linux machine t
 machine; see Hosting on a Linux machine.
 
 ### I have a problem
-<!-- help-keywords: report a problem, report, bug, support, zip, logs, send logs, issue, crash, error, which mod, broken screen, black screen, turn off mod, describe, description, not a crash, something weird -->
+<!-- help-keywords: report a problem, report, bug, support, zip, logs, send logs, issue, crash, error, which mod, broken screen, black screen, turn off mod, describe, description, not a crash, something weird, option missing, hidden, greyed out, why -->
 
 **I have a problem…** on the top bar first reads the logs of your last game session on this PC and looks for an error
 thrown by a mod's own code. When it finds one it says which mod, where you were (the party screen, a battle, loading
@@ -586,6 +586,12 @@ side: ask the host to open **I have a problem…** too. When you host on the sam
 you were doing, such as "party names show the wrong text after loading a save". It is optional, but it is the only
 way to report something that went wrong without an error in the logs. It opens by itself when no error was found.
 Your words go into the zip as `description.txt`, redacted like the logs.
+
+Every report also says what ModderLords decided for you and why: an option it hid (such as **Make the world with War
+Sails** when the Coop server can't run it), a launch or join it refused, a mod it left off the server, a setting it
+added. Many of these never show up in a log, so a report without them can't explain the problem. For a host it also
+names the Coop server that actually runs, with its own Coop and game versions, which can differ from the player's.
+Nothing to do: this is collected as you use the app.
 
 When a player and the host both send a report about the same server run, the maintainer sees them side by side: the
 zip carries a short code made from the Steam lobby Coop logged on each side, never the lobby itself. Nothing to type.
@@ -1133,6 +1139,32 @@ or press **Send to ModderLords**, which builds the same zip without a save, held
 worker's `POST /reports/bundles` (`SupportUpload`, `ServerReportClient.UploadBundleAsync`). The worker keeps it in R2
 for 30 days, where only the maintainer can read it, and answers with an id to quote in an issue. The crash banner's
 **Send the logs** uploads the same zip for one crash report (below).
+
+**The decision record** (`Core/Support/DecisionRecord.cs`). Choices that change what someone sees or gets are recorded
+where they are made: an option shown or hidden, a launch, join or Create allowed or refused, a mod included, left
+out or given a smaller role, a copy picked among several, a setting added or changed. Each has a key, such as
+`host.newWorld.warSails` or `server.mod.<id>`, plus an outcome, a reason written for the player, and the values the
+choice was based on. Recording the same outcome again changes nothing. The app keeps the latest outcome per key and
+the last 300 changes, and appends each change to `logs\decisions.jsonl` (started afresh past 512 KB, the old one kept
+as `decisions.old.jsonl`). The bundle carries `decisions.json` (this run's latest and changes) and both files. Most
+choices are recorded at a few places they all pass through:
+- `LaunchSession.Prepare`, through `LaunchDecisions`: the launch allowed or refused, its warnings, and each ticked mod's
+  fate on the server;
+- the server package picker (`server.package`);
+- `Preflight` (`server.preflight`);
+- `ModConfig.AddMissing` (`server.gameplaySettings.added`);
+- `JoinRefusalWatch` (`server.join`);
+- `ModuleSelector` (`server.copy.<id>` / `client.copy.<id>`);
+- `ClientLaunchSession` (`client.game`, `client.coop`);
+- `ClientManifest.CompareWithLauncherData` (`client.matchesServer`).
+
+A few UI choices record themselves too (the War Sails box, **Create**, the Linux server choice, the experimental
+columns, Coop's terms, the War Sails save check). `configuration/server.json` describes the server package that
+would run: its Coop and game versions, its stock modules, and whether it can run War Sails. The worker's summary of
+an uploaded bundle (`bundle-summary.js`) keeps the server's Coop version and the record's notable outcomes, meaning
+anything not in `DecisionRecord.NormalOutcomes` (the two lists are tested to match). The report dashboard shows them
+under **ModderLords chose**. New code that hides or refuses something should record it the same way. Our code running
+inside the game still reports through its own logs (`ModLogs`), which the bundle already carries.
 
 ## The in-game test harness
 

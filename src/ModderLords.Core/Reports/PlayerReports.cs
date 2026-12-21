@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using ModderLords.Core.Testing;
 
 namespace ModderLords.Core.Reports;
@@ -85,8 +85,18 @@ public static partial class JoinRefusalWatch
         foreach (Match m in RequiredRx().Matches(line)) Add(found, m, m.Groups["v"].Value, null);
         foreach (Match m in WrongVersionRx().Matches(line)) Add(found, m, m.Groups["s"].Value, m.Groups["c"].Value);
         foreach (Match m in UnsupportedRx().Matches(line)) Add(found, m, null, null);
-        return found.Count == 0 ? null : found.DistinctBy(f => f.Id, StringComparer.OrdinalIgnoreCase).Take(ServerReport.MaxMismatches).ToList();
+        if (found.Count == 0) return null;
+        var list = found.DistinctBy(f => f.Id, StringComparer.OrdinalIgnoreCase).Take(ServerReport.MaxMismatches).ToList();
+        ModderLords.Core.Support.DecisionRecord.Allowed("server.join", false,
+            "Coop refused a player because their mods don't match the server's: " + string.Join("; ", list.Select(Describe)) + ".",
+            list.Select((m, i) => ($"{i + 1:D2}", (object?)Describe(m))).ToArray());
+        return list;
     }
+
+    private static string Describe(ReportedMismatch m) =>
+        m.Server is null && m.Client is null ? $"{m.Id} (not allowed)"
+        : m.Client is null ? $"{m.Id} {m.Server} (the player lacks it)"
+        : $"{m.Id} (server {m.Server ?? "?"}, player {m.Client})";
 
     /// <summary>The report for one refused join: the server's mods and versions, and what differed.</summary>
     public static ServerReport Report(IReadOnlyList<ReportedMismatch> mismatches, TimeSpan serverRan, ReportVersions versions, IEnumerable<ReportedMod> serverMods)

@@ -192,12 +192,16 @@ ${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${es
     const linked = others.size ? `<div class="small"><b>Same server run as</b> ${[...others].map(([id, host]) =>
       `<a href="#send-${esc(id)}"><code>${esc(id)}</code></a>${host ? " (host)" : " (player)"}`).join(", ")}</div>` : "";
     const setup = [s.mode, s.modderLords && `ModderLords ${s.modderLords}`, s.game && `game ${s.game}`, s.coop && `Coop ${s.coop}`,
+      s.serverCoop && s.serverCoop !== s.coop ? `server Coop ${s.serverCoop}` : null,
       typeof s.mods === "number" ? `${s.mods} mods` : null].filter((x) => typeof x === "string" && x).map(esc).join(" · ");
     const said = typeof s.description === "string" && s.description ? `<div class="said">\u201c${esc(s.description)}\u201d</div>` : "";
     const what = [s.lastLaunch ? `<b>Last launch:</b> ${esc(s.lastLaunch)}` : "", typeof s.warnings === "number" && s.warnings ? `${n(s.warnings)} warning${s.warnings === 1 ? "" : "s"} before it` : "",
       s.triage ? esc(s.triage) : ""].filter(Boolean).join("<br>");
+    // What ModderLords hid, refused or left out on that PC, and why (decisions.json in the ZIP).
+    const chose = Array.isArray(s.decisions) && s.decisions.length
+      ? `<div class="small"><b>ModderLords chose:</b><ul>${s.decisions.filter((d) => typeof d === "string").map((d) => `<li>${esc(d)}</li>`).join("")}</ul></div>` : "";
     return `<tr id="send-${esc(b.id)}"><td>${esc(b.uploaded)}</td><td><code>${esc(b.id)}</code><br><span class="muted small">${kb(b.bytes)}</span></td>
-<td class="wrap small">${said}${setup || '<span class="muted">No summary (sent before summaries)</span>'}${what ? `<br><span class="muted">${what}</span>` : ""}${linked}</td>
+<td class="wrap small">${said}${setup || '<span class="muted">No summary (sent before summaries)</span>'}${what ? `<br><span class="muted">${what}</span>` : ""}${chose}${linked}</td>
 <td>${opts.bundles ? `<a href="/bundle/${esc(b.id)}">Download</a>` : '<span class="muted">needs ADMIN_TOKEN</span>'}</td></tr>`;
   });
   const problemSection = filter.mod || filter.sig ? "" : `<h2 id="problems">Sent from I have a problem <span class="count">${n(problems.length)}</span></h2>

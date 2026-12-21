@@ -14,6 +14,7 @@ using ModderLords.Core.Modules;
 using ModderLords.Core.Overlay;
 using ModderLords.Core.Perf;
 using ModderLords.Core.Profiles;
+using ModderLords.Core.Support;
 using ModderLords.Core.Reports;
 using ModderLords.Core.Saves;
 using ModderLords.Core.Smoke;
@@ -824,6 +825,7 @@ public partial class HostViewModel : ObservableObject
                 NewWorldChoices.SetupSkippedFor(launchProfile.EnabledMods),
                 NewWorldChoices.GameHasWarSails(ClientLauncher.ResolveGameRoot(launchProfile)),
                 NewWorldChoices.WorldModsFor(launchProfile.EnabledMods, id => names.GetValueOrDefault(id)));
+            NewWorldChoices.RecordWarSails(now, paths);
             var birth = Value("difficulty.birthAndDeath");
             var text = (birth is null ? "" : Loc.F("Aging, births and natural deaths: {0}. ", birth == "true" ? Loc.T("on") : Loc.T("off")))
                 + Loc.T("Coop applies the difficulty at every server start, so you can change it later on the Gameplay tab. Fast forward, cheats, battle size and Coop's other options are there too.");
@@ -883,6 +885,20 @@ public partial class HostViewModel : ObservableObject
     internal bool ConfirmSaveWarSails(SaveWarSailsCheck.Verdict verdict, string saveName, Func<int> switchSetting)
     {
         var title = Loc.T("War Sails");
+        DecisionRecord.Record("host.launch.saveWarSails", verdict switch
+            {
+                SaveWarSailsCheck.Verdict.Match => "allowed",
+                SaveWarSailsCheck.Verdict.BuildCannotRun => "refused",
+                _ => "asked",
+            },
+            verdict switch
+            {
+                SaveWarSailsCheck.Verdict.Match => "The save and the server agree on War Sails.",
+                SaveWarSailsCheck.Verdict.BuildCannotRun => $"The save '{saveName}' was made with War Sails, and this Coop server can't run War Sails.",
+                SaveWarSailsCheck.Verdict.TurnOn => $"The save '{saveName}' was made with War Sails and the server has it off; the host was asked to turn it on.",
+                _ => $"The save '{saveName}' was made without War Sails and the server has it on; the host was asked to turn it off.",
+            },
+            ("save", saveName), ("verdict", verdict));
         switch (verdict)
         {
             case SaveWarSailsCheck.Verdict.Match:
@@ -1341,6 +1357,7 @@ public partial class HostViewModel : ObservableObject
         if (CoopEula.ReadTerms(root) is not { } documents)
         {
             AddLine(LogCategory.Error, "[ModderLords] " + Loc.F("Coop's server needs its terms accepted, but EULA.md or LICENSE.txt could not be read in {0}. Re-download the server package.", root));
+            DecisionRecord.Allowed("host.launch.coopTerms", false, "Coop's server needs its terms accepted, but EULA.md or LICENSE.txt is missing from the server package.", ("root", root));
             return false;
         }
         Status = Loc.T("Coop's server is waiting for you to accept its terms");
@@ -1349,9 +1366,11 @@ public partial class HostViewModel : ObservableObject
         {
             AddLine(LogCategory.Warning, "[ModderLords] " + Loc.T("Coop's terms were not accepted, so the server was not started."));
             Status = Loc.T("Not started: Coop's terms were not accepted");
+            DecisionRecord.Allowed("host.launch.coopTerms", false, "Coop's terms were not accepted, so the server was not started.", ("root", root));
             return false;
         }
         AddLine(LogCategory.Milestone, "[ModderLords] " + Loc.T("You accepted Coop's terms; starting the server again. Coop records your acceptance itself."));
+        DecisionRecord.Allowed("host.launch.coopTerms", true, "The host accepted Coop's terms.", ("root", root));
         return true;
     }
 
@@ -2094,7 +2113,18 @@ public partial class HostViewModel : ObservableObject
     /// Show Where the server runs: only once "Are you Cool?" is ticked on the Thank you tab, or when the profile already
     /// runs on a Linux server (so it can be switched back to This PC).
     /// </summary>
-    public bool ShowServerLocation => Main.AreYouCool || IsRemote;
+    public bool ShowServerLocation
+    {
+        get
+        {
+            var show = Main.AreYouCool || IsRemote;
+            DecisionRecord.OptIn("host.serverLocation", show,
+                show ? IsRemote ? "This profile's server runs on a Linux machine." : "\"Are you Cool?\" is ticked on the Thank you tab."
+                     : "Linux servers are shown once \"Are you Cool?\" is ticked on the Thank you tab.",
+                ("areYouCool", Main.AreYouCool), ("remote", IsRemote));
+            return show;
+        }
+    }
 
     /// <summary>
     /// Where players join this profile's server with Direct IP ("address:port"), for share codes: known for a server on

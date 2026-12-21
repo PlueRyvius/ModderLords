@@ -1,3 +1,4 @@
+﻿using ModderLords.Core.Support;
 using ModderLords.Coop.Config;
 using ModderLords.Coop.Saves;
 using ModderLords.Core.Overlay;
@@ -137,6 +138,22 @@ public static class NewWorldChoices
     /// <summary>Whether the box offers War Sails at all: only when this Coop build can run it.</summary>
     public static bool OffersWarSails(Current current) => current.BuildCanRunWarSails;
 
+    /// <summary>Records whether the new-world box offers War Sails, and why, with what the answer was based on.</summary>
+    public static void RecordWarSails(Current current, ServerPaths paths)
+    {
+        var inPackage = Directory.Exists(Path.Combine(paths.StockModulesRoot, SaveWarSailsCheck.WarSailsModuleId));
+        var template = Config.ModConfig.TemplatePath(paths);
+        var reason = current.BuildCanRunWarSails
+            ? current.HostHasWarSails != false ? "This Coop server can run War Sails." : "This Coop server can run War Sails, but this PC's game doesn't have War Sails, so the box starts unticked."
+            : !inPackage ? "This Coop server's package has no War Sails: it is a build for a Bannerlord version before v1.5.7."
+            : template is null ? "This Coop server's package has no gameplay settings file to read War Sails from."
+            : "This Coop server's gameplay settings have no War Sails switch: it is a build for a Bannerlord version before v1.5.7.";
+        DecisionRecord.Shown("host.newWorld.warSails", current.BuildCanRunWarSails, reason,
+            ("serverCoop", ModderLords.Core.CoopDownload.CoopInstaller.ServerCoopVersion(paths.DedicatedServerRoot)),
+            ("warSailsInPackage", inPackage), ("gameplayTemplate", template), ("serverHasItOn", current.WarSailsOn),
+            ("gameHasWarSails", current.HostHasWarSails));
+    }
+
     /// <summary>
     /// Whether the box starts with War Sails ticked: when the server has it on, unless the host's own game lacks it.
     /// Coop's server package ships War Sails whether or not anyone owns it, so a host without the DLC would otherwise
@@ -157,6 +174,21 @@ public static class NewWorldChoices
     /// <c>{1}</c> the list of what needs Settings sync, so the box can translate it before filling it in.
     /// </summary>
     public static string? Problem(Current current, Answer answer, Func<string, bool> saveExists)
+    {
+        var problem = ProblemCore(current, answer, saveExists);
+        DecisionRecord.Allowed("host.newWorld.create", problem is null,
+            problem is null ? "The new world can be created." : Fill(problem, answer.SaveName.Trim(), string.Join(", ", current.SyncNeededBy ?? [])),
+            ("save", answer.SaveName), ("warSails", answer.WarSails), ("generate", Generates(current, answer)), ("settingsSync", answer.Server?.SettingsSync));
+        return problem;
+    }
+
+    private static string Fill(string format, params object[] args)
+    {
+        try { return string.Format(format, args); }
+        catch (FormatException) { return format; }
+    }
+
+    private static string? ProblemCore(Current current, Answer answer, Func<string, bool> saveExists)
     {
         var name = answer.SaveName.Trim();
         try { SavePreparer.ValidateSaveName(name); }

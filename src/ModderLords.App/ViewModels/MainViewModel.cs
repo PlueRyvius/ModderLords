@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.ComponentModel;
@@ -17,6 +17,7 @@ using ModderLords.Core.Modules;
 using ModderLords.Core.Overlay;
 using ModderLords.Core.Perf;
 using ModderLords.Core.Profiles;
+using ModderLords.Core.Support;
 using ModderLords.Core.Saves;
 using ModderLords.Coop.Saves;
 using ModderLords.App.Localization;
@@ -495,7 +496,18 @@ public partial class MainViewModel : ObservableObject
         Path.Combine(lib, "steamapps", "workshop", "content", GamePaths.BannerlordAppId.ToString(), ServerPaths.CoopWorkshopItemId.ToString())));
 
     /// <summary>The experimental columns and buttons are shown only in Host mode with experimental compatibility on.</summary>
-    public bool ShowExperimentalCompat => IsHost && ExperimentalCompat;
+    public bool ShowExperimentalCompat
+    {
+        get
+        {
+            var show = IsHost && ExperimentalCompat;
+            DecisionRecord.OptIn("mods.experimentalColumns", show,
+                show ? "Experimental compatibility is on (Server tab, Advanced)."
+                : IsHost ? "Experimental compatibility is off (Server tab, Advanced), so Server-only logic isn't offered." : "Only shown in Host mode.",
+                ("host", IsHost), ("experimental", ExperimentalCompat));
+            return show;
+        }
+    }
 
     /// <summary>What the Role drop-down offers: "Server only" is there only while the experimental columns are.</summary>
     public IReadOnlyList<RoleChoiceItem> RoleChoices => ModRow.RoleChoicesFor(ShowExperimentalCompat);

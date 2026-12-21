@@ -1,4 +1,4 @@
-using ModderLords.Core.Overlay;
+﻿using ModderLords.Core.Overlay;
 using ModderLords.Core.Profiles;
 using ModderLords.Core.Saves;
 
@@ -40,8 +40,22 @@ public static class ModuleSelector
         {
             var candidates = catalog.Candidates(pm.Id).ToList();
             var pick = Pick(pm, candidates, side);
-            if (pick is null) { messages.Add($"{pm.Id}: not installed anywhere the tool looks; skipped"); continue; }
+            var key = $"{(side == ModuleSide.Server ? "server" : "client")}.copy.{pm.Id}";
+            if (pick is null)
+            {
+                messages.Add($"{pm.Id}: not installed anywhere the tool looks; skipped");
+                Support.DecisionRecord.Record(key, "missing", "Ticked in the profile but not installed anywhere ModderLords looks, so it is skipped.",
+                    ("pinned", pm.SourcePath));
+                continue;
+            }
             if (candidates.Count > 1 && pm.SourcePath is null) messages.Add($"{pm.Id}: {candidates.Count} copies found, using {pick.FolderPath}");
+            if (candidates.Count > 1 || pm.SourcePath is not null)
+                Support.DecisionRecord.Record(key, "picked",
+                    pm.SourcePath is not null && pick.FolderPath.Equals(pm.SourcePath, StringComparison.OrdinalIgnoreCase)
+                        ? "The copy pinned in the profile."
+                        : $"{candidates.Count} copies are installed; this one was picked (the version last launched, then the folder named like the mod, then the highest version).",
+                    ("folder", pick.FolderPath), ("version", pick.Version.ToString()), ("source", pick.Source), ("pinned", pm.SourcePath),
+                    ("copies", candidates.Select(c => $"{c.Version} {c.Source} {c.FolderPath}")));
             if (pm.LastVersion is not null && !SaveHeaderReader.VersionsEqual(pm.LastVersion, pick.Version))
                 messages.Add($"{pm.Id}: version changed since last launch ({pm.LastVersion} -> {pick.Version}); players must update too");
             list.Add(new ModSelection(pick, pm.Role));
