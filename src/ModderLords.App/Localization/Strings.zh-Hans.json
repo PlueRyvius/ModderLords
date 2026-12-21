@@ -738,7 +738,7 @@
   "None: this is Coop's vanilla world. Your mods still load when it is hosted.": "无：这是 Coop 的原版世界。托管时仍会加载你的模组。",
   "From the Mods tab, in load order.": "来自模组选项卡，按加载顺序。",
   "The world remembers this, and Coop will not load it with War Sails the other way round. Players join with War Sails on when this is on, and off when it is off.": "世界会记住此设置，战帆设置与之相反时 Coop 不会加载它。此项开启时玩家需开启战帆加入，关闭时需关闭战帆加入。",
-  "This Coop server cannot run War Sails, so the world is made without it.": "此 Coop 服务器无法运行战帆，因此创建的世界不含战帆。",
+  "This Coop server is too old for War Sails, so the world is made without it. Owning War Sails isn't enough: the server needs Coop's build for Bannerlord v1.5.7 or later. Click Updates in the main window to get it, or point Folders… at a newer Coop server you already have.": "此 Coop 服务器版本过旧，无法运行战帆，因此创建的世界不含战帆。仅拥有战帆 DLC 还不够：服务器需要适用于 Bannerlord v1.5.7 或更高版本的 Coop。点击主窗口中的“更新”获取，或通过“文件夹…”指向你已有的较新 Coop 服务器。",
   "A save called '{0}' already exists. Pick another name for the new world, or pick that save on the Saves list to load it.": "名为“{0}”的存档已存在。请为新世界换一个名称，或在存档列表中选择该存档来加载它。",
   "This Coop server has no War Sails template world, so a world with War Sails has to be made with your mods. Tick \"Make the world with your mods\", or turn War Sails off.": "此 Coop 服务器没有战帆模板世界，因此带战帆的世界必须使用你的模组创建。请勾选“使用你的模组创建世界”，或关闭战帆。",
   "This Coop server has no War Sails template world, so it cannot make a new world with War Sails. Turn War Sails off, or update the Coop server.": "此 Coop 服务器没有战帆模板世界，因此无法创建带战帆的新世界。请关闭战帆，或更新 Coop 服务器。",
