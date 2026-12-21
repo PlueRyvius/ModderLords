@@ -34,18 +34,18 @@ download is self-contained and needs no separate .NET install. Hosting a coop se
 
 ![The unzipped release: ModderLords.exe beside the bin, compat, data and docs folders, LICENSE and README](docs/images/download-contents.png)
 
-Nothing needs installing — run the exe from wherever you unzipped it. Keep the files together: hosting needs
-`ModderLords.Hook.dll` and the `compat` folder next to the exe. If Windows SmartScreen warns about an unknown
+Nothing needs installing — run the exe from wherever you unzipped it. Keep the files together: hosting needs the
+`bin` and `compat` folders next to the exe. If Windows SmartScreen warns about an unknown
 publisher, choose "More info" then "Run anyway"; [Install](#install) explains what the app does and does not touch.
 
-### 2. Tick your mods, set the order, press Play
+### 2. Tick your mods, set the order, press Launch client
 
 On the **Mods** tab, tick the mods you want. Drag rows, or use **Move up** / **Move down**, to set the order; the
 panel on the right shows the order the engine will actually use. Click **Save** to keep the selection in the current
-profile, then click **Play** — Bannerlord starts with exactly those mods.
+profile, then click **Launch client** on the top bar — Bannerlord starts with exactly those mods.
 
-That is the whole loop. Your TaleWorlds launcher mod list is not touched, so switching back to it later changes
-nothing about how ModderLords behaves.
+That is the whole loop. If your TaleWorlds launcher's mod list has to change for that, Launch client shows each
+change first and backs the old list up before writing it.
 
 ### If the bottom bar says the game install was not found
 
@@ -90,46 +90,46 @@ You can also install Coop yourself: subscribe on the Steam Workshop (item 377045
 ModderLords finds automatically, or download it from [bannerlordcoop.com](https://bannerlordcoop.com/) and point
 **Folders…** at the dedicated server folder.
 
-1. Switch to **Host mode** if you are not already in it.
-2. **Mods tab**: tick the mods you want on the server. Leave the roles at their defaults (see
+1. **Mods tab**: tick the mods you want on the server. Leave the roles at their defaults (see
    [The tabs → Mods](#mods)). Click **Save**.
 
    **Replacing the campaign map?** A total conversion such as TAOM_Map or Europe1100 needs one setting changed before
    the server can load the world at all — see [Hosting a map-replacing mod](#hosting-a-map-replacing-mod).
-3. **Saves tab**: pick the save to host, or type a name that does not exist to start a fresh world. The box below the
+2. **Saves tab**: pick the save to host, or press **Create new world** (beside **Launch server**) for a fresh one; a
+   **New world** box asks how to make it, then creates the world and hosts it. The box below the
    list shows how the selected save differs from your current mod set — the engine loads a mismatched save anyway,
    and nothing is ever rewritten.
 
    ![The Saves tab: every save with its character, level, day, and the community mods it was written with](docs/images/saves-tab.png)
 
-   *Starting a new TAOM campaign:* select the TAOM, TAOM_Map and LOTRLOME_Armory modules and leave the save name
-   empty (TAOM.Dependencies comes along on its own as a declared dependency — you do not have to tick it). The
+   *Starting a new TAOM campaign:* select the TAOM, TAOM_Map and LOTRLOME_Armory modules and press **Create new
+   world** (TAOM.Dependencies comes along on its own as a declared dependency — you do not have to tick it). The
    launcher prepares the server-safe files in its private data folder, creates a unique campaign, and then starts the
-   server; creating the world takes about three minutes before hosting begins. A progress bar beside the status line
-   follows it (timed from this profile's last creation), and the Console tab shows `worldcreate: phase=...` lines. If you already have a TAOM save, select it instead; **Import client save** is
-   available when the save only exists in Bannerlord's own save folder.
-4. **Server tab**: set a password if you want one, leave the join port at 4200 (forward UDP 4200 on your router for
+   server; creating the world takes about three minutes before hosting begins. A progress bar on the top bar
+   follows it (timed from this profile's last creation), and the Console tab shows `worldcreate: phase=...` lines. If you already have a TAOM save, select it instead; when it only exists in
+   Bannerlord's own save folder, open **Import a world from the game** on Saves and press **Import selected**.
+3. **Server tab**: set a password if you want one, leave the join port at 4200 (forward UDP 4200 on your router for
    direct connections; Steam joins need no forwarding).
 
    ![The Server tab: server name, join port, password, Steam discoverability and visibility, autosave, server guards, settings sync, new-world generation and log file](docs/images/server-tab.png)
 
-5. Click **Launch server**. The first time, Coop's server asks you to accept its terms: the **Host** tab shows them
-   in full, and once you have read them and agree, the server starts. ModderLords never accepts them for you. The
+4. Click **Launch server**. The first time, Coop's server asks you to accept its terms: a **Bannerlord Coop server
+   terms** window shows them in full, and once you have read them and agree, **Accept and start the server** starts it. ModderLords never accepts them for you. The
    Console tab shows progress; the status line reads *SERVING, waiting for clients* when
    the server is ready. First load takes about a minute. The first time a server starts, Windows may ask whether to
    let **.NET Host** through the firewall: that is the Coop server, so allow it, or players cannot reach it.
 
    ![The Console tab during startup, with the module-load lines classified and filterable by category](docs/images/console-tab.png)
 
-6. **Share tab**: click **Copy** and send the list to your players. They enable exactly those mods and join through
+5. **Share tab**: click **Copy** and send the list to your players. They enable exactly those mods and join through
    the Coop mod's server browser (Steam) or by direct IP.
 
    ![The Share tab: the exact mod list to hand players, with versions and Workshop links, and buttons to check or match this PC's launcher](docs/images/share-tab.png)
 
-7. Hosting and playing on the same PC? Use **Launch client** rather than Steam's Play button — see
+6. Hosting and playing on the same PC? Use **Launch client** rather than Steam's Play button — see
    [Playing on the machine that runs the server](#playing-on-the-machine-that-runs-the-server-host-mode). The game
    opens at its main menu; join with **Join Co-op Sandbox**, then **Direct**, and the server's password.
-8. When you are done, click **Stop**. The server shuts down cleanly and autosaves.
+7. When you are done, click **Stop**. The server shuts down cleanly and autosaves.
 
 **A player rejected, a mod crashing the server, a port already in use?** [Troubleshooting](#troubleshooting).
 
@@ -176,7 +176,7 @@ before TAOM, contradicting the order TAOM's own authors publish. If you need the
 
 ### Where Coop loads
 
-Coop appears in the mod list in both modes, and its position is **where Coop loads on players' machines**. Mods that
+Coop appears in the mod list, and its position is **where Coop loads on players' machines**. Mods that
 patch Coop — CoopMarriage, CoopModPatch — must sit below it, or their patches find nothing to patch and Bannerlord
 crashes at startup before the main menu. None of them say so in their manifest, so ModderLords keeps the rule in its
 compatibility database and moves them for you; if a profile already has one above Coop, the Mods tab says so and
@@ -193,9 +193,9 @@ about the players' game, which is the copy the host is handing out.
 
 ### As a mod loader
 
-- **Launches your game directly** with exactly the mods you ticked, in the order you chose. The module list is passed
-  on the command line, which *replaces* `LauncherData.xml` — so your TaleWorlds launcher selection is never read and
-  never rewritten.
+- **Launches your game directly** with exactly the mods you ticked, in the order you chose. If your TaleWorlds launcher's
+  list has to change for that, it shows each change first and backs the old list up (see
+  [Playing on the machine that runs the server](#playing-on-the-machine-that-runs-the-server-host-mode)).
 - **Finds mods wherever they are**: the game's `Modules` folder and every Steam Workshop subscription. Workshop ids
   resolve on their own, so nothing is copied or linked for playing.
 - **Gets the load order right.** Frameworks whose manifest says the game's own modules load after them — Harmony,
@@ -282,7 +282,7 @@ To host a coop server, additionally:
   - **v1.4.8**: Coop 0.1.7, subscribed on the Steam Workshop (item 3770450698). Its dedicated server lives inside that
     workshop item; ModderLords finds it automatically. Coop 0.1.7 does not run on v1.5.7.
 
-  ModderLords 1.17.0 is tested against Coop 0.1.9 on Bannerlord v1.5.7. Coop 0.1.9 renamed its server program to `ServerTUI.exe`; ModderLords before 1.17.0 does not recognise a 0.1.9 server folder.
+  ModderLords is tested against Coop 0.1.9 on Bannerlord v1.5.7. Coop 0.1.9 renamed its server program to `ServerTUI.exe`; ModderLords before 1.17.0 does not recognise a 0.1.9 server folder.
 - Everyone who joins needs the same community mods and versions enabled in their own Bannerlord launcher. Use the
   Share tab to hand them the list.
 - **War Sails** works with Coop 0.1.8 and later on v1.5.7, but it is off on the server unless the host turns on
@@ -295,28 +295,34 @@ The release zip is self-contained; no separate .NET install is needed.
 
 ## Install
 
-1. Unzip the release anywhere (for example `C:\Games\ModderLords`). Keep all files together — hosting needs
-   `ModderLords.Hook.dll` and the `compat` folder next to the exe; playing needs neither, but there is no reason to
+1. Unzip the release anywhere you can write to (for example `C:\Games\ModderLords`; not Program Files, where updates
+   cannot install). Keep all files together — hosting needs the `bin` and `compat` folders next to the exe; playing needs neither, but there is no reason to
    split them up.
-2. Run `ModderLords.exe`. It asks once whether you are here to play with mods or to host a coop server.
-3. If Windows SmartScreen warns about an unknown publisher, choose "More info" then "Run anyway". The only
-   network connection it makes is a check for a newer ModderLords release on GitHub when it starts; nothing is downloaded
-   unless you click **Update now** (see [Updates](#updates)). It changes nothing outside the folders listed under
+2. Run `ModderLords.exe`. It opens on the Mods tab with your installed mods listed; there is nothing to set up. When
+   it finds no Bannerlord Coop it offers to download it: that is only needed for hosting, so **No** is fine if you only
+   play.
+3. If Windows SmartScreen warns about an unknown publisher, choose "More info" then "Run anyway". When it starts
+   it checks GitHub for a newer ModderLords and Coop release, and refreshes the compatibility database, the verified
+   profiles and this week's crash statistics; a newer ModderLords or Coop is downloaded only when you say so (see
+   [Updates](#updates)). Servers you host send short anonymous crash and desync reports unless you untick that on
+   the Server tab (see [Crash and desync reports](#crash-and-desync-reports)). It changes nothing outside the folders listed under
    "Where things live".
 
    <a id="updates"></a>**Updates.** When a newer release exists, a green banner offers **What's new**, **Update now**,
    **Later** and **Skip this version**. Update now downloads the release, checks it against the checksum GitHub
    publishes, replaces this copy and restarts; your profiles are kept, and the files it replaced are kept in a
    `.previous` folder beside the exe. **Updates** on the top bar checks straight away. It cannot update a copy in a
-   folder you cannot write to (such as Program Files) and opens the download page instead. To turn the startup check
-   off, set `"CheckForUpdates": false` in `%LOCALAPPDATA%\ModderLords\ui-state.json`.
+   folder you cannot write to (such as Program Files) and opens the download page instead. To turn the startup checks
+   for ModderLords and Coop off, set `"CheckForUpdates": false` in `%LOCALAPPDATA%\ModderLords\ui-state.json`.
 
-To uninstall: delete the folder; mods ModderLords installed for you are in its `Mods` folder and go with it. Playing
+To uninstall: delete the folder; mods ModderLords installed for you are in its `Mods` folder and go with it (or in
+`%LOCALAPPDATA%\ModderLords\mods` when that folder could not be written). Playing
 with mods creates nothing inside your game install, so there is nothing else to clean up.
 If you hosted, remove the links it created inside the server: first delete each profile in the
 Profiles window (that removes its junctions), or delete `%LOCALAPPDATA%\ModderLords` and the junctions under
-`...\steamapps\workshop\content\261550\3770450698\DedicatedServer\engine\Modules` (they are the entries that are links,
-not the five stock folders `Native`, `SandBoxCore`, `SandBox`, `Coop`, `DedicatedServer.Windows`).
+the server folder's `engine\Modules` (for the Workshop's 0.1.7 server,
+`...\steamapps\workshop\content\261550\3770450698\DedicatedServer\engine\Modules`). Delete only the entries that are
+links, never the server's own folders.
 
 > **Upgrading from Modular Bannerlords Coop?** This is the same project under a new name. Your profiles, local
 > compatibility records and settings caches are copied automatically on first run from `%LOCALAPPDATA%\ModularCoop`
@@ -335,7 +341,8 @@ ModderLords.exe   the launcher (everything it needs is inside it)
 README.txt                   this guide
 LICENSE
 bin\                         the assembly-resolution hook the server loads
-compat\                      the two modules: server guards, and the shared sync module players install
+compat\                      the in-game modules: server guards, the shared sync module players install, standalone
+                             co-op compat modules, and test modules' step DLLs
 data\                        the bundled compatibility database
 docs\                        this guide as markdown, the roadmap, third-party notices
 ```
@@ -350,7 +357,7 @@ Since 1.2.6 ModderLords always runs in Host mode: it no longer asks on first run
 hidden. A copy that was in Player mode is moved to Host mode the next time it starts.
 
 - **Host mode** is the mod loader — the **Mods** and **Share** tabs — plus running the Bannerlord Coop dedicated
-  server: the Saves, Server, Gameplay, Mod settings, Console and Performance tabs, the server buttons, and the server
+  server: the Saves, Server, Host, Gameplay, Mod settings, Console, Characters, Smoke test and Performance tabs, the server buttons, and the server
   half of the Share tab.
 - **Player mode** was the mod loader alone, with nothing about dedicated servers shown. The descriptions of it below
   are kept for reference; it cannot currently be selected.
@@ -439,24 +446,25 @@ from real data.
 
 ## Sharing a mod list
 
-Available in both modes: handing somebody your modpack is what a mod loader is for.
+Handing somebody your modpack is what a mod loader is for.
 
 **Share tab → Export…** writes the mod list to a `.json` file: every mod with its version and workshop link, the
 Coop build you are running, the server-side roles, and — as the order of the list itself — the load order. Send that
 file to whoever needs it. Optional official modules and DLC selections are included too; older lists that do not
 specify them retain the default behavior. Sharing and export refresh the current selection automatically.
 
-The order written to the file is always the **player's** order, including where Coop sits, so exporting one profile
-from Host mode and from Player mode produces the same file. Lists written before ModderLords 1.0.3 did not record
+The order written to the file is always the **player's** order, including where Coop sits. Lists written before ModderLords 1.0.3 did not record
 Coop's position; importing one leaves your Coop where it is and says so.
 
 Imported modules that are not installed remain visible as **Missing**, with their requested versions and download
-links retained. They are not passed to the engine. Download them and click **Rescan** to resolve them, or untick them
+links retained. They are not passed to the engine. Download them and click **Rescan mods** to resolve them, or untick them
 to launch an intentionally reduced set. Exporting again preserves the missing requirements.
 
 In Host mode, the shared list is labeled with the running server's profile and stays tied to its launch snapshot.
-Edits to another profile take effect on a later server launch. Player mode always uses the selected player profile,
-so you can test a mod set alone and then switch to Host mode without losing it. Coop is selectable in Player mode.
+Edits to another profile take effect on a later server launch.
+
+**Get share code** on the Share tab sends the same list as a short code such as `ML-7KQ2XD` instead of a file;
+**Open a code** reads one (see [Share](#share)).
 
 Private client launch views live under `%LOCALAPPDATA%\ModderLords\client-launches`. They contain directory links
 and copies of the game root's small top-level files, not copies of installed mods (a mod with a **Server only**
@@ -478,9 +486,9 @@ one is known.
 
 ## The tabs
 
-**Mods**, **Share**, **Tests** and **Supported mods** are always there. **Saves**, **Server**, **Host**,
-**Gameplay**, **Mod settings**, **Console**, **Characters**, **Smoke test** and **Performance** appear in Host mode
-only, and so do the coop-only columns of the Mods tab described below.
+Every tab is always shown (ModderLords always runs in Host mode): **Mods**, **Saves**, **Server**, **Host**,
+**Gameplay**, **Mod settings**, **Console**, **Characters**, **Smoke test**, **Tests**, **Share**, **Performance**,
+**Supported mods** and **Thank you**.
 
 ### Mods
 
@@ -553,7 +561,7 @@ Workshop update or after Steam re-downloaded the server.
 | Toggle | Default | What it does, and when to change it |
 |---|---|---|
 | My order wins | off | Use the list exactly as you wrote it, even where a mod's manifest declares a different order. Conflicts are still listed under the order preview, so you can see what you are overriding. Leave it off unless a mod's declared order is wrong — which does happen; see [Hosting a map-replacing mod](#hosting-a-map-replacing-mod). |
-| Automatic validated contracts | on (Host mode) | Let a shipped compatibility contract activate itself when it fingerprint-matches the exact binaries you have installed **and** has passed offline and integration validation. Nothing activates on a guess. Turn it off to run with no automatic adapters at all. |
+| Automatic validated contracts | on | Let a shipped compatibility contract activate itself when it fingerprint-matches the exact binaries you have installed **and** has passed offline and integration validation. Nothing activates on a guess. Turn it off to run with no automatic adapters at all. |
 | Server-only logic | off per mod | Only visible with **Experimental compatibility** on (Server tab → Advanced). Ticking it on a Server + Client mod is the same as choosing **Server only** in the Role column. See [Server-only logic](#server-only-logic-layer-1-needs-settings-sync-on). |
 
 ### Saves *(Host mode)*
@@ -601,7 +609,8 @@ From the command line it is `import-save --from NAME --takeover [STEAMID]`.
 
 ![The Server tab: server name, join port, password, Steam discoverability and visibility, autosave, server guards, settings sync, new-world generation, the stall warning, log file, engine port, the trace switches and crash reports](docs/images/server-tab.png)
 
-Everything here is saved in the profile. The **New world** box a launch shows before making a new save also offers
+Everything here is saved in the profile, apart from crash-report sending and Experimental compatibility, which belong
+to this install. The **New world** box a launch shows before making a new save also offers
 the server name, password, Steam, Server guards and Settings sync. The connection settings are written into `server-config.json` at launch, with
 a backup of the previous file under `config-backups`; the rest change how the launcher prepares and watches the server.
 
@@ -615,7 +624,7 @@ a backup of the previous file under `config-backups`; the rest change how the la
 | **Server guards** (Compat module) | **on** | Loads the launcher's `DedicatedServer.ModderLordsCompat` module, which answers inquiries and swallows screen pushes so single-player mods do not crash the headless host. Server-side only; players need nothing. Leave it on — turn it off only to prove a crash is not caused by the guards. |
 | **Settings sync** (ModderLords.Compat) | **off** | Pushes the server's MCM settings to joining players, and enables the [Mod settings](#mod-settings-host-side-live-or-offline) tab. It adds the shared `ModderLords.Compat` module to the server **and to the player mod list**, so every player must install and enable it — see [Settings sync](#settings-sync-optional-players-install-one-extra-mod). Turn it on when you want mod settings decided by the host rather than by each player's local file. |
 | **Generate a new world with the active mods** | **off** | Also set by the **New world** box that a launch shows before making a new save. Only applies when a **new** save has to be made. On, the launcher runs the engine once with your mods loaded and generates the campaign from them; off, it copies the vanilla `default_new_game.sav`, which lists only Native, SandBoxCore, Sandbox and Coop — so the world will not contain your mods, and the launch says so. An existing save is always loaded untouched, whatever this is set to. Generating costs one extra engine run before the server starts (up to 15 minutes with heavy mods). |
-| **Bannerlord.Harmony / ButterLib / MBOptionScreen role** | **Client only** (`DependencyOnly`) | The launcher refuses to start if any of these is set to Server + Client (`Run`) or Mod decides (`AsShipped`). They are client-side infrastructure and need Mono.Cecil and the MonoMod assemblies, which the DedicatedServer package does not ship; the engine dies during assembly load about five seconds in. If you need a mod whose setup runs through Harmony at campaign creation, build that campaign in the real game and bring it over with **Import client save**. |
+| **Bannerlord.Harmony / ButterLib / MBOptionScreen role** | **Client only** (`DependencyOnly`) | The launcher refuses to start if any of these is set to Server + Client (`Run`) or Mod decides (`AsShipped`). They are client-side infrastructure and need Mono.Cecil and the MonoMod assemblies, which the DedicatedServer package does not ship; the engine dies during assembly load about five seconds in. If you need a mod whose setup runs through Harmony at campaign creation, build that campaign in the real game and bring it over with **Import a world from the game** on the Saves tab. |
 | **Warn if loading stalls** (seconds) | empty (5 minutes) | How long the launch console waits with no loading progress before saying so. `0` turns the warning off. Heavy mods can legitimately load for a very long time — TAOM's authors quote up to two hours — so raise it or set `0` for those rather than being nagged. |
 | Server log file | on | Also write the server's own `logs\coop-server-*.log`, separate from the launcher's per-launch log. |
 | Engine port / region | 7210 / EU | Internal engine values; leave them alone unless you know why you are changing them. |
@@ -628,7 +637,7 @@ Under **Advanced** there is one more:
 
 | Setting | Default | What it does, and when to change it |
 |---|---|---|
-| Experimental compatibility | off | Enables the **Server-only logic** column on the Mods tab, its **Behaviours…**, **Authority…** and **Analyze operations…** buttons, and opt-in tracing. While it is off, Server-only logic ticks are kept in the profile but ignored at launch, and the launch console says so. It changes how a mod's own code runs and works for some mods only — see [Server-only logic](#server-only-logic-layer-1-needs-settings-sync-on). Applies to the next launch. |
+| Experimental compatibility | off | Enables the **Server-only logic** column on the Mods tab, its **Behaviours…**, **Authority…** and **Analyze operations…** buttons, and opt-in tracing. While it is off, Server-only logic ticks are kept in the profile but ignored at launch, and the launch console says so. It changes how a mod's own code runs and works for some mods only — see [Server-only logic](#server-only-logic-layer-1-needs-settings-sync-on). Applies to the next launch. Saved for this install, not per profile. |
 
 
 ### Host *(Host mode)*
@@ -666,7 +675,8 @@ How the server runs once it is up. Everything here is saved with the profile.
 
 The Coop mod's `mod-config.json`: campaign difficulty (VeryEasy / Easy / Realistic per category), births and deaths,
 fast forward, auto pause, client cheats, gold and food rules, wanderer limit, kingdom clan tier, smithing stamina,
-looter multipliers, executions, nameplates. Edit, then **Save to mod-config.json**. Applies on the next server start.
+looter multipliers, executions, nameplates. **Difficulty preset** sets the difficulty rows to one of the game's presets at once (or shows Custom when they
+match none). Edit, then **Save to mod-config.json**; **Reload** reads the file again. Applies on the next server start.
 
 ![The Gameplay tab: the Coop mod's mod-config.json rendered as editable rows, each showing its current and previous value](docs/images/gameplay-tab.png)
 
@@ -674,8 +684,10 @@ looter multipliers, executions, nameplates. Edit, then **Save to mod-config.json
 
 Filters: **Engine** (the engine's own chatter, off by default), **Module load**, **Server**, **Coop**, **Warnings**,
 **DLL probes** (see Troubleshooting), **Errors + milestones only**, **Auto-scroll** (follow the end; scrolling up
-pins the view). **Find** filters by text. Type a server command in the box and press Enter (`help` lists them; `stop`
-shuts down). **Logs folder** opens the launcher's own per-launch logs.
+pins the view). **ModderLords only** hides everything but ModderLords' own lines, and **Console input + replies** shows only what
+was typed and its answers. **Find** filters by text; **Copy shown** copies what is displayed. Type a server command in
+the box and press Enter or **Send** (`help` lists them; `stop` shuts down). **Logs folder** opens the launcher's own
+per-launch logs.
 
 ### Characters *(Host mode)*
 
@@ -692,7 +704,9 @@ joins or leaves.
   changes any, and the player's game picks the change up through Coop's own sync. Skills are set to exactly the value
   typed and do not change the character's level. Edits are refused while the player is in a battle or a siege.
   **Reset perks…** in the same window takes away every perk the character has chosen, so they can be chosen again in
-  the game's character screen; skills, focus and attributes stay.
+  the game's character screen; skills, focus and attributes stay. The editor also changes the character's appearance
+  and, on its **Family** tab, revives, marries, sets parents and moves clan: see
+  [the character editor](docs/HOW-IT-WORKS.md#the-character-editor).
 - **Export…** saves the selected player's character to a `.mlchar` file: name, look (face, body, gender,
   age), gold, attributes, skills, focus, traits, perks and battle and civilian gear, all by game id, plus the mod list of
   the world it came from. Nothing tied to that world comes with it (party, clan, fiefs, relations, quests).
@@ -745,7 +759,7 @@ picked, no mod showed an error on screen, and in Coop the server and your game a
   and a crash dump for 7 days.
 
 From a command line: `ModderLords.Cli test --profile NAME --modules stash,sync [--single-player]`, and
-`test --list` for what exists. Mods with their own modules: Retinues, Modular Smithing 2 and TAOM (Supply Lines).
+`test --list` for what exists. Mods with their own modules: Retinues, Modular Smithing 2, Bellum Civile and TAOM (Supply Lines).
 `test --package <zip>` checks a mod's release zip and runs its modules against the zip's contents. Writing new checks: `docs/WRITING-TEST-MODULES.md`; to send someone the links,
 `docs/WRITING-TESTS-LINKS.md`.
 
@@ -753,15 +767,18 @@ From a command line: `ModderLords.Cli test --profile NAME --modules stash,sync [
 
 Checks, without anyone playing, that this PC's game can join the server and stay on it. **Run smoke test** starts the
 server if it is not running, then starts Bannerlord with the same mod list **Launch client** uses, plus Coop's own
-automatic join. It waits for the campaign map, keeps the game there for **Seconds on the map** (60 by default), closes
-it, and shows a checklist:
+automatic join. It waits for the campaign map, keeps the game there for **Seconds on the map** (60 by default), and
+shows a checklist. **Run campaign time** lets the world's date move on meanwhile, **Close the game when done** and
+**Stop the server afterwards if the test started it** tidy up after it (all three on by default), and **Cancel**
+stops a run.
 
 | Check | What it means |
 |---|---|
 | Server is serving | the server reached *SERVING* |
+| Game started | Bannerlord started and began its automatic join (it fails at once if Bannerlord is already open) |
 | Joined the server | the server listed a new player |
 | World received | the server sent its world and the game loaded it |
-| On the campaign map | the game got to the map; stopping at **character creation** is a warning: your character must already exist in this world, so join once by hand first |
+| On the campaign map | the game got to the map. With no character for you in this world, ModderLords.Compat creates one at random (named "Smoke" and a number); it is a warning only when that could not happen (no Settings sync) |
 | Server sees the player on the map | the server's own view of the player |
 | ModderLords channel round trip | the game pinged the server through the channel every ModderLords layer uses, and the server answered (time in ms) |
 | Stayed connected | no drop while on the map |
@@ -787,13 +804,13 @@ host setup it needs, and its limits.
 
 ### Share
 
-Left, in both modes: the exact mod list to hand somebody, with Workshop links where known, plus **Copy**, **Export…**
+Left: the exact mod list to hand somebody, with Workshop links where known, plus **Copy**, **Export…**
 and **Import…**. **Get share code** turns the list into a short code such as `ML-7KQ2XD` instead of a file, and
 **Open a code** reads one somebody gave you, then goes on as Import does. What a code sends is the list Export writes
 and nothing else; it is kept until 90 days after it was last used. For a server on a Linux machine the list also says
 where to join it (address and join port, for Direct IP), and the import window shows it with a Copy button.
 
-Right, in Host mode only: **Check my client** reads this PC's Bannerlord launcher selection and reports what the Coop
+Right: **Check my client** reads this PC's Bannerlord launcher selection and reports what the Coop
 validator would say (missing, not enabled, version differs, extra mod enabled, DLC enabled), and **Match server…**
 shows what would change and offers to apply it.
 
@@ -830,7 +847,7 @@ Per-profile things without a tab of their own:
 When a server you host crashes, fails to start or desyncs, ModderLords sends a short report so we learn which mods and
 mod sets break, without anyone having to write in. When a session ends without a problem it sends a shorter one, so
 that crashes can be counted against the sessions that ran fine. Two more come from the player's side: when your own
-game, started with **Play** or **Launch client**, crashes, and when your server turns a player away because their
+game, started with **Launch client**, crashes, and when your server turns a player away because their
 mods differ from the server's. The Console says each time one is sent.
 
 **It is on by default. To turn it off, untick _Send crash and desync reports to help make more mods work_ on the
@@ -894,8 +911,8 @@ what is sent.
 | Recent profiles and group names | `%LOCALAPPDATA%\ModderLords\profile-index.json` |
 | Deleted profiles (to put back by hand) | `%LOCALAPPDATA%\ModderLords\deleted-profiles\<name>-<date-time>\` |
 | Verified profiles | `verified-profiles.json` in the launcher's `data\` folder (bundled); the newer copy downloaded between releases in `%LOCALAPPDATA%\ModderLords\verified-profiles.remote.json` (with `verified-profiles.remote.meta.json`) |
-| Mods downloaded for a verified profile (the maintainer's GitHub releases) | `%LOCALAPPDATA%\ModderLords\mods\<Id>\<version>\<Id>\` |
-| Mode, theme, window size | `%LOCALAPPDATA%\ModderLords\ui-state.json` |
+| Mods downloaded for a verified profile, or added by dropping them on the window | `Mods\<Id>\<version>\<Id>\` beside `ModderLords.exe`; `%LOCALAPPDATA%\ModderLords\mods\` instead when that folder can't be written or is synced by OneDrive (and for copies from before 1.15) |
+| Theme, window size, app settings | `%LOCALAPPDATA%\ModderLords\ui-state.json` |
 | Compatibility database | `compat-db.json` next to the launcher (bundled); the newer copy downloaded between releases in `%LOCALAPPDATA%\ModderLords\compat-db.remote.json` (with `compat-db.remote.meta.json`); your records in `%LOCALAPPDATA%\ModderLords\compat-db.local.json` |
 | Public crash counts (the Mods tab's crash notes) | `%LOCALAPPDATA%\ModderLords\crash-stats.json` |
 | Mod settings overrides / cache | `%LOCALAPPDATA%\ModderLords\profiles\<profile>.settings.json`, `%LOCALAPPDATA%\ModderLords\cache\<profile>.settings-cache.json` |
@@ -941,12 +958,9 @@ War Sails at all, so players must disable it. On Coop 0.1.8 and later either the
 
 **The server exits with code 9 or 10.** War Sails. Code 9: the save was made with War Sails on and the server has it
 off, or the other way round. Code 10: War Sails is on and this Coop build cannot run it. Both are set by
-`modOptions.warSails` in `mod-config.json`.
-
-**The server exits with code 10.** War Sails was loaded on a server whose Coop cannot run it. ModderLords before
-1.10.0 loaded every module in a Coop 0.1.8 server package, War Sails included; update ModderLords. If it still
-happens, check that `modOptions.warSails` in the server's `server-data\mod-config.json` is `false`. Code 9 means the
-save and that setting disagree about War Sails.
+`modOptions.warSails` in `mod-config.json`. ModderLords before 1.10.0 loaded every module in a Coop 0.1.8
+server package, War Sails included, so update an older copy. The file in use is
+`Documents\Mount and Blade II Bannerlord\CoopData\mod-config.json` (the Gameplay tab edits it).
 
 **The server exits with code 6, or a "Bannerlord Coop server terms" window opens.** Coop's server won't start until you
 accept Coop's EULA and license. ModderLords shows both in full; read each to the end, tick the box if you agree, and
@@ -1003,7 +1017,7 @@ ModderLords maintainer only; it is not public and is deleted after 30 days. You 
 - Bannerlord Coop is source-available software by the Bannerlord Coop Team. This tool launches the official binaries
   and relies only on their public interfaces; it contains none of their code.
 - Mods loaded with the **Run** role on a server were mostly written for single player. Many work, some need fixes like
-  those CoopModPatch provides. See `ROADMAP.md` for where this is heading.
+  those CoopModPatch provides. See [docs/ROADMAP.md](docs/ROADMAP.md) for where this is heading.
 - Report problems with **I have a problem…**; its bundle includes the relevant launcher, server and crash logs plus
   the exact mod inventory and redacted configuration.
 
@@ -1137,8 +1151,8 @@ the launcher should default to for that mod: its role, whether Server-only logic
 players' clients. When a mod first appears in a profile it takes those defaults; mods already in the profile are never
 changed.
 
-- **Bundled**: `compat-db.json` next to the launcher, updated with each release. Starts with the frameworks (Harmony,
-  ButterLib, UIExtenderEx, MCM), ModularSmithing2 and ImprovedGarrisons.
+- **Bundled**: `compat-db.json` next to the launcher, updated with each release. Holds the frameworks (Harmony,
+  ButterLib, UIExtenderEx, MCM) and the mods the maintainer has tested in co-op.
 - **Downloaded**: records added on GitHub after your release reach you without waiting for the next one. On startup
   the launcher quietly fetches the current `compat-db.json` from the project's repository and, if it checks out, uses it
   in place of the bundled file from the next **Rescan mods** or restart. Messages says so (`compat db: using the
@@ -1170,12 +1184,12 @@ changed.
   - A record you wrote with Record… can be submitted without hosting; the form then does not claim it was tried.
   - One hosted session covers every mod in it. When other mods also have something to send, Submit… names them and
     asks: **Yes** puts them all in the same issue, **No** sends the selected mod alone. Either way you are shown what
-    goes in before the browser opens.
+    goes in before it is sent.
   - A record the GitHub form would refuse is stopped here, and the status line says why.
-  - It opens a GitHub issue form in your browser, already filled in, with nothing else about your PC, your profile or
-    your other mods, and nothing about who joined. Pressing the button sends nothing: the record becomes a public
-    issue, posted from your own GitHub account, only when you press Submit on GitHub. A record too large for a link
-    is copied to the clipboard instead, to paste into the form.
+  - It sends the record to ModderLords' intake, which posts it as a public GitHub issue; you need no GitHub account.
+    Nothing else about your PC, your profile or your other mods goes with it, and nothing about who joined. If sending
+    fails, a prefilled GitHub issue form opens instead, and nothing is posted until you press Submit there; a record
+    too large for a link is copied to the clipboard, to paste into the form.
 
 The badge is a claim about what someone tested, so `· untested version` appears whenever your copy's version is not in
 the record; the mod may still work.

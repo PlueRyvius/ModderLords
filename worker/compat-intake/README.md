@@ -91,7 +91,8 @@ each other's suggestions.
 npx wrangler d1 create modderlords-suggestions
 ```
 
-Paste the id it prints into the commented `[[d1_databases]]` block in `wrangler.toml` and uncomment it, then:
+`wrangler.toml` already binds the existing database (`SUGGESTIONS`, `REPORTS` and `LISTS` all point at it). For a new
+database, paste the id it prints as `database_id` in all three `[[d1_databases]]` blocks, then:
 
 ```bash
 npx wrangler d1 execute modderlords-suggestions --remote --file schema.sql

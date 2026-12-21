@@ -14,7 +14,7 @@ it is asked for, plus `core`. Everything ships with ModderLords; no other mod ca
 | What | Where |
 |---|---|
 | Test modules (suites + `module.json`) | `src/ModderLords.Core/Testing/Modules/<module>/` (embedded in the launcher) |
-| General step code | `src/ModderLords.CompatSync/Testing/*.cs` (`BuiltInSteps`, `ParitySteps`, `WorldSteps`, `ErrorSteps`) |
+| General step code | `src/ModderLords.CompatSync/Testing/*.cs` (`BuiltInSteps`, `ParitySteps`, `WorldSteps`, `ErrorSteps`, `BattleSteps`, `SessionSteps`, `TakeoverSteps`, `LiveSteps`) |
 | The step API | `src/ModderLords.CompatSync/Testing/InGameTests.cs` (`InGameTests.Register`, `StepContext`, `StepWait`) |
 | A module's own step DLL (for steps that call a mod's code) | `src/ModderLords.Tests.<Module>/`, built into the launcher's `compat\` folder |
 | Launcher side (suites, selection, sequencer, report) | `src/ModderLords.Core/Testing/` |
@@ -138,7 +138,8 @@ the API is there and the approach is sound, but no step does it yet: prove it wi
 
 - **Parties and armies:** `MobileParty.CreateParty`, `CustomPartyComponent.CreateCustomPartyWithTroopRoster`,
   `BanditPartyComponent.CreateBanditParty` create a party anywhere, with any troops (`MemberRoster.AddToCounts`).
-  *Available* (the calls exist and ModderLords' Fourberie code hooks them; no step spawns one yet).
+  *Proven* for villager parties (`party.spawnVillagers`); other kinds *available* (the calls exist and ModderLords'
+  Fourberie code hooks them).
 - **Heroes:** `HeroCreator` makes lords, companions and wanderers. *Available*.
 - **Encounters and battles:** a field battle against a bandit party from the map, as a player starts one. The player's
   party moves to the bandits; `PlayerEncounter.RestartPlayerEncounter(enemy.Party, PartyBase.MainParty)`,
