@@ -62,6 +62,9 @@ jobs:
       - name: Test the report dashboard worker
         working-directory: worker/report-dashboard
         run: npm test
+      - name: Test the commissions board worker
+        working-directory: worker/commissions
+        run: npm test
       # The report triage bot (tools/report-triage): Python's standard library only, nothing to install.
       - name: Test the report triage bot
         working-directory: tools/report-triage

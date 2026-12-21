@@ -1,0 +1,161 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import worker from "../src/index.js";
+import { parseMoney, cleanLink, money } from "../src/data.js";
+
+// A D1 database over Node's own SQLite with the board's schema.
+function d1() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
+  const prepare = (sql) => {
+    let params = [];
+    const stmt = {
+      bind: (...p) => { params = p; return stmt; },
+      first: async () => db.prepare(sql).get(...params) ?? null,
+      all: async () => ({ results: db.prepare(sql).all(...params) }),
+      run: async () => db.prepare(sql).run(...params),
+    };
+    return stmt;
+  };
+  return { prepare, raw: db };
+}
+
+const TOKEN = "a-test-admin-token-that-is-long-enough";
+const ORIGIN = "https://board.example";
+const envWith = (extra = {}) => ({ DB: d1(), ADMIN_TOKEN: TOKEN, IP_SALT: "salt", SUPPORT_URL: "https://buymeacoffee.com/x", TURNSTILE_SITE_KEY: "", ...extra });
+
+const get = (env, path, headers = {}) => worker.fetch(new Request(ORIGIN + path, { headers }), env);
+const post = (env, path, fields, headers = {}) => {
+  const body = new FormData();
+  for (const [k, v] of Object.entries(fields)) body.append(k, v);
+  return worker.fetch(new Request(ORIGIN + path, { method: "POST", body, headers: { Origin: ORIGIN, "CF-Connecting-IP": "1.2.3.4", ...headers } }), env);
+};
+
+async function login(env) {
+  const res = await post(env, "/admin/login", { token: TOKEN });
+  assert.equal(res.status, 303);
+  return res.headers.get("Set-Cookie").split(";")[0];
+}
+
+function addMod(env, fields) {
+  env.DB.raw.prepare(`INSERT INTO mods (name, link, size, goal_cents, raised_cents, backers, status, note, release_link, updated)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-12-16')`).run(fields.name, fields.link ?? null, fields.size ?? "medium",
+    fields.goal ?? 10000, fields.raised ?? 0, fields.backers ?? 0, fields.status ?? "funding", fields.note ?? null, null);
+}
+
+test("money parsing and formatting", () => {
+  assert.equal(parseMoney("12"), 1200);
+  assert.equal(parseMoney("$12.5"), 1250);
+  assert.equal(parseMoney("0.05"), 5);
+  assert.equal(parseMoney("-3"), null);
+  assert.equal(parseMoney("1e5"), null);
+  assert.equal(money(1250), "$12.50");
+  assert.equal(money(4000), "$40");
+});
+
+test("links must be http(s)", () => {
+  assert.equal(cleanLink("javascript:alert(1)"), null);
+  assert.equal(cleanLink("data:text/html,x"), null);
+  assert.equal(cleanLink("/relative"), null);
+  assert.equal(cleanLink("https://steamcommunity.com/x"), "https://steamcommunity.com/x");
+});
+
+test("the board shows public mods, escaped, and never hidden ones", async () => {
+  const env = envWith();
+  addMod(env, { name: "<script>alert(1)</script>", raised: 5000, goal: 10000, backers: 3 });
+  addMod(env, { name: "Secret mod", status: "hidden" });
+  const res = await get(env, "/");
+  const page = await res.text();
+  assert.equal(res.status, 200);
+  assert.ok(!page.includes("<script>alert"));
+  assert.ok(page.includes("&lt;script&gt;"));
+  assert.ok(!page.includes("Secret mod"));
+  assert.ok(page.includes("$50</b> of $100"));
+  assert.ok(page.includes("Not affiliated with or endorsed"));
+  assert.ok(!page.includes("Author not yet told"));
+  assert.match(res.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
+});
+
+test("the status filter shows only that status", async () => {
+  const env = envWith();
+  addMod(env, { name: "Funding one" });
+  addMod(env, { name: "Done one", status: "released" });
+  addMod(env, { name: "No goal", goal: 0, raised: 1500 });
+  assert.ok((await (await get(env, "/")).text()).includes("$15</b> donated"));
+  const page = await (await get(env, "/?status=released")).text();
+  assert.ok(page.includes("Done one"));
+  assert.ok(!page.includes("Funding one"));
+});
+
+test("a request is stored, not shown publicly, and rate limited", async () => {
+  const env = envWith();
+  for (let i = 0; i < 3; i++) {
+    const res = await post(env, "/request", { mod_name: `Mod ${i}`, link: "javascript:x", details: "breaks" });
+    assert.equal(res.headers.get("Location"), "/?m=sent#request");
+  }
+  const rows = env.DB.raw.prepare("SELECT * FROM requests").all();
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].link, null);
+  const fourth = await post(env, "/request", { mod_name: "Mod 4" });
+  assert.equal(fourth.headers.get("Location"), "/?m=limit#request");
+  assert.ok(!(await (await get(env, "/")).text()).includes("Mod 0"));
+  assert.ok(!JSON.stringify(env.DB.raw.prepare("SELECT * FROM request_limits").all()).includes("1.2.3.4"));
+});
+
+test("the hidden field catches bots and a missing name is refused", async () => {
+  const env = envWith();
+  await post(env, "/request", { mod_name: "Spam", website: "http://spam" });
+  assert.equal((await post(env, "/request", { mod_name: "  " })).headers.get("Location"), "/?m=invalid#request");
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM requests").get().n, 0);
+});
+
+test("with Turnstile set, a request without its token is refused", async () => {
+  const env = envWith({ TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET: "secret" });
+  assert.equal((await post(env, "/request", { mod_name: "X" })).headers.get("Location"), "/?m=check#request");
+});
+
+test("posts from another site are refused", async () => {
+  const env = envWith();
+  assert.equal((await post(env, "/request", { mod_name: "X" }, { Origin: "https://evil.example" })).status, 403);
+  const cookie = await login(env);
+  const res = await post(env, "/admin/mod", { name: "X" }, { Origin: "https://evil.example", Cookie: cookie });
+  assert.equal(res.status, 403);
+  assert.equal((await post(env, "/request", { mod_name: "X" }, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+  assert.equal((await post(env, "/request", { mod_name: "X" }, { "Sec-Fetch-Site": "same-origin", Origin: "null" })).status, 303);
+});
+
+test("admin needs the token; a wrong one is refused", async () => {
+  const env = envWith();
+  assert.ok((await (await get(env, "/admin")).text()).includes("Admin token"));
+  assert.equal((await post(env, "/admin/login", { token: "wrong" })).status, 401);
+  assert.equal((await post(env, "/admin/mod", { name: "X" })).status, 401);
+  assert.equal((await get(envWith({ ADMIN_TOKEN: "short" }), "/admin")).status, 503);
+});
+
+test("admin adds a mod, takes a payment, and promotes a request as hidden", async () => {
+  const env = envWith();
+  const cookie = await login(env);
+  const h = { Cookie: cookie };
+  await post(env, "/admin/mod", { name: "Diplomacy", size: "small", status: "funding", goal: "40", raised: "0", backers: "0" }, h);
+  const mod = env.DB.raw.prepare("SELECT * FROM mods").get();
+  assert.equal(mod.goal_cents, 4000);
+  await post(env, `/admin/mod/${mod.id}/payment`, { amount: "12.50", new_backer: "1" }, h);
+  const paid = env.DB.raw.prepare("SELECT * FROM mods").get();
+  assert.equal(paid.raised_cents, 1250);
+  assert.equal(paid.backers, 1);
+  await post(env, "/admin/mod", { id: String(mod.id), name: "Diplomacy", size: "small", status: "funding", author_status: "objected", goal: "40", raised: "12.50", backers: "1" }, h);
+  assert.equal(env.DB.raw.prepare("SELECT status FROM mods").get().status, "hidden");
+  assert.ok(!(await (await get(env, "/")).text()).includes("Diplomacy"));
+  assert.equal((await post(env, "/admin/mod", { name: "Bad", size: "huge", status: "funding", goal: "1" }, h)).headers.get("Location"), "/admin?done=bad");
+
+  await post(env, "/request", { mod_name: "<b>Requested</b>" });
+  const adminView = await (await get(env, "/admin", h)).text();
+  assert.ok(adminView.includes("&lt;b&gt;Requested"));
+  const req = env.DB.raw.prepare("SELECT id FROM requests").get();
+  await post(env, `/admin/request/${req.id}/promote`, {}, h);
+  const promoted = env.DB.raw.prepare("SELECT * FROM mods WHERE name = '<b>Requested</b>'").get();
+  assert.equal(promoted.status, "hidden");
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM requests").get().n, 0);
+});
