@@ -37,12 +37,13 @@ public static class SaveWarSailsCheck
     /// <summary>
     /// Whether this server package can run War Sails: it ships the NavalDLC module and its mod-config template has the
     /// <c>modOptions.warSails</c> switch. Packages without either stop with exit code 10 when War Sails is turned on.
+    /// Only the package is read, never the CoopData copy: that copy is made once and kept across Coop updates, so one
+    /// made by an older Coop has no switch even when the package now has it (<see cref="Config.ModConfig.AddMissing"/>).
     /// </summary>
     public static bool BuildCanRun(ServerPaths paths)
     {
         if (!Directory.Exists(Path.Combine(paths.StockModulesRoot, WarSailsModuleId))) return false;
-        var template = Config.ModConfig.TemplatePath(paths);
-        var file = File.Exists(paths.ModConfigPath) ? paths.ModConfigPath : template;
+        var file = Config.ModConfig.TemplatePath(paths);
         if (file is null) return false;
         try { return File.ReadAllText(file).Contains("warSails", StringComparison.OrdinalIgnoreCase); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }

@@ -1,4 +1,4 @@
-using ModderLords.Coop.Launch;
+﻿using ModderLords.Coop.Launch;
 using ModderLords.Core.Saves;
 using static ModderLords.Coop.Launch.SaveWarSailsCheck;
 
@@ -35,5 +35,19 @@ public class SaveWarSailsCheckTests : IDisposable
         Assert.True(BuildCanRun(paths));
         File.WriteAllText(Path.Combine(coop, "mod-config.default.json"), "{\"modOptions\":{}}");
         Assert.False(BuildCanRun(paths));
+    }
+
+    [Fact]
+    public void BuildCanRunIgnoresAStaleSavedCopy()
+    {
+        // A CoopData copy made by an older Coop has no switch; the package decides.
+        var paths = new ServerPaths(_root, Path.Combine(_root, "data"), Path.Combine(_root, "coopdata"));
+        var coop = Path.Combine(paths.StockModulesRoot, "Coop");
+        Directory.CreateDirectory(coop);
+        Directory.CreateDirectory(Path.Combine(paths.StockModulesRoot, "NavalDLC"));
+        File.WriteAllText(Path.Combine(coop, "mod-config.default.json"), "{\"modOptions\":{\"warSails\": false}}");
+        Directory.CreateDirectory(paths.CoopDataDir);
+        File.WriteAllText(paths.ModConfigPath, "{\"modOptions\":{\"battleSize\": 500}}");
+        Assert.True(BuildCanRun(paths));
     }
 }
