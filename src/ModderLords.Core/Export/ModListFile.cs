@@ -42,6 +42,30 @@ public sealed record ModListFile
     // Null means an older export did not specify the official selection.
     public IReadOnlyList<string>? ClientOfficialModules { get; init; }
 
+    /// <summary>
+    /// Where players join the host's server with Direct IP in Coop's server list, as "address:port" (an IPv6 address
+    /// in brackets). Set for a server on a Linux machine, which has no Steam listing; absent otherwise. Optional, so the
+    /// format stays 2: an older launcher skips it.
+    /// </summary>
+    public string? ServerAddress { get; init; }
+
+    /// <summary>"address:port" for <see cref="ServerAddress"/>; null when either part is not usable.</summary>
+    public static string? FormatServerAddress(string? host, int port)
+    {
+        host = host?.Trim();
+        if (string.IsNullOrEmpty(host) || port is < 1 or > 65535) return null;
+        var text = (host.Contains(':') && !host.StartsWith('[') ? $"[{host}]" : host) + ":" + port;
+        return IsServerAddress(text) ? text : null;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex AddressPattern =
+        new(@"^(?:[A-Za-z0-9](?:[A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?|\[[0-9A-Fa-f:.]{2,45}\]):[0-9]{1,5}$");
+
+    /// <summary>A host name or IPv4 address, or a bracketed IPv6 one, then a port: the same rule the share server applies.</summary>
+    public static bool IsServerAddress(string? text) =>
+        text is { Length: <= 260 } && AddressPattern.IsMatch(text)
+        && int.TryParse(text[(text.LastIndexOf(':') + 1)..], out var port) && port is >= 1 and <= 65535;
+
     public sealed record CoopRef(string Id, string Version);
 
     /// <param name="Source">Workshop link where we know one, so a missing mod can actually be found.</param>
@@ -185,6 +209,8 @@ public sealed record ModListFile
         if (file.FormatVersion > CurrentFormatVersion)
             throw new InvalidOperationException($"{label} was written by a newer launcher (format {file.FormatVersion}); update this one to read it");
         if (file.Mods.Count == 0 && file.ClientOfficialModules is null) throw new InvalidOperationException($"{label} lists no mods");
+        // Only ever shown, but shown as where to connect: anything that is not plainly an address is dropped.
+        if (file.ServerAddress is not null && !IsServerAddress(file.ServerAddress)) file = file with { ServerAddress = null };
         return file;
     }
 

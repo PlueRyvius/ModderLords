@@ -49,8 +49,12 @@ public partial class MainViewModel
             return;
         }
         ShareCode = result.Code;
-        Log(LogCategory.Tool, $"[ModderLords] shared the mod list as {result.Code} ({list.Mods.Count} mods)");
-        Status = Loc.F("Share code {0}. Players type it into Open a code. It lasts until 90 days after it was last used.", result.Code!);
+        var address = result.AddressLeftOut ? null : list.ServerAddress;
+        Log(LogCategory.Tool, $"[ModderLords] shared the mod list as {result.Code} ({list.Mods.Count} mods)"
+            + (address is null ? "" : $" with the server address {address}")
+            + (result.AddressLeftOut ? "; the share server does not take a server address yet, so it was left out" : ""));
+        Status = Loc.F("Share code {0}. Players type it into Open a code. It lasts until 90 days after it was last used.", result.Code!)
+            + (address is null ? "" : Loc.F(" It also tells them to join {0} with Direct IP.", address));
     }
 
     [RelayCommand]

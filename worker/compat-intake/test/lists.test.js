@@ -79,6 +79,14 @@ test("unknown fields, paths, bad roles and non-https sources are refused", () =>
   assert.equal(derived.list.ClientOptionalIds, undefined, "and not stored");
 });
 
+test("a server address to join is kept when it is plainly an address and a port", () => {
+  for (const a of ["203.0.113.7:4200", "play.example.org:7210", "[2001:db8::7]:4200"])
+    assert.equal(validateList({ ...LIST, ServerAddress: a }).list?.ServerAddress, a, a);
+  for (const a of ["203.0.113.7", "203.0.113.7:0", "203.0.113.7:70000", "http://x:1", "a b:1", "x:1\nEvil", 4200, ":4200"])
+    assert.ok(validateList({ ...LIST, ServerAddress: a }).problems?.some((p) => p.includes("ServerAddress")), String(a));
+  assert.equal(validateList(LIST).list.ServerAddress, undefined, "absent stays absent");
+});
+
 test("codes are read the way people type them", () => {
   assert.equal(normalizeCode("ml-7kq2xd"), "7KQ2XD");
   assert.equal(normalizeCode(" ML7KQ2XD "), "7KQ2XD");

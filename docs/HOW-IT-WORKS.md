@@ -618,13 +618,18 @@ differ are reported too, the latter with which mods and versions differed. After
 that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. In Host mode the Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
 
 ### Share codes
-<!-- help-keywords: share code, code, ML-, mod list, friend, open a code -->
+<!-- help-keywords: share code, code, ML-, mod list, friend, open a code, server address, direct ip, join address -->
 
 **Get share code** on the Share tab sends the list Export would write (its name, the mods with
 their versions, roles and download links, and where Coop loads; nothing else) to ModderLords' server and shows a
 code such as `ML-7KQ2XD`. A player types it into **Open a code** and gets the same import as from the file. Nothing
 is sent until you press the button, nothing about you is kept with the list, and a list is deleted 90 days after
 its code was last used.
+
+When the profile's server runs on a Linux machine, the list (code or exported file) also carries where to join it:
+the machine's address and the join port, such as `203.0.113.7:4200`. There is no Steam listing for such a server, so
+the import window shows that address with a **Copy** button, for **Direct IP** in Coop's server list. The password
+is never in the list. A server on this PC adds no address: players find it on Steam.
 
 ### Languages
 <!-- help-keywords: language, chinese, 中文, translation -->
@@ -820,7 +825,10 @@ server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|l
     off for a Linux server; when the server stops without Stop pressed, the app reconnects once it is running again.
   - Coop's terms: a refusal on the box offers the same terms window; the relaunch writes `DS_ACCEPT_EULA` into the
     box's launch environment.
-- **Joining.** There is no Steam lobby on Linux, so players join by address (Direct IP).
+- **Joining.** There is no Steam lobby on Linux, so players join by address (Direct IP). The Share tab's list carries
+  it as `ModListFile.ServerAddress` (`HostViewModel.ServerAddressForPlayers`: the machine's address and the join
+  port); the share server checks it like every other field, and `SharedListClient` shares again without it when a
+  share server from before the field refuses it.
 
 ## Inside ModderLords.Compat
 

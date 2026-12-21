@@ -7,7 +7,9 @@ using ModderLords.Core.Compat;
 namespace ModderLords.Core.Export;
 
 /// <summary>How sharing or opening a list went: the code or the list, or why not, in words for the status bar.</summary>
-public sealed record SharedListResult(bool Ok, string Message, string? Code = null, ModListFile? List = null);
+/// <param name="AddressLeftOut">The share server is older than <see cref="ModListFile.ServerAddress"/> and refused it,
+/// so the list was shared without it.</param>
+public sealed record SharedListResult(bool Ok, string Message, string? Code = null, ModListFile? List = null, bool AddressLeftOut = false);
 
 /// <summary>
 /// Share codes for mod lists, through the lists endpoint of ModderLords' worker (worker/compat-intake/src/lists.js).
@@ -49,6 +51,15 @@ public static class SharedListClient
     }
 
     public static async Task<SharedListResult> ShareAsync(HttpClient http, Uri endpoint, ModListFile list, CancellationToken ct = default)
+    {
+        var result = await PostAsync(http, endpoint, list, ct);
+        // A share server from before ServerAddress refuses fields it does not know: the mod list still matters more.
+        if (!result.Ok && list.ServerAddress is not null && result.Message.Contains("\"ServerAddress\"", StringComparison.Ordinal))
+            return await PostAsync(http, endpoint, list with { ServerAddress = null }, ct) with { AddressLeftOut = true };
+        return result;
+    }
+
+    private static async Task<SharedListResult> PostAsync(HttpClient http, Uri endpoint, ModListFile list, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(Timeout);
@@ -96,7 +107,23 @@ public static class SharedListClient
         catch (JsonException) { return null; }
     }
 
-    /// <summary>The worker's own reason ("Too many lists shared from here today…"), or the status code.</summary>
-    private static string ErrorFrom(HttpStatusCode status, string body) =>
-        Field(body, "error") is { } e ? $"the share server answered {(int)status}: {e}" : $"the share server answered {(int)status}";
+    /// <summary>The worker's own reason ("Too many lists shared from here today…") and what it refused, or the status code.</summary>
+    private static string ErrorFrom(HttpStatusCode status, string body)
+    {
+        if (Field(body, "error") is not { } e) return $"the share server answered {(int)status}";
+        var problems = Problems(body);
+        return $"the share server answered {(int)status}: {e}" + (problems.Count > 0 ? " (" + string.Join(" ", problems) + ")" : "");
+    }
+
+    private static List<string> Problems(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("problems", out var p) && p.ValueKind == JsonValueKind.Array
+                ? p.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Take(5).ToList()
+                : [];
+        }
+        catch (JsonException) { return []; }
+    }
 }
