@@ -30,6 +30,7 @@
     {"id": "retinues.setOption", "side": "server", "as": "aiMode", "args": {"option": "AIClanTroopsAvailability", "value": "Everywhere"}},
     {"id": "retinues.addTroops", "side": "server", "args": {"heroName": "$me.heroName", "troop": "$sharedServer.cultureRoot", "count": 10}},
     {"id": "retinues.partyCount", "side": "server", "as": "clanBefore", "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot"}},
+    {"id": "retinues.playerParty", "side": "server", "as": "playerParty", "continueOnFail": true, "args": {"heroName": "$me.heroName", "expected": "true"}},
     {"id": "retinues.dailyTickParty", "side": "server", "args": {"heroName": "$me.heroName"}},
     {"id": "retinues.partyCount", "side": "server", "as": "vanillaAfter", "continueOnFail": true, "args": {"heroName": "$me.heroName", "troop": "$sharedServer.cultureRoot", "expected": 10}},
     {"id": "retinues.partyCount", "side": "server", "as": "clanAfter", "continueOnFail": true, "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": "$clanBefore.value"}},

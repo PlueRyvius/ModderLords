@@ -132,6 +132,7 @@ public static class Steps
         InGameTests.Register("retinues.dailyTickParty", StepSide.Server, DailyTickParty);
         InGameTests.Register("retinues.canGainXp", StepSide.Any, CanGainXp);
         InGameTests.Register("retinues.sharedState", StepSide.Any, SharedState);
+        InGameTests.Register("retinues.playerParty", StepSide.Any, PlayerPartyStep);
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------
@@ -2061,6 +2062,29 @@ public static class Steps
         ctx.Report("value", shared.Count);
         if (ctx.Arg("expectNone", "false") == "true")
             ctx.Assert(shared.Count == 0, $"{shared.Count} shared: {string.Join("; ", shared.Take(10))}");
+        yield break;
+    }
+
+    /// <summary>
+    /// Any: how Retinues sees a hero's (<c>heroName</c>) party: whether a multiplayer integration names the players,
+    /// whether the hero is a player, whether the party is a player's own party and the game's main party, and whether
+    /// it is a lord party. <c>value</c> is whether Retinues counts it as a player's party; with <c>expected</c> it
+    /// fails on a different answer.
+    /// </summary>
+    private static IEnumerable<StepWait?> PlayerPartyStep(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var party = hero.PartyBelongedTo ?? throw new StepFailedException($"{hero.Name} has no party");
+        var isPlayerParty = TroopOwners.IsPlayerParty(party);
+        ctx.Report("multiplayer", TroopOwners.IsMultiplayer);
+        ctx.Report("playerHero", TroopOwners.IsPlayerHero(hero));
+        ctx.Report("mainParty", party.IsMainParty);
+        ctx.Report("lordParty", party.IsLordParty);
+        ctx.Report("leaderMatches", party.LeaderHero == hero && hero.PartyBelongedTo == party);
+        ctx.Log($"{party.Name}: multiplayer {TroopOwners.IsMultiplayer}, player hero {TroopOwners.IsPlayerHero(hero)}, main {party.IsMainParty}, lord {party.IsLordParty}, leader {party.LeaderHero?.Name}, player party {isPlayerParty}");
+        ctx.Report("value", isPlayerParty);
+        if (ctx.HasArg("expected"))
+            ctx.Assert(isPlayerParty.ToString().ToLowerInvariant() == ctx.Arg("expected"), $"{party.Name}: IsPlayerParty is {isPlayerParty}, expected {ctx.Arg("expected")}");
         yield break;
     }
 
