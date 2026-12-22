@@ -63,4 +63,46 @@ public sealed class WhyLinkTests
         var items = ChoseItem.Notable([D("server.launch", "allowed"), D("server.join", "refused")]);
         Assert.Equal(["server.join"], items.Select(i => i.Key));
     }
+
+    [Fact]
+    public void A_link_in_a_window_appears_when_a_choice_is_refused_on_another_thread()
+    {
+        var key = Key("live");
+        Exception? failure = null;
+        var sta = new Thread(() =>
+        {
+            try
+            {
+                var link = new WhyLink { Keys = $"{Key("other")},{key}" };
+                var window = new System.Windows.Window
+                {
+                    Content = link, ShowActivated = false, ShowInTaskbar = false,
+                    WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, Left = -20000, Top = -20000, Width = 200, Height = 100,
+                };
+                window.Show();
+                Pump();
+                Assert.Equal(System.Windows.Visibility.Collapsed, link.Visibility);
+
+                Task.Run(() => DecisionRecord.Allowed(key, false, "Port in use.")).Wait();
+                Pump();
+                Assert.Equal(System.Windows.Visibility.Visible, link.Visibility);
+                Assert.Equal("Port in use.", link.ToolTip);
+                window.Close();
+            }
+            catch (Exception ex) { failure = ex; }
+        });
+        sta.SetApartmentState(ApartmentState.STA);
+        sta.Start();
+        sta.Join();
+        if (failure is not null) throw failure;
+    }
+
+    private static void Pump()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Thread.Sleep(20);
+        }
+    }
 }

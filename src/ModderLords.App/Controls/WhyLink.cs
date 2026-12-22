@@ -56,12 +56,14 @@ public sealed class WhyLink : TextBlock
     /// <summary>The reason as a player reads it, translated when the reason is a fixed sentence the app knows.</summary>
     public static string Text(Decision decision) => Loc.T(decision.Reason);
 
-    private void OnChanged(Decision decision)
+    // The record raises Changed on whichever thread made the choice (preflight and preparing run on worker threads),
+    // and Keys is a dependency property that only the UI thread may read. So nothing here is touched before the hop.
+    private void OnChanged(Decision decision) => Dispatcher.BeginInvoke(() =>
     {
         var keys = Keys;
-        if (keys is null || !keys.Split(',').Any(k => k.Trim().Equals(decision.Key, StringComparison.OrdinalIgnoreCase))) return;
-        Dispatcher.BeginInvoke(Refresh);
-    }
+        if (keys is not null && keys.Split(',').Any(k => k.Trim().Equals(decision.Key, StringComparison.OrdinalIgnoreCase)))
+            Refresh();
+    });
 
     private void Refresh()
     {

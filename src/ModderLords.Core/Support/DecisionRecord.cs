@@ -86,8 +86,12 @@ public static class DecisionRecord
             Append(decision);
         }
 
-        try { Changed?.Invoke(decision); }
-        catch { }
+        // Each listener on its own: one that throws must not keep the rest (a Why? link elsewhere) from hearing it.
+        foreach (var listener in Changed?.GetInvocationList() ?? [])
+        {
+            try { ((Action<Decision>)listener)(decision); }
+            catch { }
+        }
         return true;
     }
 
