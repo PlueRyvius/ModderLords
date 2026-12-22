@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -63,6 +63,9 @@ internal static class BuiltInSteps
         InGameTests.Register("party.names", StepSide.Any, PartyNames);
         InGameTests.Register("party.spawnVillagers", StepSide.Server, SpawnVillagers);
         InGameTests.Register("party.itemCount", StepSide.Any, PartyItemCount);
+        InGameTests.Register("party.addTroops", StepSide.Server, AddTroops);
+        InGameTests.Register("party.troopCount", StepSide.Any, PartyTroopCount);
+        InGameTests.Register("party.upgradeOnScreen", StepSide.Client, UpgradeOnScreen);
         InGameTests.Register("stash.count", StepSide.Any, StashCount);
         InGameTests.Register("stash.deposit", StepSide.Client, StashDeposit);
         InGameTests.Register("stash.reopen", StepSide.Client, StashReopen);
@@ -803,6 +806,79 @@ internal static class BuiltInSteps
         yield return ctx.Settled(() => party.ItemRoster.GetItemNumber(item), $"{party.StringId}'s {item.StringId}", expected, timeout: Sync);
         ctx.Dump("party-roster", Describe(party.ItemRoster));
         ctx.Report("value", party.ItemRoster.GetItemNumber(item));
+    }
+
+    // ---- troops ----------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Server: adds <c>count</c> of <c>troop</c> (a StringId) to the hero's party. With <c>upgradeable</c> true they
+    /// also get the XP for <c>count</c> upgrades to the troop's first upgrade target.
+    /// </summary>
+    private static IEnumerable<StepWait?> AddTroops(StepContext ctx)
+    {
+        var party = HeroArg(ctx).PartyBelongedTo ?? throw new StepFailedException("the hero has no party");
+        var troop = TroopArg(ctx);
+        var count = ctx.ArgInt("count");
+        var xp = 0;
+        if (ctx.HasArg("upgradeable") && ctx.Arg("upgradeable") == "true")
+        {
+            ctx.Assert(troop.UpgradeTargets?.Length > 0, $"{troop.StringId} has no upgrade target");
+            xp = troop.GetUpgradeXpCost(party.Party, 0) * count;
+        }
+        party.MemberRoster.AddToCounts(troop, count, xpChange: xp);
+        ctx.Report("value", party.MemberRoster.GetTroopRoster().Where(e => e.Character == troop).Sum(e => e.Number));
+        ctx.Report("xp", xp);
+        yield break;
+    }
+
+    /// <summary>
+    /// Any: how many of <c>troop</c> the hero's party holds; with <c>expected</c> it waits for that number, and with
+    /// <c>before</c> and <c>change</c> for <c>before + change</c>.
+    /// </summary>
+    private static IEnumerable<StepWait?> PartyTroopCount(StepContext ctx)
+    {
+        var party = HeroArg(ctx).PartyBelongedTo ?? throw new StepFailedException("the hero has no party");
+        var troop = TroopArg(ctx);
+        int Count() => party.MemberRoster.GetTroopRoster().Where(e => e.Character == troop).Sum(e => e.Number);
+        object? expected = ctx.HasArg("expected") ? ctx.ArgInt("expected")
+            : ctx.HasArg("before") ? ctx.ArgInt("before") + ctx.ArgInt("change") : (object?)null;
+        yield return ctx.Settled(() => Count(), $"{party.StringId}'s {troop.StringId}", expected, timeout: Sync);
+        ctx.Report("value", Count());
+    }
+
+    /// <summary>
+    /// Player: opens the party screen as the party button does (PartyScreenHelper.OpenScreenAsNormal), upgrades
+    /// <c>count</c> of <c>troop</c> to its first upgrade target as the upgrade button does (an UpgradeTroop command), and
+    /// presses Done (CloseScreen(false), which runs DoneLogic once). Vanilla writes the upgrade straight into the party's
+    /// roster, so Coop logs "Client attempted to AddToCountsAtIndex on a managed TroopRoster" for it, and sends the
+    /// screen's upgrades to the server on Done (report tp1g-x47q-b3qz-d1zq).
+    /// </summary>
+    private static IEnumerable<StepWait?> UpgradeOnScreen(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var count = ctx.ArgInt("count");
+        ctx.Assert(troop.UpgradeTargets?.Length > 0, $"{troop.StringId} has no upgrade target");
+        PartyScreenHelper.OpenScreenAsNormal();
+        yield return ctx.Until(() => PartyScreenHelper.GetActivePartyState()?.PartyScreenLogic != null, "the party screen to open", TimeSpan.FromSeconds(20));
+        var logic = PartyScreenHelper.GetActivePartyState().PartyScreenLogic;
+        var side = PartyScreenLogic.PartyRosterSide.Right;
+        var roster = logic.MemberRosters[(int)side];
+        var index = roster.FindIndexOfTroop(troop);
+        ctx.Assert(index >= 0, $"the party screen shows no {troop.StringId}");
+        var command = new PartyScreenLogic.PartyCommand();
+        command.FillForUpgradeTroop(side, PartyScreenLogic.TroopType.Member, troop, count, 0, index);
+        ctx.Assert(logic.ValidateCommand(command), $"the party screen refuses to upgrade {count} {troop.StringId}");
+        logic.AddCommand(command);
+        ctx.Log($"on the screen after the upgrade: {troop.StringId} {roster.GetTroopRoster().Where(e => e.Character == troop).Sum(e => e.Number)}, {troop.UpgradeTargets[0].StringId} {roster.GetTroopRoster().Where(e => e.Character == troop.UpgradeTargets[0]).Sum(e => e.Number)}");
+        ctx.Report("target", troop.UpgradeTargets[0].StringId);
+        PartyScreenHelper.CloseScreen(false);
+        yield return ctx.Until(() => !(GameStateManager.Current?.ActiveState is PartyState), "the party screen to close", TimeSpan.FromSeconds(20));
+    }
+
+    private static CharacterObject TroopArg(StepContext ctx)
+    {
+        var id = ctx.Arg("troop");
+        return MBObjectManager.Instance.GetObject<CharacterObject>(id) ?? throw new StepFailedException($"no troop '{id}' in this world");
     }
 
     private static IEnumerable<StepWait?> StashCount(StepContext ctx)

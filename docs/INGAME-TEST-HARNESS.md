@@ -688,7 +688,10 @@ off, e.g. `BothPerks`, or to a choice's name, e.g. `OfflineAging` `Self`; report
 back), `party.addItem`, `party.itemCount`, `party.spawnVillagers` (server: a new villager party at each village of the
 town `near`, as the game spawns them; reports their `ids`), `party.names` (any side: fails when more than `max`, 0 by
 default, active parties carry the game's `unnamedMobileParty` fallback name, which a party without a party component
-shows; `near` lists that town's villager parties, `days` first runs the clock in single player), `stash.count`, and
+shows; `near` lists that town's villager parties, `days` first runs the clock in single player), `party.addTroops`
+(server: `count` of `troop`, with `upgradeable` the XP to upgrade them), `party.troopCount` (`expected`, or `before`
+plus `change`), `party.upgradeOnScreen` (player: upgrades `count` of `troop` on the party screen and presses Done;
+reports the upgrade `target`), `stash.count`, and
 `stash.deposit` / `stash.reopen` (both open the stash as the town menu does, so the party must be in the town).
 `game.whoAmI` also takes an optional `heroName` and fails if the hero is someone else.
 
