@@ -602,7 +602,9 @@ public sealed class SupportRedactor
     private static readonly Regex WebhookUrl = new(@"(?i)https?://[^\s/]+/api/webhooks/[^\s\""']+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex AuthorizationHeader = new(@"(?im)(?<key>authorization\s*[:=]\s*)(?:bearer\s+)?[^\r\n,;}]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex SteamId = new(@"\b7656119\d{10}\b", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-    private static readonly Regex Ipv4 = new(@"(?<![\d.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    // A version number has the same shape as an address: v2.0.0.16, e1.8.0.0, Version=1.0.0.0. A number joined to a
+    // letter, or straight after the word version, is left alone so a report still says which release someone has.
+    private static readonly Regex Ipv4 = new(@"(?<![\w.])(?<!(?i:version)[\s=:]{1,3})(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     // At least three colon-separated groups, so ordinary log timestamps such as 12:34:56 survive.
     private static readonly Regex ColonAddress = new(@"(?i)(?<![\w:])[0-9a-f:]{3,}(?![\w:])", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     // The second line of every game log: "Computer: NAME User: NAME". Exact-value replacement skips names shorter

@@ -52,6 +52,16 @@ public sealed class SupportBundleTests : IDisposable
     public void The_game_logs_computer_and_user_line_is_redacted_however_short_the_names(string line, string expected) =>
         Assert.Equal(expected, new SupportRedactor(new Dictionary<string, string>(), []).Redact(line));
 
+    [Theory]
+    [InlineData("Retinues v2.0.0.16 loaded", "Retinues v2.0.0.16 loaded")]
+    [InlineData("Native e1.8.0.0 (game v1.2.12.0)", "Native e1.8.0.0 (game v1.2.12.0)")]
+    [InlineData("0Harmony, Version=2.4.2.0, Culture=neutral", "0Harmony, Version=2.4.2.0, Culture=neutral")]
+    [InlineData("Coop version: 1.5.7.0", "Coop version: 1.5.7.0")]
+    [InlineData("joined from 192.168.1.20:4299", "joined from [REDACTED-IP]:4299")]
+    [InlineData("ip=203.0.113.42 v2.0.0.16", "ip=[REDACTED-IP] v2.0.0.16")]
+    public void Version_numbers_are_kept_but_addresses_are_redacted(string line, string expected) =>
+        Assert.Equal(expected, new SupportRedactor(new Dictionary<string, string>(), []).Redact(line));
+
     [Fact]
     public async Task Bundle_contains_redacted_head_and_tail_plus_a_complete_manifest()
     {
