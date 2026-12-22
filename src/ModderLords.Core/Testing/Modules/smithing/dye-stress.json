@@ -1,0 +1,16 @@
+{
+  // MS2 Releases issue 1: troops in dyed crafted armor on screens that close before their dyes are ready. MS2 before
+  // its PR #120 re-dyed those meshes ~150 ms later, after the screen could have freed them (0xC0000005). Passes when
+  // the game survives. Manual: it needs Harmony and UIExtenderEx (MS2's dye renderer) and takes a few minutes.
+  "api": 2,
+  "name": "dye-stress",
+  "mode": "singleplayer",
+  "manual": true,
+  "description": "Dyed crafted armor on 20 troop types, shown on the party and recruit screens that close again before the dyes are ready: the game must not crash.",
+  "requires": [ { "id": "ModularSmithing2" }, { "id": "Bannerlord.Harmony" }, { "id": "Bannerlord.UIExtenderEx" } ],
+  "steps": [
+    { "id": "settlement.enter", "side": "game", "args": { "town": "town_EN1" } },
+    { "id": "smithing.dyeStress", "side": "game", "timeoutSeconds": 900 },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}

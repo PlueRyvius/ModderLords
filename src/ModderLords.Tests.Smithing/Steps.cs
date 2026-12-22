@@ -64,6 +64,7 @@ public static class Steps
         InGameTests.Register("smithing.pax", StepSide.Any, Pax);
         BallistaSteps.Register();
         LookSteps.Register();
+        DyeStressSteps.Register();
         QuietNotice();
     }
 
