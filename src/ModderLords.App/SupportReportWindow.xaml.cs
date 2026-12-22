@@ -31,6 +31,9 @@ public partial class SupportReportWindow : Window
         _disableMod = disableMod;
         _hosting = hosting;
         CategoriesGrid.ItemsSource = context.Categories;
+        var chose = ChoseItem.Notable(DecisionRecord.Latest());
+        ChoseList.ItemsSource = chose;
+        ChosePanel.Visibility = chose.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SaveBox.ItemsSource = context.SaveChoices;
         SaveBox.SelectedIndex = 0;
         SaveBox.IsEnabled = !context.ServerRunning && context.SaveChoices.Count > 1;

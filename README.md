@@ -1010,7 +1010,9 @@ article for the tab you are on. It is Part 1 of [How ModderLords works](docs/HOW
 game's logs and names the mod most likely behind the error, with a **Turn off** button for it. Under **Still stuck?
 Send a report** you can describe what happened in your own words (the way to report something odd that is not a
 crash; it goes into the ZIP as `description.txt`), it shows what a report would contain (including what
-ModderLords hid, refused or left out for you and why, and the Coop server's own versions), then creates a redacted support ZIP and opens the GitHub bug-report form with the ZIP selected in Explorer. Drag it into
+ModderLords hid, refused or left out for you and why, and the Coop server's own versions; the same list shows in the
+window as **What ModderLords chose for you**, and a **Why?** link beside the status line or a mod's name explains a
+refused launch or a mod left off the server), then creates a redacted support ZIP and opens the GitHub bug-report form with the ZIP selected in Explorer. Drag it into
 the form. Nothing is uploaded automatically. GitHub issues and attachments are public, so review the ZIP before
 posting it. Saves are never included unless you choose one, are packaged separately, and cannot be captured while
 the server is running. **Send to ModderLords** instead uploads the same redacted ZIP, never a save, to the

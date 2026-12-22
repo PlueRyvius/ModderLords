@@ -33,8 +33,11 @@ public static class DecisionRecord
     public static readonly IReadOnlySet<string> NormalOutcomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "shown", "allowed", "included", "picked", "found", "loaded", "matches", "clean", "not used",
-        "client only", "dependency only", "as shipped", OptInOff,
+        "client only", "dependency only", "as shipped", OptInOff, ServerCopy,
     };
+
+    /// <summary>A module the server takes from its own package (Coop, the game's own modules), not the profile's copy.</summary>
+    public const string ServerCopy = "server's own copy";
 
     /// <summary>An opt-in feature left off, as it is by default: hidden, but nothing anyone lost.</summary>
     public const string OptInOff = "opt-in off";
@@ -83,8 +86,12 @@ public static class DecisionRecord
             Append(decision);
         }
 
-        try { Changed?.Invoke(decision); }
-        catch { }
+        // Each listener on its own: one that throws must not keep the rest (a Why? link elsewhere) from hearing it.
+        foreach (var listener in Changed?.GetInvocationList() ?? [])
+        {
+            try { ((Action<Decision>)listener)(decision); }
+            catch { }
+        }
         return true;
     }
 

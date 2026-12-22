@@ -178,7 +178,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 | **Thank you** | The donors who support ModderLords, the work that went into it (and what building it with Claude Code took), and a place to suggest the next mod to make work with Coop and vote on others' suggestions, with **Donate toward it** on each one and a link to the [commissions board](#the-commissions-board). **Are you Cool?** at the bottom shows the Host tab's Linux server choice. |
 
 ## The top bar, bottom bar and banners
-<!-- help-keywords: buttons, toolbar, top bar, status, theme, dark, light, folders, game not found, unblock, blocked, banner -->
+<!-- help-keywords: buttons, toolbar, top bar, status, theme, dark, light, folders, game not found, unblock, blocked, banner, why, why?, refused, left out, missing option -->
 
 - **Profile** button: switch profiles, or **Manage profiles…** (Ctrl+P).
 - **Save**, **Rescan mods**, **Add files…** and **Mods folder**: keep the profile, pick up new mods, add mods from
@@ -193,6 +193,10 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
   bar follows it.
 - The bottom bar has the status line, the server and game folders in use, the gold **Want a mod in Coop? Request it
   here** button (the [commissions board](#the-commissions-board)), the language list, and a **Buy me a coffee** link.
+- **Why?** appears beside the status line when ModderLords refused or changed something on the last launch or join: a
+  launch that didn't start, a check that failed before starting, a save whose War Sails didn't match, Coop's terms not
+  accepted, a player refused because their mods differ, or your game loading a different Coop than the profile names.
+  Hover over it for the reason, or click it. It goes away once that thing works again.
 
 Banners above the tabs say when something needs you: Windows blocking a downloaded mod's files (**Unblock them**,
 then restart the game), a new ModderLords release (**Update now**, **What's new**, **Later**, **Skip this version**),
@@ -206,6 +210,9 @@ Tick mods on the **Mods** tab, drag them into order, and press **Launch client**
 shows the order the game will actually use after dependencies are sorted out. Frameworks such as Harmony and MCM are
 placed ahead of the game's own modules, as the TaleWorlds launcher does. When an order would crash the game, **Fix
 load order** puts it right. **Save** keeps the profile; **Rescan mods** picks up mods added outside ModderLords.
+
+After a launch, a **Why?** beside a mod's name means it wasn't loaded as ticked: it was left off the server or wasn't
+found on this PC. Hover over it or click it to see why. A mod that loads normally shows nothing.
 
 **Launch client** starts the profile's mods with Coop, so the same game can join the server. Before it starts, it
 brings your TaleWorlds launcher's list in line with them: it shows every mod it turns on, off or moves, writes
@@ -640,7 +647,8 @@ Every report also says what ModderLords decided for you and why: an option it hi
 Sails** when the Coop server can't run it), a launch or join it refused, a mod it left off the server, a setting it
 added. Many of these never show up in a log, so a report without them can't explain the problem. For a host it also
 names the Coop server that actually runs, with its own Coop and game versions, which can differ from the player's.
-Nothing to do: this is collected as you use the app.
+Nothing to do: this is collected as you use the app. The same list shows under **What ModderLords chose for you**
+in this window, so you can read it before sending anything; it only appears when there is something on it.
 
 When a player and the host both send a report about the same server run, the maintainer sees them side by side: the
 zip carries a short code made from the Steam lobby Coop logged on each side, never the lobby itself. Nothing to type.
@@ -1222,6 +1230,14 @@ an uploaded bundle (`bundle-summary.js`) keeps the server's Coop version and the
 anything not in `DecisionRecord.NormalOutcomes` (the two lists are tested to match). The report dashboard shows them
 under **ModderLords chose**. New code that hides or refuses something should record it the same way. Our code running
 inside the game still reports through its own logs (`ModLogs`), which the bundle already carries.
+
+The app shows the same record to the player. `Controls/WhyLink` is a **Why?** link that takes one or more keys and
+shows only while the newest of them is notable. Its tooltip and click show the reason, and it follows
+`DecisionRecord.Changed`. It sits beside the status line (launch, preflight, server package, War Sails save, Coop's
+terms, joins, the client's game and Coop, the launcher check) and in a narrow Mods tab column (`server.mod.<id>`,
+`server.copy.<id>`, `client.copy.<id>`). **I have a problem…** lists every notable choice under **What ModderLords
+chose for you** (`ChoseItem`), with a plain name for each key. Reasons are recorded in English; a fixed reason
+translates through `Loc` like any other text, and one with values filled in stays English.
 
 ## The in-game test harness
 

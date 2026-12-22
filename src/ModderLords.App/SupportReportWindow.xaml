@@ -34,6 +34,27 @@
                 </StackPanel>
             </Border>
 
+            <!-- What ModderLords hid, refused or left out in this run, and why (the decision record). -->
+            <StackPanel x:Name="ChosePanel" Visibility="Collapsed" Margin="0,0,0,14">
+                <TextBlock Text="{l:T 'What ModderLords chose for you'}" FontSize="16" FontWeight="Bold" />
+                <TextBlock Margin="0,2,0,6" TextWrapping="Wrap" Foreground="{DynamicResource MutedForeground}"
+                           Text="{l:T 'Things ModderLords hid, refused or left out since it opened, and why. Any report you send includes them.'}" />
+                <ItemsControl x:Name="ChoseList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <BulletDecorator Margin="0,2">
+                                <BulletDecorator.Bullet>
+                                    <TextBlock Text="&#x2022;" Margin="0,0,6,0" />
+                                </BulletDecorator.Bullet>
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run Text="{Binding What, Mode=OneWay}" FontWeight="Bold" /><Run Text=": " /><Run Text="{Binding Why, Mode=OneWay}" />
+                                </TextBlock>
+                            </BulletDecorator>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
             <Expander x:Name="ReportExpander" Header="{l:T 'Still stuck? Send a report'}" FontWeight="Bold">
             <StackPanel TextElement.FontWeight="Normal" Margin="0,8,0,0">
             <TextBlock Text="{l:T 'Describe what happened'}" FontWeight="Bold" Margin="0,6,0,3" />

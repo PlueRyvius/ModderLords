@@ -215,7 +215,12 @@
                     <StackPanel Grid.Column="0">
                         <!-- The one-line status. It used to squeeze into the top bar beside the buttons and had no width at
                              all once they grew; here it has the bar's width up to the commissions button. -->
-                        <TextBlock Text="{Binding Status}" FontStyle="Italic" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" Margin="0,0,0,2" />
+                        <DockPanel Margin="0,0,0,2">
+                            <!-- Why the last launch, join or check went the way it did, from the decision record. -->
+                            <controls:WhyLink DockPanel.Dock="Right" Margin="8,0,0,0"
+                                         Keys="server.launch,server.preflight,server.package,host.launch.saveWarSails,host.launch.coopTerms,server.join,client.game,client.coop,client.matchesServer" />
+                            <TextBlock Text="{Binding Status}" FontStyle="Italic" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
+                        </DockPanel>
                         <TextBlock Visibility="{Binding IsHost, Converter={StaticResource BoolToVis}}"><Run Text="{l:T 'Server: '}" FontWeight="Bold" /><Run Text="{Binding ServerRoot}" /></TextBlock>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock><Run Text="{l:T 'Game:   '}" FontWeight="Bold" /><Run Text="{Binding GameRoot}" /></TextBlock>
@@ -384,6 +389,15 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="{l:T 'Module'}" Binding="{Binding Id}" IsReadOnly="True" Width="200" />
+                                <!-- Why this mod was left off the server or not found, once a launch has decided it. -->
+                                <DataGridTemplateColumn Header="" Width="44" IsReadOnly="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <controls:WhyLink HorizontalAlignment="Center"
+                                                         Keys="{Binding Id, StringFormat='server.mod.{0},server.copy.{0},client.copy.{0}'}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="{l:T 'Kind'}" Binding="{Binding Kind}" IsReadOnly="True" Width="60">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
