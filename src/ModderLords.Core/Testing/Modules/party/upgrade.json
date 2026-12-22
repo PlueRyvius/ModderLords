@@ -1,0 +1,24 @@
+{
+  // Report tp1g-x47q-b3qz-d1zq: after a battle the player upgraded troops on the party screen, and the player's game
+  // logged "Client attempted to AddToCountsAtIndex/SetElementXp on a managed TroopRoster" for each. Vanilla writes an
+  // upgrade straight into the party's roster; Coop logs that and sends the screen's upgrades to the server on Done.
+  // This checks the server ends up with the upgrade too. Counts are checked against what they were before, so it runs
+  // on a shared world.
+  "api": 2,
+  "name": "upgrade",
+  "mode": "coop",
+  "world": "shared",
+  "description": "Troops upgraded on a player's party screen are upgraded on the server too, after Done.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "game.pause", "side": "server" },
+    { "compare": "party.troopCount", "sides": ["server", "client:1"], "as": "targetBefore", "args": { "heroName": "$me.heroName", "troop": "imperial_infantryman" } },
+    { "id": "party.addTroops", "side": "server", "as": "given", "args": { "heroName": "$me.heroName", "troop": "imperial_recruit", "count": 5, "upgradeable": "true" } },
+    { "id": "party.troopCount", "side": "client:1", "args": { "troop": "imperial_recruit", "expected": "$given.value" } },
+    { "id": "party.upgradeOnScreen", "side": "client:1", "as": "upgrade", "args": { "troop": "imperial_recruit", "count": 3 } },
+    // After Done the two games must agree: 3 recruits fewer than given, 3 more of the upgrade target than before.
+    { "compare": "party.troopCount", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "heroName": "$me.heroName", "troop": "imperial_recruit", "before": "$given.value", "change": -3 } },
+    { "compare": "party.troopCount", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "heroName": "$me.heroName", "troop": "$upgrade.target", "before": "$targetBefore.value", "change": 3 } },
+    { "id": "game.noErrors", "side": "server" }
+  ]
+}
