@@ -111,6 +111,7 @@
         "ImprovedGarrisons"
       ],
       "status": "Settings",
+      "commission": true,
       "summary": "Starts and serves with the bundled server guards; best run so only the host manages garrisons.",
       "details": [
         "The mod's save and screen behaviour stays on players' games."

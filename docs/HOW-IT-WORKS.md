@@ -148,7 +148,7 @@ another world. [More](#the-characters-tab)
 Press **Want a mod in Coop? Request it here** on the bottom bar. It opens the commissions board in your browser:
 request a mod there, or donate toward one already on it. Donations pay for the AI compute a Coop patch takes, and every
 patch is released free for everyone. For one mod, right-click it on **Mods** and choose **Request a Coop patch for this
-mod…**. On **Supported mods**, a mod that only partly works has **Donate toward full Coop support**. On **Thank you**,
+mod…**. On **Supported mods**, a mod on the board has **Donate toward full Coop support**. On **Thank you**,
 each suggested mod has **Donate toward it**.
 [More](#the-commissions-board)
 
@@ -410,8 +410,8 @@ game and released. The board is not affiliated with the mods' authors.
 ModderLords links to it in four places:
 
 - **Want a mod in Coop? Request it here**, in the middle of the bottom bar, opens the board.
-- **Donate toward full Coop support**, on each **Supported mods** card marked **Partly works** or **Does not work**,
-  opens the board at that mod. A banner at the top of that tab opens the board itself.
+- **Donate toward full Coop support**, on the **Supported mods** card of each mod on the board, opens the board at
+  that mod. A banner at the top of that tab opens the board itself.
 - **Request a Coop patch for this mod…**, in the right-click menu on **Mods**, opens the board at the selected mod.
   Use it for a mod whose **Compat** column says **Broken** or **Unknown**.
 - **Donate toward it**, on each suggested mod on **Thank you**, opens the board at that mod. **Open the commissions
@@ -597,8 +597,8 @@ read, and stays that way. The highlights:
 - **Europe 1100**'s own code still crashes the server.
 
 A banner at the top opens the [commissions board](#the-commissions-board), for a mod that is missing here or only
-partly works. Cards marked **Partly works** or **Does not work** have a gold **Donate toward full Coop support** button
-that opens the board at that mod.
+partly works. A mod on the board, taking donations toward more Coop support, has a gold **Donate toward full Coop
+support** button on its card that opens the board at that mod.
 
 ## Smaller things worth knowing
 <!-- help-keywords: tips, misc -->
