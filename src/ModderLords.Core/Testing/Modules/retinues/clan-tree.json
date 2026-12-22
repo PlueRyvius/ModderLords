@@ -1,0 +1,42 @@
+{
+  // Report tp1g-x47q-b3qz-d1zq: in a hosted save, a player's Vlandian troops turned into their clan's custom troops,
+  // and the vanilla Vlandian tree broke. Two checks:
+  // 1. The clan's tree (copied from its culture's) must not share an equipment roster or skill container with the
+  //    vanilla troops on either side, and the culture's vanilla root must read the same on both.
+  // 2. With "AI Clans' Custom Troops" on Everywhere, the server's daily party tick must leave a player's vanilla
+  //    troops alone (it swaps AI lords' troops; a Coop player's party is not the server's main party).
+  "api": 2,
+  "name": "clan-tree",
+  "mode": "coop",
+  "newPlayer": true,
+  "world": "shared",
+  "description": "A Coop player's clan tree shares no equipment or skills with the vanilla troops it was copied from, and the server's daily tick does not swap the player's vanilla troops into it.",
+  "requires": [{"id": "Retinues"}],
+  "steps": [
+    {"id": "Retinues.health", "side": "server"},
+    {"id": "Retinues.health", "side": "client:1"},
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "retinues.ready", "side": "client:1"},
+    {"id": "retinues.preset", "side": "server", "args": {"preset": "Default"}},
+    {"id": "retinues.preset", "side": "client:1", "args": {"preset": "Default"}},
+    {"id": "retinues.giveFief", "side": "server", "args": {"heroName": "$me.heroName", "town": "town_EN1"}},
+    {"id": "retinues.ensureTroops", "side": "client:1", "as": "troops"},
+    {"id": "settlement.leave", "side": "client:1"},
+    {"id": "retinues.sharedState", "side": "server", "as": "sharedServer", "continueOnFail": true, "args": {"heroName": "$me.heroName", "expectNone": "true"}},
+    {"id": "retinues.sharedState", "side": "client:1", "as": "sharedPlayer", "continueOnFail": true, "args": {"expectNone": "true"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "vanillaRoot", "continueOnFail": true, "args": {"troop": "$sharedServer.cultureRoot"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "clanRoot", "continueOnFail": true, "args": {"troop": "$troops.basicRoot"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "clanTier2", "continueOnFail": true, "args": {"troop": "$troops.basicTier2"}},
+    {"id": "retinues.setOption", "side": "server", "as": "aiMode", "args": {"option": "AIClanTroopsAvailability", "value": "Everywhere"}},
+    {"id": "retinues.addTroops", "side": "server", "args": {"heroName": "$me.heroName", "troop": "$sharedServer.cultureRoot", "count": 10}},
+    {"id": "retinues.partyCount", "side": "server", "as": "clanBefore", "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot"}},
+    {"id": "retinues.dailyTickParty", "side": "server", "args": {"heroName": "$me.heroName"}},
+    {"id": "retinues.partyCount", "side": "server", "as": "vanillaAfter", "continueOnFail": true, "args": {"heroName": "$me.heroName", "troop": "$sharedServer.cultureRoot", "expected": 10}},
+    {"id": "retinues.partyCount", "side": "server", "as": "clanAfter", "continueOnFail": true, "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": "$clanBefore.value"}},
+    {"id": "retinues.setOption", "side": "server", "args": {"option": "AIClanTroopsAvailability", "value": "$aiMode.before"}},
+    {"id": "retinues.sharedState", "side": "client:1", "as": "sharedPlayerEnd", "continueOnFail": true, "args": {"expectNone": "true"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "vanillaRootEnd", "continueOnFail": true, "args": {"troop": "$sharedServer.cultureRoot"}},
+    {"id": "retinues.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

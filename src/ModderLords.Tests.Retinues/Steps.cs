@@ -131,6 +131,7 @@ public static class Steps
         InGameTests.Register("retinues.skillPointXp", StepSide.Any, SkillPointXp);
         InGameTests.Register("retinues.dailyTickParty", StepSide.Server, DailyTickParty);
         InGameTests.Register("retinues.canGainXp", StepSide.Any, CanGainXp);
+        InGameTests.Register("retinues.sharedState", StepSide.Any, SharedState);
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------
@@ -2015,6 +2016,58 @@ public static class Steps
         for (var i = 0; i < times; i++) invoke.Invoke(tick, new object[] { party });
         ctx.Report("value", times);
         yield break;
+    }
+
+    /// <summary>
+    /// Any: custom troops that share their equipment roster or skill container with another character (by identity),
+    /// as <c>value</c> (a count) and <c>shared</c> (which troop shares what with whom). Cloning hands a copy its
+    /// source's roster and container by reference, and Retinues detaches them where it clones; a copy that still holds
+    /// its vanilla source's gets that troop's gear or skills written over whenever its own are applied (report
+    /// tp1g-x47q-b3qz-d1zq: a hosted save's vanilla Vlandian tree broke). With <c>heroName</c> it also reports that
+    /// hero's culture's basic troop as <c>cultureRoot</c>. With <c>expectNone</c> "true" it fails when any is shared.
+    /// </summary>
+    private static IEnumerable<StepWait?> SharedState(StepContext ctx)
+    {
+        if (ctx.HasArg("heroName"))
+            ctx.Report("cultureRoot", HeroArg(ctx).Culture?.BasicTroop?.StringId);
+        var rosterField = typeof(BasicCharacterObject).GetField("_equipmentRoster", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            ?? throw new StepFailedException("BasicCharacterObject has no _equipmentRoster");
+        var skillsField = typeof(BasicCharacterObject).GetField("DefaultCharacterSkills", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            ?? throw new StepFailedException("BasicCharacterObject has no DefaultCharacterSkills");
+        var characters = MBObjectManager.Instance.GetObjectTypeList<CharacterObject>().ToList();
+        var shared = new List<string>();
+        foreach (var (what, field) in new[] { ("equipment", rosterField), ("skills", skillsField) })
+        {
+            var holders = new Dictionary<object, List<string>>(new IdentityComparer());
+            foreach (var c in characters)
+            {
+                var held = field.GetValue(c);
+                if (held == null) continue;
+                if (!holders.TryGetValue(held, out var list)) holders[held] = list = new List<string>();
+                list.Add(c.StringId);
+            }
+            foreach (var c in characters)
+            {
+                var wc = WCharacter.Get(c);
+                if (wc == null || wc.IsHero || !wc.IsCustom) continue;
+                var held = field.GetValue(c);
+                if (held == null || holders[held].Count < 2) continue;
+                shared.Add($"{c.StringId} {what} with {string.Join(",", holders[held].Where(id => id != c.StringId).Take(5))}");
+            }
+        }
+        shared.Sort(StringComparer.Ordinal);
+        ctx.Log(shared.Count == 0 ? "no custom troop shares its equipment roster or skill container" : string.Join("; ", shared));
+        ctx.Report("shared", string.Join("; ", shared));
+        ctx.Report("value", shared.Count);
+        if (ctx.Arg("expectNone", "false") == "true")
+            ctx.Assert(shared.Count == 0, $"{shared.Count} shared: {string.Join("; ", shared.Take(10))}");
+        yield break;
+    }
+
+    private sealed class IdentityComparer : IEqualityComparer<object>
+    {
+        public new bool Equals(object? x, object? y) => ReferenceEquals(x, y);
+        public int GetHashCode(object obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
     }
 
     /// <summary>
