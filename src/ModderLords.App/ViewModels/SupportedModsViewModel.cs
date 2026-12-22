@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using ModderLords.App.Localization;
 using ModderLords.Core.Compat;
 
@@ -37,6 +38,12 @@ public partial class SupportedModRow : ObservableObject
         Mod.Since.Length > 0 ? Loc.T("Since ModderLords ") + Mod.Since : null,
     }.Where(s => s is not null));
     public bool HasFooter => Footer.Length > 0;
+
+    /// <summary>
+    /// The card's gold "Donate toward full Coop support" flag, which opens the commissions board at this mod: only for a
+    /// mod marked "commission" in supported-mods.json, that is one on the board taking donations.
+    /// </summary>
+    public bool WantsCoopPatch => Mod.Commission;
 
     /// <summary>Any of its module ids is installed on this PC.</summary>
     [ObservableProperty] private bool _installed;
@@ -88,6 +95,23 @@ public sealed partial class SupportedModsViewModel : ObservableObject
     }
 
     public IReadOnlyList<GeneralPoint> General { get; }
+
+    /// <summary>The banner's "Open the commissions board".</summary>
+    [RelayCommand]
+    private static void OpenBoard() => Browse(ModderLords.Core.ThankYou.CommissionsBoard.Url);
+
+    /// <summary>A card's "Donate toward full Coop support": the board at that mod, by its name.</summary>
+    [RelayCommand]
+    private static void OpenOnBoard(SupportedModRow? row)
+    {
+        if (row is not null) Browse(ModderLords.Core.ThankYou.CommissionsBoard.ForMod(row.Name, null));
+    }
+
+    private static void Browse(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception) { /* no browser: nothing useful to do */ }
+    }
     public ObservableCollection<SupportedModRow> Rows { get; } = new();
 
     /// <summary>The cards as shown: <see cref="Rows"/> through the filters.</summary>

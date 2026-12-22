@@ -1,0 +1,21 @@
+# The commissions board: which mods are being funded for a free Coop patch. See README.md for setting it up.
+name = "modderlords-commissions"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+[vars]
+# Where "Chip in" sends people. Change it here if the page moves.
+SUPPORT_URL = "https://buymeacoffee.com/ryvius"
+# Cloudflare Turnstile site key for the request form (public). Leave empty to run without Turnstile (local dev).
+TURNSTILE_SITE_KEY = ""
+
+# Create it with `npx wrangler d1 create modderlords-commissions` and paste the id it prints here.
+[[d1_databases]]
+binding = "DB"
+database_name = "modderlords-commissions"
+database_id = "43733701-ee1e-40ca-8587-c0502c275a69"
+
+# Secrets, set with `npx wrangler secret put <NAME>`; never written in this file:
+#   ADMIN_TOKEN       at least 24 characters; what the maintainer types to sign in to /admin
+#   IP_SALT           any long random string; it keeps the rate-limit keys from being reversed into IPs
+#   TURNSTILE_SECRET  Turnstile secret key; with TURNSTILE_SITE_KEY set, the form needs it

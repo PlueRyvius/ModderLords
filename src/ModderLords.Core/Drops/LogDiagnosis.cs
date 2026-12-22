@@ -149,6 +149,8 @@ public sealed partial record LogDiagnosis(
         {
             b.AppendLine().AppendLine("Coop refused the join because these mods differ from the server's:");
             foreach (var r in RefusedJoin) b.AppendLine($"  {r.Id}: server {r.Server ?? "none"}, this PC {r.Client ?? "none"}");
+            if (JoinRefusalWatch.FromModderLords(RefusedJoin) is { Count: > 0 } ours)
+                b.AppendLine($"Update ModderLords on this PC to the host's version, then start the game from ModderLords (Play or Launch client): it installs {string.Join(" and ", ours.Select(o => o.Id))}, so the versions match.");
         }
         if (Exceptions.Count > 0)
         {

@@ -806,5 +806,17 @@
   "swapped": "已替换",
   "none": "无",
   "failed": "失败",
-  "asked": "已询问"
+  "asked": "已询问",
+  "Want a mod in Coop? Request it here": "想在 Coop 中玩某个模组？点此申请",
+  "Opens the ModderLords commissions board in your browser. Ask for a mod to be made to work in Coop, or donate toward one already asked for. Every patch is released free for everyone.": "在浏览器中打开 ModderLords 委托板。申请让某个模组支持 Coop，或为已有的申请捐款。每个补丁都免费向所有人发布。",
+  "Could not open the commissions board: {0}": "无法打开委托板：{0}",
+  "Open the commissions board": "打开委托板",
+  "Want it sooner? Donations on the commissions board pay for the AI compute a Coop patch takes, and every patch is released free for everyone. Use Donate toward it on a mod below, or request a mod there.": "想早点用上？委托板上的捐款用于支付制作 Coop 补丁所需的 AI 算力，每个补丁都免费向所有人发布。点击下方模组的“为它捐款”，或在委托板上申请模组。",
+  "Donate toward it": "为它捐款",
+  "Opens this mod on the commissions board in your browser, to donate toward its Coop patch. If it is not on the board yet, the request form is filled in for you.": "在浏览器中打开委托板上的此模组，为它的 Coop 补丁捐款。如果它还不在委托板上，会为你填好申请表。",
+  "Request a Coop patch for this mod…": "为此模组申请 Coop 补丁…",
+  "Opens the commissions board in your browser, at the selected mod: ask for a Coop patch, or donate toward one. Patches are released free for everyone.": "在浏览器中打开委托板并定位到所选模组：申请 Coop 补丁，或为其捐款。补丁免费向所有人发布。",
+  "Your mod not here, or only partly working? Request it on the commissions board, or donate toward its Coop patch. Donations pay for the AI compute the work takes, and every patch is released free for everyone.": "你的模组不在这里，或者只能部分运行？在委托板上申请它，或为它的 Coop 补丁捐款。捐款用于支付这项工作所需的 AI 算力，每个补丁都免费向所有人发布。",
+  "Donate toward full Coop support": "为完整 Coop 支持捐款",
+  "Opens this mod on the commissions board in your browser, to donate toward full Coop support. If it is not on the board yet, the request form is filled in for you.": "在浏览器中打开委托板上的此模组，为完整 Coop 支持捐款。如果它还不在委托板上，会为你填好申请表。"
 }

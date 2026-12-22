@@ -511,6 +511,11 @@ version are one row.
 
 Stock server modules and Coop itself are never listed.
 
+For a mod that does not work in Coop yet, right-click it and choose **Request a Coop patch for this mod…**. It opens the
+[commissions board](docs/HOW-IT-WORKS.md#the-commissions-board) at that mod, to request a Coop patch or donate toward
+one. **Want a mod in Coop? Request it here** on the bottom bar opens the board itself, and each
+suggestion on the **Thank you** tab has **Donate toward it**.
+
 | Column | Meaning |
 |---|---|
 | On | Load this mod (single click). |
@@ -800,7 +805,8 @@ against a server that is already running somewhere else. The exit code is 1 when
 
 What ModderLords does to make mods work in co-op. **For every mod** covers what any mod gets; **Mods with specific
 support** lists the mods with their own compatibility work, installed ones first. Click a mod for what works, the
-host setup it needs, and its limits.
+host setup it needs, and its limits. A mod on the commissions board has **Donate toward full Coop support** on its card, which opens
+the [commissions board](docs/HOW-IT-WORKS.md#the-commissions-board) at that mod; a banner above opens the board.
 
 ### Share
 

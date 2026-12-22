@@ -142,6 +142,16 @@ On **Saves**, open the hosted save's backups and pick an older one. The next lau
 With the server running, select the player on **Characters** and press **Edit…**, or **Export…** to move them to
 another world. [More](#the-characters-tab)
 
+### Get a mod made to work in Coop?
+<!-- help-keywords: commission, commissions, commissions board, request, request a mod, request a coop patch, donate, donation, fund, patch, coop patch, want a mod in coop, mod doesn't work in coop, make it work, suggest -->
+
+Press **Want a mod in Coop? Request it here** on the bottom bar. It opens the commissions board in your browser:
+request a mod there, or donate toward one already on it. Donations pay for the AI compute a Coop patch takes, and every
+patch is released free for everyone. For one mod, right-click it on **Mods** and choose **Request a Coop patch for this
+mod…**. On **Supported mods**, a mod on the board has **Donate toward full Coop support**. On **Thank you**,
+each suggested mod has **Donate toward it**.
+[More](#the-commissions-board)
+
 ### Change the language?
 <!-- help-keywords: chinese, 中文, english, translate, language -->
 
@@ -165,7 +175,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 | **Share** | The exact mod list to send players (as a file, or as a short share code such as `ML-7KQ2XD`), and a check that a PC matches the server. [More](../README.md#share) |
 | **Performance** | Tick rate, frame times, CPU, memory and network, compared with this session's own normal range. [More](../README.md#performance) |
 | **Supported mods** | Which popular mods work in co-op, and how ModderLords supports each. [Below](#the-supported-mods-tab) |
-| **Thank you** | The donors who support ModderLords, the work that went into it (and what building it with Claude Code took), and a place to suggest the next mod to make work with Coop and vote on others' suggestions. **Are you Cool?** at the bottom shows the Host tab's Linux server choice. |
+| **Thank you** | The donors who support ModderLords, the work that went into it (and what building it with Claude Code took), and a place to suggest the next mod to make work with Coop and vote on others' suggestions, with **Donate toward it** on each one and a link to the [commissions board](#the-commissions-board). **Are you Cool?** at the bottom shows the Host tab's Linux server choice. |
 
 ## The top bar, bottom bar and banners
 <!-- help-keywords: buttons, toolbar, top bar, status, theme, dark, light, folders, game not found, unblock, blocked, banner, why, why?, refused, left out, missing option -->
@@ -181,8 +191,8 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 - **Launch client**, **Create new world**, **Launch server** and **Stop**: start your game, make a new world and host
   it, host the save picked on **Saves**, stop the server. While a world is being created, a progress bar on the top
   bar follows it.
-- The bottom bar has the status line, the server and game folders in use, the language list, and a **Buy me a coffee**
-  link.
+- The bottom bar has the status line, the server and game folders in use, the gold **Want a mod in Coop? Request it
+  here** button (the [commissions board](#the-commissions-board)), the language list, and a **Buy me a coffee** link.
 - **Why?** appears beside the status line when ModderLords refused or changed something on the last launch or join: a
   launch that didn't start, a check that failed before starting, a save whose War Sails didn't match, Coop's terms not
   accepted, a player refused because their mods differ, or your game loading a different Coop than the profile names.
@@ -395,6 +405,30 @@ own server copy of the game leaves out: `EmAssetPackages`, `GUI`, `Music`, `Scen
 `Shaders`, `AssetSources` and `RuntimeDataCache`. Players' games keep everything. **Folders: server and client…** shows
 these as **Client only**; choose **Server + Client** to give one back.
 
+### The commissions board
+<!-- help-keywords: commission, commissions, commissions board, request, request a coop patch, right-click, donate, donation, donate toward it, fund, funding, patch, coop patch, broken, unknown, want a mod in coop -->
+<!-- help-tab: Mods -->
+
+The commissions board is a web page where players ask for a mod to be made to work in Coop and donate toward it.
+Donations pay for the AI compute a patch takes, not for the patch: every patch is released free for everyone, and
+donors get no early access or extras. When a mod's donations are enough, its patch is built, tested in a real Coop
+game and released. The board is not affiliated with the mods' authors.
+
+ModderLords links to it in four places:
+
+- **Want a mod in Coop? Request it here**, in the middle of the bottom bar, opens the board.
+- **Donate toward full Coop support**, on the **Supported mods** card of each mod on the board, opens the board at
+  that mod. A banner at the top of that tab opens the board itself.
+- **Request a Coop patch for this mod…**, in the right-click menu on **Mods**, opens the board at the selected mod.
+  Use it for a mod whose **Compat** column says **Broken** or **Unknown**.
+- **Donate toward it**, on each suggested mod on **Thank you**, opens the board at that mod. **Open the commissions
+  board** sits above the list.
+
+Opening the board at a mod sends only the mod's name and its Nexus Mods or Steam Workshop page (the link set with **Set
+download link…**, else the Workshop item it was installed from). If the mod is on the board, its card comes first, with
+its **Donate** button. If not, the board's request form is filled in for you; it is sent only when you press **Send
+request**.
+
 ### The two ModderLords modules
 <!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy, new character, character creation, joining player, starting troops -->
 
@@ -407,6 +441,17 @@ Two small in-game modules ship with ModderLords:
   sync, recipes, the per-mod support below, the Host tab's gameplay rules and the Characters tab. Turn it on with
   **Settings sync** on the Server tab. **Launch client** installs and updates the player's copy, so nobody copies it
   by hand.
+
+  A player's copy only updates when they start the game from ModderLords (Play or Launch client). Their ModderLords
+  must also be the same version as the host's: a newer ModderLords ships a newer ModderLords Compat, and Coop refuses
+  the join when the versions differ.
+
+  **Updates itself to join.** When Coop refuses a game started from ModderLords because the server has a newer
+  ModderLords Compat (or co-op compat module), ModderLords closes the game, installs the server's version and starts
+  the game again. If this ModderLords does not have that version yet, it updates itself to the latest release first,
+  then starts the game. Join the server again from the game's server list. If the server's copy is older, nothing
+  changes, and the status bar says the host should update. The host's Console also says which copy differed.
+  Dropping the player's logs onto ModderLords says the same.
 
 When a player makes a new character on a server that is already running, ModderLords Compat runs the setup steps
 mods declare for a new player on the server too, once, using the server's settings. Before, a player who joined a
@@ -542,7 +587,7 @@ to every player. Edits are refused while the hero is in a battle or a siege.
 
 ## The Supported mods tab
 <!-- help-tab: Supported mods -->
-<!-- help-keywords: compatible, compatibility, works in coop, taom, bellum, fourberie, living economy -->
+<!-- help-keywords: compatible, compatibility, works in coop, taom, bellum, fourberie, living economy, commission, donate, request, full coop support -->
 
 A card for each mod ModderLords knows: whether it works, works with Settings sync, works partly, or is broken, plus
 what works, what to turn on and what does not work. Mods you have installed are listed first, in two columns, with a
@@ -557,6 +602,10 @@ read, and stays that way. The highlights:
 - **Improved Garrisons**, **Modular Smithing 2**, **CoopMarriage**, **CoopModPatch** and art packs work. Frameworks
   are kept for Coop's join check.
 - **Europe 1100**'s own code still crashes the server.
+
+A banner at the top opens the [commissions board](#the-commissions-board), for a mod that is missing here or only
+partly works. A mod on the board, taking donations toward more Coop support, has a gold **Donate toward full Coop
+support** button on its card that opens the board at that mod.
 
 ## Smaller things worth knowing
 <!-- help-keywords: tips, misc -->
@@ -857,6 +906,14 @@ The module the server and every player load. It is split in two because of how t
 - **`ModderLords.CompatSync.Coop.dll`** holds everything that touches Coop. `CompatSync` loads it by hand once Coop's
   assemblies are present. Before anything uses a Coop type, `CoopProbe` checks every type and member it needs by
   name. If Coop changed, the adapter stays off with a warning instead of crashing the game.
+
+**Join refused over our own module** (`JoinRefusalNotice`, in `CompatSync`, client only): Coop shows its refusal
+reason on screen and in a pop-up, and writes it to no log the player's ModderLords reads. The notice listens to the
+game's `InformationManager.DisplayMessageInternal` and `OnShowInquiry` events (no patch). When the reason names
+`ModderLords.Compat` or a bundled co-op compat module, it writes `ModLogs\ModderLords.update-request-client.json`
+with the game's pid and each module's server and client version. ModderLords watches for that file while a game it
+started runs (`ClientUpdateRequest`). Then it reinstalls and restarts the game, or updates itself and restarts with
+`--play`, which starts the game once the window is up.
 
 Inside the adapter:
 

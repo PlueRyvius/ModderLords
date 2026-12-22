@@ -71,6 +71,22 @@ public sealed class LogDiagnosisTests : IDisposable
     }
 
     [Fact]
+    public void A_refused_join_over_ModderLords_own_module_says_update_ModderLords()
+    {
+        const string coop = "[12:00:00] Join validation denied (ModuleValidation): Wrong version of module 'ModderLords Compat' (ModderLords.Compat) detected. Server uses 'v0.1.67', client uses 'v0.1.66'.";
+        var text = LogDiagnosis.From([("Coop_client.log", coop)]).ToText();
+        Assert.Contains("Update ModderLords on this PC", text);
+        Assert.Contains("installs ModderLords.Compat", text);
+    }
+
+    [Fact]
+    public void A_refused_join_over_another_mod_does_not_blame_ModderLords()
+    {
+        const string coop = "[12:00:00] Join validation denied (ModuleValidation): Wrong version of module 'Better Time' (BetterTime) detected. Server uses 'v1.2.0', client uses 'v1.1.0'.";
+        Assert.DoesNotContain("Update ModderLords", LogDiagnosis.From([("Coop_client.log", coop)]).ToText());
+    }
+
+    [Fact]
     public void The_games_own_modules_and_short_ids_are_never_blamed()
     {
         var mods = LogDiagnosis.ModsInFrames(["Native", "SandBox", "UI", "Bannerlord.ButterLib"],

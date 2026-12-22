@@ -100,6 +100,25 @@ public sealed partial class ModSuggestionsViewModel : ObservableObject
         IsEmpty = false;
     }
 
+    /// <summary>The commissions board, where donations fund the patches these votes ask for.</summary>
+    public string BoardUrl => CommissionsBoard.Url;
+
+    [RelayCommand]
+    private static void OpenBoard() => Browse(CommissionsBoard.Url);
+
+    /// <summary>"Donate toward it": the board at this mod, so its card comes first or the request form is filled in.</summary>
+    [RelayCommand]
+    private static void OpenOnBoard(SuggestionRow? row)
+    {
+        if (row is not null) Browse(CommissionsBoard.ForMod(row.Name, row.Url));
+    }
+
+    private static void Browse(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception) { /* no browser: nothing useful to do */ }
+    }
+
     [RelayCommand]
     private static void Open(SuggestionRow? row)
     {

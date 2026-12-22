@@ -10,6 +10,11 @@ public sealed record SupportedMod
     public IReadOnlyList<string> ModuleIds { get; init; } = [];
     /// <summary>Works, Settings (works with Settings sync on), Partial or Broken.</summary>
     public string Status { get; init; } = "";
+    /// <summary>
+    /// On the commissions board, taking donations toward (more) Coop support: the card shows "Donate toward full Coop
+    /// support". Set by hand when a mod goes on the board, cleared when its work is done.
+    /// </summary>
+    public bool Commission { get; init; }
     public string Summary { get; init; } = "";
     /// <summary>What works, one plain sentence each.</summary>
     public IReadOnlyList<string> Details { get; init; } = [];
