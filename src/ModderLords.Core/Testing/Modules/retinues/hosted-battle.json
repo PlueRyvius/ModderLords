@@ -1,0 +1,41 @@
+{
+  // After hosted-edit: a Coop server hosts that single-player world, and a joining player fights a battle with the
+  // edited culture troops. Report tp1g-x47q-b3qz-d1zq: a host's edited Vlandian tree showed as mixed-gear vanilla
+  // troops after a battle. The edited troop, its added upgrade and the untouched control must read the same on the
+  // server and the player's game before and after the battle. Run after hosted-edit: --suite retinues/hosted-battle.
+  "api": 2,
+  "name": "hosted-battle",
+  "mode": "coop",
+  "world": "retinues-hosted",
+  "newPlayer": true,
+  "manual": true,
+  "description": "A Coop server hosts hosted-edit's single-player world; a joining player fights a battle with the edited culture troops, which keep their edits on the server and the player's game.",
+  "requires": [{"id": "Retinues"}],
+  "steps": [
+    {"id": "Retinues.health", "side": "server"},
+    {"id": "Retinues.health", "side": "client:1"},
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "retinues.ready", "side": "client:1"},
+    {"id": "retinues.upgradeNamed", "side": "server", "as": "up", "args": {"troop": "imperial_recruit", "name": "Hosted Veteran"}},
+    {"compare": "retinues.serialize", "sides": ["server", "client:1"], "as": "editedJoin", "continueOnFail": true, "args": {"troop": "imperial_recruit"}},
+    {"compare": "retinues.serialize", "sides": ["server", "client:1"], "as": "addedJoin", "continueOnFail": true, "args": {"troop": "$up.value"}},
+    {"id": "settlement.leave", "side": "client:1"},
+    {"id": "retinues.addTroops", "side": "server", "args": {"heroName": "$me.heroName", "troop": "imperial_recruit", "count": 15}},
+    {"id": "retinues.addTroops", "side": "server", "args": {"heroName": "$me.heroName", "troop": "$up.value", "count": 5}},
+    {"id": "retinues.addTroops", "side": "server", "args": {"heroName": "$me.heroName", "troop": "vlandian_recruit", "count": 5}},
+    {"id": "battle.placeEnemy", "side": "server", "as": "enemy", "args": {"heroName": "$me.heroName", "alone": true}},
+    {"id": "battle.fight", "side": "client:1", "as": "fight", "timeoutSeconds": 900, "args": {"enemy": "$enemy.value", "battleSeconds": 300, "men": 26}},
+    {"id": "game.pause", "side": "server"},
+    {"id": "retinues.cultureTroop", "side": "server", "continueOnFail": true, "args": {"expectedName": "Hosted Recruit", "expectedItem": "battanian_crowned_helmet", "slot": "Head", "expectedSkill": "OneHanded:21", "troop": "imperial_recruit"}},
+    {"id": "retinues.cultureTroop", "side": "client:1", "continueOnFail": true, "args": {"expectedName": "Hosted Recruit", "expectedItem": "battanian_crowned_helmet", "slot": "Head", "expectedSkill": "OneHanded:21", "troop": "imperial_recruit"}},
+    {"id": "retinues.cultureTroop", "side": "server", "continueOnFail": true, "args": {"expectedName": "Hosted Veteran", "expectedItem": "open_desert_helmet", "slot": "Head", "expectedGender": "female", "troop": "$up.value"}},
+    {"id": "retinues.cultureTroop", "side": "client:1", "continueOnFail": true, "args": {"expectedName": "Hosted Veteran", "expectedItem": "open_desert_helmet", "slot": "Head", "expectedGender": "female", "troop": "$up.value"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "editedBase", "continueOnFail": true, "args": {"troop": "imperial_recruit"}},
+    {"compare": "retinues.serialize", "sides": ["server", "client:1"], "as": "editedSaved", "continueOnFail": true, "args": {"troop": "imperial_recruit"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "addedBase", "continueOnFail": true, "args": {"troop": "$up.value"}},
+    {"compare": "retinues.serialize", "sides": ["server", "client:1"], "as": "addedSaved", "continueOnFail": true, "args": {"troop": "$up.value"}},
+    {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "controlBase", "continueOnFail": true, "args": {"troop": "vlandian_recruit"}},
+    {"id": "retinues.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}
