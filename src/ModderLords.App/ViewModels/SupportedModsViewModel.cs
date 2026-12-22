@@ -40,10 +40,10 @@ public partial class SupportedModRow : ObservableObject
     public bool HasFooter => Footer.Length > 0;
 
     /// <summary>
-    /// Partly works or Does not work: the card's gold "Donate toward full Coop support" flag, which opens the commissions
-    /// board at this mod. Mods that already work have none.
+    /// The card's gold "Donate toward full Coop support" flag, which opens the commissions board at this mod: only for a
+    /// mod marked "commission" in supported-mods.json, that is one on the board taking donations.
     /// </summary>
-    public bool WantsCoopPatch => Mod.Status is "Partial" or "Broken";
+    public bool WantsCoopPatch => Mod.Commission;
 
     /// <summary>Any of its module ids is installed on this PC.</summary>
     [ObservableProperty] private bool _installed;
