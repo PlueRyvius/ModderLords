@@ -35,6 +35,17 @@
             <TextBlock Foreground="{DynamicResource Foreground}" Opacity="0.85" TextWrapping="Wrap" Margin="0,3,0,10" LineHeight="20" MaxWidth="980" HorizontalAlignment="Left"
                        Text="{l:T 'What ModderLords does to make mods work in co-op. Mods installed on this PC are listed first; click a mod for the details. A mod not listed here still gets everything under For every mod.'}" />
 
+            <!-- The commissions board: where a mod that is missing here, or only partly works, gets its Coop patch funded. -->
+            <Border BorderBrush="{DynamicResource WarningBorder}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,14"
+                    Background="{DynamicResource GoldBackground}" MaxWidth="980" HorizontalAlignment="Left">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource CoopPatchButton}" Margin="12,0,0,0" Padding="14,4" FontSize="14" VerticalAlignment="Center"
+                            Content="{l:T 'Open the commissions board'}" Command="{Binding OpenBoardCommand}" />
+                    <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource GoldForeground}" LineHeight="19"
+                               Text="{l:T 'Your mod not here, or only partly working? Request it on the commissions board, or donate toward its Coop patch. Donations pay for the AI compute the work takes, and every patch is released free for everyone.'}" />
+                </DockPanel>
+            </Border>
+
             <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="6" Padding="10,6,12,6" Margin="0,0,0,14" Background="{DynamicResource ControlBackground}">
                 <Expander IsExpanded="{Binding GeneralExpanded}" HorizontalContentAlignment="Stretch">
                     <Expander.Header>
@@ -136,6 +147,18 @@
                                                     <Run Text="&#x2713;" /> <Run Text="{l:T 'Installed'}" />
                                                 </TextBlock>
                                             </Border>
+                                            <!-- Partly works or Does not work: opens the commissions board at this mod. A button in the
+                                                 header takes the click, so pressing it does not fold the card open. -->
+                                            <Button Style="{StaticResource CoopPatchButton}" Margin="10,0,0,0" Padding="12,3" FontSize="13" VerticalAlignment="Center"
+                                                    Visibility="{Binding WantsCoopPatch, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.OpenOnBoardCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=1}}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="{l:T 'Opens this mod on the commissions board in your browser, to donate toward full Coop support. If it is not on the board yet, the request form is filled in for you.'}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xEA86;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                                    <TextBlock Text="{l:T 'Donate toward full Coop support'}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
                                         </WrapPanel>
                                         <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Foreground}" Opacity="0.8" TextWrapping="Wrap" Margin="0,2,0,0" />
                                     </StackPanel>

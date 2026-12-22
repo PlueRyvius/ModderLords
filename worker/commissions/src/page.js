@@ -1,7 +1,7 @@
 // The board's pages, built on the server. Every value from the database or a form goes through esc(). The public page
 // runs no script of its own; the only script is Cloudflare Turnstile's, when it is set up.
 
-import { money, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from "./data.js";
+import { findMod, money, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from "./data.js";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -38,7 +38,7 @@ label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#c9c6be}
 input,textarea,select{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid #3a3f47;background:#15171a;color:#f5f3ee;font:15px system-ui,sans-serif}
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .msg{padding:14px 18px;border-radius:10px;background:#163221;color:#7fd6a0}.msg.bad{background:#3a1616;color:#f0a0a0}
-.empty{color:#9d9a92}
+.empty{color:#9d9a92}.mod.wanted{border-color:#f0b35a;box-shadow:0 0 0 2px #f0b35a55}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #2c3037;text-align:left;vertical-align:top}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.row label{flex:1 1 140px}
 .scroll{overflow-x:auto}
@@ -50,7 +50,7 @@ function shell(title, body, { turnstile = false } = {}) {
 <body><main class="wrap">${body}</main></body></html>`;
 }
 
-function modCard(m, supportUrl) {
+function modCard(m, supportUrl, wanted = false) {
   const pct = m.goal_cents ? Math.min(100, Math.round((m.raised_cents / m.goal_cents) * 100)) : 0;
   const progress = m.goal_cents
     ? `<div class="bar"><i class="${m.status}" style="width:${pct}%"></i></div>
@@ -60,7 +60,7 @@ function modCard(m, supportUrl) {
     ? `<a class="btn line" href="${esc(m.release_link)}" rel="noopener">Download free</a>`
     : m.status === "funding" ? `<a class="btn line" href="${esc(supportUrl)}" rel="noopener">Donate</a>` : "";
   const name = m.link ? `<a href="${esc(m.link)}" rel="noopener nofollow">${esc(m.name)}</a>` : esc(m.name);
-  return `<article class="card mod">
+  return `<article class="card mod${wanted ? " wanted" : ""}" id="mod-${Number(m.id)}">
 <div class="top"><h2>${name}</h2><span class="badge ${m.status}">${LABEL[m.status]}</span></div>
 <div class="meta">${SIZE_LABEL[m.size]}${m.note ? ` · ${esc(m.note)}` : ""}</div>
 ${progress}
@@ -68,8 +68,14 @@ ${action}
 <div class="meta">Not affiliated with or endorsed by the mod&#39;s author.</div></article>`;
 }
 
-export function boardPage(mods, { filter = "all", supportUrl, siteKey, message } = {}) {
-  const shown = filter === "all" ? mods : mods.filter((m) => m.status === filter);
+export function boardPage(mods, { filter = "all", supportUrl, siteKey, message, wanted } = {}) {
+  // The mod the visitor came for goes first, whatever the filter, so its Donate button is the first thing they see.
+  const match = wanted?.name || wanted?.link ? findMod(mods, wanted) : null;
+  const shown = [...(match ? [match] : []), ...(filter === "all" ? mods : mods.filter((m) => m.status === filter)).filter((m) => m !== match)];
+  const ask = match ? null : wanted?.name || wanted?.link ? wanted : null;
+  const came = match
+    ? `<div class="msg" role="status">${esc(match.name)} is on the board, first below.${match.status === "funding" ? " To donate toward it, put its name in your Buy Me a Coffee message." : ""}</div>`
+    : ask ? `<div class="msg" role="status">${ask.name ? esc(ask.name) : "That mod"} isn&#39;t on the board yet. <a href="#request">Request it</a>: the form is filled in for you.</div>` : "";
   const filters = ["all", ...PUBLIC_STATUSES].map((f) =>
     `<a href="/${f === "all" ? "" : `?status=${f}`}" class="${f === filter ? "on" : ""}"${f === filter ? ' aria-current="page"' : ""}>${f === "all" ? "All" : LABEL[f]}</a>`).join("");
   const msg = message ? `<div class="msg${message.bad ? " bad" : ""}" role="status">${esc(message.text)}</div>` : "";
@@ -79,13 +85,13 @@ export function boardPage(mods, { filter = "all", supportUrl, siteKey, message }
 <h1>Help bring your favourite mod to Coop</h1>
 <p class="lead">Donations cover the AI compute it takes to make a Coop patch. When a mod&#39;s donations are enough, I work on it and release the patch free for everyone. A donation doesn&#39;t buy the patch or anything else.</p>
 </div><a class="btn" href="#request">Request a mod</a></header>
-${msg}
+${msg}${came}
 <section class="stats" aria-label="Totals">
 <div class="card stat"><small>Taking donations</small><b>${mods.filter((m) => m.status === "funding").length}</b></div>
 <div class="card stat"><small>Patches released</small><b>${mods.filter((m) => m.status === "released").length}</b></div>
 </section>
 <nav class="filters" aria-label="Filter by status">${filters}</nav>
-<section class="grid">${shown.length ? shown.map((m) => modCard(m, supportUrl)).join("") : '<p class="empty">Nothing here yet.</p>'}</section>
+<section class="grid">${shown.length ? shown.map((m) => modCard(m, supportUrl, m === match)).join("") : '<p class="empty">Nothing here yet.</p>'}</section>
 <section id="request" class="card how">
 <div><h2>How it works</h2><ol>
 <li>Request a mod. I check how big the job is.</li>
@@ -97,8 +103,8 @@ ${msg}
 </ol></div>
 <form class="stack" method="post" action="/request">
 <h2>Request a mod</h2>
-<label>Mod name<input name="mod_name" required maxlength="${LIMITS.name}"></label>
-<label>Workshop or Nexus link<input name="link" type="url" maxlength="${LIMITS.link}" placeholder="https://"></label>
+<label>Mod name<input name="mod_name" required maxlength="${LIMITS.name}"${ask?.name ? ` value="${esc(ask.name)}"` : ""}></label>
+<label>Workshop or Nexus link<input name="link" type="url" maxlength="${LIMITS.link}" placeholder="https://"${ask?.link ? ` value="${esc(ask.link)}"` : ""}></label>
 <label>What breaks in Coop?<textarea name="details" rows="3" maxlength="${LIMITS.details}"></textarea></label>
 <label>Contact, optional (e.g. Discord name)<input name="contact" maxlength="${LIMITS.contact}"></label>
 <div class="trap" aria-hidden="true"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>

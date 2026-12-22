@@ -170,8 +170,10 @@ export default {
       const status = url.searchParams.get("status");
       const filter = data.PUBLIC_STATUSES.includes(status) ? status : "all";
       const mods = await data.publicMods(env.DB);
+      // ?mod=&link=: the ModderLords app sends players here for one mod. Its card goes first, or the form is filled in.
+      const wanted = { name: data.clean(url.searchParams.get("mod"), data.LIMITS.name), link: data.cleanLink(url.searchParams.get("link")) };
       return html(200, boardPage(mods, {
-        filter, supportUrl: env.SUPPORT_URL, siteKey: env.TURNSTILE_SITE_KEY,
+        filter, wanted, supportUrl: env.SUPPORT_URL, siteKey: env.TURNSTILE_SITE_KEY,
         message: MESSAGES[url.searchParams.get("m")],
       }), CSP_PUBLIC, { "Cache-Control": "no-cache" });
     }

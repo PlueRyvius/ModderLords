@@ -98,6 +98,18 @@
                 <TextBlock Text="{l:T 'Suggest a mod to make work with Coop'}" FontWeight="Bold" FontSize="18" />
                 <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,4,0,10" LineHeight="20"
                            Text="{l:T 'Paste the mod\&#x27;s page on Nexus Mods or the Steam Workshop and give its name, or vote for one already listed. One vote per mod from each internet connection.'}" />
+                <!-- The commissions board: the same mods, funded. Votes say what players want; donations there pay for the
+                     AI compute a patch takes. Each row below opens the board at that mod. -->
+                <Border BorderBrush="{DynamicResource WarningBorder}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,12"
+                        Background="{DynamicResource GoldBackground}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource CoopPatchButton}" Margin="12,0,0,0" Padding="12,3" VerticalAlignment="Center"
+                                Content="{l:T 'Open the commissions board'}" Command="{Binding OpenBoardCommand}"
+                                ToolTip="{Binding BoardUrl}" />
+                        <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource GoldForeground}"
+                                   Text="{l:T 'Want it sooner? Donations on the commissions board pay for the AI compute a Coop patch takes, and every patch is released free for everyone. Use Donate toward it on a mod below, or request a mod there.'}" />
+                    </DockPanel>
+                </Border>
                 <Grid Margin="0,0,0,4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="2*" />
@@ -134,6 +146,11 @@
                                     <Button DockPanel.Dock="Right" Content="{Binding VoteLabel}" ToolTip="{Binding VoteTip}" MinWidth="80"
                                             Command="{Binding DataContext.ToggleVoteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                             CommandParameter="{Binding}" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource CoopPatchButton}" Margin="0,0,8,0" Padding="12,3" VerticalAlignment="Center"
+                                            Content="{l:T 'Donate toward it'}"
+                                            Command="{Binding DataContext.OpenOnBoardCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip="{l:T 'Opens this mod on the commissions board in your browser, to donate toward its Coop patch. If it is not on the board yet, the request form is filled in for you.'}" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock>
                                             <Hyperlink Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"

@@ -27,6 +27,38 @@ export function cleanLink(value) {
   }
 }
 
+/**
+ * The mod a Nexus or Steam Workshop link points at, as "nexus:123" or "steam:456", whatever form the link took; null
+ * for any other link. The same rules as the app's ModSuggestionLink.Parse, so the app and the board agree on a mod.
+ */
+export function modKey(value) {
+  let url;
+  try { url = new URL(String(value ?? "").trim()); } catch { return null; }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  const host = url.hostname.toLowerCase();
+  if (host === "nexusmods.com" || host === "www.nexusmods.com") {
+    const m = url.pathname.match(/^\/(?:games\/)?mountandblade2bannerlord\/mods\/(\d{1,9})(?:\/|$)/i);
+    return m ? `nexus:${Number(m[1])}` : null;
+  }
+  if (host === "steamcommunity.com" || host === "www.steamcommunity.com") {
+    if (!/^\/(?:sharedfiles|workshop)\/filedetails\/?$/i.test(url.pathname)) return null;
+    const id = url.searchParams.get("id");
+    return id && /^\d{1,20}$/.test(id) ? `steam:${id.replace(/^0+(?=\d)/, "")}` : null;
+  }
+  return null;
+}
+
+/** The board mod a visitor came for (?mod=&link=): the same Nexus or Workshop mod, else the same name ignoring case. */
+export function findMod(mods, wanted) {
+  const key = modKey(wanted?.link);
+  if (key) {
+    const byLink = mods.find((m) => modKey(m.link) === key);
+    if (byLink) return byLink;
+  }
+  const name = wanted?.name?.toLowerCase();
+  return name ? mods.find((m) => m.name.toLowerCase() === name) ?? null : null;
+}
+
 /** "12", "12.5", "$12.50" as cents; null when not a sensible amount. */
 export function parseMoney(value) {
   const text = typeof value === "string" ? value.trim().replace(/^\$/, "") : "";

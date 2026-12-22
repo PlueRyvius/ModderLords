@@ -159,3 +159,41 @@ test("admin adds a mod, takes a payment, and promotes a request as hidden", asyn
   assert.equal(promoted.status, "hidden");
   assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM requests").get().n, 0);
 });
+
+test("modKey reads Nexus and Workshop links the way the app does", async () => {
+  const { modKey } = await import("../src/data.js");
+  assert.equal(modKey("https://www.nexusmods.com/mountandblade2bannerlord/mods/0123?tab=files"), "nexus:123");
+  assert.equal(modKey("https://nexusmods.com/games/mountandblade2bannerlord/mods/123"), "nexus:123");
+  assert.equal(modKey("https://steamcommunity.com/sharedfiles/filedetails/?id=2859238197&x=1"), "steam:2859238197");
+  assert.equal(modKey("https://steamcommunity.com/workshop/filedetails?id=007"), "steam:7");
+  assert.equal(modKey("https://example.com/mods/1"), null);
+  assert.equal(modKey("javascript:alert(1)"), null);
+});
+
+test("?mod=&link= puts that mod's card first, matched by its link", async () => {
+  const env = envWith();
+  addMod(env, { name: "Other Mod" });
+  addMod(env, { name: "Diplomacy", link: "https://www.nexusmods.com/mountandblade2bannerlord/mods/832" });
+  const page = await (await get(env, "/?mod=Something+else&link=" + encodeURIComponent("https://nexusmods.com/mountandblade2bannerlord/mods/832/"))).text();
+  assert.match(page, /Diplomacy is on the board, first below/);
+  assert.ok(page.indexOf("mod wanted") < page.indexOf("Other Mod"));
+  assert.doesNotMatch(page, /name="mod_name" required maxlength="\d+" value=/);
+});
+
+test("?mod= matches by name, ignoring case, and survives a status filter", async () => {
+  const env = envWith();
+  addMod(env, { name: "Banner Kings", status: "released" });
+  const page = await (await get(env, "/?status=funding&mod=banner%20kings")).text();
+  assert.match(page, /class="card mod wanted"/);
+});
+
+test("a mod not on the board fills in the request form, escaped", async () => {
+  const env = envWith();
+  const page = await (await get(env, "/?mod=%3Cb%3EBad%3C%2Fb%3E&link=" + encodeURIComponent("https://steamcommunity.com/sharedfiles/filedetails/?id=5"))).text();
+  assert.match(page, /isn&#39;t on the board yet/);
+  assert.match(page, /name="mod_name" required maxlength="\d+" value="&lt;b&gt;Bad&lt;\/b&gt;"/);
+  assert.match(page, /name="link"[^>]*value="https:\/\/steamcommunity\.com\/sharedfiles\/filedetails\/\?id=5"/);
+  assert.doesNotMatch(page, /<b>Bad/);
+  const bad = await (await get(env, "/?link=javascript:alert(1)")).text();
+  assert.doesNotMatch(bad, /javascript:/);
+});
