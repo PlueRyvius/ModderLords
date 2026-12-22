@@ -55,7 +55,7 @@ public class TestPlanTests
     {
         var modules = TestSuites.Modules();
         Assert.Equal("core", modules[0].Id);
-        Assert.Equal(["core", "aging", "away", "bellum", "economy", "messages", "parity", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "the-armor", "video", "world"], modules.Select(m => m.Id));
+        Assert.Equal(["core", "aging", "away", "bellum", "economy", "messages", "parity", "party", "perks", "players", "retinues", "session", "smithing", "stash", "sync", "taom", "the-armor", "video", "world"], modules.Select(m => m.Id));
         // The smithing module (Modular Smithing 2): a new world (armor), an ongoing one (upgrade), and the manual
         // suite that keeps the upgrade world.
         var smithing = TestSuites.Module("smithing")!;
@@ -151,7 +151,7 @@ public class TestPlanTests
         var picked = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, [], modules: ["sync"]);
         Assert.Equal(["core", "hero-level", "sync-basics"], picked.Select(p => p.Name));
         var none = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, []);
-        Assert.Equal(["core", "parity", "both-perks", "battle", "new-player-setup", "rejoin", "stash", "hero-level", "sync-basics", "save", "reload"], none.Select(p => p.Name));
+        Assert.Equal(["core", "parity", "upgrade", "both-perks", "battle", "new-player-setup", "rejoin", "stash", "hero-level", "sync-basics", "save", "reload"], none.Select(p => p.Name));
         var notes = new List<string>();
         var single = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: true, onlyMod: null, withOthers: false, notes, modules: ["sync", "world"]);
         Assert.Equal(["core", "sp-world"], single.Select(p => p.Name));
