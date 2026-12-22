@@ -28,7 +28,8 @@
     {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "clanRoot", "continueOnFail": true, "args": {"troop": "$troops.basicRoot"}},
     {"compare": "retinues.troopBase", "sides": ["server", "client:1"], "as": "clanTier2", "continueOnFail": true, "args": {"troop": "$troops.basicTier2"}},
     {"id": "retinues.setOption", "side": "server", "as": "aiMode", "args": {"option": "AIClanTroopsAvailability", "value": "Everywhere"}},
-    {"id": "retinues.addTroops", "side": "server", "args": {"heroName": "$me.heroName", "troop": "$sharedServer.cultureRoot", "count": 10}},
+    // Troops desert from a party over its size limit on the same tick, and suites before this one leave troops in it.
+    {"id": "retinues.addTroops", "side": "server", "args": {"heroName": "$me.heroName", "troop": "$sharedServer.cultureRoot", "count": 10, "makeRoom": "true"}},
     {"id": "retinues.partyCount", "side": "server", "as": "clanBefore", "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot"}},
     {"id": "retinues.playerParty", "side": "server", "as": "playerParty", "continueOnFail": true, "args": {"heroName": "$me.heroName", "expected": "true"}},
     {"id": "retinues.dailyTickParty", "side": "server", "args": {"heroName": "$me.heroName"}},

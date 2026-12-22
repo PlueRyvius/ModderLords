@@ -1872,7 +1872,8 @@ public static class Steps
 
     /// <summary>
     /// Server: adds <c>count</c> of a troop (<c>troop</c>) to a hero's party (<c>heroName</c>), each with <c>xp</c>
-    /// experience, as recruiting and battles do.
+    /// experience, as recruiting and battles do. With <c>makeRoom</c> "true" the party's other troops (not heroes) leave
+    /// first, so the added ones fit its size limit.
     /// </summary>
     private static IEnumerable<StepWait?> AddTroops(StepContext ctx)
     {
@@ -1880,6 +1881,14 @@ public static class Steps
         var party = hero.PartyBelongedTo ?? throw new StepFailedException($"{hero.Name} has no party");
         var troop = TroopArg(ctx).Base;
         var count = ctx.ArgInt("count", 1);
+        // makeRoom: troops desert from a party over its size limit on the daily tick, so a suite that counts troops
+        // across one first drops what earlier suites in the same world left in the party.
+        if (ctx.HasArg("makeRoom") && ctx.Arg("makeRoom") == "true")
+        {
+            foreach (var e in party.MemberRoster.GetTroopRoster().Where(e => !e.Character.IsHero).ToList())
+                party.MemberRoster.AddToCounts(e.Character, -e.Number, woundedCount: -e.WoundedNumber);
+            ctx.Assert(party.MemberRoster.TotalManCount + count <= party.Party.PartySizeLimit, $"{party.Name} holds {party.Party.PartySizeLimit}, too few for {count} more");
+        }
         party.MemberRoster.AddToCounts(troop, count);
         var xp = ctx.ArgInt("xp", 0);
         if (xp > 0) party.MemberRoster.AddXpToTroop(troop, xp * count);
@@ -2004,7 +2013,8 @@ public static class Steps
 
     /// <summary>
     /// Server: fires the daily party tick for a hero's (<c>heroName</c>) party <c>times</c> times (1 by default), as a
-    /// day passing does: daily troop training runs on it.
+    /// day passing does: daily troop training runs on it, and so does desertion from a party over its size limit. Reports
+    /// the party's <c>limit</c>, <c>sizeBefore</c> and <c>sizeAfter</c>, and logs its troops before and after.
     /// </summary>
     private static IEnumerable<StepWait?> DailyTickParty(StepContext ctx)
     {
@@ -2014,7 +2024,13 @@ public static class Steps
             .FirstOrDefault(m => m.Name == "Invoke" && m.GetParameters().Length == 1)
             ?? throw new StepFailedException($"{tick.GetType().Name} has no Invoke(party)");
         var times = ctx.ArgInt("times", 1);
+        string Roster() => string.Join(", ", party.MemberRoster.GetTroopRoster().Select(e => $"{e.Character.StringId}={e.Number}"));
+        ctx.Report("limit", party.Party.PartySizeLimit);
+        ctx.Report("sizeBefore", party.MemberRoster.TotalManCount);
+        ctx.Log($"before: {party.MemberRoster.TotalManCount} of {party.Party.PartySizeLimit}, morale {party.Morale:0}: {Roster()}");
         for (var i = 0; i < times; i++) invoke.Invoke(tick, new object[] { party });
+        ctx.Report("sizeAfter", party.MemberRoster.TotalManCount);
+        ctx.Log($"after: {party.MemberRoster.TotalManCount} of {party.Party.PartySizeLimit}, morale {party.Morale:0}: {Roster()}");
         ctx.Report("value", times);
         yield break;
     }
