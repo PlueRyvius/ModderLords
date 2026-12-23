@@ -118,6 +118,8 @@ public static partial class Steps
         var before = CountIn(source, troop);
         if (failure == null)
         {
+            // The screen redraws the row the player picked, so pick it first, as a click does.
+            Select(troop, side == main);
             var command = new PartyScreenLogic.PartyCommand();
             command.FillForTransferTroop(side, member, troop, count, 0, -1);
             logic.AddCommand(command);
@@ -127,6 +129,18 @@ public static partial class Steps
         yield return ctx.Until(() => ActiveState is not PartyState, "the party screen to close", Sync);
         if (failure != null) throw new StepFailedException(failure);
         ctx.Report("value", count);
+    }
+
+    /// <summary>Selects a troop's row on the open party screen.</summary>
+    private static void Select(CharacterObject troop, bool mainParty)
+    {
+        var screen = TaleWorlds.ScreenSystem.ScreenManager.TopScreen ?? throw new StepFailedException("no screen is open");
+        var vm = screen.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            .Select(f => f.GetValue(screen)).OfType<TaleWorlds.CampaignSystem.ViewModelCollection.Party.PartyVM>().FirstOrDefault()
+            ?? throw new StepFailedException($"{screen.GetType().Name} has no party view");
+        var row = (mainParty ? vm.MainPartyTroops : vm.OtherPartyTroops).FirstOrDefault(r => r.Character == troop)
+            ?? throw new StepFailedException($"the party screen shows no {troop.StringId}");
+        vm.SetSelectedCharacter(row);
     }
 
     /// <summary>
