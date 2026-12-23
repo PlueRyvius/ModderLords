@@ -1696,7 +1696,8 @@ public static partial class Steps
     }
 
     /// <summary>
-    /// Errors and exceptions Retinues wrote to its own log since retinues.health ran (or the whole log). <c>ignore</c>:
+    /// Errors and exceptions Retinues wrote to its own log since retinues.health ran, or since this
+    /// game started: the log carries over from earlier runs. <c>ignore</c>:
     /// text that marks an error this suite expects (written to the evidence, not failed on).
     /// </summary>
     private static IEnumerable<StepWait?> NoErrors(StepContext ctx)
@@ -1704,6 +1705,9 @@ public static partial class Steps
         var ignore = ctx.Arg("ignore", "");
         bool Ignored(string line) => ignore.Length > 0 && line.IndexOf(ignore, StringComparison.OrdinalIgnoreCase) >= 0;
         var start = ctx.State.TryGetValue("retinues.logStart", out var s) && s is long l ? l : 0L;
+        var gameStart = System.Diagnostics.Process.GetCurrentProcess().StartTime.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        bool BeforeThisGame(string line) =>
+            line.Length > 20 && line[20] == ']' && string.CompareOrdinal(line.Substring(1, 19), gameStart) < 0;
         var errors = new List<string>();
         var evidence = new List<string>(); // each error with the stack lines that follow it
         if (File.Exists(LogFile))
@@ -1716,7 +1720,7 @@ public static partial class Steps
             while ((line = reader.ReadLine()) != null)
             {
                 if (line.StartsWith("[", StringComparison.Ordinal)) inError = false;
-                if ((line.Contains("] [Error] ") || line.Contains("] [Critical] ")) && !Ignored(line))
+                if ((line.Contains("] [Error] ") || line.Contains("] [Critical] ")) && !BeforeThisGame(line) && !Ignored(line))
                 {
                     errors.Add(line);
                     evidence.Add(line);
