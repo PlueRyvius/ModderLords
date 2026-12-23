@@ -1,0 +1,48 @@
+{
+  // Captains in a battle: 1 in N of a troop spawns as its captain. Single player swaps the captain in where the game's
+  // own supplier hands out troops; Coop has its own supplier, so on an unfixed build no captain spawns in Coop. A captain
+  // is in no party: killed, it must take one base troop off the party on both sides. A casualty Coop's server cannot match
+  // to a troop in the party is dropped, which would show here as a party one man too big.
+  "api": 2,
+  "name": "captains-battle",
+  "mode": "both",
+  "description": "A player's troop with an enabled captain fights a battle: captains spawn, two are struck down, and the party loses exactly the killed on both sides and never holds a captain.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    {"id": "Retinues.health", "side": "game"},
+    {"id": "Retinues.health", "side": "player", "mode": "coop"},
+    {"id": "game.whoAmI", "side": "player", "as": "me"},
+    {"id": "hero.addGold", "side": "game", "args": {"heroName": "$me.heroName", "amount": 20000}},
+    {"id": "retinues.ready", "side": "player"},
+    {"id": "retinues.preset", "side": "game", "args": {"preset": "Default"}},
+    {"id": "retinues.preset", "side": "player", "mode": "coop", "args": {"preset": "Default"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "EditingRestriction", "value": "None"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "EditingRestriction", "value": "None"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "EnableDoctrines", "value": "true"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "EnableDoctrines", "value": "true"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "CaptainSpawnRate", "value": "10"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "CaptainSpawnRate", "value": "10"}},
+    {"id": "retinues.giveFief", "side": "game", "args": {"heroName": "$me.heroName", "town": "town_EN1"}},
+    {"id": "retinues.ensureTroops", "side": "player", "as": "troops"},
+    {"id": "retinues.doctrine", "side": "game", "args": {"heroName": "$me.heroName", "doctrine": "doc_troops_captains", "setAcquired": "true", "expectedAcquired": "true"}},
+    {"compare": "retinues.doctrine", "sides": ["game", "player"], "args": {"heroName": "$me.heroName", "doctrine": "doc_troops_captains", "expectedAcquired": "true"}},
+    {"id": "retinues.makeCaptain", "side": "player", "as": "captain", "args": {"troop": "$troops.basicRoot"}},
+    {"id": "retinues.action", "side": "player", "args": {"troop": "$captain.value", "action": "ToggleCaptainEnabled"}},
+    {"compare": "retinues.captain", "sides": ["game", "player"], "args": {"troop": "$troops.basicRoot", "expectedEnabled": "true"}},
+    {"id": "settlement.leave", "side": "player"},
+    {"id": "retinues.addTroops", "side": "game", "as": "added", "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 20}},
+    {"compare": "retinues.partyCount", "sides": ["game", "player"], "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot", "expected": "$added.value"}},
+    {"id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": {"heroName": "$me.heroName", "alone": true}},
+    {"id": "retinues.watchBattle", "side": "player", "args": {"troop": "$troops.basicRoot", "downCaptains": 2}},
+    {"id": "battle.fight", "side": "player", "timeoutSeconds": 900, "args": {"enemy": "$enemy.value", "battleSeconds": 480, "men": 21}},
+    {"id": "game.pause", "side": "game"},
+    // Single player counts a troop each time the game asks for it, so its number of captains varies; Coop's is 1 in 10.
+    {"id": "retinues.battleWatched", "side": "player", "as": "fought", "mode": "singleplayer", "args": {"minCaptains": 1, "minCaptainsFallen": 1}},
+    {"id": "retinues.battleWatched", "side": "player", "as": "fought", "mode": "coop", "args": {"minCaptains": 2, "maxCaptains": 3, "minCaptainsFallen": 2}},
+    {"compare": "retinues.partyAfterBattle", "sides": ["game", "player"], "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot", "captain": "$captain.value", "before": "$added.value", "killed": "$fought.killed"}},
+    {"id": "retinues.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true}
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  // Equipment sets by battle type: a set unticked for field battles must not be worn in one. The troop gets a second,
+  // empty set that is off for field battles. Retinues steps in only when two or more sets fit the battle; with exactly one
+  // it leaves the choice to the game, which mixes gear from all of the troop's battle sets. Same code in both modes, so
+  // this is expected to fail in single player and Coop until that is fixed upstream or in the fork.
+  "api": 2,
+  "name": "battle-sets",
+  "mode": "both",
+  "description": "A troop with a second set switched off for field battles fights one: every soldier wears the set that is on.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    {"id": "Retinues.health", "side": "game"},
+    {"id": "Retinues.health", "side": "player", "mode": "coop"},
+    {"id": "game.whoAmI", "side": "player", "as": "me"},
+    {"id": "hero.addGold", "side": "game", "args": {"heroName": "$me.heroName", "amount": 20000}},
+    {"id": "retinues.ready", "side": "player"},
+    {"id": "retinues.preset", "side": "game", "args": {"preset": "Default"}},
+    {"id": "retinues.preset", "side": "player", "mode": "coop", "args": {"preset": "Default"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "EditingRestriction", "value": "None"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "EditingRestriction", "value": "None"}},
+    {"id": "retinues.giveFief", "side": "game", "args": {"heroName": "$me.heroName", "town": "town_EN1"}},
+    {"id": "retinues.ensureTroops", "side": "player", "as": "troops"},
+    {"id": "retinues.createSet", "side": "player", "as": "set", "args": {"troop": "$troops.basicRoot", "answer": "empty"}},
+    {"id": "retinues.setBattleType", "side": "player", "args": {"troop": "$troops.basicRoot", "set": "$set.value", "type": "Field", "value": "false"}},
+    {"compare": "retinues.troop", "sides": ["game", "player"], "args": {"troop": "$troops.basicRoot"}},
+    {"id": "settlement.leave", "side": "player"},
+    {"id": "retinues.addTroops", "side": "game", "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 20}},
+    {"id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": {"heroName": "$me.heroName", "alone": true}},
+    {"id": "retinues.watchBattle", "side": "player", "args": {"troop": "$troops.basicRoot"}},
+    {"id": "battle.fight", "side": "player", "timeoutSeconds": 900, "args": {"enemy": "$enemy.value", "battleSeconds": 480, "men": 21}},
+    {"id": "game.pause", "side": "game"},
+    {"id": "retinues.battleWatched", "side": "player", "continueOnFail": true, "args": {"checkSets": "true"}},
+    {"id": "retinues.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true}
+  ]
+}
