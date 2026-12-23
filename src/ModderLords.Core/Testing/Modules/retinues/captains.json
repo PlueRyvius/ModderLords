@@ -1,0 +1,41 @@
+{
+  // Captain variants in the troop editor. A captain is in none of the clan's rosters, so a co-op server that checks an
+  // edited troop against those rosters refuses every edit of a captain ("That troop is not one of yours on the server").
+  "api": 2,
+  "name": "captains",
+  "mode": "both",
+  "description": "A player makes a captain of a retinue, an elite troop and a basic troop, enables each, and equips one; both sides agree after each.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "id": "retinues.clanRetinues", "side": "player", "as": "retinue", "args": { "heroName": "$me.heroName", "expected": "some" } },
+    { "id": "retinues.makeCaptain", "side": "player", "as": "retinueCaptain", "args": { "troop": "$retinue.troop" } },
+    { "id": "retinues.action", "side": "player", "args": { "troop": "$retinueCaptain.value", "action": "ToggleCaptainEnabled" } },
+    { "compare": "retinues.captain", "sides": ["game", "player"], "args": { "troop": "$retinue.troop", "expectedEnabled": "true" } },
+    { "id": "retinues.makeCaptain", "side": "player", "as": "eliteCaptain", "args": { "troop": "$troops.eliteRoot" } },
+    { "id": "retinues.action", "side": "player", "args": { "troop": "$eliteCaptain.value", "action": "ToggleCaptainEnabled" } },
+    { "compare": "retinues.captain", "sides": ["game", "player"], "args": { "troop": "$troops.eliteRoot", "expectedEnabled": "true" } },
+    // The player's game and the server may make the captain from different stubs; the editor must end on the server's.
+    { "id": "retinues.makeCaptain", "side": "player", "mode": "coop", "as": "basicCaptain", "args": { "troop": "$troops.basicRoot", "otherStub": "true" } },
+    { "id": "retinues.makeCaptain", "side": "player", "mode": "singleplayer", "as": "basicCaptain", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.action", "side": "player", "args": { "troop": "$basicCaptain.value", "action": "ToggleCaptainEnabled" } },
+    { "compare": "retinues.captain", "sides": ["game", "player"], "args": { "troop": "$troops.basicRoot", "expectedEnabled": "true" } },
+    // Any other edit of a captain takes the same path.
+    { "id": "retinues.equip", "side": "player", "as": "equip", "args": { "troop": "$basicCaptain.value", "slot": "Head" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "args": { "troop": "$basicCaptain.value", "expectedItem": "$equip.item" } },
+    { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true }
+  ]
+}
