@@ -138,6 +138,7 @@ public static partial class Steps
         InGameTests.Register("retinues.edit", StepSide.Client, Edit);
         InGameTests.Register("retinues.staysLocal", StepSide.Client, StaysLocal);
         InGameTests.Register("retinues.staged", StepSide.Any, Staged);
+        RegisterKingdom();
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------
