@@ -1,0 +1,48 @@
+{
+  // Editor actions that depend on something only the player's game knows. The server runs an edit again from its name
+  // and the recorded pop-up answers, so a warning shown once per page, preview mode, or a set created outside the
+  // relayed actions can make it do something else than the player did.
+  "api": 2,
+  "name": "editor-local-state",
+  "mode": "both",
+  "description": "Preview mode never changes the troop; a cancelled skill warning changes nothing and the next click lowers the skill on both sides; a troop's first civilian set is created on both sides; view-only actions are not sent or greyed out.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "id": "retinues.staysLocal", "side": "player", "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "actions": "OpenManual,SetShowCrafted" } },
+    { "id": "retinues.gate", "side": "player", "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "open": "OpenManual,SetShowCrafted,SelectNextSet,SetPreviewMode,CopyEquipment", "closed": "Rename,EquipItem,SkillIncrease,ToggleCaptainMode" } },
+    // Captain mode makes a captain the first time only; after that it switches the view, for a clan member too.
+    { "id": "retinues.makeCaptain", "side": "player", "args": { "troop": "$troops.eliteRoot" } },
+    { "compare": "retinues.captain", "sides": ["game", "player"], "args": { "troop": "$troops.eliteRoot", "expectedEnabled": "false" } },
+    { "id": "retinues.staysLocal", "side": "player", "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "actions": "ToggleCaptainMode" } },
+    { "id": "retinues.gate", "side": "player", "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.eliteRoot", "open": "ToggleCaptainMode", "closed": "ToggleCaptainEnabled" } },
+    // Preview mode.
+    { "id": "retinues.equip", "side": "player", "as": "worn", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
+    { "id": "retinues.previewEdit", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "expectedItem": "$worn.item" } },
+    // The skill warning, shown only when training takes time.
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "TrainingTakesTime", "value": "True" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "TrainingTakesTime", "value": "True" } },
+    { "id": "retinues.decreaseSkill", "side": "player", "as": "lowered", "args": { "troop": "$troops.basicRoot" } },
+    { "compare": "retinues.skillValue", "sides": ["game", "player"], "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "skill": "$lowered.skill", "expected": "$lowered.value" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    // A troop's first civilian set.
+    { "id": "retinues.dropCivilianSets", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot" } },
+    { "id": "retinues.createFirstCivilian", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true }
+  ]
+}
