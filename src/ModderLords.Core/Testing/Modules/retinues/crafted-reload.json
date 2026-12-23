@@ -1,0 +1,21 @@
+{
+  // A new server on the world crafted saved, and a player's game that never saw the weapon being made: both must have it, and
+  // the troop must still hold it.
+  "api": 2,
+  "name": "crafted-reload",
+  "mode": "coop",
+  "after": "crafted",
+  "description": "After a server restart, the smithed weapon is the same item on both sides and the clan's troop still holds it.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    {"id": "Retinues.health", "side": "server"},
+    {"id": "Retinues.health", "side": "client:1"},
+    {"id": "retinues.ready", "side": "client:1"},
+    {"compare": "retinues.craftedItem", "sides": ["server", "client:1"], "args": {"item": "$crafted/sword.value"}},
+    {"compare": "retinues.troop", "sides": ["server", "client:1"], "args": {"troop": "$crafted/troops.basicRoot", "slot": "Weapon0", "expectedItem": "$crafted/sword.value"}},
+    {"id": "retinues.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "client:1", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

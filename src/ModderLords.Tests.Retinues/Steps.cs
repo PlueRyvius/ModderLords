@@ -140,6 +140,7 @@ public static partial class Steps
         InGameTests.Register("retinues.staged", StepSide.Any, Staged);
         RegisterLocalState();
         RegisterBattle();
+        RegisterItems();
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------
