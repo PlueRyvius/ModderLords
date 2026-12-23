@@ -83,7 +83,12 @@ internal static class SmokeCharacterCreation
                 var cultures = content.GetCultures().ToList();
                 if (cultures.Count > 0)
                 {
-                    var culture = cultures[Random.Next(cultures.Count)];
+                    // A test suite may ask for a culture (playerCulture); otherwise any.
+                    var wanted = ModderLords.Testing.TestRunInfo.PlayerCulture;
+                    var culture = cultures.FirstOrDefault(c => string.Equals(c.StringId, wanted, StringComparison.OrdinalIgnoreCase))
+                        ?? cultures[Random.Next(cultures.Count)];
+                    if (wanted != null && !string.Equals(culture.StringId, wanted, StringComparison.OrdinalIgnoreCase))
+                        Log.Warn($"smoke test: the run asked for culture {wanted}, which character creation does not offer; picked {culture.StringId}");
                     content.SetSelectedCulture(culture, manager);
                     _culture = culture.Name?.ToString() ?? culture.StringId;
                 }

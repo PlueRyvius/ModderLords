@@ -6,6 +6,7 @@
   "api": 2,
   "name": "battle-sets",
   "mode": "both",
+  "manual": true,
   "description": "A troop with a second set switched off for field battles fights one: every soldier wears the set that is on.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [

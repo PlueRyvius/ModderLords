@@ -28,7 +28,7 @@
     { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
     { "id": "retinues.ensureTroops", "side": "client:1", "as": "troops" },
     { "id": "retinues.giveSkillPoints", "side": "server", "args": { "troop": "$troops.basicRoot", "amount": 1 } },
-    { "id": "retinues.action", "side": "client:1", "args": { "troop": "$troops.basicRoot", "action": "SkillIncrease", "arg": "OneHanded" } },
+    { "id": "retinues.skillUp", "side": "client:1", "args": { "troop": "$troops.basicRoot", "skill": "OneHanded" } },
     { "compare": "retinues.staged", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot", "what": "skills", "expected": "some" } },
     { "id": "retinues.equip", "side": "client:1", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
     { "compare": "retinues.staged", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot", "what": "items", "expected": "some" } },

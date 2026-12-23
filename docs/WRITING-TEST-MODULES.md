@@ -312,6 +312,8 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
   session file first, so the player makes a character even when the world was saved with them in it; a launch where
   none is made fails with `harness.newPlayer`. A suite's own `"world"` keeps its players, as `session/takeover-reload`
   needs.
+  The character is made with a random culture; `"playerCulture": "<culture id>"` (such as `battania`) picks one, and
+  such a suite starts its own launch. `retinues/join-setup` is the example.
 - **Taking over a single-player hero:** a Coop suite with `"takeover": true` imports its world (one kept in single
   player) with the test player chosen to take over its character, as the Saves tab does. `session/takeover-setup`,
   `session/takeover-check` and `session/takeover-reload` are the example, run one after another with `--suite`.

@@ -115,6 +115,11 @@ public sealed record TestPlan
     /// </summary>
     public bool NewPlayer { get; init; }
     /// <summary>
+    /// Coop: the culture (its string id, such as <c>battania</c>) the test player's character is made with when the join
+    /// makes one, instead of a random one. Use it with <see cref="NewPlayer"/>. A suite with one starts its own launch.
+    /// </summary>
+    public string? PlayerCulture { get; init; }
+    /// <summary>
     /// Coop: the world is a single-player save, imported with the test player taking over its character (this PC's
     /// most recent Steam account, which the test game signs in with).
     /// </summary>
@@ -299,6 +304,7 @@ public sealed record TestPlan
             ErrorPatterns = errorPatterns,
             After = after,
             NewPlayer = root["newPlayer"]?.GetValue<bool>() ?? false,
+            PlayerCulture = root["playerCulture"]?.GetValue<string>(),
             Takeover = takeover,
         };
     }

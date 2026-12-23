@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -16,6 +16,7 @@ using Retinues.Domain;
 using Retinues.Domain.Characters.Helpers;
 using Retinues.Domain.Characters.Services.Skills;
 using Retinues.Domain.Characters.Wrappers;
+using Retinues.Domain.Equipments.Services.Random;
 using Retinues.Domain.Equipments.Wrappers;
 using Retinues.Domain.Factions;
 using Retinues.Domain.Factions.Wrappers;
@@ -88,6 +89,7 @@ public static partial class Steps
         InGameTests.Register("retinues.lockedItem", StepSide.Server, LockedItem);
         InGameTests.Register("retinues.unlock", StepSide.Server, Unlock);
         InGameTests.Register("retinues.isUnlocked", StepSide.Any, IsUnlocked);
+        InGameTests.Register("retinues.starterItems", StepSide.Any, StarterItems);
         InGameTests.Register("retinues.stock", StepSide.Any, StockStep);
         InGameTests.Register("retinues.discard", StepSide.Client, Discard);
         InGameTests.Register("retinues.toTown", StepSide.Server, ToTown);
@@ -1231,6 +1233,68 @@ public static partial class Steps
         item.Unlock();
         ctx.Report("value", item.IsUnlocked);
         yield break;
+    }
+
+    /// <summary>
+    /// Any: the starter items Retinues unlocks for a hero's clan culture (<c>heroName</c>). For each starter slot it
+    /// counts the unlocked items of that culture or of no culture, as that hero (so the hero's own pool under Unlock
+    /// Sharing), and fails when a slot has fewer than Retinues' DefaultUnlockedAmountPerSlot while an item Retinues could
+    /// have given is still locked. Some pools are smaller than that amount: a Battanian highborn youth (Riding 5) can use
+    /// one Battanian horse and no neutral one. Such a slot must have all of its pool, and is logged. Reports <c>culture</c>, <c>serverCulture</c> (the main hero's) and
+    /// <c>lowest</c>. With <c>otherCulture</c> true (run it on the server), it fails when the hero's culture is the main
+    /// hero's, where the check proves nothing for a joining player of another culture.
+    /// </summary>
+    private static IEnumerable<StepWait?> StarterItems(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var culture = hero.Clan?.Culture ?? throw new StepFailedException($"{hero.Name} has no clan culture");
+        if (ctx.Arg("otherCulture", "false") == "true" && culture == Hero.MainHero?.Clan?.Culture)
+            throw new StepFailedException($"{hero.Name}'s clan is {culture.StringId}, the same culture as the main hero's, so this proves nothing about other cultures");
+        var target = Configuration.DefaultUnlockedAmountPerSlot.Value;
+        var slots = new[]
+        {
+            EquipmentIndex.Head, EquipmentIndex.Cape, EquipmentIndex.Body, EquipmentIndex.Gloves, EquipmentIndex.Leg,
+            EquipmentIndex.Horse, EquipmentIndex.HorseHarness, EquipmentIndex.Weapon0,
+        };
+        bool Mine(WItem it) => it.Culture?.Base == null || it.Culture.Base == culture;
+        // What Retinues may give for a slot: its rule written out here, not its picker called, so a picker that finds
+        // nothing cannot pass as an empty pool.
+        var troop = WCharacter.Get(culture.EliteBasicTroop ?? culture.BasicTroop)
+            ?? throw new StepFailedException($"{culture.StringId} has no basic troop to pick starter items for");
+        var maxTier = Math.Max(0, Math.Min(6, Configuration.DefaultUnlockedItemMaxTier.Value));
+        var pools = slots.ToDictionary(sl => sl, sl => WItem.GetEquipmentsForSlot(sl)
+            .Where(it => Mine(it) && it.Tier <= maxTier && it.IsEquippableByCharacter(troop)
+                && (troop.IsFemale || !ItemRandomizer.InvalidTokensForMale.Any(t => it.StringId.ToLowerInvariant().Contains(t))))
+            .ToList());
+        if (pools.Values.All(pool => pool.Count == 0))
+            throw new StepFailedException($"no starter items exist for {culture.StringId}, so this proves nothing");
+        string Short()
+        {
+            using (Player.ActAs(hero))
+                return string.Join(", ", slots
+                    .Where(sl => WItem.GetUnlockedItems(sl).Count(Mine) < target && pools[sl].Any(it => !it.IsUnlocked))
+                    .Select(sl => $"{sl}={WItem.GetUnlockedItems(sl).Count(Mine)} (still locked: {pools[sl].Count(it => !it.IsUnlocked)} of {pools[sl].Count})"));
+        }
+        if (ctx.Arg("expected", "true") == "true")
+        {
+            // Waits up to 25 s, then fails naming the short slots (a timeout alone would not say which).
+            var until = DateTime.UtcNow.AddSeconds(25);
+            yield return ctx.Until(() => Short().Length == 0 || DateTime.UtcNow > until, $"{culture.Name} starter items for {hero.Name}", Sync);
+            if (Short() is { Length: > 0 } shortSlots)
+                throw new StepFailedException($"{hero.Name} is short of {culture.StringId} starter items ({target} a slot): {shortSlots}");
+        }
+        var lowest = int.MaxValue;
+        using (Player.ActAs(hero))
+            foreach (var sl in slots)
+            {
+                var n = WItem.GetUnlockedItems(sl).Count(Mine);
+                ctx.Log($"{sl}: {n} unlocked {culture.StringId}/neutral item(s), {pools[sl].Count(it => it.IsUnlocked)} of the {pools[sl].Count} a starter troop may get");
+                lowest = Math.Min(lowest, n);
+            }
+        ctx.Report("culture", culture.StringId);
+        ctx.Report("serverCulture", Hero.MainHero?.Clan?.Culture?.StringId ?? "");
+        ctx.Report("lowest", lowest);
+        ctx.Report("value", Short().Length == 0);
     }
 
     /// <summary>
