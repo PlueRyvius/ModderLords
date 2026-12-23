@@ -1,0 +1,36 @@
+{
+  // Gender, culture and species with a mod that adds species. Only then does the server check that a look can be drawn,
+  // by building the editor's character model with no screen; a failure there refuses every one of these edits.
+  "api": 2,
+  "name": "species",
+  "mode": "both",
+  "description": "With a mod that adds species (TAOM): the server accepts every look its cultures have, and a troop's gender, culture and species change; each holds, and both sides agree after it.",
+  "requires": [ { "id": "Retinues" }, { "id": "TAOM" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "id": "retinues.canRender", "side": "game", "continueOnFail": true },
+    { "id": "retinues.canRender", "side": "player", "mode": "coop", "continueOnFail": true },
+    { "id": "retinues.edit", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "action": "CycleGender" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.pickSpeciesCulture", "side": "player", "as": "culture", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.edit", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "action": "SelectCulture", "answers": "$culture.value" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.pickSpecies", "side": "player", "as": "species", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.edit", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "action": "SelectRace", "answers": "$species.value" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true }
+  ]
+}

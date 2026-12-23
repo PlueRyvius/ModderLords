@@ -145,6 +145,7 @@ public static partial class Steps
         RegisterItems();
         RegisterParties();
         RegisterKingdom();
+        RegisterCompat();
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------

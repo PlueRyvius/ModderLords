@@ -1,0 +1,43 @@
+{
+  // The editor's War Sails parts. Catches: the server refusing or losing the mariner toggle, its confirm pop-up not
+  // answered the same way there (points not refunded), the Mariner skill missing on one side, and the naval battle type.
+  // In Coop it needs a server with War Sails on (modOptions.warSails) and a world made with it.
+  "api": 2,
+  "name": "war-sails",
+  "mode": "both",
+  "description": "War Sails: a troop becomes a mariner, raises the Mariner skill, stops being one through the confirm pop-up (points refunded), and a set is taken out of naval battles; each holds, and both sides agree after it.",
+  "requires": [ { "id": "Retinues" }, { "id": "NavalDLC" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops" },
+    { "id": "retinues.edit", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "action": "SetMariner", "arg": "true" } },
+    { "id": "retinues.isMariner", "side": "game", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "expected": "true" } },
+    { "id": "retinues.isMariner", "side": "player", "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "expected": "true" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.giveSkillPoints", "side": "game", "args": { "troop": "$troops.basicRoot", "amount": 5 } },
+    { "id": "retinues.skillUp", "side": "player", "args": { "troop": "$troops.basicRoot", "skill": "Mariner" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.edit", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "action": "SetMariner", "arg": "false", "answers": "y" } },
+    { "id": "retinues.isMariner", "side": "game", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "expected": "false" } },
+    { "id": "retinues.isMariner", "side": "player", "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "expected": "false" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.createSet", "side": "player", "args": { "troop": "$troops.basicRoot", "answer": "copy" } },
+    { "id": "retinues.edit", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "action": "SetNavalBattleSet", "arg": "false" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.edit", "side": "player", "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "action": "SetNavalBattleSet", "arg": "true" } },
+    { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true }
+  ]
+}
