@@ -1,0 +1,22 @@
+{
+  // A new server on the world workshops-sharing saved: the workshop must go on with the same item, with the progress in its
+  // owner's own pool. Catches a target or a player's pool lost in the save.
+  "api": 2,
+  "name": "workshops-reload",
+  "mode": "coop",
+  "after": "workshops-sharing",
+  "description": "After a server restart, the player's workshop still works on the same item and its owner alone keeps the progress.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    {"id": "Retinues.health", "side": "server"},
+    {"id": "Retinues.health", "side": "client:1"},
+    {"id": "retinues.workshopTarget", "side": "server", "as": "kept", "args": {"heroName": "$workshops-sharing/one.heroName", "expected": "$workshops-sharing/saved.value"}},
+    {"id": "retinues.pool", "side": "server", "args": {"heroName": "$workshops-sharing/one.heroName", "item": "$workshops-sharing/saved.value", "progress": "some"}},
+    {"id": "retinues.pool", "side": "server", "args": {"heroName": "$workshops-sharing/two.heroName", "item": "$workshops-sharing/saved.value", "progress": "none"}},
+    {"id": "retinues.pool", "side": "server", "args": {"heroName": "$workshops-sharing/one.heroName", "item": "$workshops-sharing/byClan.value", "progress": "unlocked"}},
+    {"id": "retinues.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "client:1", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "server", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}
