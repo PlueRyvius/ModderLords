@@ -4,7 +4,7 @@
   // and only its ruler edits them.
   "api": 2,
   "name": "kingdom-ruler",
-  "mode": "both",
+  "mode": "both", "world": "fresh",
   "description": "A player founds a kingdom, gets its troops and edits them; both sides agree and the edits hold. In Coop the edits stop when the crown passes to a vassal and work again when it returns.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [

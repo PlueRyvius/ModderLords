@@ -5,7 +5,7 @@
   // or delete.
   "api": 2,
   "name": "kingdom-vassal-clan",
-  "mode": "both",
+  "mode": "both", "world": "fresh",
   "description": "A ruler picks a vassal clan without troops: single player makes them, a Coop player's game makes none and says why. Edits and deletion of a vassal clan's troops are refused in Coop on both sides.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [

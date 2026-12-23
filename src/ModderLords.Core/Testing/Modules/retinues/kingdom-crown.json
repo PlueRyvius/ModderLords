@@ -4,7 +4,7 @@
   // loses the crown and joins another kingdom as a vassal: the first kingdom keeps its troops, for its own ruler.
   "api": 2,
   "name": "kingdom-crown",
-  "mode": "coop",
+  "mode": "coop", "world": "fresh",
   "description": "A vassal player is crowned: the server makes the kingdom's troops, the player edits one and it holds. Crown lost and gone to another kingdom, both sides still hold the same troops and refuse this player's edits.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [
