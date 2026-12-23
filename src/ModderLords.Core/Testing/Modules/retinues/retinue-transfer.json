@@ -1,0 +1,61 @@
+{
+  // Retinues never leave the main party for another party: not into a garrison, a new clan party or a companion's party.
+  // One found in a garrison can be taken out. The rule and the retinue cap (MaxRetinueRatio) run on the party screen, so
+  // in Coop on the player's game, and the server applies what the screen decided without checking either. This catches a
+  // player's game that does not know its own main party or retinues, and a server that ends with other troops than the
+  // screen showed.
+  "api": 2,
+  "name": "retinue-transfer",
+  "mode": "both",
+  "description": "The garrison, new clan party and companion party screens refuse to take the player's retinue but move regular troops, a retinue comes back out of a garrison, and upgrades stop at the retinue cap; both sides agree on every party.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 50000 } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player" },
+    { "id": "retinues.conversion", "side": "player", "as": "conv", "args": { "heroName": "$me.heroName" } },
+    { "id": "hero.addCompanion", "side": "game", "as": "companion", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "count": 4, "makeRoom": "true" } },
+    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "count": 8 } },
+    { "id": "retinues.garrisonTroops", "side": "game", "as": "garrisonRetinues", "args": { "town": "town_EN1", "troop": "$conv.retinue", "count": 2 } },
+    { "id": "retinues.rosterCount", "side": "game", "as": "garrisonSources", "args": { "town": "town_EN1", "troop": "$conv.source" } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 8 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": 4 } },
+    { "id": "retinues.rosterCount", "side": "player", "args": { "town": "town_EN1", "troop": "$conv.retinue", "expected": "$garrisonRetinues.value" } },
+    // The garrison: regular troops in, no retinue in, a retinue out.
+    { "id": "retinues.transfer", "side": "player", "args": { "screen": "garrison", "town": "town_EN1", "troop": "$conv.source", "count": 2, "blocked": "$conv.retinue" } },
+    { "id": "retinues.rosterCount", "side": "game", "args": { "town": "town_EN1", "troop": "$conv.source", "before": "$garrisonSources.value", "change": 2 } },
+    { "id": "retinues.rosterCount", "side": "player", "args": { "town": "town_EN1", "troop": "$conv.source", "before": "$garrisonSources.value", "change": 2 } },
+    { "id": "retinues.transfer", "side": "player", "args": { "screen": "garrison", "town": "town_EN1", "troop": "$conv.retinue", "count": 1, "from": "other" } },
+    { "id": "retinues.rosterCount", "side": "game", "args": { "town": "town_EN1", "troop": "$conv.retinue", "before": "$garrisonRetinues.value", "change": -1 } },
+    { "id": "retinues.rosterCount", "side": "player", "args": { "town": "town_EN1", "troop": "$conv.retinue", "before": "$garrisonRetinues.value", "change": -1 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": 5 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 6 } },
+    // A new clan party, then the same party managed.
+    { "id": "retinues.transfer", "side": "player", "args": { "screen": "newParty", "companion": "$companion.hero", "troop": "$conv.source", "count": 2, "blocked": "$conv.retinue" } },
+    { "compare": "retinues.rosterCount", "sides": ["game", "player"], "args": { "companion": "$companion.hero", "troop": "$conv.source", "expected": 2 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 4 } },
+    { "id": "retinues.transfer", "side": "player", "args": { "screen": "party", "companion": "$companion.hero", "troop": "$conv.source", "count": 1, "blocked": "$conv.retinue" } },
+    { "compare": "retinues.rosterCount", "sides": ["game", "player"], "args": { "companion": "$companion.hero", "troop": "$conv.source", "expected": 3 } },
+    { "compare": "retinues.rosterCount", "sides": ["game", "player"], "args": { "companion": "$companion.hero", "troop": "$conv.retinue", "expected": 0 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 3 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": 5 } },
+    // The cap: one retinue held, eight troops ready to convert, room for only some.
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "MaxRetinueRatio", "value": "0.2" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "MaxRetinueRatio", "value": "0.2" } },
+    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "count": 1, "makeRoom": "true" } },
+    { "id": "retinues.addTroops", "side": "game", "args": { "heroName": "$me.heroName", "troop": "$conv.source", "count": 8, "xp": 100000, "upgradeTo": "$conv.retinue" } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.source", "expected": 8 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": 1 } },
+    { "id": "retinues.convertToCap", "side": "player", "as": "cap", "args": { "troop": "$conv.source", "target": "$conv.retinue", "count": 8 } },
+    { "compare": "retinues.partyCount", "sides": ["game", "player"], "args": { "heroName": "$me.heroName", "troop": "$conv.retinue", "expected": "$cap.value" } },
+    { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true }
+  ]
+}

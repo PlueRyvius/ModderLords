@@ -141,6 +141,7 @@ public static partial class Steps
         RegisterLocalState();
         RegisterBattle();
         RegisterItems();
+        RegisterParties();
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------
