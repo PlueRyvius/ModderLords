@@ -34,7 +34,7 @@
     { "compare": "retinues.staged", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot", "what": "items", "expected": "some" } },
     // On the map nothing advances. (On v1.5.7 a new character starts inside a town.)
     { "id": "settlement.leave", "side": "client:1" },
-    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 1 } },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 1, "heroName": "$me.heroName" } },
     { "compare": "retinues.staged", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "what": "skills", "expected": "some" } },
     { "compare": "retinues.staged", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "what": "items", "expected": "some" } },
     { "id": "party.toTownGate", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },

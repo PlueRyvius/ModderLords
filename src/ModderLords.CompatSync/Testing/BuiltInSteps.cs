@@ -980,7 +980,7 @@ internal static class BuiltInSteps
     /// The <c>heroName</c> argument (a name, as game.whoAmI reports it), or <c>hero</c> (a StringId), or on a player's
     /// game, this player's hero. A player's hero is found by name: its StringId differs between the server and the game.
     /// </summary>
-    private static Hero HeroArg(StepContext ctx)
+    internal static Hero HeroArg(StepContext ctx)
     {
         if (ctx.HasArg("heroName"))
         {
