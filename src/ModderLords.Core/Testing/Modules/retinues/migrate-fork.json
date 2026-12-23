@@ -1,0 +1,26 @@
+{
+  // A Coop world hosted on the Retinues 1.x Coop fork, which kept troops per clan and kingdom
+  // (Retinues_ClanTroopsByFaction), loaded by a 2.0 server. Catches a player's clan losing its troops, or getting them
+  // on stubs other clans were given first. The world and its Coop session file (retinues-persist.sav and .json) were
+  // made by a Coop server with the fork at 1.5.14.35. Its players stay in it, so the test player may come back as one
+  // of them or make a new character: the checks do not depend on which.
+  "api": 2,
+  "name": "migrate-fork",
+  "mode": "coop",
+  "world": "retinues-persist",
+  "manual": true,
+  "description": "A Coop world from the Retinues 1.x Coop fork keeps each clan's and kingdom's own troops on 2.0, no other clan gets them, and the player's game holds the same.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "retinues.migrated", "side": "server", "continueOnFail": true },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "compare": "retinues.clanTroops", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "heroName": "$me.heroName" } },
+    { "compare": "retinues.allCustomTroops", "sides": ["server", "client:1"], "continueOnFail": true },
+    { "id": "retinues.migrated", "side": "server", "as": "afterJoin", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}
