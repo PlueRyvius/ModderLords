@@ -314,12 +314,18 @@ public static partial class Steps
     /// <summary>
     /// Player, in Coop: counts the unlock progress reports this game sends for kills. "start" (<c>action</c>) before the
     /// battle; "check" after it reports how many went out and requires <c>expected</c> of them. Also reports the battle's
-    /// kills as Retinues recorded them, by who made them: <c>hero</c>, <c>ownTroops</c>, <c>allies</c>.
+    /// kills as Retinues recorded them, by who made them: <c>hero</c>, <c>ownTroops</c>, <c>allies</c>. With
+    /// <c>alone</c> true the player fought without allies: some kills must be their troops' and none an ally's.
     /// </summary>
     private static IEnumerable<StepWait?> KillReports(StepContext ctx)
     {
         if (ctx.Arg("action", "check") == "start")
         {
+            if (!Coop.InSession)
+            {
+                ctx.Report("value", "single player: nothing is sent");
+                yield break;
+            }
             var inner = _watchedSend ?? global::Retinues.Compatibility.Coop.CoopBridge.SendAction
                 ?? throw new StepFailedException("the server has not accepted this game's Retinues");
             _watchedSend = inner;
@@ -332,16 +338,31 @@ public static partial class Steps
             ctx.Report("value", "watching");
             yield break;
         }
-        ctx.Assert(_watchedSend != null, "no reports were counted (action start first)");
+        ctx.Assert(!Coop.InSession || _watchedSend != null, "no reports were counted (action start first)");
         int Count() { lock (KillsSent) return KillsSent.Count; }
+        // Who made the kills comes first: a wrong answer there is why no report would go out.
+        var kills = CombatBehavior.GetKills() ?? new List<CombatBehavior.Kill>();
+        int hero = kills.Count(k => k.Killer.IsPlayer && k.Victim.IsEnemyTroop);
+        int own = kills.Count(k => !k.Killer.IsPlayer && k.Killer.IsPlayerTroop && k.Victim.IsEnemyTroop);
+        int allies = kills.Count(k => !k.Killer.IsPlayer && k.Killer.IsAllyTroop && k.Victim.IsEnemyTroop);
+        ctx.Log($"kills by the hero {hero}, their troops {own}, allies {allies}");
+        ctx.Report("hero", hero);
+        ctx.Report("ownTroops", own);
+        ctx.Report("allies", allies);
+        if (ctx.Arg("alone", "false") == "true")
+        {
+            ctx.Assert(own > 0, $"none of the kills went to the player's own troops (hero {hero}, allies {allies})");
+            ctx.Assert(allies == 0, $"{allies} kill(s) went to allies, but the player fought alone");
+        }
+        if (!Coop.InSession)
+        {
+            ctx.Report("value", hero + own);
+            yield break;
+        }
         yield return ctx.Settled(() => Count(), "the kill reports sent", ctx.HasArg("expected") ? ctx.ArgInt("expected") : (object?)null, timeout: Sync);
         if (global::Retinues.Compatibility.Coop.CoopBridge.SendAction != null)
             global::Retinues.Compatibility.Coop.CoopBridge.SendAction = _watchedSend;
         _watchedSend = null;
-        var kills = CombatBehavior.GetKills() ?? new List<CombatBehavior.Kill>();
-        ctx.Report("hero", kills.Count(k => k.Killer.IsPlayer && k.Victim.IsEnemyTroop));
-        ctx.Report("ownTroops", kills.Count(k => !k.Killer.IsPlayer && k.Killer.IsPlayerTroop && k.Victim.IsEnemyTroop));
-        ctx.Report("allies", kills.Count(k => !k.Killer.IsPlayer && k.Killer.IsAllyTroop && k.Victim.IsEnemyTroop));
         int amount;
         lock (KillsSent) amount = KillsSent.Sum(a => a.Skip(1).Where((_, i) => i % 2 == 1).Sum(v => int.Parse(v, CultureInfo.InvariantCulture)));
         ctx.Report("amount", amount);
