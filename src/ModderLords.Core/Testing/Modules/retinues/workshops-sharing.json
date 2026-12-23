@@ -40,7 +40,7 @@
     {"id": "retinues.pool", "side": "server", "args": {"heroName": "$one.heroName", "item": "$byClan.value", "progress": "some"}},
     {"id": "retinues.pool", "side": "server", "args": {"heroName": "$two.heroName", "item": "$byClan.value", "progress": "none"}},
     {"id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": {"days": 1, "realSeconds": 280}},
-    {"id": "retinues.itemNotices", "side": "client:1", "continueOnFail": true, "args": {"contains": "started work on unlocking|$byClan.name"}},
+    {"id": "retinues.itemNotices", "side": "client:1", "continueOnFail": true, "args": {"contains": "started work on unlocking", "item": "$byClan.name"}},
     {"id": "retinues.itemNotices", "side": "client:2", "continueOnFail": true, "args": {"absent": "started work on unlocking"}},
     {"id": "retinues.workshopDays", "side": "server", "args": {"days": 50}},
     {"id": "retinues.pool", "side": "server", "args": {"heroName": "$one.heroName", "item": "$byClan.value", "progress": "unlocked"}},

@@ -452,6 +452,8 @@ public static partial class Steps
         if (ctx.HasArg("absent"))
             foreach (var marker in ctx.Arg("absent").Split(',').Select(m => m.Trim()).Where(m => m.Length > 0))
                 ctx.Assert(!text.Contains(marker), $"{troop.StringId} still has '{marker}' (the removed troop's): {text}");
+        if (ctx.HasArg("absentItem"))
+            ctx.Assert(!text.Contains(ctx.Arg("absentItem")), $"{troop.StringId} still has '{ctx.Arg("absentItem")}' (the removed troop's): {text}");
         if (ctx.Arg("notShared", "false") == "true")
             ctx.Assert(shared.Count == 0, $"{troop.StringId}'s skill container is shared with {string.Join(", ", shared)}");
         if (ctx.HasArg("sameGenderAs"))

@@ -213,8 +213,9 @@ public static partial class Steps
         string? found = null;
         if (ctx.HasArg("contains"))
         {
-            var parts = ctx.Arg("contains").Split('|');
-            yield return ctx.Until(() => (found = Seen().FirstOrDefault(t => parts.All(p => Has(t, p)))) != null, $"a notice with '{ctx.Arg("contains")}'", Sync);
+            var parts = ctx.Arg("contains").Split('|').ToList();
+            if (ctx.HasArg("item")) parts.Add(ctx.Arg("item"));
+            yield return ctx.Until(() => (found = Seen().FirstOrDefault(t => parts.All(p => Has(t, p)))) != null, $"a notice with '{string.Join("|", parts)}'", Sync);
         }
         var seen = Seen();
         ctx.Dump("notices", string.Join("\n---\n", seen));

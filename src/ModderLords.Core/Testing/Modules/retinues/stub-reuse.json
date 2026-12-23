@@ -45,8 +45,8 @@
     { "compare": "retinues.troop", "sides": ["game", "player"], "as": "freshTroop", "continueOnFail": true, "args": { "troop": "$fresh.value", "expectedName": "Fresh Recruit" } },
     { "compare": "retinues.troopBase", "sides": ["game", "player"], "as": "freshBase", "continueOnFail": true, "args": { "troop": "$fresh.value" } },
     // None of the removed troop's values on either side.
-    { "id": "retinues.troopBase", "side": "game", "as": "freshClean", "continueOnFail": true, "args": { "troop": "$fresh.value", "absent": "Doomed Rider,$horse.item", "sameGenderAs": "$fresh.parent", "skillTotalBelow": "$maxed.value", "notFormation": "$doomedOwn.formation" } },
-    { "id": "retinues.troopBase", "side": "player", "mode": "coop", "as": "freshCleanPlayer", "continueOnFail": true, "args": { "troop": "$fresh.value", "absent": "Doomed Rider,$horse.item", "sameGenderAs": "$fresh.parent", "skillTotalBelow": "$maxed.value", "notFormation": "$doomedOwn.formation" } },
+    { "id": "retinues.troopBase", "side": "game", "as": "freshClean", "continueOnFail": true, "args": { "troop": "$fresh.value", "absent": "Doomed Rider", "absentItem": "$horse.item", "sameGenderAs": "$fresh.parent", "skillTotalBelow": "$maxed.value", "notFormation": "$doomedOwn.formation" } },
+    { "id": "retinues.troopBase", "side": "player", "mode": "coop", "as": "freshCleanPlayer", "continueOnFail": true, "args": { "troop": "$fresh.value", "absent": "Doomed Rider", "absentItem": "$horse.item", "sameGenderAs": "$fresh.parent", "skillTotalBelow": "$maxed.value", "notFormation": "$doomedOwn.formation" } },
     // Its skill container is its own, on each side.
     { "id": "retinues.troopBase", "side": "game", "as": "freshOwnSkills", "continueOnFail": true, "args": { "troop": "$fresh.value", "notShared": "true" } },
     { "id": "retinues.troopBase", "side": "player", "mode": "coop", "as": "freshOwnSkillsPlayer", "continueOnFail": true, "args": { "troop": "$fresh.value", "notShared": "true" } },
