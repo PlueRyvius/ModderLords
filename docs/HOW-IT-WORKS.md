@@ -1261,9 +1261,11 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
   in the run folder.
 - **Mod releases**: `--package` checks a mod's zip and tests the unpacked copy; upgrade worlds kept from a mod's
   released versions check that old saves still load.
-- **Suites share a world where they can.** The built-in Coop checks each read a value before they change it, so they
-  run one after another on the same world, in one launch of the server and the game. A suite that needs a fresh world
-  restarts the server on a fresh copy, and the player's game, still open, goes back to the main menu and joins again.
+- **Suites share a world where they can.** Coop suites of one module run one after another on the same world, up to 8
+  to a launch; between them, options a suite changed are put back. One that fails there runs again alone in a fresh
+  world, and that result counts; the run names it at the end. A suite that needs a fresh world (a new player, two
+  players, saving) restarts the server on a fresh copy, and the player's game, still open, goes back to the main menu
+  and joins again. `--fresh-worlds` gives every suite its own.
 - **More than one player**: a Coop suite that names `client:2` (or higher) starts that many players' games on one PC.
   So they join as separate players, each extra game reports its own Coop player id. That patch is installed only when
   the test switch names client:2 or higher; normal play and hosting never install it.
