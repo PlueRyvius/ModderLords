@@ -1,0 +1,45 @@
+{
+  // Skill-point XP from an auto-resolved battle (Send troops). Only Earn in Auto-Resolve is on, so XP the battle gives by
+  // any other way cannot pass. In Coop the server runs the rounds and its battle is not marked as a simulation, so an
+  // unfixed build takes it for a fought battle and gives none.
+  "api": 2,
+  "name": "auto-resolve-xp",
+  "mode": "both",
+  "description": "A player auto-resolves a battle with custom troops; their skill-point XP rises, and both sides show the same.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    {"id": "Retinues.health", "side": "game"},
+    {"id": "Retinues.health", "side": "player", "mode": "coop"},
+    {"id": "game.whoAmI", "side": "player", "as": "me"},
+    {"id": "hero.addGold", "side": "game", "args": {"heroName": "$me.heroName", "amount": 20000}},
+    {"id": "retinues.ready", "side": "player"},
+    {"id": "retinues.preset", "side": "game", "args": {"preset": "Default"}},
+    {"id": "retinues.preset", "side": "player", "mode": "coop", "args": {"preset": "Default"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "SkillPointsMustBeEarned", "value": "true"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "SkillPointsMustBeEarned", "value": "true"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "XpFromAutoResolve", "value": "true"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "XpFromAutoResolve", "value": "true"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "XpFromManualBattles", "value": "false"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "XpFromManualBattles", "value": "false"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "XpFromTraining", "value": "false"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "XpFromTraining", "value": "false"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "SharedSkillPointsPool", "value": "false"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "SharedSkillPointsPool", "value": "false"}},
+    {"id": "retinues.giveFief", "side": "game", "args": {"heroName": "$me.heroName", "town": "town_EN1"}},
+    {"id": "retinues.ensureTroops", "side": "player", "as": "troops"},
+    {"id": "settlement.leave", "side": "player"},
+    {"id": "retinues.addTroops", "side": "game", "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot", "count": 20}},
+    {"id": "retinues.skillPointXp", "side": "game", "as": "before", "args": {"troop": "$troops.basicRoot"}},
+    {"id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": {"heroName": "$me.heroName", "alone": true}},
+    {"id": "retinues.autoResolve", "side": "player", "timeoutSeconds": 600, "args": {"enemy": "$enemy.value", "men": 21}},
+    // Waits for the party to settle: the server ends the battle a moment after the player leaves it.
+    {"id": "retinues.partyCount", "side": "game", "args": {"heroName": "$me.heroName", "troop": "$troops.basicRoot"}},
+    {"id": "game.pause", "side": "game"},
+    {"id": "retinues.skillPointXp", "side": "game", "continueOnFail": true, "args": {"troop": "$troops.basicRoot", "abovePoints": "$before.points", "aboveXp": "$before.value"}},
+    {"compare": "retinues.skillPointXp", "sides": ["game", "player"], "args": {"troop": "$troops.basicRoot"}},
+    {"id": "retinues.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true}
+  ]
+}
