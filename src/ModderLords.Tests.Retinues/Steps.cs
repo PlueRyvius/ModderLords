@@ -1238,7 +1238,7 @@ public static partial class Steps
 
     /// <summary>
     /// Any: the starter items Retinues unlocks for a hero's clan culture (<c>heroName</c>). For each starter slot it
-    /// counts the unlocked items of that culture or of no culture, as that hero (so the hero's own pool under Unlock
+    /// counts the unlocked items of that culture (and, where the culture has too few, of no culture), as that hero (so the hero's own pool under Unlock
     /// Sharing), and fails when a slot has fewer than Retinues' DefaultUnlockedAmountPerSlot while an item Retinues could
     /// have given is still locked. Some pools are smaller than that amount: a Battanian highborn youth (Riding 5) can use
     /// one Battanian horse and no neutral one. Such a slot must have all of its pool, and is logged. Reports <c>culture</c>, <c>serverCulture</c> (the main hero's) and
@@ -1257,7 +1257,8 @@ public static partial class Steps
             EquipmentIndex.Head, EquipmentIndex.Cape, EquipmentIndex.Body, EquipmentIndex.Gloves, EquipmentIndex.Leg,
             EquipmentIndex.Horse, EquipmentIndex.HorseHarness, EquipmentIndex.Weapon0,
         };
-        bool Mine(WItem it) => it.Culture?.Base == null || it.Culture.Base == culture;
+        bool Own(WItem it) => it.Culture?.Base == culture;
+        bool Mine(WItem it) => it.Culture?.Base == null || Own(it);
         // What Retinues may give for a slot: its rule written out here, not its picker called, so a picker that finds
         // nothing cannot pass as an empty pool.
         var troop = WCharacter.Get(culture.EliteBasicTroop ?? culture.BasicTroop)
@@ -1273,8 +1274,9 @@ public static partial class Steps
         {
             using (Player.ActAs(hero))
                 return string.Join(", ", slots
-                    .Where(sl => WItem.GetUnlockedItems(sl).Count(Mine) < target && pools[sl].Any(it => !it.IsUnlocked))
-                    .Select(sl => $"{sl}={WItem.GetUnlockedItems(sl).Count(Mine)} (still locked: {pools[sl].Count(it => !it.IsUnlocked)} of {pools[sl].Count})"));
+                    .Where(sl => (WItem.GetUnlockedItems(sl).Count(Own) < target && pools[sl].Any(it => Own(it) && !it.IsUnlocked))
+                        || (WItem.GetUnlockedItems(sl).Count(Mine) < target && pools[sl].Any(it => !it.IsUnlocked)))
+                    .Select(sl => $"{sl}={WItem.GetUnlockedItems(sl).Count(Own)} own, {WItem.GetUnlockedItems(sl).Count(Mine)} with neutral (still locked: {pools[sl].Count(it => !it.IsUnlocked)} of {pools[sl].Count})"));
         }
         if (ctx.Arg("expected", "true") == "true")
         {
@@ -1289,7 +1291,7 @@ public static partial class Steps
             foreach (var sl in slots)
             {
                 var n = WItem.GetUnlockedItems(sl).Count(Mine);
-                ctx.Log($"{sl}: {n} unlocked {culture.StringId}/neutral item(s), {pools[sl].Count(it => it.IsUnlocked)} of the {pools[sl].Count} a starter troop may get");
+                ctx.Log($"{sl}: {WItem.GetUnlockedItems(sl).Count(Own)} own, {n} unlocked {culture.StringId}/neutral item(s), {pools[sl].Count(it => it.IsUnlocked)} of the {pools[sl].Count} a starter troop may get");
                 lowest = Math.Min(lowest, n);
             }
         ctx.Report("culture", culture.StringId);
