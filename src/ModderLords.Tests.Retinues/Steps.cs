@@ -388,6 +388,13 @@ public static partial class Steps
         yield return ctx.Until(() => Faction()?.RootBasic != null && Faction()!.RootElite != null,
             $"the player's {ctx.Arg("faction", "clan")} to have its own troops (was a preset picked, and does the clan hold a fief?)", Sync);
         var faction = Faction()!;
+        // In Coop the new-troops pop-up comes to this game (in single player retinues.giveFief answers it). It may have
+        // been answered already, so its absence is no failure.
+        if (Coop.InSession)
+        {
+            var until = DateTime.UtcNow.AddSeconds(8);
+            yield return ctx.Until(() => AnswerNewTroops(ctx) || DateTime.UtcNow >= until, "the new-troops pop-up", TimeSpan.FromSeconds(20));
+        }
         ctx.Log($"{faction.StringId}: {faction.Troops.Count()} troop(s): {string.Join(", ", faction.Troops.Select(t => t.StringId))}");
         ctx.Report("faction", faction.StringId);
         ctx.Report("basicRoot", faction.RootBasic.StringId);
@@ -1950,7 +1957,20 @@ public static partial class Steps
     {
         var field = ActiveQuery.Value;
         if (field == null) yield break;
-        yield return ctx.Until(() => ReferenceEquals(field.GetValue(null), data), $"the pop-up '{Title(data)}' to be on screen", TimeSpan.FromSeconds(60));
+        yield return ctx.Until(() => ReferenceEquals(field.GetValue(null), data) || (AnswerNewTroops(ctx) && false), $"the pop-up '{Title(data)}' to be on screen", TimeSpan.FromSeconds(60));
+    }
+
+    /// <summary>
+    /// A Coop player's game: answers "&lt;clan or kingdom&gt; Troops" with OK when it is the pop-up on screen. The server
+    /// sends it when a first fief gives a faction its troops, and until it is answered every later pop-up waits behind it.
+    /// </summary>
+    private static bool AnswerNewTroops(StepContext ctx)
+    {
+        if (ActiveQuery.Value?.GetValue(null) is not InquiryData { IsAffirmativeOptionShown: true, IsNegativeOptionShown: true } d
+            || d.TitleText?.EndsWith(" Troops", StringComparison.Ordinal) != true) return false;
+        Answer(d, "n");
+        ctx.Log($"answered '{d.TitleText}' with '{d.NegativeText}'");
+        return true;
     }
 
     private static readonly Lazy<FieldInfo?> ActiveQuery = new(() => AppDomain.CurrentDomain.GetAssemblies()

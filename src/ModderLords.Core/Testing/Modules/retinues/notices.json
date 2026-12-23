@@ -22,9 +22,9 @@
     // The rest of the way: the retinue unlocks.
     { "id": "retinues.addProgress", "side": "game", "args": { "heroName": "$me.heroName", "culture": "$progress.culture", "amount": 1000 } },
     { "id": "retinues.popup", "side": "player", "args": { "title": "New Retinue Acquired", "answer": "y" } },
-    // A first fief unlocks the clan's troops: "<clan> Troops", answered with OK.
+    // A first fief unlocks the clan's troops: "<clan> Troops", answered with OK (in single player by giveFief itself).
     { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
-    { "id": "retinues.popup", "side": "player", "args": { "title": " Troops", "answer": "n" } },
+    { "id": "retinues.popup", "side": "player", "mode": "coop", "args": { "title": " Troops", "answer": "n" } },
     { "id": "retinues.ensureTroops", "side": "player" },
     { "id": "retinues.noErrors", "side": "game" },
     { "id": "retinues.noErrors", "side": "player", "mode": "coop" }

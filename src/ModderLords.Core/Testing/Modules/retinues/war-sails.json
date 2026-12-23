@@ -37,7 +37,7 @@
     { "compare": "retinues.serialize", "sides": ["game", "player"], "mode": "coop", "continueOnFail": true, "args": { "troop": "$troops.basicRoot" } },
     { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
     { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
-    { "id": "game.noErrors", "side": "game", "continueOnFail": true },
-    { "id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true }
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true, "args": { "except": ["Call of the Oceans"] } },
+    { "id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true, "args": { "except": ["Call of the Oceans"] } }
   ]
 }

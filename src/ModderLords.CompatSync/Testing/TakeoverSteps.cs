@@ -107,7 +107,20 @@ internal static class TakeoverSteps
         var days = ctx.ArgInt("days", 1);
         var end = CampaignTime.Now + CampaignTime.Days(days);
         SetTime(ctx, true);
-        try { yield return ctx.Until(() => CampaignTime.Now >= end, $"{days} game days to pass", TimeSpan.FromSeconds(ctx.ArgInt("realSeconds", 300))); }
+        var coop = CommandLineFunctionality.HasFunctionForCommand("coop.debug.set_time_mode");
+        var stops = 0;
+        bool Passed()
+        {
+            if (CampaignTime.Now >= end) return true;
+            // Single player: a pop-up answered on the way leaves the map stopped. The player would press play again.
+            if (!coop && Campaign.Current.TimeControlMode == CampaignTimeControlMode.Stop)
+            {
+                if (stops++ == 0) ctx.Log($"the map stopped at {CampaignTime.Now}; playing on");
+                SetTime(ctx, true);
+            }
+            return false;
+        }
+        try { yield return ctx.Until(Passed, $"{days} game days to pass", TimeSpan.FromSeconds(ctx.ArgInt("realSeconds", 300))); }
         finally { SetTime(ctx, false); }
         ctx.Report("value", CampaignTime.Now.ToString());
     }
