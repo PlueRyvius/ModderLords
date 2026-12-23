@@ -142,6 +142,7 @@ public static partial class Steps
         RegisterBattle();
         RegisterItems();
         RegisterParties();
+        RegisterKingdom();
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------
