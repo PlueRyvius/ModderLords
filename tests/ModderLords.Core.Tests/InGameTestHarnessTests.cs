@@ -252,6 +252,84 @@ public class TestPlanTests
         Assert.Equal([["core"], ["a", "b", "c"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
     }
 
+    private static TestPlan CoopSuite(string name, string module = "m", string extra = "", string side = "server", string step = "a") =>
+        TestPlan.Parse("{ \"api\": 2, \"name\": \"" + name + "\", \"mode\": \"coop\"" + extra +
+            ", \"steps\": [ { \"id\": \"" + step + "\", \"side\": \"" + side + "\" } ] }") with { Module = module };
+
+    private static string[][] Names(IEnumerable<IReadOnlyList<TestPlan>> launches) => launches.Select(l => l.Select(p => p.Name).ToArray()).ToArray();
+
+    private static TestReport Report(params (string Suite, StepOutcome Outcome)[] steps) => new()
+    {
+        Suite = "selected-2", RunId = "r", Started = DateTimeOffset.Now,
+        Steps = steps.Select((s, i) => new StepReport { Index = i + 1, Step = "a", Side = "server", Suite = s.Suite, Outcome = s.Outcome }).ToList(),
+    };
+
+    [Fact]
+    public void Coop_suites_that_can_share_a_world_are_grouped_by_module_and_the_rest_keep_their_own()
+    {
+        TestPlan[] suites =
+        [
+            CoopSuite("core", "core", ", \"newPlayer\": true"), CoopSuite("rides", "m", ", \"world\": \"shared\""),
+            CoopSuite("a"), CoopSuite("fresh", extra: ", \"world\": \"fresh\""), CoopSuite("b"), CoopSuite("two", side: "client:2"),
+            CoopSuite("save", step: "coop.saveWorld"), CoopSuite("reload", extra: ", \"after\": \"save\""),
+            CoopSuite("new", extra: ", \"newPlayer\": true"), CoopSuite("c"), CoopSuite("x", "n"), CoopSuite("y", "n"),
+        ];
+        Assert.Equal([["core", "rides"], ["a", "b"], ["c"], ["x", "y"], ["fresh"], ["two"], ["save"], ["reload"], ["new"]],
+            Names(SuiteSelection.CoopLaunches(SuiteSelection.ShareWorlds(suites, perWorld: 2))));
+        Assert.Null(suites[3].NamedWorld);   // "fresh" is not a test world's name
+    }
+
+    [Fact]
+    public void Between_suites_on_one_world_the_run_tidies_both_sides()
+    {
+        var plan = SuiteSelection.Compose("selected-2", SuiteSelection.ShareWorlds([CoopSuite("a"), CoopSuite("b")]), SuiteSelection.CoopSetup);
+        Assert.Equal(["server", "client:1"], plan.Steps.Where(s => s.Suite == "b" && s.Id == SuiteSelection.TidyStep).Select(s => s.Side));
+        Assert.DoesNotContain(plan.Steps, s => s.Suite == "a" && s.Id == SuiteSelection.TidyStep);
+        Assert.Equal([["a", "b"]], plan.Worlds);
+    }
+
+    [Fact]
+    public void A_suite_that_fails_in_a_shared_world_runs_again_alone_and_that_settles_it()
+    {
+        var launch = SuiteSelection.ShareWorlds([CoopSuite("a"), CoopSuite("b"), CoopSuite("c")]);
+        var report = Report(("a", StepOutcome.Pass), ("b", StepOutcome.Fail), ("b", StepOutcome.Skipped), ("c", StepOutcome.Pass), ("end", StepOutcome.Pass));
+        var again = SuiteSelection.Reruns(launch, report);
+        Assert.Equal([["b"]], Names(again));
+        Assert.False(again[0][0].SharesWorld);
+        Assert.True(SuiteSelection.RerunsSettle(launch, report));
+        // Alone, a failure is a failure.
+        Assert.Empty(SuiteSelection.Reruns(again[0], Report(("b", StepOutcome.Fail))));
+        Assert.False(SuiteSelection.RerunsSettle(again[0], Report(("b", StepOutcome.Fail))));
+    }
+
+    [Fact]
+    public void A_crash_or_a_late_error_fails_the_run_whatever_the_suites_do_alone()
+    {
+        var launch = SuiteSelection.ShareWorlds([CoopSuite("a"), CoopSuite("b"), CoopSuite("c"), CoopSuite("d")]);
+        var crash = Report(("a", StepOutcome.Pass), ("b", StepOutcome.NoResult), ("c", StepOutcome.Skipped), ("d", StepOutcome.Skipped), ("end", StepOutcome.Skipped));
+        Assert.Equal([["b"], ["c", "d"]], Names(SuiteSelection.Reruns(launch, crash)));
+        Assert.False(SuiteSelection.RerunsSettle(launch, crash));
+        var late = Report(("a", StepOutcome.Fail), ("b", StepOutcome.Pass), ("c", StepOutcome.Pass), ("d", StepOutcome.Pass), ("end", StepOutcome.Fail));
+        Assert.False(SuiteSelection.RerunsSettle(launch, late));
+        // A launch where nothing ran is not grouped again, or it could go on for ever.
+        var none = Report(("a", StepOutcome.Skipped), ("b", StepOutcome.Skipped), ("c", StepOutcome.Skipped), ("d", StepOutcome.Skipped));
+        Assert.Equal([["a"], ["b"], ["c"], ["d"]], Names(SuiteSelection.Reruns(launch, none)));
+    }
+
+    [Fact]
+    public void What_a_suite_changed_is_put_back_once_newest_first()
+    {
+        var state = new Dictionary<string, object?>();
+        ModderLords.Testing.StepContext Step() => new("s", "server", new Dictionary<string, string>(), state, (_, _) => { });
+        var undone = new List<string>();
+        Step().OnSuiteEnd("x", () => undone.Add("x was 1"));
+        Step().OnSuiteEnd("y", () => undone.Add("y was 1"));
+        Step().OnSuiteEnd("x", () => undone.Add("x was 2"));
+        Assert.Equal(["y", "x"], Step().RunSuiteEnd());
+        Assert.Equal(["y was 1", "x was 1"], undone);
+        Assert.Empty(Step().RunSuiteEnd());
+    }
+
     [Fact]
     public void A_two_player_suite_runs_only_when_its_module_is_picked_in_a_launch_of_its_own()
     {
