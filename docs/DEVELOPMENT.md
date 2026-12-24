@@ -71,6 +71,15 @@ Building both needs two Coops: `CoopRefDir` (0.1.9) and `CoopApiRefDir` (one wit
 `bin\Win64_Shipping_Client` folder, as `-p:` properties or environment variables. Once the game's own Coop updates, keep
 a copy of 0.1.9 for `CoopRefDir`; the older project refuses a newer Coop.
 
+A clean compile is not enough: hooks that find Coop's private members by name break without an error.
+`CoopHookShapeTests` checks the known ones in the installed Coop, and in the newer one when the `CoopApiRefDir`
+environment variable names it. Add a check there with each new hook. What differed at Coop 04bd5b2 (2026-12-24):
+
+- `SaveGameHandler` restores players from its own `pendingPlayers`, not the kept session (`CharacterTakeoverHook`).
+- `MainHeroSubstitutionScope`'s constructor has a third, optional parameter (Bellum's `AsPlayer`).
+- An unanswered vote in a kingdom a player rules keeps the status quo (`KingdomVoteTimeoutAi` keeps the AI's decision).
+- `mod-config.json` has a new `advancedStart` section, which `ModConfig.AddMissing` adds to older copies.
+
 ## Verified facts about the official server (2026-09-02, Coop v0.1.4, Bannerlord 1.4.8)
 
 - Package location: `steamapps\workshop\content\261550\3770450698\DedicatedServer`. Contents: `ServerTUI.exe` (`BannerlordCoopServer.exe` before Coop 0.1.9)

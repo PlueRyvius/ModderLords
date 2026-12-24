@@ -92,7 +92,8 @@ public static class ModConfig
             foreach (var leaf in CommentedJson.Leaves(File.ReadAllText(template)))
             {
                 if (have.Contains(leaf.Path)) continue;
-                if (CommentedJson.AddScalar(text, leaf.Path, leaf.RawValue) is not { } updated) continue;
+                // A whole new section (Coop after 0.1.9: "advancedStart") is made first, so its settings can be seen and changed.
+                if ((CommentedJson.AddScalar(text, leaf.Path, leaf.RawValue) ?? AddWithSection(text, leaf)) is not { } updated) continue;
                 text = updated;
                 added.Add($"{leaf.Path} = {leaf.RawValue}");
             }
@@ -110,6 +111,17 @@ public static class ModConfig
                 "The server's gameplay settings could not be checked against this Coop's: " + e.Message, ("file", paths.ModConfigPath));
             return 0;
         }
+    }
+
+    // The setting in a new top-level section of its own; null when the section is deeper or something else has its name.
+    private static string? AddWithSection(string text, CommentedJson.Leaf leaf)
+    {
+        var parts = leaf.Path.Split('.');
+        if (parts.Length != 2) return null;
+        using (var doc = JsonDocument.Parse(text, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }))
+            if (doc.RootElement.TryGetProperty(parts[0], out _)) return null;
+        var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        return CommentedJson.AddScalar(text, parts[0], $"{{{newline}    {JsonSerializer.Serialize(parts[1])}: {leaf.RawValue}{newline}  }}");
     }
 
     private static void Write(ServerPaths paths, string file, string text)

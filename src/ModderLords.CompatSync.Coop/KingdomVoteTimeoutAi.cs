@@ -19,13 +19,21 @@ namespace ModderLords.CompatSync.Coop;
 /// server "the player" is the placeholder hero, so vanilla treats real players' clans as lords); this puts that AI
 /// decision back, recomputed at the deadline. A ruler who does not choose was already left to the AI by Coop.
 /// </para>
+/// <para>
+/// Coop after 0.1.9 then keeps the status quo when a player rules and nobody voted (ChooseRoundOutcome), which would
+/// throw that AI decision away. So where the AI decided for someone, the outcome comes from the votes as they stand, as
+/// before. Calls to war are left to Coop: unanswered ones are refused in either version.
+/// </para>
 /// </summary>
 public static class KingdomVoteTimeoutAi
 {
     private static readonly Harmony Harmony = new Harmony("ModderLords.Compat.KingdomVoteTimeoutAi");
     private static bool _installTried;
     private static PropertyInfo? _eligible, _finalVotes, _decision, _election;
-    private static MethodInfo? _tryGetClan;
+    private static MethodInfo? _tryGetClan, _chooseWithVotes;
+
+    /// <summary>The rounds the AI decided for someone in, from the deadline until their outcome is chosen.</summary>
+    private static readonly HashSet<object> Decided = new HashSet<object>();
 
     /// <summary>Patches Coop's deadline handling once, on the server. Safe to call every tick.</summary>
     public static void EnsureInstalled()
@@ -47,6 +55,13 @@ public static class KingdomVoteTimeoutAi
             {
                 Log.Warn("kingdom vote timeout: Coop's vote manager has changed shape; players who do not vote still abstain");
                 return;
+            }
+            // Only Coop after 0.1.9 has this. Patched first: without it the postfix alone would log decisions Coop then drops.
+            if (AccessTools.Method(manager, "ChooseRoundOutcome") is { } choose)
+            {
+                _chooseWithVotes = AccessTools.Method(_election.PropertyType, "ChooseOutcomeWithCurrentVotes");
+                if (_chooseWithVotes == null) Log.Warn("kingdom vote timeout: Coop's election has changed shape; an unanswered vote in a player's own kingdom keeps the status quo");
+                else Harmony.Patch(choose, prefix: new HarmonyMethod(typeof(KingdomVoteTimeoutAi), nameof(ChoosePrefix)));
             }
             Harmony.Patch(target, postfix: new HarmonyMethod(typeof(KingdomVoteTimeoutAi), nameof(Postfix)));
             Log.Info("kingdom vote timeout: a player who does not vote before the deadline is decided for by the AI");
@@ -83,9 +98,26 @@ public static class KingdomVoteTimeoutAi
             }
             if (decided.Count == 0) return;
             election.DetermineOfficialSupport();
+            if (_chooseWithVotes != null && !(decision is ProposeCallToWarAgreementDecision || decision is AcceptCallToWarAgreementDecision)) Decided.Add(state);
             Log.Info($"kingdom vote timeout: AI decided for {string.Join(", ", decided)} on {decision.GetType().Name} in {decision.Kingdom.StringId}");
         }
         catch (Exception ex) { Log.Warn("kingdom vote timeout: could not let the AI decide: " + ex.GetBaseException().Message); }
+    }
+
+    private static bool ChoosePrefix(object state, ref DecisionOutcome __result)
+    {
+        if (!Decided.Remove(state)) return true;
+        try
+        {
+            if (_chooseWithVotes!.Invoke(_election!.GetValue(state, null), null) is not DecisionOutcome outcome) return true;
+            __result = outcome;
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("kingdom vote timeout: could not use the AI's decision: " + ex.GetBaseException().Message);
+            return true;
+        }
     }
 
     private static bool RulerVoted(object manager, KingdomDecision decision, IDictionary finalVotes)

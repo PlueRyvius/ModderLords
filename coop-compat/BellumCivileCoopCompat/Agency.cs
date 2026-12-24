@@ -206,7 +206,12 @@ namespace BellumCivileCoopCompat
                 return;
             _resolved = true;
             var type = AccessTools.TypeByName(Scope);
-            _scope = type == null ? null : AccessTools.Constructor(type, new[] { typeof(Hero), typeof(MobileParty) });
+            // Coop after 0.1.9 has a third, optional parameter; anything past the first two is left at its default.
+            _scope = type?.GetConstructors(AccessTools.all).FirstOrDefault(c =>
+            {
+                var p = c.GetParameters();
+                return !c.IsStatic && p.Length >= 2 && p[0].ParameterType == typeof(Hero) && p[1].ParameterType == typeof(MobileParty) && p.Skip(2).All(x => x.IsOptional);
+            });
         }
 
         /// <summary>Runs <paramref name="action"/> with the game's player being <paramref name="hero"/>. False if it could not.</summary>
@@ -237,7 +242,7 @@ namespace BellumCivileCoopCompat
                 return null;
             }
             IDisposable scope;
-            try { scope = (IDisposable)_scope.Invoke(new object[] { hero, hero.PartyBelongedTo }); }
+            try { scope = (IDisposable)_scope.Invoke(new object[] { hero, hero.PartyBelongedTo }.Concat(_scope.GetParameters().Skip(2).Select(p => p.DefaultValue)).ToArray()); }
             catch (Exception ex)
             {
                 SubModule.Log("Agency: could not act as " + hero.StringId + ": " + ex.GetBaseException().Message);

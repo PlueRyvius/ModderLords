@@ -96,14 +96,17 @@ public class CommentedJsonTests
             var coop = Path.Combine(paths.StockModulesRoot, "Coop");
             Directory.CreateDirectory(coop);
             File.WriteAllText(Path.Combine(coop, "mod-config.default.json"),
-                "{ \"modOptions\": { \"battleSize\": 1000, \"warSails\": false }, \"newSection\": { \"x\": 1 } }");
+                "{ \"modOptions\": { \"battleSize\": 1000, \"warSails\": false }, \"newSection\": { \"x\": 1, \"y\": true } }");
             Directory.CreateDirectory(paths.CoopDataDir);
             File.WriteAllText(paths.ModConfigPath, "{\n  \"modOptions\": {\n    // mine\n    \"battleSize\": 500\n  }\n}");
 
-            Assert.Equal(1, ModConfig.AddMissing(paths));
+            Assert.Equal(3, ModConfig.AddMissing(paths));
             var leaves = CommentedJson.Leaves(File.ReadAllText(paths.ModConfigPath));
             Assert.Contains(leaves, l => l.Path == "modOptions.battleSize" && l.RawValue == "500");
             Assert.Contains(leaves, l => l.Path == "modOptions.warSails" && l.RawValue == "false");
+            Assert.Contains(leaves, l => l.Path == "newSection.x" && l.RawValue == "1");
+            Assert.Contains(leaves, l => l.Path == "newSection.y" && l.RawValue == "true");
+            Assert.EndsWith("  \"newSection\": {\n    \"x\": 1,\n    \"y\": true\n  }\n}", File.ReadAllText(paths.ModConfigPath));
             Assert.Contains("// mine", File.ReadAllText(paths.ModConfigPath));
             Assert.Equal(0, ModConfig.AddMissing(paths));
 

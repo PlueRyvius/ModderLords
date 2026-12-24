@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using GameInterface.CoopSessionData;
 using GameInterface.CoopSessionData.Save.Data;
 using GameInterface.Services.Players.Data;
 using HarmonyLib;
@@ -67,7 +69,7 @@ public static class CharacterTakeoverHook
 
             var request = ReadRequest();
             if (request is null) return;
-            var session = _saveHandler is null ? null : Traverse.Create(_saveHandler).Field("savedSession").GetValue() as CoopSession;
+            var session = LoadedSession();
             var playersField = AccessTools.Field(typeof(CoopSession), "<Players>k__BackingField");
             if (session is null || playersField is null)
             {
@@ -100,7 +102,9 @@ public static class CharacterTakeoverHook
                 // Coop corrects the party, clan and character ids when it restores the player; only the hero has to match.
                 var added = new Player(request.Value.id, heroId, "MobileParty_" + main.StringId, "Clan_" + hero.Clan.StringId,
                     "CharacterObject_" + hero.CharacterObject.StringId, "Clan_" + hero.Clan.StringId) { PlatformName = request.Value.name };
-                playersField.SetValue(session, players.Concat(new[] { added }).ToArray());
+                var all = players.Concat(new[] { added }).ToArray();
+                playersField.SetValue(session, all);
+                PendingPlayers?.SetValue(_saveHandler, all);
             }
             Log.Info($"character takeover: {hero.StringId} is the chosen player's character");
         }
@@ -108,6 +112,20 @@ public static class CharacterTakeoverHook
         {
             Log.Warn("character takeover failed; stop the server without saving and import the save again: " + ex);
         }
+    }
+
+    // Coop up to 0.1.9 restores the players from the session its save handler keeps ("savedSession"). Later versions keep
+    // the session only in their provider, and restore from the handler's own reference to its player list ("pendingPlayers").
+    private static FieldInfo? PendingPlayers => _saveHandler is null ? null : AccessTools.DeclaredField(_saveHandler.GetType(), "pendingPlayers");
+
+    private static CoopSession? LoadedSession()
+    {
+        if (_saveHandler is null) return null;
+        var type = _saveHandler.GetType();
+        if (AccessTools.DeclaredField(type, "savedSession") is { } saved) return saved.GetValue(_saveHandler) as CoopSession;
+        // Without the list Coop restores from, adding the player to the session would change nothing.
+        if (PendingPlayers is null) return null;
+        return (AccessTools.DeclaredField(type, "coopSessionProvider")?.GetValue(_saveHandler) as ICoopSessionProvider)?.CoopSession as CoopSession;
     }
 
     private static (string id, string? name)? ReadRequest()

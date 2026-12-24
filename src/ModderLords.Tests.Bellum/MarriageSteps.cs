@@ -68,8 +68,10 @@ public static class MarriageSteps
     private static IDisposable AsPlayer(Hero player)
     {
         var type = FindType("GameInterface.Services.Heroes.Patches.MainHeroSubstitutionScope") ?? throw new StepFailedException("Coop has no MainHeroSubstitutionScope");
-        var ctor = type.GetConstructor(Any, null, new[] { typeof(Hero), typeof(MobileParty) }, null) ?? throw new StepFailedException("Coop's MainHeroSubstitutionScope takes no (Hero, MobileParty)");
-        return (IDisposable)ctor.Invoke(new object?[] { player, player.PartyBelongedTo });
+        // Coop after 0.1.9 has a third, optional parameter.
+        var ctor = type.GetConstructors(Any).FirstOrDefault(c => !c.IsStatic && c.GetParameters() is { Length: >= 2 } p && p[0].ParameterType == typeof(Hero) && p[1].ParameterType == typeof(MobileParty) && p.Skip(2).All(x => x.IsOptional))
+            ?? throw new StepFailedException("Coop's MainHeroSubstitutionScope takes no (Hero, MobileParty)");
+        return (IDisposable)ctor.Invoke(new object?[] { player, player.PartyBelongedTo }.Concat(ctor.GetParameters().Skip(2).Select(p => (object?)p.DefaultValue)).ToArray());
     }
 
     // Why no lord was found: how many pass each test in turn.
