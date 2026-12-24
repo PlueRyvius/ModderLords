@@ -166,7 +166,9 @@ public static partial class ServerReportScrubber
 /// before the host asked it to stop. Exceptions after <see cref="Stopping"/> are shutdown noise: Coop 0.1.8 shuts the
 /// Steam game server down while its tunnel still polls, which logs one InvalidOperationException on every stop.
 /// Coop's server prints no message of its own when players' worlds drift apart; a synced change whose handler throws
-/// on the server is how they do, so that is what counts. Clean: it was serving and ended without any of those, which
+/// on the server is how they do, so that is what counts. Two kinds are left out, since neither can part the worlds:
+/// one logged as a warning or below (whoever logged it caught it and went on), and a failed web call (the host's
+/// internet; Coop's own traffic does not use System.Net.Http). Clean: it was serving and ended without any of those, which
 /// is what turns the others into rates. Exits that are setup problems rather than mod problems (terms not accepted, a
 /// modified Coop, War Sails settings, world creation) are never reported, and neither is a run stopped before it served.
 ///
@@ -179,6 +181,7 @@ public sealed partial class ServerSessionWatch
     private bool _stopping;
     private string? _openType;
     private bool _openWhileServing;
+    private bool _handledHeader; // the line before was a log header of warning level or below
     private readonly List<string> _openFrames = new();
     private ReportSignature? _last;
     private ReportSignature? _firstWhileServing;
@@ -230,17 +233,24 @@ public sealed partial class ServerSessionWatch
                 return;
             }
             if (line.Contains("--- End of", StringComparison.Ordinal)) return;
+            var level = LevelRx().Match(line);
+            if (level.Success) _handledHeader = level.Groups[1].Value is not ("ERR" or "FTL");
             var type = TypeLineRx().Match(line);
             if (type.Success && ServerReportScrubber.Type(type.Groups[1].Value) is { } t)
             {
                 // An inner exception ("---> X: ...") comes before any frame and owns the frames that follow, so it
                 // replaces the outer type; a type after frames is a new exception.
-                if (_openType is not null && _openFrames.Count > 0) Close();
-                if (_openType is null) _openWhileServing = _serving && !_stopping;
+                if (_openType is not null && _openFrames.Count > 0)
+                {
+                    Close();
+                    if (!level.Success) _handledHeader = false; // the header was the last exception's
+                }
+                if (_openType is null) _openWhileServing = _serving && !_stopping && !_handledHeader;
                 _openType = t;
                 return;
             }
             Close();
+            if (!level.Success) _handledHeader = false;
         }
     }
 
@@ -249,7 +259,7 @@ public sealed partial class ServerSessionWatch
         if (_openType is null) return;
         var signature = new ReportSignature(_openType, _openFrames.ToArray());
         _last = signature;
-        if (_openWhileServing && _openFrames.Count > 0)
+        if (_openWhileServing && _openFrames.Count > 0 && !IsWebCall(_openFrames[0]))
         {
             _servingExceptions++;
             _firstWhileServing ??= signature;
@@ -300,11 +310,18 @@ public sealed partial class ServerSessionWatch
         return new ServerReport(ServerReport.CurrentSchema, kind, reason, signature, exitCode, seconds, clean, list, peak);
     }
 
+    private static bool IsWebCall(string topFrame) =>
+        topFrame.StartsWith("System.Net.Security.", StringComparison.Ordinal) || topFrame.StartsWith("System.Net.Http.", StringComparison.Ordinal);
+
     private static string ExitText(int code) => code is >= -1 and < 256 ? code.ToString() : "0x" + code.ToString("X8");
 
     // "   at Foo.Bar(...)", with or without the engine's timestamp in front.
     [GeneratedRegex(@"^(?:\[[\d:.]+\]\s*)?\s*at\s+(\S.*)$")]
     private static partial Regex FrameRx();
+
+    // The level in a log header: Coop writes "[() 21:43:13 WRN Some.Context] message", others "[21:10:03 WRN]" or "[ERR]".
+    [GeneratedRegex(@"^\[[^\]]{0,40}?\b(VRB|DBG|INF|WRN|ERR|FTL)\b")]
+    private static partial Regex LevelRx();
 
     // A namespaced exception type followed by ':' or the end of the line, as .NET writes them; also after "--->" or
     // "Unhandled exception." A bare "Exception" in a sentence has no namespace and is not one.
