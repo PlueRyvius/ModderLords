@@ -1280,7 +1280,8 @@ it on. [INGAME-TEST-HARNESS.md](INGAME-TEST-HARNESS.md) has the details.
 `ServerSessionWatch` (`ModderLords.Core/Reports`) reads every line the hosted server prints. When the engine exits,
 it decides whether the run is worth a report: an error exit after SERVING is a crash, one before it a failed start,
 and a run that ended cleanly (or by the host's Stop) but logged an exception with a stack trace while serving is a
-desync, since Coop's server prints nothing of its own when worlds drift apart. Setup exits (Coop's terms, a modified
+desync, since Coop's server prints nothing of its own when worlds drift apart. An exception logged as a warning or
+below (caught, and the server went on) and a failed web call (the host's internet) do not count. Setup exits (Coop's terms, a modified
 Coop, War Sails settings, world creation) are skipped. The report keeps the exception's type and up to five method
 names, cut down to identifier characters so no path or message survives, plus the mod list in load order and the
 versions. A run that served and ended without any of these is a clean session, sent with how long it ran and the most
