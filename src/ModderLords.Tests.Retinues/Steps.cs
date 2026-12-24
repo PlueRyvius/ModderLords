@@ -219,6 +219,8 @@ public static class Steps
         var text = ctx.Arg("value");
         var value = type.IsEnum ? Enum.Parse(type, text) : Convert.ChangeType(text, type, CultureInfo.InvariantCulture);
         var before = valueProperty.GetValue(option);
+        // A co-op player's game reads the server's settings, which the server puts back.
+        if (!Coop.IsClient) ctx.OnSuiteEnd($"option {name}", () => valueProperty.SetValue(option, before));
         valueProperty.SetValue(option, value);
         // A co-op player's game uses the server's settings once the port sends them (COOP-PORT.md gap 4): the value
         // set here is stored but the server's wins, so wait for the server's, which the suite sets first.

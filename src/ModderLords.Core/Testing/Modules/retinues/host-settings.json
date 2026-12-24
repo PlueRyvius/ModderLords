@@ -5,7 +5,7 @@
   // through Retinues' own settings sync (ModderLords' sync never sends these objects to players).
   "api": 2,
   "name": "host-settings",
-  "mode": "coop",
+  "mode": "coop", "world": "fresh",
   "description": "The Mod settings tab lists Retinues' settings by section; a toggle, a number and a choice set there reach the server and the player's game.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [

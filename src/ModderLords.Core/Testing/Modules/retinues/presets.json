@@ -6,7 +6,7 @@
   // settings sync. A player's own preset button is refused and changes nothing.
   "api": 2,
   "name": "presets",
-  "mode": "coop",
+  "mode": "coop", "world": "fresh",
   "description": "The dedicated server picks its settings without anyone answering the welcome prompt; the host applies Freeform and then Default from the live directory and the player's game follows; the player's own Freeform button is refused.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [
