@@ -57,6 +57,7 @@ public sealed class FileTestRunChannel : ITestRunChannel
         Directory.CreateDirectory(folder);
         // The in-game step API, not the suite format: v2 suites changed what the launcher reads, not what a game runs.
         var run = new JsonObject { ["api"] = TestPlan.InGameApi, ["runId"] = runId, ["suite"] = plan.Name, ["token"] = token };
+        if (plan.PlayerCulture is { } culture) run["playerCulture"] = culture;
         if (plan.Loads.Count > 0)
             run["load"] = new JsonArray(plan.Loads.Select(l => (JsonNode)new JsonObject
             {

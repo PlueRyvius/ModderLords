@@ -1,0 +1,40 @@
+{
+  // A ruler picks a vassal clan with no troops of its own from the editor's left banner. In single player the editor makes
+  // its troops. In Coop that made them on the player's own game only, and the server refused every edit of them: the player's
+  // game must make none and say why. Troops the server has for a vassal clan are shown there, and not the ruler's to edit
+  // or delete.
+  "api": 2,
+  "name": "kingdom-vassal-clan",
+  "mode": "both", "world": "fresh",
+  "description": "A ruler picks a vassal clan without troops: single player makes them, a Coop player's game makes none and says why. Edits and deletion of a vassal clan's troops are refused in Coop on both sides.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.foundKingdom", "side": "game", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.ensureTroops", "side": "player", "args": { "faction": "kingdom" } },
+    { "id": "retinues.addVassal", "side": "game", "as": "vassal", "args": { "kingdom": "$realm.value" } },
+    { "id": "retinues.pickVassalClan", "side": "player", "continueOnFail": true, "args": { "clan": "$vassal.value", "make": "copy" } },
+    { "compare": "retinues.factionTroops", "sides": ["game", "player"], "continueOnFail": true, "args": { "clan": "$vassal.value", "expectedRoots": "none" } },
+
+    // Troops the server does have for the clan, as a save from single player brings along.
+    { "id": "retinues.makeClanTroops", "side": "game", "mode": "coop", "as": "made", "args": { "clan": "$vassal.value" } },
+    { "compare": "retinues.factionTroops", "sides": ["game", "player"], "args": { "clan": "$vassal.value", "expectedRoots": "some" } },
+    { "id": "retinues.editorRefuses", "side": "player", "mode": "coop", "args": { "troop": "$made.basicRoot", "action": "Rename" } },
+    { "id": "retinues.editorRefuses", "side": "player", "mode": "coop", "args": { "troop": "$made.basicRoot", "action": "DeleteClanTroopsAction" } },
+    { "id": "retinues.serverRefuses", "side": "game", "mode": "coop", "args": { "heroName": "$me.heroName", "troop": "$made.basicRoot", "action": "Rename", "answer": "t:Not Yours" } },
+    { "id": "retinues.serverRefuses", "side": "game", "mode": "coop", "args": { "heroName": "$me.heroName", "troop": "$made.basicRoot", "action": "DeleteClanTroopsAction" } },
+    { "compare": "retinues.factionTroops", "sides": ["game", "player"], "args": { "clan": "$vassal.value", "expectedRoots": "some" } },
+    { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true }
+  ]
+}

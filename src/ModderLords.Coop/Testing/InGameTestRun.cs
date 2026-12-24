@@ -261,7 +261,11 @@ public static class InGameTestRun
         for (; n < launches.Count && !cancel.IsCancellationRequested; n++)
         {
             say($"[ModderLords] launch {n + 1}/{launches.Count}: {string.Join(", ", launches[n].Select(p => p.Name))}");
-            var composed = SuiteSelection.Compose(LaunchName(n), launches[n], SuiteSelection.CoopSetup) with { Loads = loads, NewPlayer = StartsAsNewPlayer(launches[n]) };
+            var composed = SuiteSelection.Compose(LaunchName(n), launches[n], SuiteSelection.CoopSetup) with
+            {
+                Loads = loads, NewPlayer = StartsAsNewPlayer(launches[n]),
+                PlayerCulture = launches[n].Select(p => p.PlayerCulture).FirstOrDefault(c => c is not null),
+            };
             var launchOptions = ForLaunch(options, launches[n]);
             if (launches[n][0].After is { } after)
             {
@@ -361,6 +365,8 @@ public static class InGameTestRun
         {
             var client = ClientLaunchSession.Prepare(profile, scanned);
             var mods = client.Mods.ToDictionary(m => m.Id, m => (string?)m.Version, StringComparer.OrdinalIgnoreCase);
+            // A DLC the profile loads is an official module, not one of its mods; a suite can require it (War Sails).
+            foreach (var dlc in client.Officials.Where(m => Core.Modules.OfficialModules.IsDlc(m.Id))) mods[dlc.Id] = dlc.Version.ToString();
             if (singlePlayer) foreach (var id in CoopIds) mods.Remove(id);
             return mods;
         }

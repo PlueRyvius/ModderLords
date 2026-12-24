@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -16,6 +16,7 @@ using Retinues.Domain;
 using Retinues.Domain.Characters.Helpers;
 using Retinues.Domain.Characters.Services.Skills;
 using Retinues.Domain.Characters.Wrappers;
+using Retinues.Domain.Equipments.Services.Random;
 using Retinues.Domain.Equipments.Wrappers;
 using Retinues.Domain.Factions;
 using Retinues.Domain.Factions.Wrappers;
@@ -51,7 +52,7 @@ namespace ModderLords.Tests.Retinues;
 /// allocates). The Coop parts of Retinues (only the fork has them) are reached by reflection, so this DLL also loads
 /// against upstream 2.0.
 /// </summary>
-public static class Steps
+public static partial class Steps
 {
     private static readonly TimeSpan Sync = TimeSpan.FromSeconds(30);
 
@@ -88,6 +89,7 @@ public static class Steps
         InGameTests.Register("retinues.lockedItem", StepSide.Server, LockedItem);
         InGameTests.Register("retinues.unlock", StepSide.Server, Unlock);
         InGameTests.Register("retinues.isUnlocked", StepSide.Any, IsUnlocked);
+        InGameTests.Register("retinues.starterItems", StepSide.Any, StarterItems);
         InGameTests.Register("retinues.stock", StepSide.Any, StockStep);
         InGameTests.Register("retinues.discard", StepSide.Client, Discard);
         InGameTests.Register("retinues.toTown", StepSide.Server, ToTown);
@@ -133,6 +135,17 @@ public static class Steps
         InGameTests.Register("retinues.canGainXp", StepSide.Any, CanGainXp);
         InGameTests.Register("retinues.sharedState", StepSide.Any, SharedState);
         InGameTests.Register("retinues.playerParty", StepSide.Any, PlayerPartyStep);
+        InGameTests.Register("retinues.makeCaptain", StepSide.Client, MakeCaptain);
+        InGameTests.Register("retinues.captain", StepSide.Any, Captain);
+        InGameTests.Register("retinues.edit", StepSide.Client, Edit);
+        InGameTests.Register("retinues.staysLocal", StepSide.Client, StaysLocal);
+        InGameTests.Register("retinues.staged", StepSide.Any, Staged);
+        RegisterLocalState();
+        RegisterBattle();
+        RegisterItems();
+        RegisterParties();
+        RegisterKingdom();
+        RegisterCompat();
     }
 
     // ---- health, session and settings ----------------------------------------------------------------------
@@ -377,6 +390,13 @@ public static class Steps
         yield return ctx.Until(() => Faction()?.RootBasic != null && Faction()!.RootElite != null,
             $"the player's {ctx.Arg("faction", "clan")} to have its own troops (was a preset picked, and does the clan hold a fief?)", Sync);
         var faction = Faction()!;
+        // In Coop the new-troops pop-up comes to this game (in single player retinues.giveFief answers it). It may have
+        // been answered already, so its absence is no failure.
+        if (Coop.InSession)
+        {
+            var until = DateTime.UtcNow.AddSeconds(8);
+            yield return ctx.Until(() => AnswerNewTroops(ctx) || DateTime.UtcNow >= until, "the new-troops pop-up", TimeSpan.FromSeconds(20));
+        }
         ctx.Log($"{faction.StringId}: {faction.Troops.Count()} troop(s): {string.Join(", ", faction.Troops.Select(t => t.StringId))}");
         ctx.Report("faction", faction.StringId);
         ctx.Report("basicRoot", faction.RootBasic.StringId);
@@ -441,6 +461,8 @@ public static class Steps
         if (ctx.HasArg("absent"))
             foreach (var marker in ctx.Arg("absent").Split(',').Select(m => m.Trim()).Where(m => m.Length > 0))
                 ctx.Assert(!text.Contains(marker), $"{troop.StringId} still has '{marker}' (the removed troop's): {text}");
+        if (ctx.HasArg("absentItem"))
+            ctx.Assert(!text.Contains(ctx.Arg("absentItem")), $"{troop.StringId} still has '{ctx.Arg("absentItem")}' (the removed troop's): {text}");
         if (ctx.Arg("notShared", "false") == "true")
             ctx.Assert(shared.Count == 0, $"{troop.StringId}'s skill container is shared with {string.Join(", ", shared)}");
         if (ctx.HasArg("sameGenderAs"))
@@ -679,6 +701,7 @@ public static class Steps
             yield return ctx.Until(() => clan.RosterRetinues.Any(), $"{clan.Name} to have a retinue", Sync);
         yield return ctx.Settled(() => Names(), $"{clan.Name}'s retinues");
         ctx.Report("value", Names());
+        ctx.Report("troop", clan.RosterRetinues.FirstOrDefault()?.StringId ?? "");
     }
 
     // ---- the editor ------------------------------------------------------------------------------------------
@@ -718,6 +741,110 @@ public static class Steps
         };
         foreach (var wait in RunAction(ctx, troop, name, arg, Answers(ctx.Arg("answers", "")))) yield return wait;
         ctx.Report("value", name);
+    }
+
+    /// <summary>
+    /// Player: switches the editor to a troop's captain (<c>troop</c>), which makes one, and waits until the editor
+    /// shows the captain the troop has once the server's snapshot is in. With <c>otherStub</c> "true" (Coop) this game
+    /// is first made to pick another stub than the server does, as happens when their free stubs differ; the editor
+    /// must then move to the server's captain. Reports the captain's id as <c>value</c>.
+    /// </summary>
+    private static IEnumerable<StepWait?> MakeCaptain(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        ctx.Assert(!troop.HasCaptain, $"{troop.StringId} already has a captain, {troop.Captain?.StringId}");
+        var taken = ctx.Arg("otherStub", "false") == "true" ? WCharacter.GetFreeStub() : null;
+        var selection = Select(troop);
+        try
+        {
+            var action = Action("ToggleCaptainMode");
+            var reason = action.Reason(true);
+            ctx.Assert(reason == null, $"the editor refuses captain mode on {troop.StringId}: {reason}");
+            ctx.Assert(action.Execute(true), $"captain mode did not run on {troop.StringId}");
+            var local = EditorState.Instance.Character?.StringId;
+            ctx.Log($"captain made here: {local}" + (taken == null ? "" : $" ({taken.StringId} was taken first)"));
+            if (taken != null)
+                yield return ctx.Until(() => troop.Captain != null && troop.Captain.StringId != local, $"the server's captain of {troop.StringId} (here {local})", Sync);
+            yield return ctx.Settled(() => troop.Captain?.StringId, $"{troop.StringId}'s captain");
+            var shown = EditorState.Instance.Character?.StringId;
+            ctx.Assert(troop.Captain != null && shown == troop.Captain.StringId,
+                $"the editor shows {shown}, but {troop.StringId}'s captain is {troop.Captain?.StringId ?? "none"}");
+            ctx.Report("value", shown);
+        }
+        finally
+        {
+            selection.Dispose();
+            if (taken != null) taken.IsActiveStub = false;
+        }
+    }
+
+    /// <summary>
+    /// Any: a troop's captain (<c>troop</c> is the base troop): its id, name and whether it is enabled. With
+    /// <c>expectedEnabled</c> it first waits for that.
+    /// </summary>
+    private static IEnumerable<StepWait?> Captain(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        if (ctx.HasArg("expectedEnabled"))
+        {
+            var enabled = ctx.Arg("expectedEnabled") == "true";
+            yield return ctx.Until(() => troop.Captain != null && troop.Captain.IsCaptainEnabled == enabled,
+                $"{troop.StringId}'s captain to be {(enabled ? "enabled" : "disabled")}", Sync);
+        }
+        string Read() => troop.Captain is { } c ? $"{c.StringId} '{c.Name}' enabled={c.IsCaptainEnabled}" : "none";
+        yield return ctx.Settled(() => Read(), $"{troop.StringId}'s captain");
+        ctx.Report("value", Read());
+    }
+
+    /// <summary>
+    /// Player: runs an editor action as retinues.action does, and requires the edit to hold. The player's game makes an
+    /// edit at once and undoes it when the server refuses, after which both sides agree again, so a compare alone
+    /// passes for a refused edit. The troop must change, and still hold the change <c>holdSeconds</c> (6) later.
+    /// </summary>
+    private static IEnumerable<StepWait?> Edit(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        yield return ctx.Settled(() => Canonical(troop.SerializeAll()), $"{troop.StringId}'s saved attributes");
+        var before = Canonical(troop.SerializeAll());
+        foreach (var wait in ActionStep(ctx)) yield return wait;
+        yield return ctx.Until(() => Canonical(troop.SerializeAll()) != before, $"{ctx.Arg("action")} to change {troop.StringId}", TimeSpan.FromSeconds(10));
+        var until = DateTime.UtcNow.AddSeconds(ctx.HasArg("holdSeconds") ? ctx.ArgInt("holdSeconds") : 6);
+        while (DateTime.UtcNow < until) yield return null;
+        ctx.Assert(Canonical(troop.SerializeAll()) != before, $"{ctx.Arg("action")} on {troop.StringId} was undone: the server refused it");
+    }
+
+    /// <summary>
+    /// Player, in Coop: actions (<c>actions</c>, comma-separated) that only change what this game shows must not be sent
+    /// to the server, which has no such action.
+    /// </summary>
+    private static IEnumerable<StepWait?> StaysLocal(StepContext ctx)
+    {
+        var relay = ControllerActions.Relay ?? throw new StepFailedException("no co-op relay on this game");
+        var sent = new List<string>();
+        using (Select(TroopArg(ctx)))
+            foreach (var name in ctx.Arg("actions").Split(','))
+            {
+                var allowed = relay.TryBegin(new ControllerAction<bool>(name.Trim()), true, out var scope);
+                if (!allowed || scope != null) sent.Add(name.Trim());
+                scope?.Dispose();
+            }
+        ctx.Assert(sent.Count == 0, $"sent to the server: {string.Join(", ", sent)}");
+        ctx.Report("value", "local");
+        yield break;
+    }
+
+    /// <summary>
+    /// Any: whether a troop has timed work left (<c>what</c>: "items" being equipped or "skills" being trained). With
+    /// <c>expected</c> "some" or "none" it first waits for that.
+    /// </summary>
+    private static IEnumerable<StepWait?> Staged(StepContext ctx)
+    {
+        var troop = TroopArg(ctx);
+        var items = ctx.Arg("what") == "items";
+        string Read() => (items ? troop.Equipments.Any(e => e != null && e.HasAnyStagedItems()) : troop.HasAnyStagedSkillPoints()) ? "some" : "none";
+        if (ctx.HasArg("expected"))
+            yield return ctx.Until(() => Read() == ctx.Arg("expected"), $"{troop.StringId} to have {ctx.Arg("expected")} timed {ctx.Arg("what")} left", Sync);
+        ctx.Report("value", Read());
     }
 
     /// <summary>Player: renames a troop with the editor's Rename button, answering its name box, and waits for the name to hold.</summary>
@@ -1121,6 +1248,70 @@ public static class Steps
     }
 
     /// <summary>
+    /// Any: the starter items Retinues unlocks for a hero's clan culture (<c>heroName</c>). For each starter slot it
+    /// counts the unlocked items of that culture (and, where the culture has too few, of no culture), as that hero (so the hero's own pool under Unlock
+    /// Sharing), and fails when a slot has fewer than Retinues' DefaultUnlockedAmountPerSlot while an item Retinues could
+    /// have given is still locked. Some pools are smaller than that amount: a Battanian highborn youth (Riding 5) can use
+    /// one Battanian horse and no neutral one. Such a slot must have all of its pool, and is logged. Reports <c>culture</c>, <c>serverCulture</c> (the main hero's) and
+    /// <c>lowest</c>. With <c>otherCulture</c> true (run it on the server), it fails when the hero's culture is the main
+    /// hero's, where the check proves nothing for a joining player of another culture.
+    /// </summary>
+    private static IEnumerable<StepWait?> StarterItems(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var culture = hero.Clan?.Culture ?? throw new StepFailedException($"{hero.Name} has no clan culture");
+        if (ctx.Arg("otherCulture", "false") == "true" && culture == Hero.MainHero?.Clan?.Culture)
+            throw new StepFailedException($"{hero.Name}'s clan is {culture.StringId}, the same culture as the main hero's, so this proves nothing about other cultures");
+        var target = Configuration.DefaultUnlockedAmountPerSlot.Value;
+        var slots = new[]
+        {
+            EquipmentIndex.Head, EquipmentIndex.Cape, EquipmentIndex.Body, EquipmentIndex.Gloves, EquipmentIndex.Leg,
+            EquipmentIndex.Horse, EquipmentIndex.HorseHarness, EquipmentIndex.Weapon0,
+        };
+        bool Own(WItem it) => it.Culture?.Base == culture;
+        bool Mine(WItem it) => it.Culture?.Base == null || Own(it);
+        // What Retinues may give for a slot: its rule written out here, not its picker called, so a picker that finds
+        // nothing cannot pass as an empty pool.
+        var troop = WCharacter.Get(culture.EliteBasicTroop ?? culture.BasicTroop)
+            ?? throw new StepFailedException($"{culture.StringId} has no basic troop to pick starter items for");
+        var maxTier = Math.Max(0, Math.Min(6, Configuration.DefaultUnlockedItemMaxTier.Value));
+        var pools = slots.ToDictionary(sl => sl, sl => WItem.GetEquipmentsForSlot(sl)
+            .Where(it => Mine(it) && it.Tier <= maxTier && it.IsEquippableByCharacter(troop)
+                && (troop.IsFemale || !ItemRandomizer.InvalidTokensForMale.Any(t => it.StringId.ToLowerInvariant().Contains(t))))
+            .ToList());
+        if (pools.Values.All(pool => pool.Count == 0))
+            throw new StepFailedException($"no starter items exist for {culture.StringId}, so this proves nothing");
+        string Short()
+        {
+            using (Player.ActAs(hero))
+                return string.Join(", ", slots
+                    .Where(sl => (WItem.GetUnlockedItems(sl).Count(Own) < target && pools[sl].Any(it => Own(it) && !it.IsUnlocked))
+                        || (WItem.GetUnlockedItems(sl).Count(Mine) < target && pools[sl].Any(it => !it.IsUnlocked)))
+                    .Select(sl => $"{sl}={WItem.GetUnlockedItems(sl).Count(Own)} own, {WItem.GetUnlockedItems(sl).Count(Mine)} with neutral (still locked: {pools[sl].Count(it => !it.IsUnlocked)} of {pools[sl].Count})"));
+        }
+        if (ctx.Arg("expected", "true") == "true")
+        {
+            // Waits up to 25 s, then fails naming the short slots (a timeout alone would not say which).
+            var until = DateTime.UtcNow.AddSeconds(25);
+            yield return ctx.Until(() => Short().Length == 0 || DateTime.UtcNow > until, $"{culture.Name} starter items for {hero.Name}", Sync);
+            if (Short() is { Length: > 0 } shortSlots)
+                throw new StepFailedException($"{hero.Name} is short of {culture.StringId} starter items ({target} a slot): {shortSlots}");
+        }
+        var lowest = int.MaxValue;
+        using (Player.ActAs(hero))
+            foreach (var sl in slots)
+            {
+                var n = WItem.GetUnlockedItems(sl).Count(Mine);
+                ctx.Log($"{sl}: {WItem.GetUnlockedItems(sl).Count(Own)} own, {n} unlocked {culture.StringId}/neutral item(s), {pools[sl].Count(it => it.IsUnlocked)} of the {pools[sl].Count} a starter troop may get");
+                lowest = Math.Min(lowest, n);
+            }
+        ctx.Report("culture", culture.StringId);
+        ctx.Report("serverCulture", Hero.MainHero?.Clan?.Culture?.StringId ?? "");
+        ctx.Report("lowest", lowest);
+        ctx.Report("value", Short().Length == 0);
+    }
+
+    /// <summary>
     /// Whether an item (<c>item</c>) is unlocked here, settled; with <c>expected</c>, it must be that. Unlocks are the
     /// campaign's, shared by every player, so in Coop a compare checks the server's unlock reached the player.
     /// </summary>
@@ -1518,7 +1709,8 @@ public static class Steps
     }
 
     /// <summary>
-    /// Errors and exceptions Retinues wrote to its own log since retinues.health ran (or the whole log). <c>ignore</c>:
+    /// Errors and exceptions Retinues wrote to its own log since retinues.health ran, or since this
+    /// game started: the log carries over from earlier runs. <c>ignore</c>:
     /// text that marks an error this suite expects (written to the evidence, not failed on).
     /// </summary>
     private static IEnumerable<StepWait?> NoErrors(StepContext ctx)
@@ -1526,6 +1718,9 @@ public static class Steps
         var ignore = ctx.Arg("ignore", "");
         bool Ignored(string line) => ignore.Length > 0 && line.IndexOf(ignore, StringComparison.OrdinalIgnoreCase) >= 0;
         var start = ctx.State.TryGetValue("retinues.logStart", out var s) && s is long l ? l : 0L;
+        var gameStart = System.Diagnostics.Process.GetCurrentProcess().StartTime.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        bool BeforeThisGame(string line) =>
+            line.Length > 20 && line[20] == ']' && string.CompareOrdinal(line.Substring(1, 19), gameStart) < 0;
         var errors = new List<string>();
         var evidence = new List<string>(); // each error with the stack lines that follow it
         if (File.Exists(LogFile))
@@ -1538,7 +1733,7 @@ public static class Steps
             while ((line = reader.ReadLine()) != null)
             {
                 if (line.StartsWith("[", StringComparison.Ordinal)) inError = false;
-                if ((line.Contains("] [Error] ") || line.Contains("] [Critical] ")) && !Ignored(line))
+                if ((line.Contains("] [Error] ") || line.Contains("] [Critical] ")) && !BeforeThisGame(line) && !Ignored(line))
                 {
                     errors.Add(line);
                     evidence.Add(line);
@@ -1764,7 +1959,20 @@ public static class Steps
     {
         var field = ActiveQuery.Value;
         if (field == null) yield break;
-        yield return ctx.Until(() => ReferenceEquals(field.GetValue(null), data), $"the pop-up '{Title(data)}' to be on screen", TimeSpan.FromSeconds(60));
+        yield return ctx.Until(() => ReferenceEquals(field.GetValue(null), data) || (AnswerNewTroops(ctx) && false), $"the pop-up '{Title(data)}' to be on screen", TimeSpan.FromSeconds(60));
+    }
+
+    /// <summary>
+    /// A Coop player's game: answers "&lt;clan or kingdom&gt; Troops" with OK when it is the pop-up on screen. The server
+    /// sends it when a first fief gives a faction its troops, and until it is answered every later pop-up waits behind it.
+    /// </summary>
+    private static bool AnswerNewTroops(StepContext ctx)
+    {
+        if (ActiveQuery.Value?.GetValue(null) is not InquiryData { IsAffirmativeOptionShown: true, IsNegativeOptionShown: true } d
+            || d.TitleText?.EndsWith(" Troops", StringComparison.Ordinal) != true) return false;
+        Answer(d, "n");
+        ctx.Log($"answered '{d.TitleText}' with '{d.NegativeText}'");
+        return true;
     }
 
     private static readonly Lazy<FieldInfo?> ActiveQuery = new(() => AppDomain.CurrentDomain.GetAssemblies()

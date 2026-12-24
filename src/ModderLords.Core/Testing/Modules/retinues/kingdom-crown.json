@@ -1,0 +1,42 @@
+{
+  // A player who gains a kingdom without founding it (an election, an abdication). Retinues made kingdom troops only when a
+  // kingdom was founded or a save loaded, so on a running server such a ruler had none until it restarted. Then the player
+  // loses the crown and joins another kingdom as a vassal: the first kingdom keeps its troops, for its own ruler.
+  "api": 2,
+  "name": "kingdom-crown",
+  "mode": "coop", "world": "fresh",
+  "description": "A vassal player is crowned: the server makes the kingdom's troops, the player edits one and it holds. Crown lost and gone to another kingdom, both sides still hold the same troops and refuse this player's edits.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.preset", "side": "server", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:1", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    // A vassal's kingdom gets no troops.
+    { "compare": "retinues.factionTroops", "sides": ["server", "client:1"], "args": { "kingdom": "$realm.kingdom", "expectedRoots": "none" } },
+    { "id": "retinues.giveCrown", "side": "server", "args": { "kingdom": "$realm.kingdom", "heroName": "$me.heroName" } },
+    { "id": "retinues.ensureTroops", "side": "client:1", "as": "troops", "args": { "faction": "kingdom" } },
+    { "compare": "retinues.factionTroops", "sides": ["server", "client:1"], "args": { "kingdom": "$realm.kingdom", "expectedRuler": "$me.heroName", "expectedRoots": "some" } },
+    { "id": "retinues.edit", "side": "client:1", "args": { "troop": "$troops.basicRoot", "action": "Rename", "answers": "t:Crown Levy" } },
+    { "compare": "retinues.troop", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot", "expectedName": "Crown Levy" } },
+
+    { "id": "retinues.giveCrown", "side": "server", "args": { "kingdom": "$realm.kingdom" } },
+    { "id": "retinues.editorRefuses", "side": "client:1", "args": { "troop": "$troops.basicRoot", "action": "Rename" } },
+    // clan.joinKingdom's default is the first kingdom other than the clan's own.
+    { "id": "clan.joinKingdom", "side": "server", "as": "next", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.serverRefuses", "side": "server", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "action": "Rename", "answer": "t:Deserter" } },
+    { "id": "retinues.editorRefuses", "side": "client:1", "args": { "troop": "$troops.basicRoot", "action": "Rename" } },
+    { "compare": "retinues.factionTroops", "sides": ["server", "client:1"], "args": { "kingdom": "$realm.kingdom", "expectedRoots": "some" } },
+    { "compare": "retinues.factionTroops", "sides": ["server", "client:1"], "args": { "kingdom": "$next.kingdom", "expectedRoots": "none" } },
+    { "id": "retinues.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

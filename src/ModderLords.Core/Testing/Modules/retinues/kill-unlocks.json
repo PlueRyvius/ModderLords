@@ -1,0 +1,38 @@
+{
+  // Unlock progress from a battle a Coop player fights. The battle runs on the player's game, which reports its kills once
+  // (the results screen and the end of the battle both ask for it), and the server adds them to that player's pool. Unlocks
+  // are shared by player, so progress in the server's own pool would not count. The report also lists who made the kills:
+  // the player's troops' own kills should be under ownTroops, not allies.
+  "api": 2,
+  "name": "kill-unlocks",
+  "mode": "both",
+  "description": "After a battle the player wins alone, their troops' kills are credited to them and their unlock progress rises; in Coop their game reports the kills to the server once.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    {"id": "Retinues.health", "side": "game"},
+    {"id": "Retinues.health", "side": "player", "mode": "coop"},
+    {"id": "game.whoAmI", "side": "player", "as": "me"},
+    {"id": "retinues.ready", "side": "player"},
+    {"id": "retinues.preset", "side": "game", "args": {"preset": "Default"}},
+    {"id": "retinues.preset", "side": "player", "mode": "coop", "args": {"preset": "Default"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "EquipmentNeedsUnlocking", "value": "true"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "EquipmentNeedsUnlocking", "value": "true"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "UnlockItemsThroughKills", "value": "true"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "UnlockItemsThroughKills", "value": "true"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "UnlockItemsThroughWorkshops", "value": "false"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "UnlockItemsThroughWorkshops", "value": "false"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "UnlockSharing", "value": "Player"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "UnlockSharing", "value": "Player"}},
+    {"id": "settlement.leave", "side": "player"},
+    {"id": "retinues.poolTotal", "side": "game", "as": "before", "args": {"heroName": "$me.heroName"}},
+    {"id": "retinues.killReports", "side": "player", "args": {"action": "start"}},
+    {"id": "battle.placeEnemy", "side": "game", "as": "enemy", "args": {"heroName": "$me.heroName", "escort": 20, "alone": true}},
+    {"id": "battle.fight", "side": "player", "as": "fight", "timeoutSeconds": 900, "args": {"enemy": "$enemy.value", "battleSeconds": 480, "men": 21}},
+    {"id": "retinues.killReports", "side": "player", "as": "kills", "args": {"expected": 1, "alone": "true"}},
+    {"id": "retinues.poolTotal", "side": "game", "as": "after", "args": {"heroName": "$me.heroName", "above": "$before.value"}},
+    {"id": "retinues.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true}
+  ]
+}

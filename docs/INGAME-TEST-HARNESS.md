@@ -542,6 +542,8 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   kept with the test player's hero on purpose (`session/takeover-reload`) needs it. If such a launch's player still
   makes no character (the game's ModderLords.Compat log shows none started), the launcher adds a failed step,
   `harness.newPlayer` on `launcher`: the suite tested a returning player.
+  A suite with `"playerCulture"` starts its own launch, and its run.json carries the
+  culture, which the player's game picks when the join makes its character (otherwise the culture is random).
   A suite with `"after"` continues the world another
   suite kept with `coop.saveWorld`: it gets the launch after that suite's, its server starts on the kept save (and
   Coop's session file), and it starts with that launch's values (`"$suite/step.key"`). The launcher keeps the save as

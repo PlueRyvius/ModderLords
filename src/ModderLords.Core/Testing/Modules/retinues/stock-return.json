@@ -1,0 +1,47 @@
+{
+  // Gear taken from stock goes back when the set or the troop wearing it is deleted, once, to the player who did it. In Coop
+  // the server returns it as that player: unlocks are shared by player here, so gear returned to the server's own pool, or
+  // counted on both sides, shows as a wrong number.
+  "api": 2,
+  "name": "stock-return",
+  "mode": "both",
+  "description": "A stocked item worn in a second set, and one worn by an added troop, are back in the player's stock after the set and the troop are deleted, on both sides.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    {"id": "Retinues.health", "side": "game"},
+    {"id": "Retinues.health", "side": "player", "mode": "coop"},
+    {"id": "game.whoAmI", "side": "player", "as": "me"},
+    {"id": "retinues.ready", "side": "player"},
+    {"id": "retinues.preset", "side": "game", "args": {"preset": "Default"}},
+    {"id": "retinues.preset", "side": "player", "mode": "coop", "args": {"preset": "Default"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "EditingRestriction", "value": "None"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "EditingRestriction", "value": "None"}},
+    {"id": "retinues.setOption", "side": "game", "mode": "coop", "args": {"option": "UnlockSharing", "value": "Player"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "UnlockSharing", "value": "Player"}},
+    {"id": "hero.addGold", "side": "game", "args": {"heroName": "$me.heroName", "amount": 50000}},
+    {"id": "retinues.giveFief", "side": "game", "args": {"heroName": "$me.heroName", "town": "town_EN1"}},
+    {"id": "retinues.ensureTroops", "side": "player", "as": "troops"},
+    {"id": "game.pause", "side": "game"},
+    // A set.
+    {"id": "retinues.pool", "side": "game", "as": "robe", "args": {"heroName": "$me.heroName", "slot": "Body", "add": 2}},
+    {"id": "retinues.pool", "side": "game", "args": {"heroName": "$me.heroName", "item": "$robe.value", "stock": "$robe.stock"}},
+    {"id": "retinues.stock", "side": "player", "args": {"item": "$robe.value", "expected": "$robe.stock"}},
+    {"id": "retinues.createSet", "side": "player", "as": "set", "args": {"troop": "$troops.basicRoot", "answer": "empty"}},
+    {"id": "retinues.equipSet", "side": "player", "args": {"troop": "$troops.basicRoot", "set": "$set.value", "slot": "Body", "item": "$robe.value"}},
+    {"id": "retinues.poolBelow", "side": "game", "args": {"heroName": "$me.heroName", "item": "$robe.value", "below": "$robe.stock"}},
+    {"id": "retinues.deleteSet", "side": "player", "args": {"troop": "$troops.basicRoot", "set": "$set.value"}},
+    {"id": "retinues.pool", "side": "game", "args": {"heroName": "$me.heroName", "item": "$robe.value", "stock": "$robe.stock"}},
+    {"id": "retinues.stock", "side": "player", "args": {"item": "$robe.value", "expected": "$robe.stock"}},
+    // A troop.
+    {"id": "retinues.addUpgrade", "side": "player", "as": "added", "args": {"troop": "$troops.basicRoot", "name": "Stock Keeper"}},
+    {"id": "retinues.equip", "side": "player", "args": {"troop": "$added.value", "slot": "Body", "item": "$robe.value"}},
+    {"id": "retinues.poolBelow", "side": "game", "args": {"heroName": "$me.heroName", "item": "$robe.value", "below": "$robe.stock"}},
+    {"id": "retinues.remove", "side": "player", "args": {"troop": "$added.value", "parent": "$added.parent"}},
+    {"id": "retinues.pool", "side": "game", "args": {"heroName": "$me.heroName", "item": "$robe.value", "stock": "$robe.stock"}},
+    {"id": "retinues.stock", "side": "player", "args": {"item": "$robe.value", "expected": "$robe.stock"}},
+    {"id": "retinues.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true}
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  // Timed work advances on the server, hour by hour. "Only in settlements" must look at the player's own party, not at
+  // the server's own hero: nothing advances while the player's party is on the map, and it does in a town. The server
+  // has no screen, so the "finished equipping" and "improved" messages must reach the player's game.
+  "api": 2,
+  "name": "timed-work",
+  "mode": "coop",
+  "description": "With equipping and training taking time, only in settlements, a player waiting on the map for a day makes no progress; after two days in a town a helmet is equipped, a skill is trained, and the player is told of both.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "retinues.preset", "side": "server", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "client:1", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EquippingTakesTime", "value": "True" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "EquippingTakesTime", "value": "True" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "EquippingProgressesWhileTravelling", "value": "False" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "EquippingProgressesWhileTravelling", "value": "False" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "TrainingTakesTime", "value": "True" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "TrainingTakesTime", "value": "True" } },
+    { "id": "retinues.setOption", "side": "server", "args": { "option": "TrainingProgressesWhileTravelling", "value": "False" } },
+    { "id": "retinues.setOption", "side": "client:1", "args": { "option": "TrainingProgressesWhileTravelling", "value": "False" } },
+    { "id": "retinues.giveFief", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "client:1", "as": "troops" },
+    { "id": "retinues.giveSkillPoints", "side": "server", "args": { "troop": "$troops.basicRoot", "amount": 1 } },
+    { "id": "retinues.skillUp", "side": "client:1", "args": { "troop": "$troops.basicRoot", "skill": "OneHanded" } },
+    { "compare": "retinues.staged", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot", "what": "skills", "expected": "some" } },
+    { "id": "retinues.equip", "side": "client:1", "args": { "troop": "$troops.basicRoot", "slot": "Head" } },
+    { "compare": "retinues.staged", "sides": ["server", "client:1"], "args": { "troop": "$troops.basicRoot", "what": "items", "expected": "some" } },
+    // On the map nothing advances. (On v1.5.7 a new character starts inside a town.)
+    { "id": "settlement.leave", "side": "client:1" },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 1, "heroName": "$me.heroName" } },
+    { "compare": "retinues.staged", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "what": "skills", "expected": "some" } },
+    { "compare": "retinues.staged", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "what": "items", "expected": "some" } },
+    { "id": "party.toTownGate", "side": "server", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "settlement.enter", "side": "client:1", "args": { "town": "town_EN1" } },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 2 } },
+    { "compare": "retinues.staged", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "what": "skills", "expected": "none" } },
+    { "compare": "retinues.staged", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "troop": "$troops.basicRoot", "what": "items", "expected": "none" } },
+    { "id": "game.sawMessage", "side": "client:1", "continueOnFail": true, "args": { "text": "finished equipping" } },
+    { "id": "game.sawMessage", "side": "client:1", "continueOnFail": true, "args": { "text": " improved " } },
+    { "id": "settlement.leave", "side": "client:1", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

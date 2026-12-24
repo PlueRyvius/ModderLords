@@ -1,0 +1,30 @@
+{
+  // A single-player save from Retinues 1.x, never opened on 2.0, hosted on a Coop server and taken over by the joining
+  // player. The server migrates its troops while loading. Before the fix that ran after Retinues had already given AI
+  // clans their retinues, on the stubs the old troops use: AI lords then fielded, and re-equipped, the player's troops.
+  // The world is an upgrade world (docs/WRITING-TEST-MODULES.md) kept on Retinues 1.5.14.35.
+  "api": 2,
+  "name": "migrate-hosted",
+  "mode": "coop",
+  "world": "upgrade-Retinues-v1.5.14.35",
+  "newPlayer": true,
+  "takeover": true,
+  "manual": true,
+  "description": "A Retinues 1.x single-player save hosted in Coop keeps its clan's troops, no other clan gets them, and the player who takes over the hero has them.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "server" },
+    { "id": "Retinues.health", "side": "client:1" },
+    { "id": "retinues.migrated", "side": "server", "continueOnFail": true },
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "retinues.ready", "side": "client:1" },
+    { "id": "takeover.controls", "side": "client:1", "continueOnFail": true },
+    { "id": "retinues.ensureTroops", "side": "client:1", "continueOnFail": true },
+    { "compare": "retinues.clanTroops", "sides": ["server", "client:1"], "continueOnFail": true, "args": { "heroName": "$me.heroName" } },
+    { "compare": "retinues.allCustomTroops", "sides": ["server", "client:1"], "continueOnFail": true },
+    // Still so once the player's clan is known as a player's and the default retinues were ensured again.
+    { "id": "retinues.migrated", "side": "server", "as": "afterJoin", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

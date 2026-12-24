@@ -1,0 +1,53 @@
+{
+  // A player founds a kingdom. The server must make its troops for that player, send them, and take the ruler's edits of
+  // them; the clan's own troops stay apart. Then the crown passes to a vassal and back (Coop): the kingdom keeps its troops,
+  // and only its ruler edits them.
+  "api": 2,
+  "name": "kingdom-ruler",
+  "mode": "both", "world": "fresh",
+  "description": "A player founds a kingdom, gets its troops and edits them; both sides agree and the edits hold. In Coop the edits stop when the crown passes to a vassal and work again when it returns.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    { "id": "Retinues.health", "side": "game" },
+    { "id": "Retinues.health", "side": "player", "mode": "coop" },
+    { "id": "game.whoAmI", "side": "player", "as": "me" },
+    { "id": "hero.addGold", "side": "game", "args": { "heroName": "$me.heroName", "amount": 20000 } },
+    { "id": "retinues.ready", "side": "player" },
+    { "id": "retinues.preset", "side": "game", "args": { "preset": "Default" } },
+    { "id": "retinues.preset", "side": "player", "mode": "coop", "args": { "preset": "Default" } },
+    { "id": "retinues.setOption", "side": "game", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.setOption", "side": "player", "mode": "coop", "args": { "option": "EditingRestriction", "value": "None" } },
+    { "id": "retinues.giveFief", "side": "game", "args": { "heroName": "$me.heroName", "town": "town_EN1" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "clan" },
+    { "id": "retinues.foundKingdom", "side": "game", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "retinues.ensureTroops", "side": "player", "as": "troops", "args": { "faction": "kingdom" } },
+    { "compare": "retinues.factionTroops", "sides": ["game", "player"], "args": { "kingdom": "$realm.value", "expectedRuler": "$me.heroName", "expectedRoots": "some" } },
+    // retinues.edit fails when the server undoes the edit; the compares alone would pass.
+    { "id": "retinues.edit", "side": "player", "args": { "troop": "$troops.basicRoot", "action": "Rename", "answers": "t:Realm Levy" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "args": { "troop": "$troops.basicRoot", "expectedName": "Realm Levy" } },
+    { "id": "retinues.equip", "side": "player", "as": "equip", "args": { "troop": "$troops.eliteRoot", "slot": "Head" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "args": { "troop": "$troops.eliteRoot", "expectedItem": "$equip.item" } },
+    // The clan's troops are still the player's to edit.
+    { "id": "retinues.edit", "side": "player", "args": { "troop": "$clan.basicRoot", "action": "Rename", "answers": "t:House Levy" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "args": { "troop": "$clan.basicRoot", "expectedName": "House Levy" } },
+    { "compare": "retinues.factionTroops", "sides": ["game", "player"], "args": { "kingdom": "$realm.value", "expectedRoots": "some" } },
+
+    // The crown passes to a vassal: same troops, no longer this player's to edit.
+    { "id": "retinues.addVassal", "side": "game", "mode": "coop", "as": "vassal", "args": { "kingdom": "$realm.value" } },
+    { "id": "retinues.giveCrown", "side": "game", "mode": "coop", "args": { "kingdom": "$realm.value", "clan": "$vassal.value" } },
+    { "id": "retinues.editorRefuses", "side": "player", "mode": "coop", "args": { "troop": "$troops.basicRoot", "action": "Rename" } },
+    { "id": "retinues.serverRefuses", "side": "game", "mode": "coop", "args": { "heroName": "$me.heroName", "troop": "$troops.basicRoot", "action": "Rename", "answer": "t:Usurper" } },
+    { "id": "retinues.troop", "side": "player", "mode": "coop", "args": { "troop": "$troops.basicRoot", "expectedName": "Realm Levy" } },
+    { "compare": "retinues.factionTroops", "sides": ["game", "player"], "args": { "kingdom": "$realm.value", "expectedRoots": "some" } },
+
+    // And back: the same troops are the player's again.
+    { "id": "retinues.giveCrown", "side": "game", "mode": "coop", "args": { "kingdom": "$realm.value", "heroName": "$me.heroName" } },
+    { "id": "retinues.factionTroops", "side": "player", "mode": "coop", "args": { "kingdom": "$realm.value", "expectedRuler": "$me.heroName", "expectedRoots": "some" } },
+    { "id": "retinues.edit", "side": "player", "mode": "coop", "args": { "troop": "$troops.basicRoot", "action": "Rename", "answers": "t:Restored Levy" } },
+    { "compare": "retinues.troop", "sides": ["game", "player"], "args": { "troop": "$troops.basicRoot", "expectedName": "Restored Levy" } },
+    { "id": "retinues.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true }
+  ]
+}

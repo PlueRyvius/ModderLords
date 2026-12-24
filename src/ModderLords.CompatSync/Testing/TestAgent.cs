@@ -56,6 +56,13 @@ internal sealed class TestRunSwitch
 /// to its side one at a time, and appends one line per step to <c>results-&lt;side&gt;.jsonl</c>. File formats:
 /// docs/INGAME-TEST-HARNESS.md. TaleWorlds-free; the game's part (clock, screenshot, versions) is passed in.
 /// </summary>
+/// <summary>What this game's current test run asked of it beyond steps, read from its run.json.</summary>
+public static class TestRunInfo
+{
+    /// <summary>The culture id a character made by the join should have (the suite's playerCulture), or null for any.</summary>
+    public static string? PlayerCulture { get; internal set; }
+}
+
 internal sealed class TestAgent
 {
     private readonly TestRunSwitch _switch;
@@ -157,6 +164,7 @@ internal sealed class TestAgent
         catch (IOException) { return false; }
         catch (FormatException) { return false; }
         var (skipped, loadErrors) = MiniJson.GetString(run, "token") == _switch.Token ? LoadModules(run) : (new List<object?>(), new List<object?>());
+        if (MiniJson.GetString(run, "token") == _switch.Token) TestRunInfo.PlayerCulture = MiniJson.GetString(run, "playerCulture");
         var hello = new Dictionary<string, object?>
         {
             ["op"] = "hello",

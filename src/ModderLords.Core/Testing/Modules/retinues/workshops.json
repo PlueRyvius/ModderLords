@@ -1,0 +1,42 @@
+{
+  // A player's workshop works on an item and unlocks it, and the player is told both times. Single player shows the notices
+  // itself. In Coop the workshops run on the server, which has no screen: before the notices were sent to the owner, the
+  // start showed nowhere and the unlock came as a plain "X was unlocked". Unlocking takes 50 days, so a day's own tick
+  // during the suite cannot finish the item.
+  "api": 2,
+  "name": "workshops",
+  "mode": "both",
+  "description": "A workshop given to the player starts work on an item and unlocks it, and the player's game announces the start and that the item was unlocked through workshops.",
+  "requires": [ { "id": "Retinues" } ],
+  "steps": [
+    {"id": "Retinues.health", "side": "game"},
+    {"id": "Retinues.health", "side": "player", "mode": "coop"},
+    {"id": "game.whoAmI", "side": "player", "as": "me"},
+    {"id": "retinues.ready", "side": "player"},
+    {"id": "retinues.preset", "side": "game", "args": {"preset": "Default"}},
+    {"id": "retinues.preset", "side": "player", "mode": "coop", "args": {"preset": "Default"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "EquipmentNeedsUnlocking", "value": "true"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "EquipmentNeedsUnlocking", "value": "true"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "UnlockItemsThroughWorkshops", "value": "true"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "UnlockItemsThroughWorkshops", "value": "true"}},
+    {"id": "retinues.setOption", "side": "game", "args": {"option": "RequiredDaysToUnlock", "value": "50"}},
+    {"id": "retinues.setOption", "side": "player", "mode": "coop", "args": {"option": "RequiredDaysToUnlock", "value": "50"}},
+    {"id": "retinues.itemNotices", "side": "player", "args": {"action": "start"}},
+    {"id": "retinues.giveWorkshop", "side": "game", "as": "shop", "args": {"heroName": "$me.heroName"}},
+    {"id": "retinues.workshopDays", "side": "game", "args": {"days": 1}},
+    {"id": "retinues.workshopTarget", "side": "game", "as": "target", "args": {"heroName": "$me.heroName"}},
+    {"id": "retinues.pool", "side": "game", "args": {"heroName": "$me.heroName", "item": "$target.value", "progress": "some"}},
+    // Pop-ups wait for map time, so a day passes.
+    {"id": "time.passDays", "side": "game", "timeoutSeconds": 300, "args": {"days": 1, "realSeconds": 280}},
+    {"id": "retinues.itemNotices", "side": "player", "continueOnFail": true, "args": {"contains": "started work on unlocking", "item": "$target.name"}},
+    {"id": "retinues.workshopDays", "side": "game", "args": {"days": 50}},
+    {"id": "retinues.pool", "side": "game", "args": {"heroName": "$me.heroName", "item": "$target.value", "progress": "unlocked"}},
+    {"id": "retinues.isUnlocked", "side": "player", "args": {"item": "$target.value", "expected": "true"}},
+    {"id": "time.passDays", "side": "game", "timeoutSeconds": 300, "args": {"days": 1, "realSeconds": 280}},
+    {"id": "retinues.itemNotices", "side": "player", "continueOnFail": true, "args": {"contains": "unlocked through workshops", "item": "$target.name"}},
+    {"id": "retinues.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "retinues.noErrors", "side": "player", "mode": "coop", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "game", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "player", "mode": "coop", "continueOnFail": true}
+  ]
+}
