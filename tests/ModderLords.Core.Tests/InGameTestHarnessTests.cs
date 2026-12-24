@@ -139,6 +139,11 @@ public class TestPlanTests
                 File.WriteAllBytes(Path.Combine(bin, name), []);
             Assert.Equal(["ModderLords.CompatSync.Coop.dll", "Retinues.Coop.dll"],
                 ModderLords.Coop.Testing.InGameTestRun.CoopAdapters(bin).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+            File.WriteAllBytes(Path.Combine(bin, "ModderLords.CompatSync.CoopApi.dll"), []);
+            Assert.Equal(["ModderLords.CompatSync.Coop.dll", "Retinues.Coop.dll"],
+                ModderLords.Coop.Testing.InGameTestRun.CoopAdapters(bin).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+            Assert.Equal(["ModderLords.CompatSync.CoopApi.dll", "Retinues.Coop.dll"],
+                ModderLords.Coop.Testing.InGameTestRun.CoopAdapters(bin, coopHasApi: true).Select(Path.GetFileName).Order(StringComparer.Ordinal));
             Assert.Empty(ModderLords.Coop.Testing.InGameTestRun.CoopAdapters(Path.Combine(bin, "missing")));
         }
         finally { if (Directory.Exists(bin)) Directory.Delete(bin, true); }

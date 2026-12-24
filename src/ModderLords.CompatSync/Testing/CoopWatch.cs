@@ -31,7 +31,7 @@ internal static class CoopWatch
         {
             var ready = FindType("Coop.Core", "Coop.Core.Client.Messages.ClientCampaignReady");
             var brokerType = FindType("Common", "Common.Messaging.MessageBroker");
-            var payloadOpen = FindType("Common", "Common.Messaging.MessagePayload`1");
+            var payloadOpen = ModderLords.CompatSync.CoopProbe.MessageType("MessagePayload`1");
             if (ready == null || brokerType == null || payloadOpen == null)
             {
                 JoinUnavailable = "Coop's ClientCampaignReady, MessageBroker or MessagePayload is not loaded";
@@ -91,7 +91,7 @@ internal static class CoopWatch
         try
         {
             var brokerType = FindType("Common", "Common.Messaging.MessageBroker");
-            var payloadOpen = FindType("Common", "Common.Messaging.MessagePayload`1");
+            var payloadOpen = ModderLords.CompatSync.CoopProbe.MessageType("MessagePayload`1");
             var broker = brokerType?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null, null);
             var subscribe = brokerType?.GetMethods().FirstOrDefault(m => m.Name == "Subscribe" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1);
             if (broker == null || subscribe == null || payloadOpen == null) { TraceMissing = "Coop's MessageBroker not found"; return; }

@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ModderLords.CompatSync.Coop's source, compiled a second time against a Coop that has Coop.Api.dll (after 0.1.9).
+       Coop moved its message types there with no forwards, so one compiled adapter cannot load on both. No source of its
+       own: edit the files in ModderLords.CompatSync.Coop. CoopBuilds (ModderLords.CompatSync) picks which one to load. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <!-- The same assembly name, so everything that names the adapter (settings ids, tests) finds either; only one is ever
+         loaded. The file name is what differs. -->
+    <AssemblyName>ModderLords.CompatSync.Coop</AssemblyName>
+    <TargetName>ModderLords.CompatSync.CoopApi</TargetName>
+    <RootNamespace>ModderLords.CompatSync.Coop</RootNamespace>
+    <DefineConstants>$(DefineConstants);COOP_API</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <OutputPath>..\ModderLords.CompatSync\_Module\bin\Win64_Shipping_Client\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\ModderLords.CompatSync.Coop\**\*.cs" Exclude="..\ModderLords.CompatSync.Coop\obj\**;..\ModderLords.CompatSync.Coop\bin\**" LinkBase="Coop" />
+    <!-- Where Coop.Api.dll keeps the types the files import from Common.Messaging. -->
+    <Using Include="Coop.Api.Messaging" />
+    <EmbeddedResource Include="..\ModderLords.Analysis\provider-contracts.json" LogicalName="ModderLords.OperationContracts" />
+    <!-- Copied by one of the two adapters only, so a parallel build never writes it twice at once. -->
+    <ProjectReference Include="..\ModderLords.Operations\ModderLords.Operations.csproj" Private="true" Condition="'$(HasCoopAssemblies)' != 'true'" />
+    <ProjectReference Include="..\ModderLords.Operations\ModderLords.Operations.csproj" Private="false" Condition="'$(HasCoopAssemblies)' == 'true'" />
+    <PackageReference Include="Bannerlord.ReferenceAssemblies.Core" Version="1.4.8.119303" ExcludeAssets="runtime" />
+    <ProjectReference Include="..\ModderLords.CompatSync\ModderLords.CompatSync.csproj" Private="false" />
+    <!-- Never shipped: Coop loads its own copies. -->
+    <Reference Include="Coop.Api" HintPath="$(CoopApiRefDir)\Coop.Api.dll" Private="false" />
+    <Reference Include="Common" HintPath="$(CoopApiRefDir)\Common.dll" Private="false" />
+    <Reference Include="Coop.Core" HintPath="$(CoopApiRefDir)\Coop.Core.dll" Private="false" />
+    <Reference Include="GameInterface" HintPath="$(CoopApiRefDir)\GameInterface.dll" Private="false" />
+    <Reference Include="LiteNetLib" HintPath="$(CoopApiRefDir)\LiteNetLib.dll" Private="false" />
+    <Reference Include="protobuf-net" HintPath="$(CoopApiRefDir)\protobuf-net.dll" Private="false" />
+    <Reference Include="protobuf-net.Core" HintPath="$(CoopApiRefDir)\protobuf-net.Core.dll" Private="false" />
+    <Reference Include="Autofac" HintPath="$(CoopApiRefDir)\Autofac.dll" Private="false" />
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" ExcludeAssets="runtime" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(CoopApiRefDir)\Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyServerBin" AfterTargets="Build">
+    <Copy SourceFiles="$(OutDir)ModderLords.Operations.dll" DestinationFolder="..\ModderLords.CompatSync\_Module\bin\Win64_Shipping_Server\" SkipUnchangedFiles="true" Condition="'$(HasCoopAssemblies)' != 'true'" />
+    <Copy SourceFiles="$(OutDir)$(TargetName).dll;$(OutDir)$(TargetName).pdb" DestinationFolder="..\ModderLords.CompatSync\_Module\bin\Win64_Shipping_Server\" SkipUnchangedFiles="true" ContinueOnError="true" />
+  </Target>
+
+  <Target Name="RequireCoopApiAssemblies" BeforeTargets="ResolveReferences" Condition="'$(HasCoopApiAssemblies)' != 'true'">
+    <Error Text="A Coop with Coop.Api.dll was not found. This project builds the Coop adapter for Coop versions after 0.1.9; pass -p:CoopApiRefDir=&lt;path to that Coop's bin\Win64_Shipping_Client&gt;." />
+  </Target>
+
+</Project>

@@ -42,4 +42,8 @@
     <Error Text="Coop's assemblies were not found. This project builds the coop settings-sync adapter and needs the Bannerlord Coop workshop item (3770450698). Subscribe to it, or pass -p:CoopRefDir=&lt;path to its bin\Win64_Shipping_Client&gt;. The mod loader itself does not need this project." />
   </Target>
 
+  <Target Name="RefuseNewerCoop" BeforeTargets="ResolveReferences" Condition="Exists('$(CoopRefDir)\Coop.Api.dll')">
+    <Error Text="CoopRefDir ($(CoopRefDir)) is a Coop with Coop.Api.dll. This project builds the adapter for Coop 0.1.9 and earlier: point CoopRefDir at a copy of 0.1.9, and CoopApiRefDir at the newer one (ModderLords.CompatSync.CoopApi)." />
+  </Target>
+
 </Project>

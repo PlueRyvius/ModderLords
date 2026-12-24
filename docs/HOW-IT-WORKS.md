@@ -762,7 +762,7 @@ The "Mod change detected" box stays away there too (v1.5.7 changed the file it r
 | `ModderLords.Hook` | A startup hook loaded into the server engine that finds mods' DLLs. It patches nothing. |
 | `ModderLords.Compat` | The server guards module, id `DedicatedServer.ModderLordsCompat` (net472, server only). Not the `ModderLords.Compat` module the next two rows build. |
 | `ModderLords.CompatSync` | The `ModderLords.Compat` module's entry point. It references nothing of Coop's. |
-| `ModderLords.CompatSync.Coop` | The part of `ModderLords.Compat` that talks to Coop. It is loaded by hand once Coop is present. |
+| `ModderLords.CompatSync.Coop`, `ModderLords.CompatSync.CoopApi` | The part of `ModderLords.Compat` that talks to Coop, built once for Coop up to 0.1.9 and once for later versions. The one that fits is loaded by hand once Coop is present. |
 | `ModderLords.Operations`, `ModderLords.Analysis` | Operation contracts: the checked, opt-in compatibility adapters ([below](#operation-contracts)). |
 | `ModderLords.Tests.<Mod>` | Step DLLs for test modules whose steps call a mod's own code (Bellum, Retinues, Smithing, TAOM); shipped in `compat\` ([WRITING-TEST-MODULES.md](WRITING-TEST-MODULES.md)). |
 | `ModderLords.Foundry`, `ModderLords.Foundry.Core` | The maintainer's app for making and maintaining compat mods. Not part of a release ([FOUNDRY.md](FOUNDRY.md)). |
@@ -907,7 +907,9 @@ The module the server and every player load. It is split in two because of how t
   checks a submodule's references when it loads, and Coop loads last, so a Coop reference here would fail.
 - **`ModderLords.CompatSync.Coop.dll`** holds everything that touches Coop. `CompatSync` loads it by hand once Coop's
   assemblies are present. Before anything uses a Coop type, `CoopProbe` checks every type and member it needs by
-  name. If Coop changed, the adapter stays off with a warning instead of crashing the game.
+  name. If Coop changed, the adapter stays off with a warning ("co-op support is OFF") instead of crashing the game.
+- **`ModderLords.CompatSync.CoopApi.dll`** is the same code built for Coop versions after 0.1.9, which moved Coop's
+  message types into `Coop.Api.dll`. `CoopBuilds` looks where the types are and loads one of the two, never both.
 
 **Join refused over our own module** (`JoinRefusalNotice`, in `CompatSync`, client only): Coop shows its refusal
 reason on screen and in a pop-up, and writes it to no log the player's ModderLords reads. The notice listens to the
@@ -1034,7 +1036,7 @@ On top of that channel each supported mod has its own layer:
 - **Living Economy**: the economy runs only on the server, and each player's actions and treaties run there as that
   player, with the state mirrored back. All of it lives in the standalone module `coop-compat/BetterEconomyCoopCompat`,
   messages included: its records and players' clicks can't travel any other way, so it has its own versioned messages
-  in a separate Coop adapter DLL (`BetterEconomy.CoopCompat.Coop.dll`), and a player's game starts relaying only after
+  in a separate Coop adapter DLL (`BetterEconomy.CoopCompat.Coop.dll`, or `.CoopApi.dll` for Coop after 0.1.9), and a player's game starts relaying only after
   the server accepts its hello. It says hello for every campaign it gets ready, so a player who leaves and joins again
   without restarting the game is accepted again from the new connection. When the module is loaded, ModderLords.Compat's own Living Economy layer stays off.
   Settings sync still carries Living Economy's settings from the host.

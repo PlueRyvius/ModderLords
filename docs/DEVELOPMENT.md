@@ -35,7 +35,8 @@ Status: Phase 1 complete (community mods load on the pristine server through jun
 | `src/ModderLords.Hook` | `DOTNET_STARTUP_HOOKS` assembly that resolves mod assemblies for the headless engine |
 | `src/ModderLords.Compat` | net472 in-game module: headless guards (server only) |
 | `src/ModderLords.CompatSync` | net472 in-game module: the shared settings-sync module, with no reference to Coop |
-| `src/ModderLords.CompatSync.Coop` | net472 adapter that does touch Coop's assemblies, loaded by hand at runtime |
+| `src/ModderLords.CompatSync.Coop` | net472 adapter that does touch Coop's assemblies, loaded by hand at runtime. Built for Coop 0.1.9 and earlier |
+| `src/ModderLords.CompatSync.CoopApi` | The same source, built for a Coop with `Coop.Api.dll` (after 0.1.9). A project file only |
 | `src/ModderLords.Operations`, `src/ModderLords.Analysis` | Operation contracts and the read-only analysis behind them |
 | `src/ModderLords.Tests.<Mod>` | Step DLLs for test modules whose steps call a mod's own code (Bellum, Retinues, Smithing, TAOM); built only where that mod is installed |
 | `src/ModderLords.Foundry`, `src/ModderLords.Foundry.Core` | The maintainer's app for compat mods ([FOUNDRY.md](FOUNDRY.md)); not in a release |
@@ -57,6 +58,18 @@ the mod-list export and the `LauncherData.xml` reconciliation no longer derive f
 than on NuGet. `Directory.Build.props` resolves that folder and sets `HasCoopAssemblies`; App and Cli reference
 the project only when it is true. So CI builds the whole app without a Coop install, and
 `scripts\package-release.ps1` refuses to package a build that is missing the adapter.
+
+**Two Coop shapes, one source (2026-12-24).** After 0.1.9 Coop moved its message types (`IMessageBroker`, `IMessage`,
+`IHandler`, `ICommand`, `IEvent`, `MessagePayload<T>`) from `Common.dll` to `Coop.Api.dll`, with no type forwards, so an
+adapter compiled against one does not load on the other. `ModderLords.CompatSync.CoopApi` compiles
+`ModderLords.CompatSync.Coop`'s files a second time against the newer Coop into `ModderLords.CompatSync.CoopApi.dll`.
+Its only difference is a global `using Coop.Api.Messaging` and the `COOP_API` constant, for code that must differ.
+`CoopBuilds` picks the DLL at runtime by where the types are, never by version number. When neither fits, the module
+logs "co-op support is OFF" with what is missing. Edit the files in `ModderLords.CompatSync.Coop` only, and build both.
+
+Building both needs two Coops: `CoopRefDir` (0.1.9) and `CoopApiRefDir` (one with `Coop.Api.dll`), each a
+`bin\Win64_Shipping_Client` folder, as `-p:` properties or environment variables. Once the game's own Coop updates, keep
+a copy of 0.1.9 for `CoopRefDir`; the older project refuses a newer Coop.
 
 ## Verified facts about the official server (2026-09-02, Coop v0.1.4, Bannerlord 1.4.8)
 

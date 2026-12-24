@@ -8,8 +8,8 @@ namespace ModderLords.CompatSync;
 
 /// <summary>
 /// Client + server half of root compatibility (Layer 2a: settings sync). This assembly is the submodule the engine
-/// loads and it references nothing of Coop's. The Coop-touching code lives in ModderLords.CompatSync.Coop.dll next
-/// to it, which is loaded by hand once Coop's assemblies are present (the same split ModularSmithing2 uses). Coop then
+/// loads and it references nothing of Coop's. The Coop-touching code lives in an adapter DLL next to it, built once for
+/// each shape of Coop (<see cref="CoopBuilds"/>) and loaded by hand once Coop's assemblies are present. Coop then
 /// discovers the handlers in that assembly by namespace and constructs them when a session starts.
 /// </summary>
 public sealed class SyncSubModule : MBSubModuleBase
@@ -20,7 +20,6 @@ public sealed class SyncSubModule : MBSubModuleBase
     /// </summary>
     public static string Version => s_version ??= ReadModuleVersion();
     private static string? s_version;
-    private const string AdapterFileName = "ModderLords.CompatSync.Coop.dll";
 
     private static string ReadModuleVersion()
     {
@@ -144,16 +143,18 @@ public sealed class SyncSubModule : MBSubModuleBase
         {
             if (!CoopProbe.Present)
             {
-                // Coop may simply not be loaded yet (it is normally last in the order); try again on the next tick.
-                if (CoopProbe.Report.Contains("IMessageBroker")) return;
+                // Single player, or Coop not loaded yet (it is normally last in the order): try again on the next tick.
+                if (!CoopProbe.CoopLoaded) return;
                 _adapterTried = true;
-                Log.Warn("settings sync disabled: " + CoopProbe.Report);
+                Log.Warn("co-op support is OFF (settings sync, admin tools and per-mod support): this ModderLords does not fit the "
+                    + $"installed Coop{CoopProbe.VersionText}. Update ModderLords. " + CoopProbe.Report);
                 return;
             }
             _adapterTried = true;
             var dir = Path.GetDirectoryName(typeof(SyncSubModule).Assembly.Location) ?? ".";
-            var path = Path.Combine(dir, AdapterFileName);
-            if (!File.Exists(path)) { Log.Warn("settings sync disabled: " + AdapterFileName + " missing next to the submodule"); return; }
+            var adapterFile = CoopProbe.Messages.Adapter!;
+            var path = Path.Combine(dir, adapterFile);
+            if (!File.Exists(path)) { Log.Warn($"co-op support is OFF: {adapterFile}, the part for the installed Coop{CoopProbe.VersionText}, is missing next to the submodule. Reinstall or update ModderLords."); return; }
             var asm = Assembly.LoadFrom(path);
             var bridge = asm.GetType("ModderLords.CompatSync.Coop.Bridge", throwOnError: false);
             _adapterTick = bridge?.GetMethod("Tick", BindingFlags.Public | BindingFlags.Static);
@@ -173,7 +174,7 @@ public sealed class SyncSubModule : MBSubModuleBase
                 catch (Exception ex) { Log.Warn("TEST MODE: the test player id failed to install: " + ex.GetBaseException().Message); }
             }
             var typeCount = asm.GetTypes().Length;   // forces the type load now, inside our try, not in some other mod's scan
-            Log.Info($"coop adapter loaded ({typeCount} types); handlers will arm when a session starts");
+            Log.Info($"coop adapter loaded ({adapterFile}, {typeCount} types){CoopProbe.VersionText}; handlers will arm when a session starts");
         }
         catch (Exception ex)
         {
@@ -273,6 +274,33 @@ public static class Log
 public static class CoopProbe
 {
     private static bool? _present;
+
+    /// <summary>Which adapter build fits this Coop, and where its message types are. Judged again until Coop is loaded.</summary>
+    public static CoopBuilds.Choice Messages { get { Ensure(); return _messages!; } }
+    private static CoopBuilds.Choice? _messages;
+
+    /// <summary>Whether Coop's assemblies are in the process at all: false in single player and before Coop has loaded.</summary>
+    public static bool CoopLoaded => CoopBuilds.CoopLoaded(n => Loaded(n) != null);
+
+    /// <summary>One of the message types ("IMessageBroker", "MessagePayload`1") wherever this Coop has it, or null.</summary>
+    public static Type? MessageType(string name) => Loaded(Messages.Assembly)?.GetType(Messages.Namespace + "." + name, false);
+
+    /// <summary>" (Coop 0.1.9)" for a log line; empty when it cannot be read.</summary>
+    public static string VersionText
+    {
+        get
+        {
+            try
+            {
+                var v = Loaded("Common")?.GetType("Common.ModInformation", false)?.GetProperty("Version", BindingFlags.Public | BindingFlags.Static)?.GetValue(null, null);
+                return v == null ? "" : $" (Coop {v})";
+            }
+            catch { return ""; }
+        }
+    }
+
+    private static Assembly? Loaded(string name) =>
+        AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => !a.IsDynamic && a.GetName().Name == name);
     private static string _report = "";
 
     public static bool Present { get { Ensure(); return _present == true; } }
@@ -281,21 +309,17 @@ public static class CoopProbe
     private static void Ensure()
     {
         var missing = new System.Collections.Generic.List<string>();
-        Type? Find(string asm, string name)
-        {
-            foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
-                if (!a.IsDynamic && a.GetName().Name == asm) return a.GetType(name, false);
-            return null;
-        }
-        var broker = Find("Common", "Common.Messaging.IMessageBroker");
+        Type? Find(string asm, string name) => Loaded(asm)?.GetType(name, false);
+        // Coop.Api.dll is loaded only when something first needs it. The broker class stayed in Common.dll and implements
+        // an interface from Coop.Api.dll, so asking for its interfaces loads it, and "not there" then means just that.
+        try { Find("Common", "Common.Messaging.MessageBroker")?.GetInterfaces(); }
+        catch { }
+        _messages = CoopBuilds.Pick((asm, name) => Find(asm, name) != null);
+        missing.AddRange(_messages.Missing.Select(t => _messages.Namespace + "." + t));
         var network = Find("Common", "Common.Network.INetwork");
-        var message = Find("Common", "Common.Messaging.IMessage");
-        var handler = Find("Common", "Common.Messaging.IHandler");
-        var payload = Find("Common", "Common.Messaging.MessagePayload`1");
         var peer = Find("LiteNetLib", "LiteNetLib.NetPeer");
         var modInfo = Find("Common", "Common.ModInformation");
         var campaignReady = Find("GameInterface", "GameInterface.Services.GameState.Messages.CampaignReady");
-        if (broker == null) missing.Add("IMessageBroker");
         if (network == null) missing.Add("INetwork");
         else
         {
@@ -304,9 +328,6 @@ public static class CoopProbe
             if (!methods.Any(m => m.Name == "SendAll")) missing.Add("INetwork.SendAll");
             if (!methods.Any(m => m.Name == "Send")) missing.Add("INetwork.Send");
         }
-        if (message == null) missing.Add("IMessage");
-        if (handler == null) missing.Add("IHandler");
-        if (payload == null) missing.Add("MessagePayload<T>");
         if (peer == null) missing.Add("NetPeer");
         if (modInfo?.GetProperty("IsServer") == null) missing.Add("ModInformation.IsServer");
         if (campaignReady == null) missing.Add("CampaignReady");

@@ -17,6 +17,7 @@
     <GameFolder Condition="'$(GameFolder)' == ''">$(SteamFolder)\steamapps\common\Mount &amp; Blade II Bannerlord</GameFolder>
     <GameBin>$(GameFolder)\bin\Win64_Shipping_Client</GameBin>
     <!-- Coop 0.1.8 for game 1.5.7 (module id Coop, in Modules\Coop). -->
+    <CoopBin Condition="'$(CoopBin)' == ''">$(CoopRefDir)</CoopBin>
     <CoopBin Condition="'$(CoopBin)' == ''">$(GameFolder)\Modules\Coop\bin\Win64_Shipping_Client</CoopBin>
   </PropertyGroup>
   <ItemGroup>
@@ -32,4 +33,7 @@
     <Reference Include="protobuf-net"><HintPath>$(CoopBin)\protobuf-net.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="protobuf-net.Core"><HintPath>$(CoopBin)\protobuf-net.Core.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
+  <Target Name="RefuseNewerCoop" BeforeTargets="ResolveReferences" Condition="Exists('$(CoopBin)\Coop.Api.dll')">
+    <Error Text="$(CoopBin) is a Coop with Coop.Api.dll. This project is for Coop 0.1.9 and earlier: set CoopRefDir to a copy of 0.1.9." />
+  </Target>
 </Project>

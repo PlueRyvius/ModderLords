@@ -35,6 +35,25 @@
   </PropertyGroup>
 
   <!--
+    ModderLords.CompatSync.CoopApi is the same adapter built for a Coop with Coop.Api.dll (after 0.1.9), so it needs a
+    second Coop to compile against: an installed one that has that DLL, or -p:CoopApiRefDir=... CoopRefDir above must
+    stay on 0.1.9; its project refuses a newer one.
+  -->
+  <PropertyGroup>
+    <GameModules>steamapps\common\Mount &amp; Blade II Bannerlord\Modules</GameModules>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CoopApiRefDir)' == ''">
+    <CoopApiRefDir Condition="Exists('C:\Program Files (x86)\Steam\$(GameModules)\CoopNightly\bin\Win64_Shipping_Client\Coop.Api.dll')">C:\Program Files (x86)\Steam\$(GameModules)\CoopNightly\bin\Win64_Shipping_Client</CoopApiRefDir>
+    <CoopApiRefDir Condition="'$(CoopApiRefDir)' == '' And Exists('D:\Program Files (x86)\Steam\$(GameModules)\CoopNightly\bin\Win64_Shipping_Client\Coop.Api.dll')">D:\Program Files (x86)\Steam\$(GameModules)\CoopNightly\bin\Win64_Shipping_Client</CoopApiRefDir>
+    <CoopApiRefDir Condition="'$(CoopApiRefDir)' == '' And Exists('C:\Program Files (x86)\Steam\$(GameModules)\Coop\bin\Win64_Shipping_Client\Coop.Api.dll')">C:\Program Files (x86)\Steam\$(GameModules)\Coop\bin\Win64_Shipping_Client</CoopApiRefDir>
+    <CoopApiRefDir Condition="'$(CoopApiRefDir)' == '' And Exists('D:\Program Files (x86)\Steam\$(GameModules)\Coop\bin\Win64_Shipping_Client\Coop.Api.dll')">D:\Program Files (x86)\Steam\$(GameModules)\Coop\bin\Win64_Shipping_Client</CoopApiRefDir>
+  </PropertyGroup>
+  <PropertyGroup>
+    <HasCoopApiAssemblies Condition="'$(CoopApiRefDir)' != '' And Exists('$(CoopApiRefDir)\Coop.Api.dll')">true</HasCoopApiAssemblies>
+    <HasCoopApiAssemblies Condition="'$(HasCoopApiAssemblies)' == ''">false</HasCoopApiAssemblies>
+  </PropertyGroup>
+
+  <!--
     The same for test modules whose steps call a mod's own code (ModderLords.Tests.<Module>): each compiles against
     that mod's installed DLL and drops out where the mod is not installed. Override with -p:RetinuesRefDir=...
   -->

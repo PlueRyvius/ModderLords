@@ -11,6 +11,9 @@ dotnet build BetterEconomyCoopCompat.csproj -c Release -o "%~dp0bin\Release" >> 
 if errorlevel 1 goto failed
 dotnet build Coop\BetterEconomyCoopCompat.Coop.csproj -c Release -o "%~dp0bin\Release" >> "%LOG%" 2>&1
 if errorlevel 1 goto failed
+rem The same for a Coop with Coop.Api.dll (after 0.1.9): needs the CoopApiRefDir environment variable.
+dotnet build CoopApi\BetterEconomyCoopCompat.CoopApi.csproj -c Release -o "%~dp0bin\Release" >> "%LOG%" 2>&1
+if errorlevel 1 goto failed
 if exist "%MOD%" rmdir /s /q "%MOD%"
 mkdir "%MOD%\bin\Win64_Shipping_Client"
 mkdir "%MOD%\bin\Win64_Shipping_Server"
@@ -19,6 +22,7 @@ copy /y README.txt "%MOD%\" >> "%LOG%"
 for %%S in (Client Server) do (
   copy /y "bin\Release\BetterEconomy.CoopCompat.dll" "%MOD%\bin\Win64_Shipping_%%S\" >> "%LOG%"
   copy /y "bin\Release\BetterEconomy.CoopCompat.Coop.dll" "%MOD%\bin\Win64_Shipping_%%S\" >> "%LOG%"
+  copy /y "bin\Release\BetterEconomy.CoopCompat.CoopApi.dll" "%MOD%\bin\Win64_Shipping_%%S\" >> "%LOG%"
 )
 if exist "%OUT%\BetterEconomy.CoopCompat-v1.0.0.zip" del /q "%OUT%\BetterEconomy.CoopCompat-v1.0.0.zip"
 rem Windows' own tar writes / in zip entry names. PowerShell's ZipFile and

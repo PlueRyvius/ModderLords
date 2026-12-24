@@ -90,4 +90,6 @@ jobs:
         run: |
           $adapter = "src/ModderLords.CompatSync/_Module/bin/Win64_Shipping_Client/ModderLords.CompatSync.Coop.dll"
           if (Test-Path $adapter) { throw "Built the Coop adapter on a runner that has no Coop install; the HasCoopAssemblies condition is not working." }
+          $apiAdapter = "src/ModderLords.CompatSync/_Module/bin/Win64_Shipping_Client/ModderLords.CompatSync.CoopApi.dll"
+          if (Test-Path $apiAdapter) { throw "Built the adapter for the newer Coop on a runner that has no Coop install; the HasCoopApiAssemblies condition is not working." }
           Write-Host "OK: App and Cli built with HasCoopAssemblies=false."

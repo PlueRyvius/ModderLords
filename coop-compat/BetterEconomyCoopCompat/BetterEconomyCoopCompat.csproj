@@ -20,7 +20,7 @@
     <GameBin>$(GameFolder)\bin\Win64_Shipping_Client</GameBin>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Coop\**" />
+    <Compile Remove="Coop\**;CoopApi\**" />
     <None Remove="Coop\**;Build.cmd;README.txt" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="0Harmony"><HintPath>$(HarmonyFolder)\bin\Win64_Shipping_Client\0Harmony.dll</HintPath><Private>false</Private></Reference>

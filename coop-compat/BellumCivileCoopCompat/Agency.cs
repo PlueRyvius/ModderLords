@@ -35,6 +35,8 @@ namespace BellumCivileCoopCompat
         public const int Protocol = 1;
 
         public const string NetAssembly = "BellumCivile.CoopCompat.Net.dll";
+        /// <summary>The same, built for a Coop with Coop.Api.dll (after 0.1.9), which moved Coop's message types there.</summary>
+        public const string NetApiAssembly = "BellumCivile.CoopCompat.NetApi.dll";
         public const string NetEntry = "BellumCivileCoopCompat.Net.AgencyNet";
 
         private static readonly ConcurrentQueue<Action> Inbox = new ConcurrentQueue<Action>();
@@ -64,7 +66,7 @@ namespace BellumCivileCoopCompat
             Listen("echo", args => { });
             Listen("notice", args => { if (args.Length > 0) SubModule.Tell(args[0]); });
             AsPlayer.Resolve();
-            SubModule.Log("Agency: player agency is " + (File.Exists(NetPath()) ? "ready to load with Coop" : "off (no " + NetAssembly + ")") + "; "
+            SubModule.Log("Agency: player agency is " + (File.Exists(NetPath(NetAssembly)) || File.Exists(NetPath(NetApiAssembly)) ? "ready to load with Coop" : "off (no " + NetAssembly + ")") + "; "
                 + (AsPlayer.Available ? "the server can act as a player." : "the server cannot act as a player in this Coop."));
         }
 
@@ -141,20 +143,27 @@ namespace BellumCivileCoopCompat
             }
         }
 
-        private static string NetPath()
+        private static string NetPath(string file)
         {
             var dir = Path.GetDirectoryName(typeof(Agency).Assembly.Location) ?? "";
-            return Path.Combine(dir, NetAssembly);
+            return Path.Combine(dir, file);
         }
 
         private static void TryLoadNet()
         {
             if (!AppDomain.CurrentDomain.GetAssemblies().Any(a => { try { return a.GetName().Name == "GameInterface"; } catch { return false; } }))
                 return;
+            var common = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => !a.IsDynamic && a.GetName().Name == "Common");
+            if (common == null)
+                return;   // Coop is still loading: look again on the next tick
             _loadTried = true;
-            var path = NetPath();
+            var file = common.GetType("Common.Messaging.IMessageBroker", false) != null ? NetAssembly : NetApiAssembly;
+            var path = NetPath(file);
             if (!File.Exists(path))
+            {
+                SubModule.Log("Agency: player agency is off: " + file + ", the network part for the installed Coop, is missing.");
                 return;
+            }
             try
             {
                 var assembly = Assembly.LoadFrom(path);

@@ -407,17 +407,28 @@ public static class InGameTestRun
             .Concat(extraDlls.Where(File.Exists)).ToList();
         // A mod's Coop adapter (ModderLords.CompatSync.Coop, Retinues.Coop, CoopWarehouses.Coop) is loaded by name only
         // once Coop is there, so nothing the SubModule.xml names references it. With Coop in the launch it runs too.
+        var coopHasApi = plan.SelectedModules.Any(m => CoopIds.Contains(m.Id) && File.Exists(Path.Combine(m.ClientBin, "Coop.Api.dll")));
         if (plan.SelectedModules.Any(m => CoopIds.Contains(m.Id)))
-            dlls.AddRange(mods.SelectMany(m => CoopAdapters(m.ClientBin)).Where(a => !dlls.Contains(a, StringComparer.OrdinalIgnoreCase)));
+            dlls.AddRange(mods.SelectMany(m => CoopAdapters(m.ClientBin, coopHasApi)).Where(a => !dlls.Contains(a, StringComparer.OrdinalIgnoreCase)));
         checkedCount = dlls.Count;
         return ApiCheck.CheckAll(dlls, game)
             .Select(f => $"{Shorten(f.Dll, plan.SelectedModules)}: {string.Join("; ", f.Missing.Take(8))}{(f.Missing.Count > 8 ? $"; and {f.Missing.Count - 8} more" : "")}")
             .ToList();
     }
 
-    /// <summary>The DLLs in <paramref name="bin"/> named like a Coop adapter, "*.Coop.dll".</summary>
-    public static IEnumerable<string> CoopAdapters(string bin) =>
-        Directory.Exists(bin) ? Directory.EnumerateFiles(bin, "*.Coop.dll") : [];
+    /// <summary>
+    /// The DLLs in <paramref name="bin"/> named like a Coop adapter, "*.Coop.dll". A mod that also ships one built for a
+    /// Coop with Coop.Api.dll ("X.CoopApi.dll" beside "X.Coop.dll", as ModderLords does) loads only the one that fits, so
+    /// only that one is listed; <paramref name="coopHasApi"/> says which Coop this launch has.
+    /// </summary>
+    public static IEnumerable<string> CoopAdapters(string bin, bool coopHasApi = false)
+    {
+        if (!Directory.Exists(bin)) return [];
+        var older = Directory.EnumerateFiles(bin, "*.Coop.dll");
+        if (!coopHasApi) return older;
+        var newer = Directory.EnumerateFiles(bin, "*.CoopApi.dll").ToList();
+        return newer.Concat(older.Where(o => !newer.Contains(o[..^".dll".Length] + "Api.dll", StringComparer.OrdinalIgnoreCase)));
+    }
 
     /// <summary>"ModId\X.dll" for a DLL in a selected module's folder; the full path otherwise.</summary>
     private static string Shorten(string dll, IEnumerable<Core.Modules.DiscoveredModule> modules) =>

@@ -37,6 +37,7 @@
 
   <ItemGroup>
     <!-- The engine-side JSON used for the live-settings files, compiled in so the tests prove both ends read the same bytes. -->
+    <Compile Include="..\..\src\ModderLords.CompatSync\CoopBuilds.cs" Link="Module\CoopBuilds.cs" />
     <Compile Include="..\..\src\ModderLords.CompatSync\MiniJson.cs" Link="Module\MiniJson.cs" />
     <!-- The in-game test agent and hook API, TaleWorlds-free so the launcher's sequencer is tested against them. -->
     <Compile Include="..\..\src\ModderLords.CompatSync\Testing\InGameTests.cs" Link="Module\Testing\InGameTests.cs" />

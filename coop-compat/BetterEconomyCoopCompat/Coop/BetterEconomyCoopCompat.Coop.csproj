@@ -17,7 +17,8 @@
     <!-- Bannerlord Coop, Steam Workshop item 3770450698. -->
     <CoopFolder Condition="'$(CoopFolder)' == ''">$(SteamFolder)\steamapps\workshop\content\261550\3770450698</CoopFolder>
     <GameBin>$(GameFolder)\bin\Win64_Shipping_Client</GameBin>
-    <CoopBin>$(CoopFolder)\bin\Win64_Shipping_Client</CoopBin>
+    <CoopBin>$(CoopRefDir)</CoopBin>
+    <CoopBin Condition="'$(CoopBin)' == ''">$(CoopFolder)\bin\Win64_Shipping_Client</CoopBin>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
@@ -34,4 +35,7 @@
     <Reference Include="TaleWorlds.ObjectSystem"><HintPath>$(GameBin)\TaleWorlds.ObjectSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="TaleWorlds.CampaignSystem"><HintPath>$(GameBin)\TaleWorlds.CampaignSystem.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
+  <Target Name="RefuseNewerCoop" BeforeTargets="ResolveReferences" Condition="Exists('$(CoopBin)\Coop.Api.dll')">
+    <Error Text="$(CoopBin) is a Coop with Coop.Api.dll. This project is for Coop 0.1.9 and earlier: set CoopRefDir to a copy of 0.1.9." />
+  </Target>
 </Project>

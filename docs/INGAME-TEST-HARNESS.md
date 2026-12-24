@@ -434,7 +434,8 @@ second for 50 DLLs.
   that fits by name; those are not checked.
 - A run that finds a missing call stops before launching, naming each DLL and what it calls. `--skip-api-check` runs
   anyway, to see the break fail in the game. `test --profile NAME --api-check [--single-player]` runs the check alone.
-- A DLL loaded by name only when another mod is there (ModderLords.CompatSync.Coop with Coop) is not followed.
+- A DLL loaded by name only when another mod is there is not followed, except Coop adapters (`*.Coop.dll`) in a Coop
+  launch. With a Coop that has `Coop.Api.dll`, `X.CoopApi.dll` is checked instead of the `X.Coop.dll` beside it.
 - Overloads that differ only in parameter types are not told apart.
 
 Found on game v1.5.7 (2026-11-13), Coop launch of `!Modular`: Coop 0.1.7's `GameInterface.dll` makes 43 calls v1.5.7

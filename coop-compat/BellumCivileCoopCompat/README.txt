@@ -86,7 +86,8 @@ Install (server and every player)
 BellumCivile.CoopCompat.Net.dll comes with this module and carries your
 actions and Bellum's questions between your PC and the server. Without it,
 the server still runs Bellum and peace works, but Bellum's own actions and
-questions don't reach you.
+questions don't reach you. BellumCivile.CoopCompat.NetApi.dll is the same
+part for Coop versions after 0.1.9; the module loads the one that fits.
 
 ModderLords installs and orders this for you, and also tells your realm a
 treaty's terms in chat.

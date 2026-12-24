@@ -6,6 +6,7 @@
     <Project Path="src/ModderLords.Cli/ModderLords.Cli.csproj" />
     <Project Path="src/ModderLords.Compat/ModderLords.Compat.csproj" />
     <Project Path="src/ModderLords.CompatSync.Coop/ModderLords.CompatSync.Coop.csproj" />
+    <Project Path="src/ModderLords.CompatSync.CoopApi/ModderLords.CompatSync.CoopApi.csproj" />
     <Project Path="src/ModderLords.CompatSync/ModderLords.CompatSync.csproj" />
     <Project Path="src/ModderLords.Coop/ModderLords.Coop.csproj" />
     <Project Path="src/ModderLords.Remote/ModderLords.Remote.csproj" />

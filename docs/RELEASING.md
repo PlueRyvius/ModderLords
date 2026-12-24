@@ -41,7 +41,7 @@ git merge --ff-only origin/main
 
 Set `<VersionPrefix>` in `Directory.Build.props` to `X.Y.Z`. That one line is the only place the app's version lives. The title bar, the updater's "running version" and the package script all read it.
 
-When the players' module changed since the last release (`src/ModderLords.CompatSync`, `CompatSync.Coop`, `Operations` or `src/Shared`), also bump `<Version value>` in `src/ModderLords.CompatSync/_Module/SubModule.xml`. Players' launchers replace their copy only when that number goes up, and the package script refuses otherwise.
+When the players' module changed since the last release (`src/ModderLords.CompatSync`, `CompatSync.Coop`, `CompatSync.CoopApi`, `Operations` or `src/Shared`), also bump `<Version value>` in `src/ModderLords.CompatSync/_Module/SubModule.xml`. Players' launchers replace their copy only when that number goes up, and the package script refuses otherwise.
 
 **Put the bump in the same PR as the change being released**, not in a separate version-bump PR afterwards. One PR, one merge. If a release gathers several already-merged PRs, bump in the last of them. An agent merges only when the maintainer says so for that PR (`AGENTS.md`).
 
@@ -101,7 +101,7 @@ ModderLords.Cli test --profile "My Host" --modules world --single-player
 - It refuses when the app or the in-game modules changed since the last release but `docs/HOW-IT-WORKS.md` did not.
   Update it (step 2a), or, when nothing in it needs to change, say so with `-DocsChecked`.
 - It refuses when the players' module code changed since the last tag but its `SubModule.xml` version did not (step 2).
-- It needs the Bannerlord Coop Workshop item installed, to build the settings-sync adapter. Without it the script stops rather than shipping a broken zip.
+- It needs two Coops to build the settings-sync adapter for both: 0.1.9 (`$env:CoopRefDir`) and one with `Coop.Api.dll` (`$env:CoopApiRefDir`), each its `bin\Win64_Shipping_Client` folder. Without either the script stops rather than shipping a broken zip.
 - It builds the standalone co-op compat modules in `coop-compat\` (Bellum Civile, Living Economy) against the local game, Harmony and Coop.
 - It warns, without failing, when a test module's step DLL (`ModderLords.Tests.<Mod>.dll`) was not built because its mod is not installed on this PC. The release's Tests tab then says that module can't run.
 

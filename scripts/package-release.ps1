@@ -19,7 +19,7 @@ if ($declared -ne $Version) {
 # differ at the same version). That version is bumped by hand, so refuse a release whose module code changed since the
 # last tag while the number stayed put: the players who most need the fix would be the last to get it.
 $syncModuleXml = 'src/ModderLords.CompatSync/_Module/SubModule.xml'
-$syncModuleSources = @('src/ModderLords.CompatSync', 'src/ModderLords.CompatSync.Coop', 'src/ModderLords.Operations', 'src/Shared')
+$syncModuleSources = @('src/ModderLords.CompatSync', 'src/ModderLords.CompatSync.Coop', 'src/ModderLords.CompatSync.CoopApi', 'src/ModderLords.Operations', 'src/Shared')
 $previousTag = git -C $root describe --tags --abbrev=0 --match 'v*' --exclude "v$Version" HEAD 2>$null
 if ($LASTEXITCODE -eq 0 -and $previousTag) {
     git -C $root diff --quiet $previousTag HEAD -- $syncModuleSources
@@ -84,6 +84,12 @@ dotnet build (Join-Path $root 'src\ModderLords.CompatSync.Coop\ModderLords.Compa
 if ($LASTEXITCODE -ne 0) { throw "compat sync adapter build failed (needs the Bannerlord Coop workshop item, or -p:CoopRefDir=...)" }
 $adapter = Join-Path $root 'src\ModderLords.CompatSync\_Module\bin\Win64_Shipping_Client\ModderLords.CompatSync.Coop.dll'
 if (-not (Test-Path $adapter)) { throw "ModderLords.CompatSync.Coop.dll was not produced; a release cannot ship without the settings-sync adapter." }
+# The same adapter for a Coop with Coop.Api.dll (after 0.1.9). A release without it loses all co-op support for everyone
+# whose Coop has updated.
+dotnet build (Join-Path $root 'src\ModderLords.CompatSync.CoopApi\ModderLords.CompatSync.CoopApi.csproj') -c Release
+if ($LASTEXITCODE -ne 0) { throw "compat sync adapter build for the newer Coop failed (needs a Coop with Coop.Api.dll: -p:CoopApiRefDir=... or `$env:CoopApiRefDir)" }
+$apiAdapter = Join-Path $root 'src\ModderLords.CompatSync\_Module\bin\Win64_Shipping_Client\ModderLords.CompatSync.CoopApi.dll'
+if (-not (Test-Path $apiAdapter)) { throw "ModderLords.CompatSync.CoopApi.dll was not produced; a release cannot ship without the adapter for the newer Coop." }
 $syncOut = Join-Path $out 'compat\ModderLords.Compat'
 New-Item -ItemType Directory -Path $syncOut -Force | Out-Null
 Copy-Item (Join-Path $root 'src\ModderLords.CompatSync\_Module\*') $syncOut -Recurse -Force
@@ -100,16 +106,18 @@ foreach ($m in 'Bellum', 'Retinues', 'Smithing', 'Taom') {
 
 # The standalone co-op compat modules (coop-compat\), which the launcher adds after their mods and installs for players
 # (LaunchSession.CompanionModules). Each builds against the local game install, like the community repo's modules.
-# Projects: the module, then any Coop adapter it loads by hand (built into the same folder). Dlls: what ships.
+# Projects: the module, then any Coop adapter it loads by hand (built into the same folder): once for Coop 0.1.9 (CoopRefDir) and once for a Coop with
+# Coop.Api.dll (CoopApiRefDir). Dlls: what ships.
 $companionModules = @(
     # The .Net part (player agency, built against Coop) is a sibling folder; the module loads it by hand
     # (Agency.NetAssembly). Without it Bellum's player agency stays off (1.10.0 shipped without it).
     @{ Folder = 'BellumCivileCoopCompat'; Id = 'BellumCivile.CoopCompat'
-       Projects = @('BellumCivileCoopCompat.csproj', '..\BellumCivileCoopCompat.Net\BellumCivileCoopCompat.Net.csproj')
-       Dlls = @('BellumCivile.CoopCompat.dll', 'BellumCivile.CoopCompat.Net.dll') },
+       Projects = @('BellumCivileCoopCompat.csproj', '..\BellumCivileCoopCompat.Net\BellumCivileCoopCompat.Net.csproj',
+           '..\BellumCivileCoopCompat.NetApi\BellumCivileCoopCompat.NetApi.csproj')
+       Dlls = @('BellumCivile.CoopCompat.dll', 'BellumCivile.CoopCompat.Net.dll', 'BellumCivile.CoopCompat.NetApi.dll') },
     @{ Folder = 'BetterEconomyCoopCompat'; Id = 'BetterEconomy.CoopCompat'
-       Projects = @('BetterEconomyCoopCompat.csproj', 'Coop\BetterEconomyCoopCompat.Coop.csproj')
-       Dlls = @('BetterEconomy.CoopCompat.dll', 'BetterEconomy.CoopCompat.Coop.dll') }
+       Projects = @('BetterEconomyCoopCompat.csproj', 'Coop\BetterEconomyCoopCompat.Coop.csproj', 'CoopApi\BetterEconomyCoopCompat.CoopApi.csproj')
+       Dlls = @('BetterEconomy.CoopCompat.dll', 'BetterEconomy.CoopCompat.Coop.dll', 'BetterEconomy.CoopCompat.CoopApi.dll') }
 )
 foreach ($c in $companionModules) {
     $src = Join-Path $root "coop-compat\$($c.Folder)"

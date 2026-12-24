@@ -31,6 +31,7 @@ namespace BetterEconomyCoopCompat;
 public sealed class SubModule : MBSubModuleBase
 {
     private const string AdapterFile = "BetterEconomy.CoopCompat.Coop.dll";
+    private const string ApiAdapterFile = "BetterEconomy.CoopCompat.CoopApi.dll";   // the same, for a Coop with Coop.Api.dll
     private static bool _setUp;
     private static bool _adapterTried;
     private static Action? _sessionTick;   // the adapter's Session.Tick: arms its handler for each Coop session
@@ -82,16 +83,20 @@ public sealed class SubModule : MBSubModuleBase
             if (Coop.Resolved) _adapterTried = true;   // no Coop in this game: nothing to load
             return;
         }
+        // Coop after 0.1.9 moved its message types from Common.dll to Coop.Api.dll, so each needs its own build.
+        var common = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => !a.IsDynamic && a.GetName().Name == "Common");
+        if (common == null) return;   // not loaded yet: look again on the next tick
         _adapterTried = true;
+        var file = common.GetType("Common.Messaging.IMessageBroker", false) != null ? AdapterFile : ApiAdapterFile;
         try
         {
-            var path = Path.Combine(Path.GetDirectoryName(typeof(SubModule).Assembly.Location) ?? ".", AdapterFile);
-            if (!File.Exists(path)) { Log.Warn(AdapterFile + " is missing next to the module; players' clicks and records stay local"); return; }
+            var path = Path.Combine(Path.GetDirectoryName(typeof(SubModule).Assembly.Location) ?? ".", file);
+            if (!File.Exists(path)) { Log.Warn(file + " is missing next to the module; players' clicks and records stay local"); return; }
             var adapter = Assembly.LoadFrom(path);
             var types = adapter.GetTypes().Length;   // load the types now, inside this try
             var tick = adapter.GetType("BetterEconomyCoopCompat.Handlers.Session", true)!.GetMethod("Tick", BindingFlags.Public | BindingFlags.Static);
             _sessionTick = (Action)Delegate.CreateDelegate(typeof(Action), tick!);
-            Log.Info($"Coop adapter loaded ({types} types, protocol {Net.ProtocolVersion}); it arms when a session starts");
+            Log.Info($"Coop adapter loaded ({file}, {types} types, protocol {Net.ProtocolVersion}); it arms when a session starts");
         }
         catch (Exception ex) { Log.Warn("Coop adapter did not load, so players' clicks and records stay local: " + ex.GetBaseException().Message); }
     }
