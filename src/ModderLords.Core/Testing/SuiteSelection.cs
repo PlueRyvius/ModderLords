@@ -190,6 +190,14 @@ public static class SuiteSelection
         return launches;
     }
 
+    /// <summary>
+    /// The suites a <c>--suite</c> value names: one, or several with commas between, each once. A value that is a
+    /// file's path is that file, commas and all.
+    /// </summary>
+    public static IReadOnlyList<string> SplitNames(string value, Func<string, bool> fileExists) =>
+        fileExists(value) ? [value]
+            : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     /// <summary>The most suites one shared world takes: a game that crashes or hangs then costs only its own group.</summary>
     public const int SuitesPerSharedWorld = 8;
 

@@ -303,6 +303,15 @@ public class TestPlanTests
     }
 
     [Fact]
+    public void Suite_names_several_suites_with_commas_but_a_file_path_stays_whole()
+    {
+        Assert.Equal(["retinues/recruit", "retinues/captains"], SuiteSelection.SplitNames("retinues/recruit, retinues/captains,,Retinues/Recruit", _ => false));
+        Assert.Equal(["stash"], SuiteSelection.SplitNames("stash", _ => false));
+        Assert.Equal([@"C:\scratch\a,b.json"], SuiteSelection.SplitNames(@"C:\scratch\a,b.json", _ => true));
+        Assert.Empty(SuiteSelection.SplitNames(",", _ => false));
+    }
+
+    [Fact]
     public void A_crash_or_a_late_error_fails_the_run_whatever_the_suites_do_alone()
     {
         var launch = SuiteSelection.ShareWorlds([CoopSuite("a"), CoopSuite("b"), CoopSuite("c"), CoopSuite("d")]);

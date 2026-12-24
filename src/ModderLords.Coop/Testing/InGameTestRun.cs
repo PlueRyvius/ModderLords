@@ -18,7 +18,7 @@ public sealed record InGameTestOptions
     /// <summary>The dedicated server's folders; null to resolve them from the profile, as the app does.</summary>
     public ServerPaths? Paths { get; init; }
     public bool SinglePlayer { get; init; }
-    /// <summary>One suite (module/suite, a unique suite name, or a file path); null to pick suites.</summary>
+    /// <summary>One suite (module/suite, a unique suite name, or a file path), or several with commas between; null to pick suites.</summary>
     public string? Suite { get; init; }
     /// <summary>Only these test modules (plus core); null for every module that applies.</summary>
     public IReadOnlyCollection<string>? Modules { get; init; }
@@ -115,7 +115,7 @@ public static class InGameTestRun
         }
         if (ClientLauncher.IsClientRunning()) return Stop("Bannerlord is already running; close it first.");
 
-        // One suite by name (as v1), or with none named the core suite plus every suite this profile's mods meet.
+        // The suites named (one as v1), or with none named the core suite plus every suite this profile's mods meet.
         IReadOnlyList<TestPlan>? namedSuite = null;
         // An upgrade world saved on a newer game than this one is left out: the older game crashes loading it.
         var installedGame = ClientLauncher.ResolveGameRoot(profile) is { } gameRoot ? CoopGameSupport.GameVersion(gameRoot) : null;
@@ -123,35 +123,43 @@ public static class InGameTestRun
         var left = new List<string>();
         if (options.Suite is { } suiteArg)
         {
-            TestPlan testPlan;
-            try { testPlan = TestSuites.Load(suiteArg); }
-            catch (Exception ex) { return Stop("suite: " + ex.Message); }
-            if (testPlan.Mode == SuiteMode.Both) testPlan = testPlan.ForMode(options.SinglePlayer);
-            if (testPlan.After is { } first)
-                return Stop($"suite {testPlan.Name} continues the world suite {first} keeps; run its module (--modules) so {first} runs first");
-            // An API v2 suite leaves the world and the wait for the map and Coop's join to the run's setup, so it
-            // runs as the one picked suite below. Without that setup its steps started while the game was loading.
-            if (testPlan.Api >= 2)
+            var names = SuiteSelection.SplitNames(suiteArg, File.Exists);
+            if (names.Count == 0) return Stop("--suite names no suite");
+            var named = new List<TestPlan>();
+            foreach (var name in names)
             {
-                namedSuite = [testPlan];
+                TestPlan testPlan;
+                try { testPlan = TestSuites.Load(name); }
+                catch (Exception ex) { return Stop("suite: " + ex.Message); }
+                if (testPlan.Mode == SuiteMode.Both) testPlan = testPlan.ForMode(options.SinglePlayer);
+                if (testPlan.After is { } first)
+                    return Stop($"suite {testPlan.Name} continues the world suite {first} keeps; run its module (--modules) so {first} runs first");
+                // An API v2 suite leaves the world and the wait for the map and Coop's join to the run's setup, so it
+                // runs as a picked suite below. Without that setup its steps started while the game was loading.
+                if (testPlan.Api < 2)
+                {
+                    if (names.Count > 1) return Stop($"suite {testPlan.Name} is an API v1 suite, which runs alone: name it by itself");
+                    // Steps all on "game": just the player's game, no server (decision 15).
+                    var one = testPlan.SinglePlayer
+                        ? await RunSinglePlayer(profile, testPlan, options, say, cancel)
+                        : await RunCoop(profile, testPlan, options, say, cancel);
+                    return Collect(one);
+                }
+                if (names.Count > 1 && !testPlan.RunsIn(options.SinglePlayer))
+                    return Stop($"suite {testPlan.Name} is {(options.SinglePlayer ? "Coop" : "single-player")} only");
                 // A named upgrade suite runs on each kept upgrade world, as when picked.
                 if (testPlan.OnUpgradeWorlds)
                 {
-                    namedSuite = SuiteSelection.UpgradeWorlds(testPlan, TestWorlds(), SavedOn, installedGame, left);
-                    if (namedSuite.Count == 0 && left.Count > 0)
+                    var worlds = SuiteSelection.UpgradeWorlds(testPlan, TestWorlds(), SavedOn, installedGame, left);
+                    if (worlds.Count == 0 && left.Count > 0)
                         return Stop($"suite {testPlan.Name} has no upgrade world this game can load: " + string.Join("; ", left));
-                    if (namedSuite.Count == 0)
+                    if (worlds.Count == 0)
                         return Stop($"suite {testPlan.Name} runs on upgrade worlds, and none is kept for {string.Join(" or ", testPlan.Requires.Select(r => r.Id))} in {TestSuites.WorldsDir}");
+                    named.AddRange(worlds);
                 }
+                else named.Add(testPlan);
             }
-            else
-            {
-                // Steps all on "game": just the player's game, no server (decision 15).
-                var one = testPlan.SinglePlayer
-                    ? await RunSinglePlayer(profile, testPlan, options, say, cancel)
-                    : await RunCoop(profile, testPlan, options, say, cancel);
-                return Collect(one);
-            }
+            namedSuite = named;
         }
 
         var installed = InstalledMods(profile, options.SinglePlayer, say);

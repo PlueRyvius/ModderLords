@@ -38,6 +38,9 @@ ModderLords.Cli test --profile "My Host" --modules stash --world harness-vanilla
 # One suite by name (module/suite, or the suite's own name when unique), or a suite file by path
 ModderLords.Cli test --profile "My Host" --suite stash/stash
 ModderLords.Cli test --profile "My Host" --suite C:\scratch\try-this.json
+
+# Several suites, sharing worlds where they can: what to run after a fix
+ModderLords.Cli test --profile "My Host" --suite retinues/recruit,retinues/captains
 ```
 
 - **In the app:** the Tests tab lists the modules (with what each checks and needs), runs the ticked ones in single
@@ -295,7 +298,7 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
   A suite that fails in a shared world runs again alone in a fresh one, and that result counts. The run's last lines
   name it: find out why, since it is either a bug that shows only in a used world or a suite to mark or fix. A crash,
   a hang, or an error the closing check finds still fails the run.
-- **Spend game time where it tells you something.** After a fix, run the suites it touches (`--suite`), not the whole
+- **Spend game time where it tells you something.** After a fix, run the suites it touches (`--suite a,b`), not the whole
   module. Run the module once before the PR. `--fresh-worlds` gives every suite its own world: use it before a
   release, or when a shared result looks odd.
 - `"world": "shared"` runs the suite on core's world, after core and the other shared suites (no reset, and in Coop

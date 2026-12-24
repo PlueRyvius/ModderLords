@@ -157,6 +157,7 @@ ModderLords.Cli test --profile "My Mods" --mod ModularArmor2 --single-player [--
 ModderLords.Cli test --profile "My Mods" --package MS2-v0.9.50.zip --single-player   # test the release zip itself
 ModderLords.Cli test --package MS2-v0.9.50.zip --package-version v0.9.50 --package-check   # only check the zip
 ModderLords.Cli test --profile "My Host" --suite stash                    # one named suite
+ModderLords.Cli test --profile "My Host" --suite stash,smithing/ammo      # several, sharing worlds where they can
 ```
 
 - `--package ZIP` checks the release zip first (`PackageCheck`), and stops the run if it is not fit to publish:
