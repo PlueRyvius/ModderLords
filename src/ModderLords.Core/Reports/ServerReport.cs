@@ -259,7 +259,7 @@ public sealed partial class ServerSessionWatch
         if (_openType is null) return;
         var signature = new ReportSignature(_openType, _openFrames.ToArray());
         _last = signature;
-        if (_openWhileServing && _openFrames.Count > 0 && !IsWebCall(_openFrames[0]))
+        if (_openWhileServing && _openFrames.Count > 0 && !IsWebCall(_openFrames))
         {
             _servingExceptions++;
             _firstWhileServing ??= signature;
@@ -310,8 +310,13 @@ public sealed partial class ServerSessionWatch
         return new ServerReport(ServerReport.CurrentSchema, kind, reason, signature, exitCode, seconds, clean, list, peak);
     }
 
-    private static bool IsWebCall(string topFrame) =>
-        topFrame.StartsWith("System.Net.Security.", StringComparison.Ordinal) || topFrame.StartsWith("System.Net.Http.", StringComparison.Ordinal);
+    // Thrown inside a web request: the first frame that is not .NET's task or socket plumbing is the web client's. A
+    // request that timed out (#561) starts in System.Threading.Tasks. A mod's own code on top is the mod's exception.
+    private static bool IsWebCall(IEnumerable<string> frames) =>
+        frames.SkipWhile(f => Starts(f, "System.Threading.") || Starts(f, "System.Runtime.") || Starts(f, "System.Net.Sockets."))
+            .FirstOrDefault() is { } first && (Starts(first, "System.Net.Security.") || Starts(first, "System.Net.Http."));
+
+    private static bool Starts(string frame, string prefix) => frame.StartsWith(prefix, StringComparison.Ordinal);
 
     private static string ExitText(int code) => code is >= -1 and < 256 ? code.ToString() : "0x" + code.ToString("X8");
 

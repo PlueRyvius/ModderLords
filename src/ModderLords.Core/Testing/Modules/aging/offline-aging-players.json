@@ -1,0 +1,50 @@
+{
+  // Offline aging between two players, and for relatives at work. The two players' heroes are each other's spouse, and
+  // client:2's clan has two companions of theirs at work: one leads a party, one governs a town.
+  //   Family: client:2 leaves. Their hero is held although their spouse is online, and the spouse, a player who is
+  //           online, ages.
+  //   Clan:   client:2 leaves again. Their hero and the companion riding with them are held; the party leader and the
+  //           governor age, since they are active while the player is away.
+  "api": 2,
+  "name": "offline-aging-players",
+  "mode": "coop",
+  "description": "An offline player married to an online one does not age, and clan members who lead a party or govern while their player is away do.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "rules.set", "side": "server", "as": "rule", "args": { "rule": "OfflineAging", "value": "Family" } },
+    { "id": "hero.linkSpouse", "side": "server", "args": { "heroName": "$two.heroName", "spouse": "$one.heroName" } },
+
+    { "id": "hero.age", "side": "server", "as": "famOne", "args": { "heroName": "$one.heroName" } },
+    { "id": "hero.age", "side": "server", "as": "famTwo", "args": { "heroName": "$two.heroName" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 3, "realSeconds": 280 } },
+    { "id": "hero.age", "side": "server", "args": { "heroName": "$two.heroName", "expected": "$famTwo.value" } },
+    { "id": "hero.age", "side": "server", "args": { "heroName": "$one.heroName", "atLeast": "$famOne.value", "plusDays": 2.5 } },
+    { "id": "coop.join", "side": "client:2", "timeoutSeconds": 420 },
+    { "id": "hero.age", "side": "server", "args": { "heroName": "$two.heroName", "expected": "$famTwo.value", "toleranceDays": 0.1 } },
+
+    { "id": "rules.set", "side": "server", "args": { "rule": "OfflineAging", "value": "Clan" } },
+    { "id": "hero.addCompanion", "side": "server", "as": "leader", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.leadParty", "side": "server", "args": { "hero": "$leader.hero" } },
+    { "id": "hero.addCompanion", "side": "server", "as": "governor", "args": { "heroName": "$two.heroName" } },
+    { "id": "clan.giveTown", "side": "server", "as": "town", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.govern", "side": "server", "args": { "hero": "$governor.hero", "town": "$town.settlement" } },
+    { "id": "hero.addCompanion", "side": "server", "as": "rider", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.age", "side": "server", "as": "clanTwo", "args": { "heroName": "$two.heroName" } },
+    { "id": "hero.age", "side": "server", "as": "clanLeader", "args": { "hero": "$leader.hero" } },
+    { "id": "hero.age", "side": "server", "as": "clanGovernor", "args": { "hero": "$governor.hero" } },
+    { "id": "hero.age", "side": "server", "as": "clanRider", "args": { "hero": "$rider.hero" } },
+    { "id": "coop.leave", "side": "client:2", "timeoutSeconds": 240 },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": 3, "realSeconds": 280 } },
+    { "id": "hero.age", "side": "server", "args": { "heroName": "$two.heroName", "expected": "$clanTwo.value" } },
+    { "id": "hero.age", "side": "server", "args": { "hero": "$rider.hero", "expected": "$clanRider.value" } },
+    { "id": "hero.age", "side": "server", "args": { "hero": "$leader.hero", "atLeast": "$clanLeader.value", "plusDays": 2.5 } },
+    { "id": "hero.age", "side": "server", "args": { "hero": "$governor.hero", "atLeast": "$clanGovernor.value", "plusDays": 2.5 } },
+    { "id": "coop.join", "side": "client:2", "timeoutSeconds": 420 },
+
+    { "id": "rules.set", "side": "server", "args": { "rule": "OfflineAging", "value": "$rule.before" } },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}

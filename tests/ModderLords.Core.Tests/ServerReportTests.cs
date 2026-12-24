@@ -387,6 +387,21 @@ public sealed class ServerReportTests
     }
 
     [Theory]
+    [InlineData("System.Net.Http.HttpConnectionPool.SendWithVersionDetectionAndRetryAsync(HttpRequestMessage request)", 0)] // #561
+    [InlineData("Some.Mod.Apply()", 1)]
+    public void A_timeout_counts_unless_a_web_request_timed_out(string caller, int counted)
+    {
+        var watch = new ServerSessionWatch();
+        watch.Observe("[DedicatedServer] SERVING");
+        watch.Observe("System.Threading.Tasks.TaskCanceledException: The request was canceled due to the configured HttpClient.Timeout");
+        watch.Observe("   at System.Threading.Tasks.TaskCompletionSourceWithCancellation`1.WaitWithCancellationAsync(CancellationToken cancellationToken)");
+        watch.Observe("   at " + caller);
+        watch.Observe("done");
+
+        Assert.Equal(counted, watch.ServingExceptions);
+    }
+
+    [Theory]
     [InlineData("System.NullReferenceException: a second one, with no header of its own")]
     [InlineData("a plain line")]
     public void A_warning_covers_only_the_exception_it_was_logged_with(string next)

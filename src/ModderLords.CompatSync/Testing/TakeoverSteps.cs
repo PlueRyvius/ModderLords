@@ -102,13 +102,15 @@ internal static class TakeoverSteps
     }
 
     /// <summary>
-    /// Server: lets <c>days</c> game days pass, then pauses again. With <c>heroName</c>, no AI party goes after that
-    /// hero's party meanwhile: looters that catch a party standing on the map open a meeting nobody answers.
+    /// Server: lets <c>days</c> game days (and <c>hours</c>, default 0) pass, then pauses again. With <c>heroName</c>,
+    /// no AI party goes after that hero's party meanwhile: looters that catch a party standing on the map open a
+    /// meeting nobody answers.
     /// </summary>
     private static IEnumerable<StepWait?> PassDays(StepContext ctx)
     {
         var days = ctx.ArgInt("days", 1);
-        var end = CampaignTime.Now + CampaignTime.Days(days);
+        var hours = ctx.ArgInt("hours", 0);
+        var end = CampaignTime.Now + CampaignTime.Days(days) + CampaignTime.Hours(hours);
         if (ctx.HasArg("heroName")) BuiltInSteps.HeroArg(ctx).PartyBelongedTo?.IgnoreByOtherPartiesTill(end + CampaignTime.Hours(1));
         SetTime(ctx, true);
         var coop = CommandLineFunctionality.HasFunctionForCommand("coop.debug.set_time_mode");
@@ -124,7 +126,7 @@ internal static class TakeoverSteps
             }
             return false;
         }
-        try { yield return ctx.Until(Passed, $"{days} game days to pass", TimeSpan.FromSeconds(ctx.ArgInt("realSeconds", 300))); }
+        try { yield return ctx.Until(Passed, $"{days} game days and {hours} hours to pass", TimeSpan.FromSeconds(ctx.ArgInt("realSeconds", 300))); }
         finally { SetTime(ctx, false); }
         ctx.Report("value", CampaignTime.Now.ToString());
     }
