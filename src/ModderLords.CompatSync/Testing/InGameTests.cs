@@ -57,6 +57,31 @@ public sealed class StepContext
     /// <summary>Shared by every step of this run on this side (not across sides: use <see cref="Report"/>).</summary>
     public IDictionary<string, object?> State { get; }
 
+    private const string UndoKey = "harness.undo";
+
+    /// <summary>
+    /// Puts something back when the suite ends and another one runs in the same world (<c>game.tidy</c>): call it before
+    /// changing a setting. Only the first undo for each <paramref name="what"/> is kept, so a setting changed twice
+    /// goes back to what it was before the suite. They run last first.
+    /// </summary>
+    public void OnSuiteEnd(string what, Action undo)
+    {
+        if (!State.TryGetValue(UndoKey, out var held)) State[UndoKey] = held = new List<KeyValuePair<string, Action>>();
+        var list = (List<KeyValuePair<string, Action>>)held!;
+        if (!list.Any(u => u.Key == what)) list.Add(new KeyValuePair<string, Action>(what, undo));
+    }
+
+    /// <summary>Runs what <see cref="OnSuiteEnd"/> was given and forgets it; returns what was put back.</summary>
+    internal List<string> RunSuiteEnd()
+    {
+        var done = new List<string>();
+        if (!State.TryGetValue(UndoKey, out var held)) return done;
+        State.Remove(UndoKey);
+        var list = (List<KeyValuePair<string, Action>>)held!;
+        for (var i = list.Count - 1; i >= 0; i--) { list[i].Value(); done.Add(list[i].Key); }
+        return done;
+    }
+
     public bool HasArg(string name) => Args.ContainsKey(name);
 
     public string Arg(string name) =>

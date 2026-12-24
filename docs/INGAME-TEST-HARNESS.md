@@ -127,7 +127,8 @@ src/ModderLords.Tests.Taom/                    (taom's steps: references TAOM.dl
   "requires": [ { "id": "ModularArmor2", "version": ">=1.2" }, { "id": "CoopWarehouses" } ],
   "mode": "coop",                  // singleplayer | coop | both (default both)
   "continuity": false,             // true allows a save and reload (game.save, game.toMainMenu, game.loadSave)
-  "world": "auto",                 // auto (default): a fresh copy of the cached world for this mod set;
+  "world": "auto",                 // auto (default): a fresh copy of the cached world for this mod set (in Coop,
+                                   // suites that can share one do: "Shared worlds"); fresh: never shared;
                                    // shared: the previous suite's world, no reset; upgrade: each kept
                                    // upgrade world in turn (decision 27); or a named test world
   "manual": false,                 // true: runs only when named (--suite), e.g. a suite that keeps an upgrade world
@@ -156,6 +157,7 @@ ModderLords.Cli test --profile "My Mods" --mod ModularArmor2 --single-player [--
 ModderLords.Cli test --profile "My Mods" --package MS2-v0.9.50.zip --single-player   # test the release zip itself
 ModderLords.Cli test --package MS2-v0.9.50.zip --package-version v0.9.50 --package-check   # only check the zip
 ModderLords.Cli test --profile "My Host" --suite stash                    # one named suite
+ModderLords.Cli test --profile "My Host" --suite stash,smithing/ammo      # several, sharing worlds where they can
 ```
 
 - `--package ZIP` checks the release zip first (`PackageCheck`), and stops the run if it is not fit to publish:
@@ -506,6 +508,14 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   main menu and loads that world again. A suite with `"world": "shared"` skips the reload.
 - **Shared suites run right after core,** on core's world; the suites that need a fresh world follow. The report ends
   with `world 1: core, parity, ... (shared)`, one line per world.
+- **Shared worlds (Coop, built 2026-12-23):** `SuiteSelection.ShareWorlds` groups the suites that can share a world
+  (`TestPlan.CanShare`), by module, up to 8 to a launch, after core's launch and before the suites that keep their own.
+  Between two suites `game.tidy` runs on the server and `client:1`: it undoes what step code gave
+  `StepContext.OnSuiteEnd`, and fails if the player is not on the map. A suite that fails in a group is added to the
+  end of the run, alone in a fresh world (`Reruns`); suites that never ran because the game stopped are grouped again.
+  The run passes if they pass there, and says which they were. It still fails on a crash, a hang, a failure in core or
+  one in the closing `end` check (`RerunsSettle`). `--fresh-worlds` turns grouping off. Single player still loads its
+  world again for each suite, which is quick.
 - **Coop:** the run's setup waits for the join and stops campaign time before the first suite of a launch. A suite
   that needs a fresh world starts a new launch of the server (on a fresh copy of its world); shared suites run in
   core's launch. **The player's game is started once (built 2026-11-25):** between launches it leaves to the main

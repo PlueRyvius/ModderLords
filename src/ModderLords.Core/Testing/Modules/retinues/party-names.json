@@ -9,10 +9,11 @@
   "requires": [ { "id": "Retinues" } ],
   "description": "After new villager parties are spawned near Danustica and five days pass on the server, every party on the server and the player's game, villagers around Danustica included, has its own name and not the game's unnamed fallback.",
   "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
     { "id": "party.names", "side": "client:1", "as": "start", "args": { "near": "Danustica", "max": 100000 } },
     // Brand-new villager parties: the ones Coop must register and send while the player is in the game.
     { "id": "party.spawnVillagers", "side": "server", "as": "spawned", "args": { "near": "Danustica" } },
-    { "id": "time.passDays", "side": "server", "timeoutSeconds": 330, "args": { "days": 5, "realSeconds": 300 } },
+    { "id": "time.passDays", "side": "server", "timeoutSeconds": 330, "args": { "days": 5, "realSeconds": 300, "heroName": "$me.heroName" } },
     { "id": "party.names", "side": "server", "continueOnFail": true, "args": { "near": "Danustica" } },
     { "id": "party.names", "side": "client:1", "args": { "near": "Danustica" } }
   ]

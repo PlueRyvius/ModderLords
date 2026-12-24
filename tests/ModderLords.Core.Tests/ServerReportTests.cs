@@ -361,6 +361,49 @@ public sealed class ServerReportTests
         Assert.Equal(0, watch.ServingExceptions);
     }
 
+    [Theory]
+    // Caught and logged as a warning: Coop's barter breakdown, an extra log line about an offer it had already refused.
+    [InlineData("[() 21:43:13 WRN GameInterface.Services.Barters.Handlers.LordBarterHandler] Could not build the lord barter value breakdown",
+        "System.NullReferenceException: Object reference not set", "TaleWorlds.CampaignSystem.BarterSystem.Barterables.SafePassageBarterable.GetPlayerStrengthRatioInEncounter()", 0)]
+    [InlineData("[21:10:03 WRN] could not read it", "System.IO.IOException: in use", "Some.Mod.Read()", 0)]
+    // The host's internet, whatever level it was logged at.
+    [InlineData("[() 21:43:13 ERR Some.Uploader] upload failed", "System.IO.IOException: Unable to read data from the transport connection",
+        "System.Net.Security.SslStream.ReceiveHandshakeFrameAsync[TIOAdapter](CancellationToken cancellationToken)", 0)]
+    [InlineData("[() 21:43:13 ERR Coop.Core.Handler] PublishEvent failed", "System.NullReferenceException: Object reference not set", "Some.Mod.Apply()", 1)]
+    [InlineData("a line with no level", "System.NullReferenceException: Object reference not set", "Some.Mod.Apply()", 1)]
+    public void Only_exceptions_that_can_part_the_worlds_count_as_a_desync(string header, string exception, string frame, int counted)
+    {
+        var watch = new ServerSessionWatch();
+        watch.Observe("[DedicatedServer] SERVING");
+        watch.Observe(header);
+        watch.Observe(exception);
+        watch.Observe("   at " + frame);
+        watch.Observe("[() 21:43:14 INF Some.Context] still serving");
+
+        var report = watch.Finish(0, stopRequested: true, TimeSpan.FromMinutes(40), Versions, Mods);
+
+        Assert.Equal(counted, watch.ServingExceptions);
+        Assert.Equal(counted > 0 ? ServerReport.Desync : ServerReport.Clean, report!.Kind);
+    }
+
+    [Theory]
+    [InlineData("System.NullReferenceException: a second one, with no header of its own")]
+    [InlineData("a plain line")]
+    public void A_warning_covers_only_the_exception_it_was_logged_with(string next)
+    {
+        var watch = new ServerSessionWatch();
+        watch.Observe("[DedicatedServer] SERVING");
+        watch.Observe("[() 21:43:13 WRN Some.Context] caught");
+        watch.Observe("System.InvalidOperationException: handled");
+        watch.Observe("   at Some.Mod.Try()");
+        watch.Observe(next);
+        watch.Observe("System.NullReferenceException: Object reference not set");
+        watch.Observe("   at Some.Mod.Apply()");
+        watch.Observe("done");
+
+        Assert.Equal(1, watch.ServingExceptions);
+    }
+
     [Fact]
     public void An_exception_before_Stop_is_still_a_desync()
     {

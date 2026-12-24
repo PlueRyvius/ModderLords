@@ -1261,9 +1261,11 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
   in the run folder.
 - **Mod releases**: `--package` checks a mod's zip and tests the unpacked copy; upgrade worlds kept from a mod's
   released versions check that old saves still load.
-- **Suites share a world where they can.** The built-in Coop checks each read a value before they change it, so they
-  run one after another on the same world, in one launch of the server and the game. A suite that needs a fresh world
-  restarts the server on a fresh copy, and the player's game, still open, goes back to the main menu and joins again.
+- **Suites share a world where they can.** Coop suites of one module run one after another on the same world, up to 8
+  to a launch; between them, options a suite changed are put back. One that fails there runs again alone in a fresh
+  world, and that result counts; the run names it at the end. A suite that needs a fresh world (a new player, two
+  players, saving) restarts the server on a fresh copy, and the player's game, still open, goes back to the main menu
+  and joins again. `--fresh-worlds` gives every suite its own.
 - **More than one player**: a Coop suite that names `client:2` (or higher) starts that many players' games on one PC.
   So they join as separate players, each extra game reports its own Coop player id. That patch is installed only when
   the test switch names client:2 or higher; normal play and hosting never install it.
@@ -1280,7 +1282,8 @@ it on. [INGAME-TEST-HARNESS.md](INGAME-TEST-HARNESS.md) has the details.
 `ServerSessionWatch` (`ModderLords.Core/Reports`) reads every line the hosted server prints. When the engine exits,
 it decides whether the run is worth a report: an error exit after SERVING is a crash, one before it a failed start,
 and a run that ended cleanly (or by the host's Stop) but logged an exception with a stack trace while serving is a
-desync, since Coop's server prints nothing of its own when worlds drift apart. Setup exits (Coop's terms, a modified
+desync, since Coop's server prints nothing of its own when worlds drift apart. An exception logged as a warning or
+below (caught, and the server went on) and a failed web call (the host's internet) do not count. Setup exits (Coop's terms, a modified
 Coop, War Sails settings, world creation) are skipped. The report keeps the exception's type and up to five method
 names, cut down to identifier characters so no path or message survives, plus the mod list in load order and the
 versions. A run that served and ended without any of these is a clean session, sent with how long it ran and the most

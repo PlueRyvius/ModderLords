@@ -18,7 +18,7 @@ public sealed record InGameTestOptions
     /// <summary>The dedicated server's folders; null to resolve them from the profile, as the app does.</summary>
     public ServerPaths? Paths { get; init; }
     public bool SinglePlayer { get; init; }
-    /// <summary>One suite (module/suite, a unique suite name, or a file path); null to pick suites.</summary>
+    /// <summary>One suite (module/suite, a unique suite name, or a file path), or several with commas between; null to pick suites.</summary>
     public string? Suite { get; init; }
     /// <summary>Only these test modules (plus core); null for every module that applies.</summary>
     public IReadOnlyCollection<string>? Modules { get; init; }
@@ -29,6 +29,8 @@ public sealed record InGameTestOptions
     /// <summary>Generate the profile's test world again even when the kept one still fits (ProfileTestWorld).</summary>
     public bool NewWorld { get; init; }
     public bool KeepClient { get; init; }
+    /// <summary>Coop: give every suite a world of its own instead of sharing where suites can (SuiteSelection.ShareWorlds).</summary>
+    public bool FreshWorlds { get; init; }
     public bool KeepOpenOnFail { get; init; }
     public bool KeepServer { get; init; }
     /// <summary>Minimize the game's window for the run instead of keeping it behind other windows.</summary>
@@ -113,7 +115,7 @@ public static class InGameTestRun
         }
         if (ClientLauncher.IsClientRunning()) return Stop("Bannerlord is already running; close it first.");
 
-        // One suite by name (as v1), or with none named the core suite plus every suite this profile's mods meet.
+        // The suites named (one as v1), or with none named the core suite plus every suite this profile's mods meet.
         IReadOnlyList<TestPlan>? namedSuite = null;
         // An upgrade world saved on a newer game than this one is left out: the older game crashes loading it.
         var installedGame = ClientLauncher.ResolveGameRoot(profile) is { } gameRoot ? CoopGameSupport.GameVersion(gameRoot) : null;
@@ -121,35 +123,43 @@ public static class InGameTestRun
         var left = new List<string>();
         if (options.Suite is { } suiteArg)
         {
-            TestPlan testPlan;
-            try { testPlan = TestSuites.Load(suiteArg); }
-            catch (Exception ex) { return Stop("suite: " + ex.Message); }
-            if (testPlan.Mode == SuiteMode.Both) testPlan = testPlan.ForMode(options.SinglePlayer);
-            if (testPlan.After is { } first)
-                return Stop($"suite {testPlan.Name} continues the world suite {first} keeps; run its module (--modules) so {first} runs first");
-            // An API v2 suite leaves the world and the wait for the map and Coop's join to the run's setup, so it
-            // runs as the one picked suite below. Without that setup its steps started while the game was loading.
-            if (testPlan.Api >= 2)
+            var names = SuiteSelection.SplitNames(suiteArg, File.Exists);
+            if (names.Count == 0) return Stop("--suite names no suite");
+            var named = new List<TestPlan>();
+            foreach (var name in names)
             {
-                namedSuite = [testPlan];
+                TestPlan testPlan;
+                try { testPlan = TestSuites.Load(name); }
+                catch (Exception ex) { return Stop("suite: " + ex.Message); }
+                if (testPlan.Mode == SuiteMode.Both) testPlan = testPlan.ForMode(options.SinglePlayer);
+                if (testPlan.After is { } first)
+                    return Stop($"suite {testPlan.Name} continues the world suite {first} keeps; run its module (--modules) so {first} runs first");
+                // An API v2 suite leaves the world and the wait for the map and Coop's join to the run's setup, so it
+                // runs as a picked suite below. Without that setup its steps started while the game was loading.
+                if (testPlan.Api < 2)
+                {
+                    if (names.Count > 1) return Stop($"suite {testPlan.Name} is an API v1 suite, which runs alone: name it by itself");
+                    // Steps all on "game": just the player's game, no server (decision 15).
+                    var one = testPlan.SinglePlayer
+                        ? await RunSinglePlayer(profile, testPlan, options, say, cancel)
+                        : await RunCoop(profile, testPlan, options, say, cancel);
+                    return Collect(one);
+                }
+                if (names.Count > 1 && !testPlan.RunsIn(options.SinglePlayer))
+                    return Stop($"suite {testPlan.Name} is {(options.SinglePlayer ? "Coop" : "single-player")} only");
                 // A named upgrade suite runs on each kept upgrade world, as when picked.
                 if (testPlan.OnUpgradeWorlds)
                 {
-                    namedSuite = SuiteSelection.UpgradeWorlds(testPlan, TestWorlds(), SavedOn, installedGame, left);
-                    if (namedSuite.Count == 0 && left.Count > 0)
+                    var worlds = SuiteSelection.UpgradeWorlds(testPlan, TestWorlds(), SavedOn, installedGame, left);
+                    if (worlds.Count == 0 && left.Count > 0)
                         return Stop($"suite {testPlan.Name} has no upgrade world this game can load: " + string.Join("; ", left));
-                    if (namedSuite.Count == 0)
+                    if (worlds.Count == 0)
                         return Stop($"suite {testPlan.Name} runs on upgrade worlds, and none is kept for {string.Join(" or ", testPlan.Requires.Select(r => r.Id))} in {TestSuites.WorldsDir}");
+                    named.AddRange(worlds);
                 }
+                else named.Add(testPlan);
             }
-            else
-            {
-                // Steps all on "game": just the player's game, no server (decision 15).
-                var one = testPlan.SinglePlayer
-                    ? await RunSinglePlayer(profile, testPlan, options, say, cancel)
-                    : await RunCoop(profile, testPlan, options, say, cancel);
-                return Collect(one);
-            }
+            namedSuite = named;
         }
 
         var installed = InstalledMods(profile, options.SinglePlayer, say);
@@ -211,7 +221,9 @@ public static class InGameTestRun
         // Coop: each fresh world restarts the server on a fresh copy, and the player's game, started once, goes back to
         // the main menu and joins it again (docs/INGAME-TEST-HARNESS.md, "One launch, many suites"); shared suites run
         // with the suite before them. A game that cannot rejoin is closed and that suite started again from scratch.
-        var launches = SuiteSelection.CoopLaunches(chosen);
+        // Suites that can share a world do; one that fails there runs again alone, added to the end of the list.
+        var launches = SuiteSelection.CoopLaunches(options.FreshWorlds ? chosen : SuiteSelection.ShareWorlds(chosen)).ToList();
+        var planned = launches.Count;
         var carry = new CoopClientCarry();
         try { return await RunCoopLaunches(); }
         finally
@@ -236,7 +248,8 @@ public static class InGameTestRun
         // What each suite's launch kept (suite → world) and reported, for the suites that continue its world.
         var keptBy = new Dictionary<string, string>(StringComparer.Ordinal);
         var valuesBy = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
-        string LaunchName(int i) => launches.Count == 1 ? "selected" : $"selected-{i + 1}";
+        var failedShared = new List<string>();
+        string LaunchName(int i) => planned == 1 ? "selected" : $"selected-{i + 1}";
         // Every fresh world has no hero for the test player, so each join would make a character (about 35 s). When
         // enough launches start from the run's world, a setup-only launch makes one first, and the server's save of it
         // starts each of those launches instead.
@@ -244,7 +257,8 @@ public static class InGameTestRun
         var runWorld = options.World ?? (WorldCreationRun.Generates(profile) ? ProfileTestWorld.Name(profile.Name) : null);
         var heroPending = runWorld is not null && Enumerable.Range(0, launches.Count).Count(OnHeroWorld) >= HeroWorldMinLaunches;
         bool HeroFirst(int i) => heroPending && OnHeroWorld(i);
-        for (int n = 0; n < launches.Count && !cancel.IsCancellationRequested; n++)
+        var n = 0;
+        for (; n < launches.Count && !cancel.IsCancellationRequested; n++)
         {
             say($"[ModderLords] launch {n + 1}/{launches.Count}: {string.Join(", ", launches[n].Select(p => p.Name))}");
             var composed = SuiteSelection.Compose(LaunchName(n), launches[n], SuiteSelection.CoopSetup) with
@@ -303,7 +317,17 @@ public static class InGameTestRun
                 }
             }
             if (one.Folder is not null) folders.Add(one.Folder);
-            if (one.ExitCode != 0) exit = 1;
+            if (one.ExitCode != 0)
+            {
+                var again = one.Report is null || options.FreshWorlds ? [] : SuiteSelection.Reruns(launches[n], one.Report);
+                if (again.Count == 0 || !SuiteSelection.RerunsSettle(launches[n], one.Report!)) exit = 1;
+                foreach (var launch in again)
+                {
+                    launches.Add(launch);
+                    if (launch.Count == 1) failedShared.Add(launch[0].Name);
+                    say($"[ModderLords] {string.Join(", ", launch.Select(p => p.Name))}: did not pass in the shared world; running again in a fresh one");
+                }
+            }
             // A game just closed can still be listed for a while (a second game process shutting down after the one the
             // run killed), so give it time before deciding it was kept open. A game kept for the next suite is meant to run.
             if (carry.Game is null)
@@ -312,6 +336,12 @@ public static class InGameTestRun
                 if (ClientLauncher.IsClientRunning()) { say("[ModderLords] the game is still running (kept open?); the remaining launches are skipped."); return new InGameTestResult(1, reports, folders, "the game was kept open"); }
             }
         }
+        if (n < launches.Count) exit = 1;   // cancelled: a suite still to run again has not passed
+        // Named at the end: a suite that needs a fresh world to pass should say so, or stop depending on it.
+        foreach (var name in failedShared.Distinct())
+            if (reports.LastOrDefault(r => r.Suites.Any(s => s.Suite == name)) is { } last && last.Worlds.Any(w => w.Count == 1 && w[0] == name))
+                say($"[ModderLords] {name}: failed in the shared world, {(last.Passed ? "PASSED" : "FAILED again")} alone in a fresh one"
+                    + (last.Passed ? " (look at why: a real bug in a used world, or \"world\": \"fresh\")" : ""));
         return new InGameTestResult(exit, reports, folders, null);
         }
 

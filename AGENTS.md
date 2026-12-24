@@ -16,6 +16,9 @@ The in-game test harness runs scripted checks inside a real game (single player 
 `docs/WRITING-TEST-MODULES.md`**: what a step can reach, the run loop (`ModderLords.Cli test --list`, `--modules`,
 `--single-player`), and how to make a test module. The design is in `docs/INGAME-TEST-HARNESS.md`.
 
+Coop suites share worlds by default, so write them for a used world, and mark one `"world": "fresh"` only when it needs
+it. After a fix, run only the suites it touches; run the whole module once, before the PR.
+
 ## Working rules
 
 - **Start from GitHub state.** `git fetch`, branch from `origin/main`, one PR per change.
