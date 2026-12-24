@@ -786,7 +786,7 @@ Session, battle, takeover and live steps (`SessionSteps.cs`, `BattleSteps.cs`, `
 - `takeover.prepare` (single player): gives the hero gold, food, troops and a companion to lose.
 - `takeover.holdings`: everything hero `hero` holds, in one line. `takeover.controls` (player): this player's own
   character is that hero, leading its party.
-- `time.passDays` (server): lets `days` game days pass, then pauses.
+- `time.passDays` (server): lets `days` game days pass, then pauses. With `heroName`, AI parties leave that hero's party alone meanwhile.
 - `live.preset`, `live.set` (server): apply a mod's settings preset (`mod`, `name`), or set one setting (`mod`,
   `key`, `value`), through the host's live channel as the Host and Mod settings tabs do, and wait for the ack.
 - `mods.health`: runs every registered `<ModId>.health` step and reports them together, so a compare fails when the
