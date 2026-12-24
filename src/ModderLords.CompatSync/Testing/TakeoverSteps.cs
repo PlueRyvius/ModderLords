@@ -101,13 +101,14 @@ internal static class TakeoverSteps
             Campaign.Current.TimeControlMode = play ? CampaignTimeControlMode.UnstoppableFastForward : CampaignTimeControlMode.Stop;
     }
 
-    /// <summary>Server: lets <c>days</c> game days pass, then pauses again.</summary>
+    /// <summary>Server: lets <c>days</c> game days (and <c>hours</c>, default 0) pass, then pauses again.</summary>
     private static IEnumerable<StepWait?> PassDays(StepContext ctx)
     {
         var days = ctx.ArgInt("days", 1);
-        var end = CampaignTime.Now + CampaignTime.Days(days);
+        var hours = ctx.ArgInt("hours", 0);
+        var end = CampaignTime.Now + CampaignTime.Days(days) + CampaignTime.Hours(hours);
         SetTime(ctx, true);
-        try { yield return ctx.Until(() => CampaignTime.Now >= end, $"{days} game days to pass", TimeSpan.FromSeconds(ctx.ArgInt("realSeconds", 300))); }
+        try { yield return ctx.Until(() => CampaignTime.Now >= end, $"{days} game days and {hours} hours to pass", TimeSpan.FromSeconds(ctx.ArgInt("realSeconds", 300))); }
         finally { SetTime(ctx, false); }
         ctx.Report("value", CampaignTime.Now.ToString());
     }

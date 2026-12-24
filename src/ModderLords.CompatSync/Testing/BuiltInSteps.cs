@@ -49,6 +49,9 @@ internal static class BuiltInSteps
         InGameTests.Register("hero.age", StepSide.Any, HeroAge);
         InGameTests.Register("hero.addCompanion", StepSide.Server, AddCompanion);
         InGameTests.Register("hero.marry", StepSide.Server, Marry);
+        InGameTests.Register("hero.linkSpouse", StepSide.Server, LinkSpouse);
+        InGameTests.Register("hero.leadParty", StepSide.Server, LeadParty);
+        InGameTests.Register("hero.govern", StepSide.Server, Govern);
         InGameTests.Register("hero.kill", StepSide.Server, Kill);
         InGameTests.Register("rules.set", StepSide.Server, RuleSet);
         InGameTests.Register("game.console", StepSide.Any, ConsoleStep);
@@ -1039,6 +1042,49 @@ internal static class BuiltInSteps
 
     /// <summary>The <c>heroName</c> / <c>hero</c> argument's hero, for steps in other files (<see cref="ParitySteps"/>).</summary>
     internal static Hero FindHero(StepContext ctx) => HeroArg(ctx);
+
+    // ---- heroes at work, and two players married (offline aging's suites) ----------------------------------------
+
+    /// <summary>
+    /// Server: makes the hero and <c>spouse</c> (a hero's name) each other's spouse and changes nothing else. The game's
+    /// MarriageAction would also move one of them into the other's clan, which leaves a player's own clan with no leader.
+    /// </summary>
+    private static IEnumerable<StepWait?> LinkSpouse(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var spouse = HeroNames.Single(ctx.Arg("spouse"));
+        ctx.Assert(hero != spouse, $"{hero.StringId} cannot marry themself");
+        hero.Spouse = spouse;
+        if (spouse.Spouse != hero) spouse.Spouse = hero;
+        ctx.Assert(hero.Spouse == spouse && spouse.Spouse == hero, $"{hero.StringId} and {spouse.StringId} are not each other's spouse");
+        ctx.Report("value", spouse.StringId);
+        yield break;
+    }
+
+    /// <summary>Server: the hero leaves the party they are in and leads a new party of their clan, as the clan screen's Create New Party does.</summary>
+    private static IEnumerable<StepWait?> LeadParty(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        ctx.Assert(hero.Clan != null, $"{hero.StringId} has no clan");
+        var party = Helpers.MobilePartyHelper.CreateNewClanMobileParty(hero, hero.Clan);
+        ctx.Assert(party != null && hero.PartyBelongedTo == party && party.LeaderHero == hero, $"{hero.StringId} does not lead a new party");
+        ctx.Log($"{hero.StringId} leads {party!.StringId}");
+        ctx.Report("party", party.StringId);
+        ctx.Report("value", party.StringId);
+        yield break;
+    }
+
+    /// <summary>Server: makes the hero governor of <c>town</c> (a settlement's id), a fief of their clan.</summary>
+    private static IEnumerable<StepWait?> Govern(StepContext ctx)
+    {
+        var hero = HeroArg(ctx);
+        var settlement = SettlementArg(ctx);
+        ctx.Assert(settlement.Town != null && settlement.OwnerClan == hero.Clan, $"{settlement.StringId} is not a town or castle of {hero.StringId}'s clan");
+        ChangeGovernorAction.Apply(settlement.Town, hero);
+        ctx.Assert(hero.GovernorOf == settlement.Town, $"{hero.StringId} does not govern {settlement.StringId}");
+        ctx.Report("value", settlement.StringId);
+        yield break;
+    }
 
     // ---- world events for a hero's clan (the away summary's suites) ---------------------------------------------
 

@@ -30,9 +30,12 @@ public enum OfflineAgingScope
 /// player is offline this moves the birthday of the heroes in the chosen scope forward by the time that passed, so
 /// their age stands still. It uses the game's own <c>Hero.SetBirthDay</c>, which Coop sends to every player, and the
 /// birthday the game already saves: nothing else is saved, and without this module the heroes simply age again.
-/// <para>A hero someone online would also hold (two players in one clan, one of them online) keeps aging. Each hero's
-/// shift is collected and applied once a game day, and at once when the hero stops being held (the player is back),
-/// so a returning player gets every hour back. A server restart loses at most the part of a day not yet applied.</para>
+/// <para>A player's own hero follows only that player's connection: marriage to, or a clan shared with, a player who is
+/// online changes nothing for it. The relatives and clan members a scope adds are never players' heroes. They keep
+/// aging while an online player's scope also takes them in, and while they are active on the map without their player
+/// (<see cref="IsActiveElsewhere"/>).</para>
+/// <para>Each hero's shift is collected and applied once a game day, before every save, and at once when the hero stops
+/// being held (the player is back), so neither a returning player nor a server restart loses an hour.</para>
 /// </summary>
 public static class OfflineAging
 {
@@ -41,6 +44,7 @@ public static class OfflineAging
     private static CampaignTime _last;
     private static int _shifted;
     private static double _shiftedDays;
+    private static readonly object Listener = new object();
 
     /// <summary>From the adapter tick; the server only.</summary>
     public static void Tick()
@@ -49,7 +53,7 @@ public static class OfflineAging
         var campaign = Campaign.Current;
         if (campaign is null) { Reset(null); return; }
         var now = CampaignTime.Now;
-        if (!ReferenceEquals(campaign, _campaign)) { Reset(campaign); _last = now; return; }
+        if (!ReferenceEquals(campaign, _campaign)) { Reset(campaign); _last = now; SettleBeforeSaves(); return; }
         var elapsed = (now - _last).ToDays;
         _last = now;
         if (elapsed < 0) elapsed = 0;
@@ -81,26 +85,47 @@ public static class OfflineAging
     }
 
     /// <summary>
-    /// The heroes whose age is held now: those in an offline player's scope, less those in an online player's.
+    /// The heroes whose age is held now: every offline player's own hero, and the others in their scope who are in no
+    /// online player's scope and not active on the map without them.
     /// <paramref name="offlinePlayers"/> counts the players offline.
     /// </summary>
     public static HashSet<Hero> HeldHeroes(OfflineAgingScope scope, out int offlinePlayers)
     {
-        var offline = new HashSet<Hero>();
-        var online = new HashSet<Hero>();
+        var held = new HashSet<Hero>();
         offlinePlayers = 0;
         if (!ContainerProvider.TryResolve<IPlayerManager>(out var players) || !ContainerProvider.TryResolve<IObjectManager>(out var objects))
-            return offline;
+            return held;
+        var isOnlineByHero = new Dictionary<Hero, bool>();
         foreach (var p in players.Players.ToList())
         {
             if (!objects.TryGetObject<Hero>(p.HeroId, out var hero) || hero is null) continue;
-            var isOnline = players.TryGetPeer(p.ControllerId, out var peer) && peer is not null && players.IsConnected(p);
-            if (!isOnline) offlinePlayers++;
-            foreach (var h in InScope(hero, scope)) (isOnline ? online : offline).Add(h);
+            isOnlineByHero[hero] = players.TryGetPeer(p.ControllerId, out var peer) && peer is not null && players.IsConnected(p);
         }
-        offline.ExceptWith(online);
-        return offline;
+
+        var withOnline = new HashSet<Hero>();
+        foreach (var pair in isOnlineByHero)
+        {
+            if (!pair.Value) offlinePlayers++;
+            foreach (var h in InScope(pair.Key, scope))
+            {
+                if (isOnlineByHero.ContainsKey(h)) continue; // another player's hero, or this one: see below
+                if (pair.Value) withOnline.Add(h);
+                else if (!IsActiveElsewhere(h, pair.Key)) held.Add(h);
+            }
+        }
+        held.ExceptWith(withOnline);
+        foreach (var pair in isOnlineByHero)
+            if (!pair.Value && pair.Key.IsAlive) held.Add(pair.Key);
+        return held;
     }
+
+    /// <summary>
+    /// Whether a hero is doing something on the map without the offline player: governing a fief, or leading or riding
+    /// with a party other than the player's own. Coop takes the player's party off the map while they are away, so the
+    /// heroes in it are not active; anyone who is ages as usual, or they would serve their clan without growing old.
+    /// </summary>
+    public static bool IsActiveElsewhere(Hero hero, Hero player) =>
+        hero.GovernorOf != null || (hero.PartyBelongedTo is { } party && party != player.PartyBelongedTo);
 
     /// <summary>The living heroes a player's hero brings under <paramref name="scope"/>, the hero included.</summary>
     public static IEnumerable<Hero> InScope(Hero hero, OfflineAgingScope scope)
@@ -135,6 +160,23 @@ public static class OfflineAging
         hero.SetBirthDay(hero.BirthDay + CampaignTime.Days((float)days));
         _shifted++;
         _shiftedDays += days;
+    }
+
+    /// <summary>Applies what is still owed before each save: only the birthday is saved, not <see cref="Pending"/>.</summary>
+    private static void SettleBeforeSaves()
+    {
+        try
+        {
+            CampaignEvents.OnBeforeSaveEvent.AddNonSerializedListener(Listener, () =>
+            {
+                foreach (var hero in Pending.Keys.ToList())
+                {
+                    Shift(hero, Pending[hero]);
+                    Pending[hero] = 0;
+                }
+            });
+        }
+        catch (Exception ex) { Log.Warn("offline aging: cannot listen for saves, so a restart can lose part of a day: " + ex.GetBaseException().Message); }
     }
 
     private static void Reset(Campaign? campaign)

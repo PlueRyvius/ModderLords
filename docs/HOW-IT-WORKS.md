@@ -484,8 +484,10 @@ ModderLords adds its compat module right after it, and installs it on players' g
   - **Stop aging while offline**: while a player is offline, the heroes you pick here do not age, so their age, face
     and old-age risk stay as they left them. Pick their own hero, their hero with spouse and children, their hero and
     the heroes in their party, or their whole clan (companions included). Off by default. Everyone else ages as
-    usual, and a hero that an online player would also hold (two players in one clan) keeps aging. Nothing extra is
-    saved: turning it off, or playing the save without ModderLords, just lets them age again from where they are.
+    usual. A player's own hero depends only on whether that player is online, even when they are married to another
+    player or share a clan with one. Relatives and clan members keep aging while they lead or ride with another
+    party or govern a fief, and while another player they also belong to is online. Nothing extra is saved: turning
+    it off, or playing the save without ModderLords, just lets them age again from where they are.
   - **Show returning players what happened while they were away** (on by default): while a player is offline, the
     server notes what happens to them, each with its in-game date: their clan's towns and castles lost, taken or
     besieged, villages raided, caravans destroyed; their kingdom's wars, peace, votes and new ruler, and clans joining
@@ -1061,8 +1063,10 @@ General co-op fixes that are not tied to one mod live here too:
 - **Offline aging** (`OfflineAging`, server only) backs **Stop aging while offline**. The game works a hero's age out
   from the birthday (now minus `BirthDay`), so the server moves the birthday of each held hero forward by the time
   that passed, with the game's own `Hero.SetBirthDay`, which Coop sends to every player. The shift is collected and
-  applied once a game day, and at once when a hero stops being held, so a returning player gets every hour back. It
-  saves nothing of its own; a restart loses at most the part of a day not yet applied.
+  applied once a game day, before every save (`OnBeforeSaveEvent`), and at once when a hero stops being held, so
+  neither a returning player nor a restart loses an hour. It saves nothing of its own. A player's hero is held by that
+  player's connection alone; the others a scope adds are never players' heroes, and age while they are in an online
+  player's scope, govern, or are in a party other than the offline player's own (which Coop takes off the map).
 - **Away summary** (`AwaySummary`) backs **Show returning players what happened while they were away**. The server
   listens to campaign events (settlement owner changed, war, peace, kingdom decision, clan changed kingdom, ruling
   clan, hero killed, birth, marriage, prisoner taken and released, siege started, village looted, party destroyed) and
