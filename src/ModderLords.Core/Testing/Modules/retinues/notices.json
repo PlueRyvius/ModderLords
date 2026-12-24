@@ -6,6 +6,8 @@
   "api": 2,
   "name": "notices",
   "mode": "both",
+  // The new-troops pop-up comes with the clan's first fief only, and other suites give it one.
+  "world": "fresh",
   "description": "Retinue unlock progress made for the player's clan shows its message on the player's game, and reaching the target shows the New Retinue Acquired pop-up there, which is answered with OK; a first fief shows the pop-up for the clan's new troops.",
   "requires": [ { "id": "Retinues" } ],
   "steps": [

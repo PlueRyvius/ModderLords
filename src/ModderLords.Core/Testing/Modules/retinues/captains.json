@@ -25,11 +25,12 @@
     { "id": "retinues.makeCaptain", "side": "player", "as": "eliteCaptain", "args": { "troop": "$troops.eliteRoot" } },
     { "id": "retinues.action", "side": "player", "args": { "troop": "$eliteCaptain.value", "action": "ToggleCaptainEnabled" } },
     { "compare": "retinues.captain", "sides": ["game", "player"], "args": { "troop": "$troops.eliteRoot", "expectedEnabled": "true" } },
+    // The second basic troop, not the first: a troop keeps its captain, and captains-battle makes the first one's.
     // The player's game and the server may make the captain from different stubs; the editor must end on the server's.
-    { "id": "retinues.makeCaptain", "side": "player", "mode": "coop", "as": "basicCaptain", "args": { "troop": "$troops.basicRoot", "otherStub": "true" } },
-    { "id": "retinues.makeCaptain", "side": "player", "mode": "singleplayer", "as": "basicCaptain", "args": { "troop": "$troops.basicRoot" } },
+    { "id": "retinues.makeCaptain", "side": "player", "mode": "coop", "as": "basicCaptain", "args": { "troop": "$troops.basicTier2", "otherStub": "true" } },
+    { "id": "retinues.makeCaptain", "side": "player", "mode": "singleplayer", "as": "basicCaptain", "args": { "troop": "$troops.basicTier2" } },
     { "id": "retinues.action", "side": "player", "args": { "troop": "$basicCaptain.value", "action": "ToggleCaptainEnabled" } },
-    { "compare": "retinues.captain", "sides": ["game", "player"], "args": { "troop": "$troops.basicRoot", "expectedEnabled": "true" } },
+    { "compare": "retinues.captain", "sides": ["game", "player"], "args": { "troop": "$troops.basicTier2", "expectedEnabled": "true" } },
     // Any other edit of a captain takes the same path.
     { "id": "retinues.equip", "side": "player", "as": "equip", "args": { "troop": "$basicCaptain.value", "slot": "Head" } },
     { "compare": "retinues.troop", "sides": ["game", "player"], "args": { "troop": "$basicCaptain.value", "expectedItem": "$equip.item" } },
