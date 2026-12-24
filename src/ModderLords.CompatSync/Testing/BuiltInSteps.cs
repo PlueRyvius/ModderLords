@@ -31,6 +31,7 @@ internal static class BuiltInSteps
         InGameTests.Register("game.onMap", StepSide.Any, OnMap);
         InGameTests.Register("console.run", StepSide.Any, ConsoleRun);
         InGameTests.Register("game.pause", StepSide.Server, Pause);
+        InGameTests.Register("game.tidy", StepSide.Any, Tidy);
         InGameTests.Register("game.whoAmI", StepSide.Client, WhoAmI);
         InGameTests.Register("game.coopLog", StepSide.Any, CoopLog);
         InGameTests.Register("game.joined", StepSide.Client, Joined);
@@ -85,7 +86,7 @@ internal static class BuiltInSteps
     private static IEnumerable<StepWait?> OnMap(StepContext ctx)
     {
         yield return ctx.Until(() => Campaign.Current != null && (ctx.IsServer || GameStateManager.Current?.ActiveState is MapState),
-            "the campaign map", TimeSpan.FromMinutes(5));
+            "the campaign map", TimeSpan.FromSeconds(ctx.ArgInt("seconds", 300)));
     }
 
     /// <summary>Stops campaign time, so AI trade, quests and wages do not move the numbers a test reads.</summary>
@@ -94,6 +95,21 @@ internal static class BuiltInSteps
         Campaign.Current.TimeControlMode = CampaignTimeControlMode.Stop;
         yield return ctx.Settled(() => Campaign.Current.TimeControlMode, "campaign time to stop", CampaignTimeControlMode.Stop);
         ctx.Report("time", CampaignTime.Now.ToString());
+    }
+
+    /// <summary>
+    /// Between two suites on one world: puts back what the last one changed (StepContext.OnSuiteEnd) and checks this
+    /// player's game is on the map. Left in a battle, a meeting or a screen, it fails here, and the launcher runs the
+    /// suite alone in a fresh world instead.
+    /// </summary>
+    private static IEnumerable<StepWait?> Tidy(StepContext ctx)
+    {
+        var done = ctx.RunSuiteEnd();
+        ctx.Log(done.Count == 0 ? "nothing to put back" : "put back " + string.Join(", ", done));
+        if (!ctx.IsServer)
+            yield return ctx.Until(() => Campaign.Current != null && GameStateManager.Current?.ActiveState is MapState,
+                "the last suite to leave the game on the map", TimeSpan.FromSeconds(20));
+        ctx.Report("value", done.Count);
     }
 
     private static IEnumerable<StepWait?> WhoAmI(StepContext ctx)
@@ -980,7 +996,7 @@ internal static class BuiltInSteps
     /// The <c>heroName</c> argument (a name, as game.whoAmI reports it), or <c>hero</c> (a StringId), or on a player's
     /// game, this player's hero. A player's hero is found by name: its StringId differs between the server and the game.
     /// </summary>
-    private static Hero HeroArg(StepContext ctx)
+    internal static Hero HeroArg(StepContext ctx)
     {
         if (ctx.HasArg("heroName"))
         {

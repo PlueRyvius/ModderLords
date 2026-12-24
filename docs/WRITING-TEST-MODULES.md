@@ -38,6 +38,9 @@ ModderLords.Cli test --profile "My Host" --modules stash --world harness-vanilla
 # One suite by name (module/suite, or the suite's own name when unique), or a suite file by path
 ModderLords.Cli test --profile "My Host" --suite stash/stash
 ModderLords.Cli test --profile "My Host" --suite C:\scratch\try-this.json
+
+# Several suites, sharing worlds where they can: what to run after a fix
+ModderLords.Cli test --profile "My Host" --suite retinues/recruit,retinues/captains
 ```
 
 - **In the app:** the Tests tab lists the modules (with what each checks and needs), runs the ticked ones in single
@@ -281,11 +284,27 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
   left out in single player.
 - The run's setup puts the world in place: in single player it makes or loads the world and reloads it fresh before
   each suite that needs one; in Coop it waits for the join and stops time. Do not repeat those steps.
+- **Coop suites share worlds unless they cannot.** Restarting the server and joining again takes about 2.7 minutes,
+  longer than most suites' checks (measured 2026-12-22: 58 minutes of checks in a 187-minute run). So a Coop run puts up to 8
+  suites of a module in one world, one after another. Write every suite for that:
+  - Read "before" and check the change. Never assume starting gold, items, troops, relations or options.
+  - Put back what later suites would trip on. In step code, call `ctx.OnSuiteEnd("option X", () => ...)` before the
+    change; `game.tidy` runs it before the next suite.
+  - End with the player on the map: leave the town, finish the battle, answer the pop-up.
+  - Check that the thing under test happened in *this* suite. A value an earlier suite left can make a check pass.
+
+  New players, two players, save and reload, `coop.rejoin`, and a suite with its own world keep one each without
+  asking. Say `"world": "fresh"` for a suite that changes the world for good (a kingdom founded, a preset picked).
+  A suite that fails in a shared world runs again alone in a fresh one, and that result counts. The run's last lines
+  name it: find out why, since it is either a bug that shows only in a used world or a suite to mark or fix. A crash,
+  a hang, or an error the closing check finds still fails the run.
+- **Spend game time where it tells you something.** After a fix, run the suites it touches (`--suite a,b`), not the whole
+  module. Run the module once before the PR. `--fresh-worlds` gives every suite its own world: use it before a
+  release, or when a shared result looks odd.
 - `"world": "shared"` runs the suite on core's world, after core and the other shared suites (no reset, and in Coop
   no launch of its own). Then it must not assume starting values: read "before" and check the change (`stash.deposit`
   adds to what the stash held; `hero.adminLevel` takes `by`), and put back settings later suites would see
-  (`rules.set` reports `before`). Prefer it: a fresh world in Coop costs a whole launch, a few minutes. Keep a fresh
-  world for a suite that saves and reloads, or makes a change other suites would trip on.
+  (`rules.set` reports `before`). Unlike the grouping above, it holds in single player too.
 - `"world": "<name>"` starts the suite on `test-worlds\<name>.sav`, copied fresh, in both modes, also when the run is
   given another world with `--world`. A Coop suite can name a world a single-player `game.keepWorld` made: the server
   hosts it as an imported save, with no players in it (`retinues/hosted-edit`, then `retinues/hosted-check`, each run

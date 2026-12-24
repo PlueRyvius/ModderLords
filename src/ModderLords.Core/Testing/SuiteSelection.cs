@@ -175,8 +175,7 @@ public static class SuiteSelection
 
     /// <summary>
     /// The Coop launches for <paramref name="suites"/> (in order): a suite that needs a fresh world starts a new
-    /// launch, and a suite that shares one joins the launch before it. Restarting the server inside one launch comes
-    /// later; until then a fresh world costs a launch.
+    /// launch, and a suite that shares one joins the launch before it.
     /// </summary>
     public static IReadOnlyList<IReadOnlyList<TestPlan>> CoopLaunches(IReadOnlyList<TestPlan> suites)
     {
@@ -190,6 +189,65 @@ public static class SuiteSelection
         }
         return launches;
     }
+
+    /// <summary>
+    /// The suites a <c>--suite</c> value names: one, or several with commas between, each once. A value that is a
+    /// file's path is that file, commas and all.
+    /// </summary>
+    public static IReadOnlyList<string> SplitNames(string value, Func<string, bool> fileExists) =>
+        fileExists(value) ? [value]
+            : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>The most suites one shared world takes: a game that crashes or hangs then costs only its own group.</summary>
+    public const int SuitesPerSharedWorld = 8;
+
+    /// <summary>
+    /// Groups a Coop run's suites so those that can share a world do (<see cref="TestPlan.CanShare"/>): restarting the
+    /// server and joining again takes longer than most suites' checks. Core and the suites riding on it stay first, then
+    /// the groups (one module each), then the suites that need a world of their own, in their order. A suite that fails
+    /// in a group is run again alone (<see cref="Reruns"/>).
+    /// </summary>
+    public static IReadOnlyList<TestPlan> ShareWorlds(IReadOnlyList<TestPlan> suites, int perWorld = SuitesPerSharedWorld)
+    {
+        var riding = 0;
+        while (riding < suites.Count && (suites[riding].Name == CoreSuite || suites[riding].SharesWorld)) riding++;
+        var rest = suites.Skip(riding).ToList();
+        // A suite already sharing the world of the one before it stays with it.
+        bool Groups(int i) => rest[i].CanShare && (i + 1 == rest.Count || !rest[i + 1].SharesWorld);
+        var grouped = rest.Where((_, i) => Groups(i)).GroupBy(s => s.Module, StringComparer.Ordinal)
+            .SelectMany(module => module.Chunk(perWorld))
+            .SelectMany(world => world.Select((s, i) => i == 0 ? s : s with { World = TestPlan.SharedWorld }));
+        return [.. suites.Take(riding), .. grouped, .. rest.Where((_, i) => !Groups(i))];
+    }
+
+    /// <summary>
+    /// The launches that settle what a shared world left open: each suite that failed there runs again alone in a fresh
+    /// world, which tells a real failure from what an earlier suite left behind; suites that never ran, because the game
+    /// stopped, run again together. Empty for a launch of one suite, and core is never run again.
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<TestPlan>> Reruns(IReadOnlyList<TestPlan> launch, TestReport report)
+    {
+        if (launch.Count < 2) return [];
+        var outcomes = report.Steps.Where(s => s.Suite.Length > 0).ToLookup(s => s.Suite, s => s.Outcome, StringComparer.Ordinal);
+        TestPlan Alone(TestPlan s) => s.SharesWorld ? s with { World = null } : s;
+        bool Ran(TestPlan s) => outcomes[s.Name].Any(o => o != StepOutcome.Skipped);
+        bool Passed(TestPlan s) => outcomes[s.Name].Any() && outcomes[s.Name].All(o => o is StepOutcome.Pass or StepOutcome.KnownFail);
+        var again = launch.Where(s => s.Name != CoreSuite).ToList();
+        // Nothing ran at all: grouping them again could go on for ever.
+        if (!launch.Any(Ran)) return again.Select(s => (IReadOnlyList<TestPlan>)[Alone(s)]).ToList();
+        var failed = again.Where(s => Ran(s) && !Passed(s)).Select(s => (IReadOnlyList<TestPlan>)[Alone(s)]);
+        return [.. failed, .. CoopLaunches(ShareWorlds(again.Where(s => !Ran(s)).Select(Alone).ToList()))];
+    }
+
+    /// <summary>
+    /// Whether running <see cref="Reruns"/> settles everything that went wrong in a launch. Not when a game crashed or
+    /// stopped answering, when core failed, or when the closing error check did (it cannot say which suite the error
+    /// came from): those fail the run whatever the suites do alone.
+    /// </summary>
+    public static bool RerunsSettle(IReadOnlyList<TestPlan> launch, TestReport report) =>
+        Reruns(launch, report).Count > 0
+        && !report.Steps.Any(s => s.Outcome == StepOutcome.NoResult
+            || (s.Outcome is StepOutcome.Fail or StepOutcome.UnexpectedPass && !launch.Any(p => p.Name == s.Suite && p.Name != CoreSuite)));
 
     /// <summary>The save a test world is copied to in the game's saves, fresh for each run.</summary>
     public static string SaveFor(string testWorld) => "mltest-" + testWorld;
@@ -216,11 +274,21 @@ public static class SuiteSelection
         ];
     }
 
+    /// <summary>The step between two suites on one world (StepContext.OnSuiteEnd).</summary>
+    public const string TidyStep = "game.tidy";
+
     /// <summary>Coop: before the first suite of a launch, wait for the join and stop campaign time, as v1 suites do.</summary>
     /// <remarks>A suite with more players' games (client:2 and up) waits for each of them to join too.</remarks>
     public static IReadOnlyList<PlanStep> CoopSetup(TestPlan suite, int index)
     {
-        if (index > 0) return [];
+        // On a world another suite used: undo what it set, and check the player is back on the map.
+        if (index > 0)
+            return
+            [
+                new PlanStep { Id = TidyStep, Side = "server", As = "tidy" },
+                new PlanStep { Id = TidyStep, Side = "client:1", As = "client.tidy" },
+                new PlanStep { Id = "game.pause", Side = "server", As = "pause" },
+            ];
         var steps = new List<PlanStep> { new() { Id = "game.onMap", Side = "server", As = "server.onMap" } };
         for (var n = 1; n <= Math.Max(1, suite.Clients); n++)
         {
@@ -229,7 +297,10 @@ public static class SuiteSelection
             // own, making its character first (about 2 minutes, on the map for a moment before the world reloads), so
             // its join may finish well after the default minute.
             var wait = TimeSpan.FromMinutes(n == 1 ? 1 : 10);
-            steps.Add(new PlanStep { Id = "game.onMap", Side = "client:" + n, As = $"client{tag}.onMap", Timeout = wait });
+            var onMap = new PlanStep { Id = "game.onMap", Side = "client:" + n, As = $"client{tag}.onMap", Timeout = wait };
+            // The step's own limit is 5 minutes, which a slow join passed: give it nearly all of the time above.
+            if (n > 1) onMap = onMap with { Args = new Dictionary<string, string> { ["seconds"] = ((int)wait.TotalSeconds - 15).ToString(System.Globalization.CultureInfo.InvariantCulture) } };
+            steps.Add(onMap);
             steps.Add(new PlanStep { Id = "game.joined", Side = "client:" + n, As = "joined" + tag, Timeout = wait });
         }
         steps.Add(new PlanStep { Id = "game.pause", Side = "server", As = "pause" });
