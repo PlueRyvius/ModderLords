@@ -86,7 +86,7 @@ internal static class BuiltInSteps
     private static IEnumerable<StepWait?> OnMap(StepContext ctx)
     {
         yield return ctx.Until(() => Campaign.Current != null && (ctx.IsServer || GameStateManager.Current?.ActiveState is MapState),
-            "the campaign map", TimeSpan.FromMinutes(5));
+            "the campaign map", TimeSpan.FromSeconds(ctx.ArgInt("seconds", 300)));
     }
 
     /// <summary>Stops campaign time, so AI trade, quests and wages do not move the numbers a test reads.</summary>

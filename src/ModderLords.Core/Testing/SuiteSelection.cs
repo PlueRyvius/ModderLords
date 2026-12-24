@@ -297,7 +297,10 @@ public static class SuiteSelection
             // own, making its character first (about 2 minutes, on the map for a moment before the world reloads), so
             // its join may finish well after the default minute.
             var wait = TimeSpan.FromMinutes(n == 1 ? 1 : 10);
-            steps.Add(new PlanStep { Id = "game.onMap", Side = "client:" + n, As = $"client{tag}.onMap", Timeout = wait });
+            var onMap = new PlanStep { Id = "game.onMap", Side = "client:" + n, As = $"client{tag}.onMap", Timeout = wait };
+            // The step's own limit is 5 minutes, which a slow join passed: give it nearly all of the time above.
+            if (n > 1) onMap = onMap with { Args = new Dictionary<string, string> { ["seconds"] = ((int)wait.TotalSeconds - 15).ToString(System.Globalization.CultureInfo.InvariantCulture) } };
+            steps.Add(onMap);
             steps.Add(new PlanStep { Id = "game.joined", Side = "client:" + n, As = "joined" + tag, Timeout = wait });
         }
         steps.Add(new PlanStep { Id = "game.pause", Side = "server", As = "pause" });
