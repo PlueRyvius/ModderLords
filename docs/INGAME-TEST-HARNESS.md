@@ -685,6 +685,9 @@ lacks the skill for when it loads a save, as a rejoining player's game does), `h
 `toleranceDays`, or `atLeast` plus optional `plusDays`), `hero.addCompanion` and `hero.marry` (server: a free
 wanderer joins the hero's clan and party; the hero marries a lord who leads no clan or party, who moves into the
 hero's clan; each reports the new hero's id as `hero` and, for the admin commands, `target` (`hero:<id>`)),
+`hero.linkSpouse` (server: the hero and `spouse`, a hero's name, become each other's spouse and nothing else changes,
+for two players), `hero.leadParty` (server: the hero leads a new party of their clan; reports `party`), `hero.govern`
+(server: the hero governs `town`, a fief of their clan),
 `hero.pick` (server: a living adult lord of `sex` who leads no clan or party, not `notHero`; reports `hero` and
 `target`), `hero.kill` (server: murders a hero who is not a player's and leads no clan, with the game's own
 `KillCharacterAction`), `game.console` (any side: runs console `command` with arguments `a1` to `a8`, each split on
@@ -787,7 +790,8 @@ Session, battle, takeover and live steps (`SessionSteps.cs`, `BattleSteps.cs`, `
 - `takeover.prepare` (single player): gives the hero gold, food, troops and a companion to lose.
 - `takeover.holdings`: everything hero `hero` holds, in one line. `takeover.controls` (player): this player's own
   character is that hero, leading its party.
-- `time.passDays` (server): lets `days` game days pass, then pauses. With `heroName`, AI parties leave that hero's party alone meanwhile.
+- `time.passDays` (server): lets `days` game days (and `hours`, default 0) pass, then pauses. With `heroName`, AI
+  parties leave that hero's party alone meanwhile.
 - `live.preset`, `live.set` (server): apply a mod's settings preset (`mod`, `name`), or set one setting (`mod`,
   `key`, `value`), through the host's live channel as the Host and Mod settings tabs do, and wait for the ack.
 - `mods.health`: runs every registered `<ModId>.health` step and reports them together, so a compare fails when the
