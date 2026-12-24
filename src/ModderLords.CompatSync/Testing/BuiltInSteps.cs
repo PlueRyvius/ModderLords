@@ -1080,6 +1080,8 @@ internal static class BuiltInSteps
         var hero = HeroArg(ctx);
         var settlement = SettlementArg(ctx);
         ctx.Assert(settlement.Town != null && settlement.OwnerClan == hero.Clan, $"{settlement.StringId} is not a town or castle of {hero.StringId}'s clan");
+        // The game appoints a hero at once only when they are in the town; any other sets out for it and arrives days later.
+        if (hero.CurrentSettlement != settlement) TeleportHeroAction.ApplyImmediateTeleportToSettlement(hero, settlement);
         ChangeGovernorAction.Apply(settlement.Town, hero);
         ctx.Assert(hero.GovernorOf == settlement.Town, $"{hero.StringId} does not govern {settlement.StringId}");
         ctx.Report("value", settlement.StringId);
