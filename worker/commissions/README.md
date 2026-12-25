@@ -41,6 +41,12 @@ People pay for the work, not for the patch: every patch is free for everyone.
   in all. The limit stores a salted hash of the IP, never the IP.
 - On the free Workers plan, heavy traffic is cut off at the limits; it does not run up a bill.
 
+## A flag in Discord (optional)
+
+Set the `DISCORD_WEBHOOK_URL` secret (`npx wrangler secret put DISCORD_WEBHOOK_URL`) and each new request posts one
+line to that channel: the mod's name and its link. The sender's details and contact stay on the admin page. Without the
+secret nothing is sent, and a Discord outage never loses a request.
+
 ## Setting it up (maintainer, once)
 
 From this folder, signed in to Cloudflare (`npx wrangler login`).

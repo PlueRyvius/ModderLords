@@ -16,6 +16,7 @@
 import { signedIn, sessionCookie, clearCookie, same, weakToken } from "./auth.js";
 import * as data from "./data.js";
 import { boardPage, loginPage, notSetUpPage, adminPage } from "./page.js";
+import { flagDiscord, plain } from "./notify.js";
 
 const BASE = {
   "Referrer-Policy": "same-origin",
@@ -84,6 +85,8 @@ async function handleRequest(request, env) {
     contact: data.clean(form.get("contact"), data.LIMITS.contact),
   });
   await data.noteRequest(env.DB, hash);
+  // Only the mod's name and link: what the sender wrote about themselves stays on the admin page.
+  await flagDiscord(env, `Board: someone asked for a Coop patch for **${plain(name)}**`, data.cleanLink(form.get("link")));
   return redirect("/?m=sent#request");
 }
 
