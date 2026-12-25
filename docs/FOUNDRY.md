@@ -12,7 +12,7 @@ dotnet run --project src/ModderLords.Foundry
 | Tab | Works now | Not built |
 |---|---|---|
 | **Needs you** | Decisions, failures, and mods a Coop update will break | |
-| **New mods** | Add a mod, assess it, second pass, decide | Build, Prove and Ship |
+| **New mods** | Add a mod, assess it, second pass, decide; write the board text | Build, Prove and Ship |
 | **Maintenance** | Code check against a Coop or game update; support level; last in-game test | Checking for mod updates; starting in-game tests |
 | **Kit and rules** | The patterns, and the house rules | The shared kit itself |
 | **Activity** | Every job sent to Claude, with progress and Cancel | |
@@ -31,6 +31,19 @@ dotnet run --project src/ModderLords.Foundry
 
 `AssessmentCheck` stands between these steps: a table with a row that has no known pattern, place, fix or test does not
 reach a decision. It proves that the table is complete, not that it is right.
+
+### Board text
+
+The donation board (`worker/commissions`) can show, under a mod's card, why the job is small, medium or large. Once a
+mod has reached Decide, **Write board text** asks Claude for that short public version: what the mod does, why it is
+its size, the work in numbers and what may be switched off in Coop. It is written from the finished table only, and it
+leaves out the author and their permissions, the recommendation, the open questions and anything about other people's
+patches.
+
+The text lands in the mod's folder as `board.json` and shows in a box you can edit. **Copy for the board** checks it
+against the board's limits (`BoardText.Problems`), saves it and copies it; you paste it into the mod's form on the
+board's admin page. The Foundry sends nothing to the board and holds none of its sign-ins. Writing it does not change
+the mod's step or your decision.
 
 ### What runs without a click
 

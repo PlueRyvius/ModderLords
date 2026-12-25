@@ -165,4 +165,49 @@ public static class Instructions
         - When several rows share a `where`, add `"row"` to the correction with that row's exact `what`.
         - A missing row may share a `where` with another row. For a data file, use the file name.
         """ + Finish(store);
+
+    /// <summary>The public text for the donation board. It says less than the assessment on purpose.</summary>
+    public static string Board(FoundryStore store, ModStatus mod, int rows, string coopVersion) => $$"""
+        # Write the board text for a mod
+
+        Mod: {{mod.Name}} ({{mod.Id}} {{mod.Version}})
+        Mod's folder: {{store.ModDir(mod.Id)}}
+
+        ## The job
+
+        The donation board lists mods that people would like to play in Bannerlord Coop, each marked as a small, medium
+        or large job. Write the short text that tells a visitor why this one is its size. Take it from
+        `{{store.AssessmentPath(mod.Id)}}`, which is already checked: read nothing else, and don't go back to the mod's
+        code. The user reads and edits your text, then pastes it into the board themselves. Send it nowhere.
+
+        The reader plays Bannerlord and has never seen code. Write plain sentences in everyday words: no type or method
+        names, no pattern ids, no "state", "sync" or "patch". Say what a player would notice.
+
+        Write `{{store.BoardPath(mod.Id)}}`:
+
+        ```json
+        {
+          "does": "one or two sentences: what the mod adds to the game",
+          "why": "two to four sentences: what has to be made to work with several players and a server, and what makes that small, medium or large",
+          "work": [ { "label": "player actions to send through the server", "count": 9 } ],
+          "off": [ "a feature that may be switched off in Coop, and the reason in a few words" ],
+          "assessed": "{{DateTime.Now:yyyy-MM-dd}}",
+          "mod_version": "{{mod.Version}}",
+          "coop_version": "{{coopVersion}}"
+        }
+        ```
+
+        - `work`: sort the table's {{rows}} rows into three to six groups a player would understand, biggest first. Leave
+          out rows that need nothing done. Each row is counted once, so the counts can't add up to more than {{rows}}.
+        - `off`: only features the table says would be turned off or can't be done yet. An empty list is a fine answer.
+        - Limits, which the board enforces: `does` {{BoardText.MaxDoes}} characters, `why` {{BoardText.MaxWhy}}, a label {{BoardText.MaxLabel}}, an `off` line
+          {{BoardText.MaxOff}}, {{BoardText.MaxWork}} groups, {{BoardText.MaxOffs}} `off` lines, and {{BoardText.MaxLength}} characters for the whole file.
+
+        Leave all of this out. It is private, or not ours to say in public:
+        - the mod's author, their permissions, and anything they said or were asked;
+        - the recommendation (go, hold or no), the open questions and the upkeep;
+        - other people's mods and patches, and anything about Coop's own bugs or its team;
+        - a cost, a price, a time or a date it would be done by;
+        - a promise that it will be built. Say "would" and "may", not "will".
+        """ + Finish(store);
 }

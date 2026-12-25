@@ -61,6 +61,10 @@ public sealed class ModVm(ModStatus status) : Observable
     public string UnseenTitle => Unseen.Count == 1 ? "1 background part isn't accounted for" : $"{Unseen.Count} background parts aren't accounted for";
     public string UnseenText => string.Join("\n", Unseen.Take(8).Select(p => $"•  {p.Kind}: {p.What} ({p.Where})")) + (Unseen.Count > 8 ? $"\n…and {Unseen.Count - 8} more" : "");
     public IReadOnlyList<AreaVm> Background => Areas.All.Select(a => new AreaVm(a.Name, Assessment?.Areas.GetValueOrDefault(a.Id) ?? "")).Where(a => a.Answer.Length > 0).ToList();
+    /// <summary>The board text, as JSON the user may edit before copying it.</summary>
+    public string BoardText { get; set; } = "";
+    public bool CanWriteBoard => Busy.Length == 0 && HasAssessment && Problems.Count == 0 && Status.Step >= Step.Decide;
+    public string BoardLabel => BoardText.Length > 0 ? "Write it again" : "Write board text";
     public string History => string.Join("\n", Status.Decisions.Select(d => $"{d.At:d MMM yyyy}  {d.What}"));
 
     private int Count(string pattern) => Assessment?.Rows.Count(r => r.Pattern == pattern) ?? 0;
@@ -210,6 +214,8 @@ public sealed class MainViewModel : Observable
     public Command MarkTested { get; }
     public Command SaveRules { get; }
     public Command CancelJob { get; }
+    public Command WriteBoard { get; }
+    public Command CopyBoard { get; }
 
     public MainViewModel(FoundryStore store)
     {
@@ -231,6 +237,8 @@ public sealed class MainViewModel : Observable
         Remove = new(RemoveMod);
         OpenModFolder = new(() => { if (Mod != null) Open(_store.ModDir(Mod.Status.Id)); });
         OpenFolder = new(() => Open(_store.Root));
+        WriteBoard = new(() => { if (Mod is { CanWriteBoard: true } m) _ = RequestAsync(m, "board"); });
+        CopyBoard = new(CopyBoardText);
         Connect = new(() => Open(_requests.ConnectLink));
         CopyConnect = new(() => { Clipboard.SetText(_requests.ConnectMessage); Status = "Copied. Paste it into any Claude Code chat on this PC."; });
         CheckCoop = new(async () => await CheckAllAsync(Installs.Coop));
@@ -274,7 +282,7 @@ public sealed class MainViewModel : Observable
     private ModVm LoadMod(ModStatus status)
     {
         var vm = new ModVm(status);
-        try { vm.Load(_store.LoadAssessment(status.Id), _store.LoadBackground(status.Id)); }
+        try { vm.Load(_store.LoadAssessment(status.Id), _store.LoadBackground(status.Id)); vm.BoardText = _store.LoadBoard(status.Id); }
         catch (InvalidDataException ex) { status.Attention = Attention.Failed; status.Note = ex.Message; }
         return vm;
     }
@@ -328,6 +336,15 @@ public sealed class MainViewModel : Observable
         try
         {
             if (!File.Exists(_store.BackgroundPath(mod.Status.Id))) await Task.Run(() => _intake.ListBackground(mod.Status));
+            if (kind == "board")
+            {
+                // The board text is a side job: it reads the finished table and leaves the mod's step and decision alone.
+                var board = _requests.Send(mod.Status.Id, kind, Instructions.Board(_store, mod.Status, mod.Total, To?.Version ?? ""));
+                Jobs.Insert(0, new(new() { Id = board.Id, Mod = mod.Title, What = "Board text", Kind = kind }));
+                SaveJobs();
+                Tick();
+                return;
+            }
             var text = kind == "map" ? Instructions.Map(_store, mod.Status) : Instructions.Review(_store, mod.Status, mod.Unseen,
                 mod.Assessment is { } a ? Checklist.Recheck(_store.LoadBackground(mod.Status.Id), a, Random.Shared) : []);
             var request = _requests.Send(mod.Status.Id, kind, text);
@@ -335,7 +352,7 @@ public sealed class MainViewModel : Observable
             mod.Status.Attention = Attention.Working;
             mod.Status.Note = "";
             _store.Save(mod.Status);
-            Jobs.Insert(0, new(new() { Id = request.Id, Mod = mod.Title, What = kind == "map" ? "Map the mod" : "Second pass" }));
+            Jobs.Insert(0, new(new() { Id = request.Id, Mod = mod.Title, What = kind == "map" ? "Map the mod" : "Second pass", Kind = kind }));
             SaveJobs();
             Tick();
             BuildCards();
@@ -365,6 +382,7 @@ public sealed class MainViewModel : Observable
         End(job, result.Ok ? "Done" : "Stopped", result.Detail);
         if (mod == null) return;
         mod.SetBusy("");
+        if (job.Job.Kind == "board") { FinishBoard(mod, result); return; }
         var next = false;
         try
         {
@@ -389,6 +407,26 @@ public sealed class MainViewModel : Observable
         BuildCards();
     }
 
+    private void FinishBoard(ModVm mod, RequestResult result)
+    {
+        if (!result.Ok) { Status = $"The board text for {mod.Title} was not written: {result.Detail}"; return; }
+        mod.BoardText = _store.LoadBoard(mod.Status.Id);
+        var problems = BoardText.Problems(mod.BoardText, mod.Total);
+        Status = problems.Count == 0 ? $"The board text for {mod.Title} is ready to read." : $"The board text for {mod.Title} needs a fix: {problems[0]}";
+        mod.Refresh();
+    }
+
+    /// <summary>Saves the text as edited and copies it. Text the board would refuse or cut is not copied.</summary>
+    private void CopyBoardText()
+    {
+        if (Mod is not { } mod) return;
+        var problems = BoardText.Problems(mod.BoardText, mod.Total);
+        if (problems.Count > 0) { Status = "Not copied: " + problems[0]; return; }
+        _store.SaveBoard(mod.Status.Id, mod.BoardText);
+        Clipboard.SetText(mod.BoardText.Trim());
+        Status = "Copied. Paste it into the mod's \"Why it's this size\" box on the board's admin page.";
+    }
+
     private void Cancel(JobVm job)
     {
         if (!job.IsRunning) return;
@@ -396,6 +434,7 @@ public sealed class MainViewModel : Observable
         End(job, "Cancelled", "");
         if (Mods.FirstOrDefault(m => m.Title == job.Mod) is not { } mod) return;
         mod.SetBusy("");
+        if (job.Job.Kind == "board") return;
         mod.Status.Step = Step.Map;
         mod.Status.Attention = Attention.NeedsYou;
         _store.Save(mod.Status);

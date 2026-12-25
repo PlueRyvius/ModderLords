@@ -229,6 +229,13 @@
                                         <TextBlock Style="{StaticResource Heading}" Text="Permission" /><TextBlock Text="{Binding Assessment.Permission}" TextWrapping="Wrap" />
                                         <TextBlock Style="{StaticResource Heading}" Text="Upkeep" /><TextBlock Text="{Binding Assessment.Upkeep}" TextWrapping="Wrap" />
                                         <StackPanel Visibility="{Binding History, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Your decisions" /><TextBlock Text="{Binding History}" /></StackPanel>
+                                        <TextBlock Style="{StaticResource Heading}" Text="Board text" />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="The short, public version for the donation board: what the mod does and why it is this size. Nothing leaves this PC. Read it, change what you like, then copy it and paste it into the mod's form on the board's admin page." />
+                                        <TextBox Text="{Binding BoardText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0" AutomationProperties.Name="Board text" Visibility="{Binding BoardText, Converter={StaticResource Show}}" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                            <Button Content="{Binding Mod.BoardLabel}" Style="{StaticResource UsesClaude}" Command="{Binding WriteBoard}" Visibility="{Binding Mod.CanWriteBoard, Converter={StaticResource Show}}" ToolTip="Uses Claude. It writes the text from the finished table." />
+                                            <Button Content="Copy for the board" Command="{Binding CopyBoard}" Margin="4,0,0,0" Visibility="{Binding Mod.BoardText, Converter={StaticResource Show}}" ToolTip="Checks the text against the board's limits, saves it and copies it." />
+                                        </StackPanel>
                                         <StackPanel Visibility="{Binding Background.Count, Converter={StaticResource Show}}">
                                             <TextBlock Style="{StaticResource Heading}" Text="Behind the scenes" />
                                             <DataGrid ItemsSource="{Binding Background}" MaxHeight="420">
