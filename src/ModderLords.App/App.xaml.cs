@@ -18,6 +18,7 @@ public partial class App : Application
         if (e.Args.Length > 0 && e.Args[0] == SteamWorkshop.SubscribeArg) Environment.Exit(WorkshopHelper.Run(e.Args));
 
         base.OnStartup(e);
+        Controls.DropDownWheel.Register();
         // Log instead of dying: an exception in a UI handler must never take the server console down with it.
         DispatcherUnhandledException += (_, args) =>
         {
