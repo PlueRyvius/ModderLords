@@ -176,7 +176,11 @@ public static class ClientLaunchSession
         // From the real game folder: a private view links Native to it, so hiding the video there hides it for the view too.
         if (IntroVideo.Hide(plan.GameRoot) is { } intro) note?.Invoke(intro);
         if (plan.UsesIsolatedView && OperatingSystem.IsWindows())
-            plan = plan with { GameRoot = ClientModuleView.Create(plan, Path.Combine(Profiles.ProfileStore.RootDir, "client-launches")) };
+        {
+            // First what the last game changed: this view is copied from the installed mods.
+            CarryBackSettings();
+            plan = plan with { GameRoot = ClientModuleView.Create(plan, ViewsRoot) };
+        }
         var psi = new System.Diagnostics.ProcessStartInfo
         {
             FileName = plan.Exe,
@@ -206,7 +210,34 @@ public static class ClientLaunchSession
         }
         catch { if (!ClientLauncher.IsClientRunning()) IntroVideo.RestoreAll(); throw; }
         IntroVideo.RestoreWhenExited(game);
+        if (plan.UsesIsolatedView) CarryBackWhenExited(game);
         return game;
+    }
+
+    /// <summary>Where the private game views are made, one folder per launch.</summary>
+    public static string ViewsRoot => Path.Combine(Profiles.ProfileStore.RootDir, "client-launches");
+
+    /// <summary>
+    /// Takes the settings a mod saved into a view's copy back to the installed mod (<see cref="ClientViewCopies"/>).
+    /// Does nothing while a game is running. Run when a game exits, before a view is made, and when the app starts, for
+    /// a game that outlived ModderLords.
+    /// </summary>
+    public static void CarryBackSettings()
+    {
+        if (ClientLauncher.IsClientRunning()) return;
+        try { ClientViewCopies.CarryBackAll(ViewsRoot); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static void CarryBackWhenExited(System.Diagnostics.Process game)
+    {
+        try
+        {
+            game.EnableRaisingEvents = true;
+            game.Exited += (_, _) => CarryBackSettings();
+            if (game.HasExited) CarryBackSettings();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
     }
 
     /// <summary>

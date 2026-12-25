@@ -780,6 +780,13 @@ started from a private folder of links (`client-launches`) that points at exactl
 Steam's layout (the game under `common\<game folder>`, beside a `workshop` link to the real `steamapps\workshop`), so
 mods that find Workshop files by counting folders up from the game's exe still find them.
 
+A mod that ships its own program (an `.exe`, like Limitless's patcher) gets a real folder there instead of a link:
+Windows shows a program the real path behind a link, so the program and the mod would disagree about where the mod is.
+Its top-level files and the folders holding programs are copied; its other folders stay links. `ClientViewCopies` lists
+what was copied in a ledger (`copied-files.json`), and takes files the game changed or added back to the installed mod
+when the game exits, before the next such launch, or when the app next starts with no game running. A file that also
+changed in the installed mod since the launch is left alone there.
+
 Two things happen before the game starts, so it reaches the main menu with nobody at the keyboard:
 
 - **The shader cache's module list.** The engine keeps the module set its shader cache was built for in

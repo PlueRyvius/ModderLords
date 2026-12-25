@@ -44,6 +44,9 @@ public partial class App : Application
         // A game started last time may have outlived ModderLords; its intro video goes back once no game is running.
         try { if (!ModderLords.Core.Launch.ClientLauncher.IsClientRunning()) ModderLords.Core.Launch.IntroVideo.RestoreAll(); }
         catch (Exception ex) { LogCrash(ex); }
+        // The same for settings that game saved into a copied mod folder.
+        try { ModderLords.Core.Launch.ClientLaunchSession.CarryBackSettings(); }
+        catch (Exception ex) { LogCrash(ex); }
         // Right after an update the old process is usually still exiting, so its renamed exe is still locked and the
         // delete above fails (seen in the end-to-end test). Keep trying briefly in the background rather than leaving
         // ModderLords.exe.old beside the new one until the next start.
