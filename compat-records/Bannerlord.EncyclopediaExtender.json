@@ -1,0 +1,9 @@
+{
+  "Id": "Bannerlord.EncyclopediaExtender",
+  "Verdict": "Unknown",
+  "TestedVersions": [],
+  "DefaultRole": "DependencyOnly",
+  "Notes": "Encyclopedia Extender Reforged. Client only: it adds information to the encyclopedia pages and nothing else. With Server + Client, v1.2.2 stops the dedicated server while it loads (exit 0xE0434352): its start-up code reads SandBox's GUI/Prefabs/Inventory/InventoryItemTuple.xml, which the server does not have. The role comes from the crash log and the mod's public source, which has no campaign logic, saved data or gameplay changes; hosting with Client only has not been tested yet.",
+  "Url": "https://github.com/adwitkow/Bannerlord.EncyclopediaExtender",
+  "UpdatedAt": "2026-12-25T00:00:00Z"
+}
