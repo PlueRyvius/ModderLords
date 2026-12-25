@@ -2989,21 +2989,35 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     private void WatchGame(System.Diagnostics.Process process, ClientLaunchSession.Prepared prepared)
     {
-        if (!SendServerReports) return;
         var mods = GameReportMods(prepared);
         var versions = GameReportVersions(prepared);
         var started = DateTimeOffset.Now;
         var pid = process.Id;
+        var profile = HostsAServer ? Host!.ClientProfile.Name : Profile.Name;
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         _ = Task.Run(async () =>
         {
+            // On this PC only, so it does not wait on the report setting.
+            var history = LaunchHistory.Begin(GameHistory(Guid.NewGuid().ToString("N"), started.UtcDateTime, profile, versions, mods, prepared));
             int code;
             try { await process.WaitForExitAsync(); code = process.ExitCode; }
             catch (Exception) { return; }   // not ours to wait on, or gone without a code
-            var report = GameCrashReport(pid, code, DateTimeOffset.Now - started, GameLogsDir, versions, mods);
+            var ran = DateTimeOffset.Now - started;
+            var report = GameCrashReport(pid, code, ran, GameLogsDir, versions, mods);
+            LaunchHistory.Update(history, l => l with { End = report is null ? LaunchEnd.Closed : LaunchEnd.Crashed, ExitCode = code, Seconds = (int)ran.TotalSeconds });
+            // Reads the setting itself, as it is now: a game can run for hours.
             if (report is not null) await dispatcher.InvokeAsync(() => ReportGameCrash(report));
         });
     }
+
+    internal static LaunchRecord GameHistory(string id, DateTime atUtc, string profile, ModderLords.Core.Reports.ReportVersions versions,
+        IReadOnlyList<ModderLords.Core.Reports.ReportedMod> mods, ClientLaunchSession.Prepared prepared) => new()
+    {
+        Id = id, Kind = LaunchRecord.Game, StartedUtc = atUtc, Profile = LaunchHistory.Code(profile),
+        ModderLords = versions.ModderLords, Coop = versions.Coop, BannerlordVersion = versions.Game,
+        Mods = mods.Select(m => new LaunchedMod(m.Id, m.Version, null,
+            prepared.Mods.FirstOrDefault(p => p.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase)) is { } own ? LaunchHistory.Fingerprint(own) : null)).ToList(),
+    };
 
     /// <summary>The report for game <paramref name="pid"/> that exited with <paramref name="code"/>, from its logs in <paramref name="logsDir"/>.</summary>
     internal static ModderLords.Core.Reports.ServerReport? GameCrashReport(int pid, int code, TimeSpan ran, string logsDir,

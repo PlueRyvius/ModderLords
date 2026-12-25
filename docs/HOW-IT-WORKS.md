@@ -655,7 +655,9 @@ Every report also says what ModderLords decided for you and why: an option it hi
 Sails** when the Coop server can't run it), a launch or join it refused, a mod it left off the server, a setting it
 added. Many of these never show up in a log, so a report without them can't explain the problem. For a host it also
 names the Coop server that actually runs, with its own Coop and game versions, which can differ from the player's.
-Nothing to do: this is collected as you use the app. The same list shows under **What ModderLords chose for you**
+It also lists your last 50 launches of the server and the game: which mods ran, with which version and role, whether
+their files changed, and how each launch ended. Saves and profiles are short codes there, and players are never named.
+Nothing to do: this is collected as you use the app, and stays on this PC unless you send a report. The same list shows under **What ModderLords chose for you**
 in this window, so you can read it before sending anything; it only appears when there is something on it.
 
 When a player and the host both send a report about the same server run, the maintainer sees them side by side: the
@@ -1247,6 +1249,15 @@ their roles; the Role drop-down and adding dropped mods write a line of their ow
 file that something else changed since this process last read or wrote it, such as a second copy of ModderLords. Profiles
 are short codes rather than names, and settings other than the mods' are named without values. It starts afresh past
 256 KB, the old file kept as `profile-changes.old.jsonl`, and the bundle carries both beside the decision record.
+
+**The launch history** (`Core/Support/LaunchHistory.cs`, `logs\launch-history.json`) keeps the last 50 server and game
+launches, because launch logs are large and a report carries only the newest few. An entry holds the versions, each mod
+in load order with its version, role and a fingerprint of its files (Workshop updates often keep the version), and the
+settings that decide how mods run. It is written when the launch starts and updated as the server comes up, a player
+reaches the map ("player entered the campaign", which Coop's server prints by itself), a join is refused and the run
+ends, so an entry with no end means ModderLords or the PC went down first. The last launch that worked is kept for each
+save however old it is. A hosted launch worked when a player reached the map and it did not crash; a player's game when
+it ran five minutes and closed normally. Saves and profiles are short codes, and no player is named. The bundle carries it.
 
 **The decision record** (`Core/Support/DecisionRecord.cs`). Choices that change what someone sees or gets are recorded
 where they are made: an option shown or hidden, a launch, join or Create allowed or refused, a mod included, left

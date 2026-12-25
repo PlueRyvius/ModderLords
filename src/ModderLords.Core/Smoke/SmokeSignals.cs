@@ -106,6 +106,10 @@ public static partial class SmokeSignals
     /// <summary>The server's player state that means "playing on the campaign map".</summary>
     public const string OnMapState = "on map";
 
+    /// <summary>A player is in the campaign: the server's own words for it, or its player list. Neither needs a setting.</summary>
+    public static bool IsPlayerOnMap(string line) =>
+        line.Contains("player entered the campaign", StringComparison.OrdinalIgnoreCase) || ParsePlayers(line)?.Any(p => p.State == OnMapState) == true;
+
     public static bool IsServing(string line) => line.Contains("SERVING", StringComparison.Ordinal);
 
     [GeneratedRegex(@"pulse: time=(Spring|Summer|Autumn|Winter) (\d+), (\d+) timeMode=(\S+)")]

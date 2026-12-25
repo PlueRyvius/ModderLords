@@ -530,6 +530,23 @@ public class WorkflowTests
         host.SayCodeMissing(typed, off);
         Pump();
         Assert.Single(host.Console, l => l.Text.Contains("CrashyMod is set to Client only") && l.Text.Contains("Set CrashyMod to Server + Client"));
+
+        // The same launch in the history: roles, the save as a code, and how it went from the server's own lines.
+        vm.Profile.SaveName = "My Secret Save";
+        var before = LaunchHistory.Load().Select(l => l.Id).ToHashSet();
+        host.BeginHistory(prepared with { Selections = off }, vm.Profile, false);
+        host.ObserveHistory("[DedicatedServer] SERVING");
+        host.NoteRefused(typed);
+        host.ObserveHistory("[DedicatedServer] player entered the campaign: peer 1");
+        host.EndHistory(LaunchEnd.Stopped, 0, TimeSpan.FromMinutes(12));
+        host.HistoryWritten.Wait();
+        var launch = Assert.Single(LaunchHistory.Load(), l => !before.Contains(l.Id));
+        Assert.Equal(("DependencyOnly", "v1.0.0"), (launch.Mods.Single(m => m.Id == "CrashyMod").Role, launch.Mods.Single(m => m.Id == "CrashyMod").Version));
+        Assert.True(launch.Served && launch.PlayerOnMap && launch.Worked);
+        Assert.Equal((1, 720), (launch.Refused, launch.Seconds!.Value));
+        Assert.Contains("CrashyMod", Assert.Single(launch.RefusedOver));
+        Assert.DoesNotContain("Secret", File.ReadAllText(LaunchHistory.FilePath));
+        Assert.DoesNotContain("203.0.113", File.ReadAllText(LaunchHistory.FilePath));
         for (var i = 0; i < 10; i++)
             host.ReportJoinRefused([new("Other" + i, "1", "2")], TimeSpan.FromMinutes(40), prepared)?.Wait();
         Assert.Equal(HostViewModel.MaxJoinRefusalReports, sent.Count);
