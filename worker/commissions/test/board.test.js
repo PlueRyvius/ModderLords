@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../src/index.js";
-import { parseMoney, cleanLink, money } from "../src/data.js";
+import { parseMoney, cleanLink, money, cleanWhy } from "../src/data.js";
 
 // A D1 database over Node's own SQLite with the board's schema.
 function d1() {
@@ -228,4 +228,54 @@ test("a request is flagged in Discord with only the mod's name and link, and a D
   } finally {
     globalThis.fetch = real;
   }
+});
+
+const WHY = {
+  does: "Turns soldiers into <b>companions</b>.", why: "Most of it runs on the player's PC.",
+  work: [{ label: "player actions", count: 9 }, { label: "battle features", count: 5 }, { label: "bad", count: 0 }, { label: "", count: 3 }],
+  off: ["Companion swap"], assessed: "2026-12-25", mod_version: "1.5.3.3", coop_version: "0.1.9",
+  permission: "private: ask the author first", risks: ["private risk"],
+};
+const modFields = (extra = {}) => ({ name: "Why Mod", size: "large", status: "funding", author_status: "told", goal: "0", raised: "0", backers: "0", ...extra });
+
+test("the why text keeps only its known fields and refuses what is not the Foundry's JSON", () => {
+  const v = cleanWhy(JSON.stringify(WHY)).value;
+  assert.deepEqual(Object.keys(v), ["does", "why", "work", "off", "assessed", "mod_version", "coop_version"]);
+  assert.deepEqual(v.work, [{ label: "player actions", count: 9 }, { label: "battle features", count: 5 }]);
+  assert.deepEqual(cleanWhy("   "), { value: null });
+  assert.ok(cleanWhy("not json").error);
+  assert.ok(cleanWhy("[1]").error);
+  assert.ok(cleanWhy(JSON.stringify({ does: "x" })).error, "a why is required");
+  assert.ok(cleanWhy(JSON.stringify({ why: "x".repeat(5000) })).error, "too long");
+  assert.equal(cleanWhy(JSON.stringify({ why: "x", assessed: "yesterday", work: "no", off: [3, "  ok  "] })).value.assessed, null);
+});
+
+test("a mod's why section shows on the board, escaped, without the private fields; a mod without one has none", async () => {
+  const env = envWith();
+  const h = { Cookie: await login(env) };
+  assert.equal((await post(env, "/admin/mod", modFields({ why: JSON.stringify(WHY) }), h)).headers.get("Location"), "/admin?done=saved");
+  await post(env, "/admin/mod", modFields({ name: "Plain Mod", size: "small" }), h);
+  const page = await (await get(env, "/")).text();
+  assert.equal(page.split("<details").length - 1, 1, "only the mod with a why gets the section");
+  assert.match(page, /Why it&#39;s a large project/);
+  assert.ok(page.includes("Turns soldiers into &lt;b&gt;companions&lt;/b&gt;."));
+  assert.ok(page.includes("14 things to make work in Coop") && page.includes("<b>9</b> player actions"));
+  assert.ok(page.includes("Companion swap") && page.includes("mod version 1.5.3.3, Coop 0.1.9"));
+  assert.ok(!page.includes("private"), "fields the board does not know are dropped");
+  assert.ok(!page.includes("<script"), "the section needs no script");
+  const stored = JSON.parse(env.DB.raw.prepare("SELECT why FROM mods WHERE name = 'Why Mod'").get().why);
+  assert.equal(stored.permission, undefined);
+});
+
+test("a bad why text saves nothing and says so; an empty one clears it", async () => {
+  const env = envWith();
+  const h = { Cookie: await login(env) };
+  assert.equal((await post(env, "/admin/mod", modFields({ why: "{oops" }), h)).headers.get("Location"), "/admin?done=why");
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM mods").get().n, 0);
+  assert.match(await (await get(env, "/admin?done=why", h)).text(), /was not saved/);
+  await post(env, "/admin/mod", modFields({ why: JSON.stringify(WHY) }), h);
+  const id = env.DB.raw.prepare("SELECT id FROM mods").get().id;
+  assert.match(await (await get(env, "/admin", h)).text(), /&quot;why&quot;:&quot;Most of it runs/, "the saved text is back in the form to edit");
+  await post(env, "/admin/mod", modFields({ id: String(id), why: "" }), h);
+  assert.equal(env.DB.raw.prepare("SELECT why FROM mods").get().why, null);
 });

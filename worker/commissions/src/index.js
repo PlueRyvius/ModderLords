@@ -38,7 +38,7 @@ const MESSAGES = {
   invalid: { text: "Please give the mod's name.", bad: true },
   check: { text: "The human check did not pass. Please try again.", bad: true },
 };
-const DONE = { saved: "Saved.", paid: "Donation added.", deleted: "Deleted.", promoted: "Added to the board as hidden. Tell the author, then set its status (and a goal, if you want one).", bad: "That did not look right; nothing changed." };
+const DONE = { saved: "Saved.", paid: "Donation added.", deleted: "Deleted.", promoted: "Added to the board as hidden. Tell the author, then set its status (and a goal, if you want one).", bad: "That did not look right; nothing changed.", why: 'The "why this size" text was not saved and nothing else changed: it must be the JSON the Foundry writes, with a "why", under 4,000 characters.' };
 
 /** A POST from another site is refused. Browsers say so in Sec-Fetch-Site; older ones only send Origin. */
 function fromHere(request, url) {
@@ -100,7 +100,10 @@ function modFrom(form) {
   const size = form.get("size"), status = form.get("status"), author = form.get("author_status") ?? "not_told";
   if (!name || goal === null || raised === null || backers === null || !data.SIZES.includes(size) || !data.STATUSES.includes(status) || !data.AUTHOR_STATUSES.includes(author)) return null;
   const id = form.get("id") ? intIn(form.get("id")) : null;
+  const why = data.cleanWhy(form.get("why"));
+  if (why.error) return { error: why.error };
   return {
+    why: why.value ? JSON.stringify(why.value) : null,
     id, name, size, status, author_status: author, goal_cents: goal, raised_cents: raised, backers,
     link: data.cleanLink(form.get("link")),
     note: data.clean(form.get("note"), data.LIMITS.note),
@@ -137,6 +140,7 @@ async function handleAdmin(request, env, url) {
   if (path === "/admin/mod") {
     const mod = modFrom(form);
     if (!mod) return redirect("/admin?done=bad");
+    if (mod.error) return redirect("/admin?done=why");
     await data.saveMod(env.DB, mod);
     return redirect("/admin?done=saved");
   }

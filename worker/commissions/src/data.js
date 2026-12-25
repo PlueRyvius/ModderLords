@@ -6,7 +6,7 @@ export const SIZES = ["small", "medium", "large"];
 export const AUTHOR_STATUSES = ["not_told", "told", "agreed", "objected"];
 
 
-export const LIMITS = { name: 100, link: 300, details: 2000, contact: 100, note: 200 };
+export const LIMITS = { name: 100, link: 300, details: 2000, contact: 100, note: 200, why: 4000 };
 
 /** Text trimmed and cut to a length, or null when empty. */
 export function clean(value, max) {
@@ -25,6 +25,37 @@ export function cleanLink(value) {
   } catch {
     return null;
   }
+}
+
+const WHY = { does: 400, why: 700, label: 60, off: 200, version: 24, work: 10, offs: 8 };
+
+/**
+ * The public "why it's this size" text for a mod, pasted on the admin page as JSON (the Foundry writes it):
+ *   { "does", "why", "work": [{ "label", "count" }], "off": ["..."], "assessed": "2026-12-25", "mod_version", "coop_version" }
+ * Returns { value } with only the known fields, cut to length (value is null for an empty paste), or { error }.
+ * Everything in it is shown as text, never as HTML.
+ */
+export function cleanWhy(text) {
+  const raw = clean(text, LIMITS.why * 2);
+  if (!raw) return { value: null };
+  if (raw.length > LIMITS.why) return { error: `The "why this size" text is over ${LIMITS.why} characters.` };
+  let o;
+  try { o = JSON.parse(raw); } catch { return { error: 'The "why this size" text is not valid JSON.' }; }
+  if (!o || typeof o !== "object" || Array.isArray(o)) return { error: 'The "why this size" text must be one JSON object.' };
+  const why = clean(o.why, WHY.why);
+  if (!why) return { error: 'The "why this size" text needs a "why".' };
+  const work = (Array.isArray(o.work) ? o.work : []).slice(0, WHY.work)
+    .map((w) => ({ label: clean(w?.label, WHY.label), count: Number.isInteger(w?.count) && w.count > 0 && w.count < 1000 ? w.count : null }))
+    .filter((w) => w.label && w.count);
+  const off = (Array.isArray(o.off) ? o.off : []).slice(0, WHY.offs).map((x) => clean(x, WHY.off)).filter(Boolean);
+  const assessed = typeof o.assessed === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.assessed) ? o.assessed : null;
+  return { value: { does: clean(o.does, WHY.does), why, work, off, assessed, mod_version: clean(o.mod_version, WHY.version), coop_version: clean(o.coop_version, WHY.version) } };
+}
+
+/** A stored "why" as an object, or null when there is none or it cannot be read. */
+export function readWhy(stored) {
+  if (!stored) return null;
+  try { return cleanWhy(stored).value ?? null; } catch { return null; }
 }
 
 /**
@@ -73,7 +104,7 @@ const now = () => new Date().toISOString();
 
 export async function publicMods(db) {
   const { results } = await db.prepare(
-    `SELECT id, name, link, size, goal_cents, raised_cents, backers, status, note, release_link FROM mods
+    `SELECT id, name, link, size, goal_cents, raised_cents, backers, status, note, release_link, why FROM mods
      WHERE status IN ('funding', 'in_progress', 'released')
      ORDER BY CASE status WHEN 'funding' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END, updated DESC`).all();
   return results;
@@ -113,12 +144,12 @@ export async function saveMod(db, m) {
   const status = m.author_status === "objected" ? "hidden" : m.status;
   if (m.id) {
     await db.prepare(`UPDATE mods SET name = ?, link = ?, size = ?, goal_cents = ?, raised_cents = ?, backers = ?,
-      status = ?, author_status = ?, note = ?, release_link = ?, updated = ? WHERE id = ?`)
-      .bind(m.name, m.link, m.size, m.goal_cents, m.raised_cents, m.backers, status, m.author_status, m.note, m.release_link, now(), m.id).run();
+      status = ?, author_status = ?, note = ?, release_link = ?, why = ?, updated = ? WHERE id = ?`)
+      .bind(m.name, m.link, m.size, m.goal_cents, m.raised_cents, m.backers, status, m.author_status, m.note, m.release_link, m.why ?? null, now(), m.id).run();
   } else {
-    await db.prepare(`INSERT INTO mods (name, link, size, goal_cents, raised_cents, backers, status, author_status, note, release_link, updated)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(m.name, m.link, m.size, m.goal_cents, m.raised_cents, m.backers, status, m.author_status, m.note, m.release_link, now()).run();
+    await db.prepare(`INSERT INTO mods (name, link, size, goal_cents, raised_cents, backers, status, author_status, note, release_link, why, updated)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(m.name, m.link, m.size, m.goal_cents, m.raised_cents, m.backers, status, m.author_status, m.note, m.release_link, m.why ?? null, now()).run();
   }
 }
 

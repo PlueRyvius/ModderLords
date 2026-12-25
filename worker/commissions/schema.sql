@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS mods (
                                    -- admin only; 'objected' forces status 'hidden'
   note TEXT,                       -- a short public line, e.g. "Author said yes"
   release_link TEXT,               -- where the free patch is, once released
+  why TEXT,                        -- public "why it's this size" text, as checked JSON (data.js cleanWhy); pasted from the Foundry
   updated TEXT NOT NULL
 );
 
