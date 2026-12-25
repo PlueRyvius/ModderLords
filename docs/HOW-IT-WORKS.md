@@ -1235,7 +1235,8 @@ addresses and Steam ids. It packs a zip with a manifest of every file and its ha
 one, and goes in a second zip. Nothing is uploaded unless you say so: you attach the zip to the GitHub form yourself,
 or press **Send to ModderLords**, which builds the same zip without a save, held under 10 MB, and posts it to the
 worker's `POST /reports/bundles` (`SupportUpload`, `ServerReportClient.UploadBundleAsync`). The worker keeps it in R2
-for 30 days, where only the maintainer can read it, and answers with an id to quote in an issue. The crash banner's
+for 30 days, where only the maintainer can read it, and answers with an id to quote in an issue. It also tells the
+maintainer's Discord channel the id, host or player, and the ModderLords version, never what was written. The crash banner's
 **Send the logs** uploads the same zip for one crash report (below).
 
 **The decision record** (`Core/Support/DecisionRecord.cs`). Choices that change what someone sees or gets are recorded

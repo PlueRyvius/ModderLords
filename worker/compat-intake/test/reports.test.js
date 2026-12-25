@@ -254,6 +254,62 @@ test("logs without a report get an id of their own", async () => {
   assert.equal(b.report, null);
 });
 
+/** A ZIP of uncompressed files, as far as bundle-summary.js reads one. */
+function zipOf(files) {
+  const text = new TextEncoder();
+  const local = [], central = [];
+  let at = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const n = text.encode(name), c = text.encode(content);
+    const l = new DataView(new ArrayBuffer(30)), d = new DataView(new ArrayBuffer(46));
+    l.setUint32(0, 0x04034b50, true); l.setUint32(18, c.length, true); l.setUint32(22, c.length, true); l.setUint16(26, n.length, true);
+    d.setUint32(0, 0x02014b50, true); d.setUint32(20, c.length, true); d.setUint32(24, c.length, true); d.setUint16(28, n.length, true); d.setUint32(42, at, true);
+    local.push(new Uint8Array(l.buffer), n, c);
+    central.push(new Uint8Array(d.buffer), n);
+    at += 30 + n.length + c.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  const size = central.reduce((s, b) => s + b.length, 0), count = Object.keys(files).length;
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, count, true); end.setUint16(10, count, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
+  return new Uint8Array(Buffer.concat([...local, ...central, new Uint8Array(end.buffer)]));
+}
+
+test("logs a person sends are flagged in Discord without what they wrote; a crash's logs are not, and a failure loses nothing", async () => {
+  const real = globalThis.fetch;
+  const sent = [];
+  const link = "<https://modderlords-report-dashboard.modderlords.workers.dev/bundles>";
+  try {
+    globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return new Response(null, { status: 204 }); };
+    const e = { ...env(), DISCORD_WEBHOOK_URL: "https://discord.com/api/webhooks/123/abc-DEF_1" };
+    const bundle = (mode, version) => zipOf({
+      "environment.json": JSON.stringify({ Mode: mode, ModderLordsVersion: version }), "description.txt": "my secret words @everyone",
+    });
+
+    const { id } = await (await upload(e, "/reports/bundles", bundle("Host", "1.26.2"))).json();
+    assert.equal(only(sent).content, `Problem report from a host on ModderLords 1.26.2: \`${id}\`, with a description ${link}`);
+    assert.deepEqual(sent[0].allowed_mentions, { parse: [] });
+
+    // What the ZIP says about itself is a stranger's text too.
+    const odd = await (await upload(e, "/reports/bundles", bundle("@everyone", "1.0 @here"), { ip: "2.2.2.2" })).json();
+    assert.equal(sent[1].content, `Problem report from someone: \`${odd.id}\`, with a description ${link}`);
+    const bare = await (await upload(e, "/reports/bundles", zip(), { ip: "3.3.3.3" })).json();
+    assert.equal(sent[2].content, `Problem report from someone: \`${bare.id}\` ${link}`);
+
+    const crash = await (await post(e, report())).json();
+    assert.equal((await upload(e, `/reports/${crash.id}/bundle`, bundle("Host", "1.26.2"), { ip: "4.4.4.4" })).status, 201);
+    assert.equal((await upload(e, "/reports/bundles", new Uint8Array(100), { ip: "5.5.5.5" })).status, 400);
+    assert.equal((await upload(env(), "/reports/bundles", zip())).status, 201);
+    assert.equal(sent.length, 3, "not for a crash's logs, a refused upload or without the secret");
+
+    globalThis.fetch = async () => { throw new Error("Discord is down"); };
+    const kept = await upload(e, "/reports/bundles", zip(), { ip: "6.6.6.6" });
+    assert.equal(kept.status, 201);
+    assert.ok(e.BUNDLES.raw.has(`bundles/${(await kept.json()).id}.zip`));
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test("logs are refused when too large, not a ZIP, for no report, too late, or too often", async () => {
   const e = env();
   const { id } = await (await post(e, report())).json();
