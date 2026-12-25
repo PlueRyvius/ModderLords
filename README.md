@@ -885,7 +885,9 @@ It never holds Steam ids, player or hero names, save names, IP addresses, machin
 exception messages or log files. The report server keeps no IP or anything derived from one with the report, and
 stores the day it arrived, not the time. `clean` reports are not even kept one by one: the server only adds one to a
 count for that day, mod set and versions. A server stopped before it was serving, and exits that are a setup problem
-rather than a mod's (Coop's terms not accepted, a modified Coop, War Sails settings, world creation), send nothing.
+rather than a mod's (Coop's terms not accepted, a modified Coop, War Sails settings), send nothing.
+A new world whose making ended in a crash is a `failed-start`; one that ran out of time, or that ModderLords' own
+world step gave up on, sends nothing.
 
 **The logs, only if you say so.** After a `crash`, `failed-start` or `game-crash` report is sent, a banner asks _Send
 the logs for this crash too?_ Only **Send the logs** uploads them: the same redacted ZIP that **I have a problem…** makes (see

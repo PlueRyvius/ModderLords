@@ -5,10 +5,24 @@ using ModderLords.Core.Profiles;
 namespace ModderLords.Coop.Launch;
 
 /// <summary>
+/// A creation pass that ran and left no usable world. Its message is for the host; the rest is what an automatic
+/// report needs. <see cref="TimedOut"/>: the launcher stopped it at the time limit, so its exit code means nothing.
+/// </summary>
+public sealed class WorldCreationFailedException(int exitCode, bool timedOut, TimeSpan ran, ServerLoadFailure? loadFailure)
+    : InvalidOperationException(WorldCreationRun.FailureMessage(exitCode, loadFailure))
+{
+    public int ExitCode { get; } = exitCode;
+    public bool TimedOut { get; } = timedOut;
+    public TimeSpan Ran { get; } = ran;
+    public ServerLoadFailure? LoadFailure { get; } = loadFailure;
+}
+
+/// <summary>
 /// The creation pass a launch runs before hosting, when its campaign has to be generated with the profile's mods
 /// loaded (TAOM always; any other mod set when the profile asks for it): the decision, then one engine run that
 /// generates the save and exits. Shared by the Host tab and the in-game test harness's Coop runs, so both make a
-/// world the same way. Failure throws <see cref="InvalidOperationException"/> with the reason.
+/// world the same way. Failure throws <see cref="InvalidOperationException"/> with the reason
+/// (<see cref="WorldCreationFailedException"/> when the engine ended without a world).
 /// </summary>
 public static class WorldCreationRun
 {
@@ -163,7 +177,7 @@ public static class WorldCreationRun
         {
             // A mod that throws while loading ends the engine before it can print why; only its own log names the mod.
             var failure = timedOut ? null : ServerLoadFailure.Read(creation.ProcessId, creation.StartedAt, prepared.Selections);
-            throw new InvalidOperationException(FailureMessage(code, failure));
+            throw new WorldCreationFailedException(code, timedOut, DateTimeOffset.Now - creation.StartedAt, failure);
         }
     }
 }

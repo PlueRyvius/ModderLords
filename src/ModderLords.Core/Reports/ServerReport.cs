@@ -170,7 +170,8 @@ public static partial class ServerReportScrubber
 /// one logged as a warning or below (whoever logged it caught it and went on), and a failed web call (the host's
 /// internet; Coop's own traffic does not use System.Net.Http). Clean: it was serving and ended without any of those, which
 /// is what turns the others into rates. Exits that are setup problems rather than mod problems (terms not accepted, a
-/// modified Coop, War Sails settings, world creation) are never reported, and neither is a run stopped before it served.
+/// modified Coop, War Sails settings, a creation pass stopping itself) are never reported, and neither is a run stopped
+/// before it served. A world creation whose engine died is watched the same way and is a failed start.
 ///
 /// <see cref="Observe"/> runs on the engine's output thread; <see cref="Finish"/> after the process has exited.
 /// </summary>
