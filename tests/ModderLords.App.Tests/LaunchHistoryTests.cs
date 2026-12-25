@@ -5,7 +5,8 @@ using Xunit;
 
 namespace ModderLords.App.Tests;
 
-/// <summary>Other tests may launch into the same run's history, so each test reads only the entries it made.</summary>
+/// <summary>Other tests launch into the same run's history, so each test reads only the entries it made.</summary>
+[Collection("launch history")]
 public sealed class LaunchHistoryTests
 {
     internal static LaunchRecord New(string? save = null, string kind = LaunchRecord.Server) =>
