@@ -13,7 +13,7 @@ import time
 import traceback
 
 from . import db as store
-from . import bundles, issues, notify, regressions, sync
+from . import issues, notify, regressions, sync, unsigned
 from .config import Config
 from .github import GitHub
 
@@ -40,31 +40,52 @@ def run_once(cfg, db, notifier):
     for line in found:
         log(f"regression: {line}")
 
-    logs = bundles.unannounced(db)
-    for b in logs:
-        log(f"logs: {bundles.line(b)}")
+    written = unsigned.handwritten(db)
+    for b in written:
+        log(f"written by hand: {unsigned.handwritten_line(b)}")
+    crashes = unsigned.unidentified_line(db)
+    if crashes:
+        log(f"unidentified: {crashes}")
 
     if cfg.digest == "never":
         return
-    if cfg.digest == "notable" and not found and not logs and not any(d.startswith(("opened", "#")) for d in done):
+    notable = found or written or crashes or any(d.startswith(("opened", "#")) for d in done)
+    if cfg.digest == "notable" and not notable:
+        deliver(cfg, db, notifier)
         return
     parts = [f"**ModderLords report triage**: {new} new report{'s' if new != 1 else ''}."]
     if found:
         parts += ["", "**Possible regressions**", *[f"- {x}" for x in found]]
-    if logs:
-        parts += ["", "**Logs sent**", *[f"- {bundles.line(b)}" for b in logs[:20]]]
-        if len(logs) > 20:
-            parts.append(f"- and {len(logs) - 20} more")
-        parts.append(f"<{cfg.dashboard_url}/bundles>")
+    if written:
+        parts += ["", "**Reports written by hand**", *[f"- {unsigned.handwritten_line(b)}" for b in written],
+                  f"<{cfg.dashboard_url}/bundles>"]
+    if crashes:
+        parts += ["", f"**Unidentified crashes:** {crashes}"]
     if done:
         parts += ["", "**Issues**", *[f"- {x}" for x in done[:20]]]
         if len(done) > 20:
             parts.append(f"- and {len(done) - 20} more")
     parts += ["", f"<https://github.com/{cfg.github_repo}/issues?q=label%3A{cfg.issue_label}>", f"<{cfg.dashboard_url}>"]
-    notifier.send("\n".join(parts))
-    # Only once the message is out, and never in a dry run: a failed send is tried again the next night.
-    if not cfg.dry_run:
-        bundles.mark_announced(db, logs)
+    deliver(cfg, db, notifier, "\n".join(parts), written)
+
+
+def deliver(cfg, db, notifier, text=None, written=()):
+    """Sends the message, after any the last runs could not send. It is saved first and forgotten only once it is
+    out, so a failed post is tried again on the next run. A dry run saves nothing."""
+    if cfg.dry_run:
+        if text:
+            notifier.send(text)
+        return
+    if text:
+        with db:
+            waiting = store.get_state(db, "unsent")
+            store.set_state(db, "unsent", f"{waiting}\n\n{text}" if waiting else text)
+            unsigned.mark_announced(db, written)
+    waiting = store.get_state(db, "unsent")
+    if waiting:
+        notifier.send(waiting)
+        with db:
+            store.set_state(db, "unsent", "")
 
 
 def seconds_until(run_at, now=None):

@@ -12,7 +12,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from triage import db as store  # noqa: E402
-from triage import bundles, issues, notify, regressions, sync  # noqa: E402
+from triage import issues, notify, regressions, sync  # noqa: E402
 from triage.__main__ import run_once, seconds_until  # noqa: E402
 from triage.config import Config  # noqa: E402
 
@@ -199,43 +199,72 @@ def bundle(id, report_id=None, day=None):
     return {"id": id, "report_id": report_id, "received": day, "bytes": 448113, "uploaded": day}
 
 
-class BundleTests(unittest.TestCase):
-    """Logs somebody sent are announced once each, with or without a report or a signature."""
+class UnsignedTests(unittest.TestCase):
+    """Reports written by hand are announced once each; crashes without a signature share one line a night."""
 
     def setUp(self):
-        self.db, self.sent = store.connect(":memory:"), []
+        self.db, self.sent, self.gh = store.connect(":memory:"), [], FakeGitHub()
 
-    def run_with(self, fake, notifier=None, **over):
-        notifier = notifier or type("N", (), {"send": lambda _, t: self.sent.append(t)})()
-        with mock.patch("triage.sync.fetch_page", lambda c, a, s: fake(a, s)), mock.patch("triage.__main__.GitHub", lambda t, r: FakeGitHub()):
-            run_once(cfg(github_token="g", **over), self.db, notifier)
+    def run_with(self, fake, fails=False, **over):
+        def send(_, text):
+            if fails:
+                raise OSError("no network")
+            self.sent.append(text)
+        with mock.patch("triage.sync.fetch_page", lambda c, a, s: fake(a, s)), mock.patch("triage.__main__.GitHub", lambda t, r: self.gh):
+            run_once(cfg(github_token="g", **over), self.db, type("N", (), {"send": send})())
 
-    def test_logs_sent_by_hand_are_announced_once(self):
+    def test_a_report_written_by_hand_is_announced_once(self):
         fake = FakeExport([], bundles=[bundle("k1")])
         self.run_with(fake)
         self.assertEqual(len(self.sent), 1)
-        self.assertIn("`k1` sent by hand from Report a problem, 438 KB", self.sent[0])
+        self.assertIn("- `k1`, 438 KB", self.sent[0])
         self.assertIn("https://dash.example/bundles", self.sent[0])
         self.run_with(fake)
         self.assertEqual(len(self.sent), 1, "the export repeats recent bundles; the message does not")
 
-    def test_logs_for_a_report_without_a_signature_are_announced(self):
-        self.run_with(FakeExport([report(7, kind="failed-start", sig=None)], bundles=[bundle("k2", 7)]))
-        self.assertIn("`k2` with report 7 (Failed starts)", self.sent[0])
+    def test_unidentified_crashes_share_one_line(self):
+        day = sync.today()
+        few = [["Native", "v1"]]
+        reps = [report(1, kind="failed-start", sig=None, day=day), report(2, kind="failed-start", sig=None, day=day),
+                report(3, kind="game-crash", sig=None, day=day, mods=few), report(4, kind="join-refused", sig=None, day=day)]
+        self.run_with(FakeExport(reps, bundles=[bundle("k2", 1)]))
+        lines = [x for x in self.sent[0].splitlines() if "Unidentified" in x]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("2 failed starts, 1 game crash. Mod lists failing most: 2 with 3 mods (", lines[0])
+        self.assertIn("latest report 2); 1 with 1 mod (", lines[0])
+        self.assertNotIn("k2", self.sent[0], "logs that belong to a report get no line of their own")
+        self.run_with(FakeExport([]))
+        self.assertEqual(len(self.sent), 1, "nothing new, no message")
+        self.run_with(FakeExport([report(5, kind="crash", sig=None, day=day)]))
+        self.assertIn("**Unidentified crashes:** 1 crash.", self.sent[1])
 
-    def test_the_first_run_leaves_old_logs_out(self):
-        self.run_with(FakeExport([], bundles=[bundle("old", day="2026-01-01")]))
+    def test_refused_joins_alone_send_nothing(self):
+        self.run_with(FakeExport([report(1, kind="join-refused", sig=None, day=sync.today())]))
         self.assertEqual(self.sent, [])
 
-    def test_a_failed_send_or_a_dry_run_does_not_count_as_announced(self):
-        fake = FakeExport([], bundles=[bundle("k3")])
+    def test_the_first_run_leaves_old_reports_out(self):
+        self.run_with(FakeExport([report(1, sig=None, day="2026-01-01")], bundles=[bundle("old", day="2026-01-01")]))
+        self.assertEqual(self.sent, [])
 
-        def fail(_, text):
-            raise OSError("no network")
+    def test_a_message_that_failed_to_send_goes_out_on_the_next_run(self):
+        day = sync.today()
+        fake = FakeExport([report(1, day=day), report(2, day=day), report(3, sig=None, day=day)], bundles=[bundle("k3")])
         with self.assertRaises(OSError):
-            self.run_with(fake, notifier=type("N", (), {"send": fail})())
+            self.run_with(fake, fails=True)
+        self.run_with(fake)
+        self.assertEqual(len(self.sent), 1)
+        for part in ("opened #1", "`k3`", "1 crash."):
+            self.assertIn(part, self.sent[0])
+        self.run_with(fake)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_a_dry_run_marks_nothing(self):
+        fake = FakeExport([report(1, sig=None, day=sync.today())], bundles=[bundle("k4")])
         self.run_with(fake, dry_run=True)
-        self.assertEqual([b["id"] for b in bundles.unannounced(self.db)], ["k3"])
+        self.run_with(fake)
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn("`k4`", self.sent[1])
+        self.assertIn("1 crash.", self.sent[1])
 
 
 class RunTests(unittest.TestCase):
