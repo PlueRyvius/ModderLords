@@ -799,6 +799,10 @@ Two things happen before the game starts, so it reaches the main menu with nobod
   next start of the app with no game running. A ledger written before the rename makes sure a crash still gets it
   back.
 
+The load order (`LoadOrder.Compute`) is yours as far as the manifests allow. A mod that patches Coop goes right after
+Coop, or after the last other mod it needs when that comes later (`Limitless.CoopCompat` needs both Coop and Limitless).
+On the server, where Coop loads after the other mods, a mod that needs one of those follows Coop as well.
+
 ### The server
 
 Before preparing, the Host tab's **New world** box (`NewWorldChoices`, `NewWorldWindow`) runs for **Create new world**

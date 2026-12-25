@@ -187,6 +187,22 @@ public static class LoadOrder
         // is theirs, so a move is worth reporting, and under "My order wins" it is not made at all.
         var coopName = coopInCommunity ?? (tailIds.Count > 0 ? tailIds[0] : "Coop");
         var followCoop = policy == OrderPolicy.Manual && tailIds.Count == 0 ? [] : wantsToFollow;
+        // On the server a mod that needs one of those has to follow Coop with it: ahead of Coop it would load before
+        // what it depends on. (On the player's machine the sort below sees to it.)
+        if (tailIds.Count > 0 && followCoop.Count > 0)
+        {
+            var following = new HashSet<string>(followCoop, StringComparer.OrdinalIgnoreCase);
+            var needs = community.ToLookup(m => m.Id, StringComparer.OrdinalIgnoreCase);
+            bool grew;
+            do
+            {
+                grew = false;
+                foreach (var id in communitySorted)
+                    if (!following.Contains(id) && !WantsToPrecedeNative(id) && !coopIds.Contains(id) && needs[id].SelectMany(LoadsAfter).Any(following.Contains))
+                        grew |= following.Add(id);
+            } while (grew);
+            followCoop = communitySorted.Where(following.Contains).ToList();
+        }
         var followCoopSet = new HashSet<string>(followCoop, StringComparer.OrdinalIgnoreCase);
 
         if (tailIds.Count == 0)
@@ -208,12 +224,21 @@ public static class LoadOrder
             // after it rather than at the end of the list -- appending them only lands after Coop by accident, and
             // not at all when Coop itself is last, which is exactly the order that crashes the game at startup.
             if (coopInCommunity is not null && followCoop.Count > 0)
+            {
                 ordered.InsertRange(ordered.IndexOf(coopInCommunity) + 1, followCoop);
+                // Right after Coop can be ahead of something else the mod needs, and it may have been pulled away from
+                // mods that need it. Reported 2026-12-24: Limitless.CoopCompat, which follows both Coop and Limitless,
+                // loaded before Limitless. Sorted again with "after Coop" as one more dependency; only what must move does.
+                var start = ordered.FindIndex(id => communityIds.Contains(id) && !WantsToPrecedeNative(id));
+                var block = ordered.Skip(start).ToList();
+                ordered.RemoveRange(start, block.Count);
+                ordered.AddRange(SortRespectingPreference(block, community, block, coopInCommunity, followCoopSet));
+            }
         }
         else
         {
             ordered.AddRange(tailIds.Take(tailIds.Count - 1));   // Coop
-            ordered.AddRange(followCoop);                        // the modules that patch it
+            ordered.AddRange(followCoop);                        // the modules that patch it, and those that need them
             ordered.Add(tailIds[^1]);                            // DedicatedServer.Windows, always last
         }
 
@@ -238,18 +263,21 @@ public static class LoadOrder
     /// for. A mod only moves when something it needs would otherwise load after it, so an unrelated mod dragged up
     /// or down keeps its new place.
     /// </summary>
-    private static List<string> SortRespectingPreference(IReadOnlyList<string> wanted, IReadOnlyList<DiscoveredModule> community, IReadOnlyList<string> fallback)
+    /// <param name="coopId">With <paramref name="followers"/>: Coop, which each follower must also load after.</param>
+    private static List<string> SortRespectingPreference(IReadOnlyList<string> wanted, IReadOnlyList<DiscoveredModule> community, IReadOnlyList<string> fallback,
+        string? coopId = null, IReadOnlyCollection<string>? followers = null)
     {
         var rank = wanted.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i, StringComparer.OrdinalIgnoreCase);
         var before = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);   // id -> what must load before it
         foreach (var id in wanted) before[id] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (coopId is not null)
+            foreach (var id in followers ?? [])
+                if (before.TryGetValue(id, out var first)) first.Add(coopId);
 
         foreach (var m in community)
         {
             if (!before.ContainsKey(m.Id)) continue;
-            var deps = m.Info.DependentModules.Select(d => d.Id)
-                .Concat(m.Info.DependentModuleMetadatas.Where(d => d.LoadType == LoadType.LoadBeforeThis && !d.IsIncompatible).Select(d => d.Id));
-            foreach (var dep in deps)
+            foreach (var dep in LoadsAfter(m))
                 if (before.ContainsKey(dep)) before[m.Id].Add(dep);
             foreach (var after in m.Info.ModulesToLoadAfterThis.Select(d => d.Id))
                 if (before.ContainsKey(after)) before[after].Add(m.Id);
@@ -272,6 +300,11 @@ public static class LoadOrder
         return result;
     }
 
+    /// <summary>The modules this one's manifest says must load before it.</summary>
+    private static IEnumerable<string> LoadsAfter(DiscoveredModule m) =>
+        m.Info.DependentModules.Select(d => d.Id)
+            .Concat(m.Info.DependentModuleMetadatas.Where(d => d.LoadType == LoadType.LoadBeforeThis && !d.IsIncompatible).Select(d => d.Id));
+
     /// <summary>
     /// Every place the requested order would load something before what it needs, described well enough to act on:
     /// which mod, which dependency, and which way round they have to go.
@@ -282,9 +315,7 @@ public static class LoadOrder
         var index = order.Select((id, i) => (id, i)).ToDictionary(t => t.id, t => t.i, StringComparer.OrdinalIgnoreCase);
         foreach (var m in community)
         {
-            var deps = m.Info.DependentModules.Select(d => d.Id)
-                .Concat(m.Info.DependentModuleMetadatas.Where(d => d.LoadType == LoadType.LoadBeforeThis && !d.IsIncompatible).Select(d => d.Id));
-            foreach (var dep in deps)
+            foreach (var dep in LoadsAfter(m))
                 if (index.TryGetValue(dep, out var di) && index.TryGetValue(m.Id, out var mi) && di > mi)
                     conflicts.Add($"{m.Id} needs {dep} loaded first, but you put {dep} after it");
             foreach (var after in m.Info.ModulesToLoadAfterThis.Select(d => d.Id))

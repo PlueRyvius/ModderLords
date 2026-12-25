@@ -165,4 +165,42 @@ public class CoopCompatOrderTests
         Assert.True(ids.IndexOf("CoopNightly") < ids.IndexOf("CoopMarriage"));
         Assert.True(ids.IndexOf("ImprovedGarrisons") < ids.IndexOf("CoopNightly"));
     }
+
+    // ---- a follower that also needs another mod (Limitless.CoopCompat, reported 2026-12-24) --------------------
+
+    private static DiscoveredModule[] LimitlessStack() =>
+        [Mod("Coop"), Mod("Limitless"), Mod("Limitless.CoopCompat", "Coop", "Limitless"), Mod("Other")];
+
+    [Theory]
+    [InlineData("Coop", "Limitless", "Limitless.CoopCompat", "Other")]
+    [InlineData("Limitless.CoopCompat", "Coop", "Limitless", "Other")]
+    [InlineData("Limitless", "Limitless.CoopCompat", "Other", "Coop")]
+    public void On_the_client_a_follower_also_loads_after_what_else_it_needs(params string[] preferred)
+    {
+        var result = Client(preferred, community: LimitlessStack());
+        var ids = result.ModuleIds.ToList();
+        Assert.True(ids.IndexOf("Coop") < ids.IndexOf("Limitless.CoopCompat"), string.Join(", ", ids));
+        Assert.True(ids.IndexOf("Limitless") < ids.IndexOf("Limitless.CoopCompat"), string.Join(", ", ids));
+        Assert.Equal(ids.Count, ids.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.DoesNotContain(result.Issues, i => i.Contains("should be loaded before"));
+    }
+
+    [Fact]
+    public void On_the_client_only_the_follower_moves()
+        => Assert.Equal(["Native", "SandBoxCore", "Sandbox", "Coop", "Limitless", "Limitless.CoopCompat", "Other"],
+            Client(["Coop", "Limitless", "Limitless.CoopCompat", "Other"], community: LimitlessStack()).ModuleIds);
+
+    [Fact]
+    public void On_the_client_a_mod_that_needs_a_follower_loads_after_it()
+    {
+        var ids = Client(["Addon", "Follower", "Coop"], community: [Mod("Addon", "Follower"), Mod("Follower", "Coop"), Mod("Coop")]).ModuleIds.ToList();
+        Assert.Equal(["Coop", "Follower", "Addon"], ids.Skip(3));
+    }
+
+    [Fact]
+    public void On_the_server_a_mod_that_needs_a_follower_follows_Coop_too()
+    {
+        var ids = Order(Mod("Limitless"), Mod("Follower", "CoopNightly", "Limitless"), Mod("Addon", "Follower"), Mod("AddonOfAddon", "Addon"));
+        Assert.Equal(["Limitless", "CoopNightly", "Follower", "Addon", "AddonOfAddon", "DedicatedServer.Windows"], ids.Skip(3));
+    }
 }
