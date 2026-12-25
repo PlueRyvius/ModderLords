@@ -57,6 +57,9 @@ public sealed record ServerPaths(string DedicatedServerRoot, string DataDir, str
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "Mount and Blade II Bannerlord", "crashes");
 
+    /// <summary>Where every engine process, the game's or a server's, writes its rgl_log_&lt;pid&gt;.txt: beside <see cref="CrashesDir"/>.</summary>
+    public static string EngineLogsDir => Path.Combine(Path.GetDirectoryName(CrashesDir)!, "logs");
+
     /// <summary>
     /// Where the real game keeps a player's saves: Documents\Mount and Blade II Bannerlord\Game Saves. The server
     /// writes to <see cref="SavesDir"/> under CoopData instead, and nothing copies between the two, which is why a

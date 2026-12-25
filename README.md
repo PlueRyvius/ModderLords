@@ -987,7 +987,8 @@ reading the town (`NullReferenceException` in
 and the server log says `load menu guard: the stored menu 'town_outside' ...` when it does. Players need the compat
 module too (Settings sync) for their side of it.
 
-**A mod crashes the server on start (red lines, then exit).** Look at the last red lines. If they mention UI or view
+**A mod crashes the server on start (red lines, then exit).** ModderLords names the mod in the status line and the Console when
+the game engine's log does. Otherwise look at the last red lines. If the error mentions UI or view
 types, the mod runs UI code at startup; set its role to **Client only** (`DependencyOnly`) if players only need it locally, or leave it
 off. Mods shipping a `Win64_Shipping_Server` build are the safest.
 

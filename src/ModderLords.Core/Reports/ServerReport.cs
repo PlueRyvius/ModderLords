@@ -271,8 +271,12 @@ public sealed partial class ServerSessionWatch
     /// <summary>
     /// The report for this run, or null when there is nothing to report. <paramref name="stopRequested"/> is true when
     /// the host (or a scheduled restart) stopped the server, so whatever exit code that produced is not a crash.
+    /// <paramref name="loadFailureType"/> is the exception type the engine's own log gives for a mod that failed to load
+    /// (<see cref="Support.SubModuleLoadFailure"/>): the error behind a failed start, which the console never shows.
+    /// Only the type is taken; its message names files on the host's PC.
     /// </summary>
-    public ServerReport? Finish(int exitCode, bool stopRequested, TimeSpan ran, ReportVersions versions, IEnumerable<ReportedMod> mods)
+    public ServerReport? Finish(int exitCode, bool stopRequested, TimeSpan ran, ReportVersions versions, IEnumerable<ReportedMod> mods,
+        string? loadFailureType = null)
     {
         string kind;
         string? reason;
@@ -288,6 +292,10 @@ public sealed partial class ServerSessionWatch
                 kind = _serving ? ServerReport.Crash : ServerReport.FailedStart;
                 reason = "exit " + ExitText(exitCode);
                 signature = _last;
+                // The console's own trace of the same exception says more (its methods), so it stays when there is one.
+                if (!_serving && loadFailureType is not null && ServerReportScrubber.Type(loadFailureType) is { } failed
+                    && !(_last is { Frames.Count: > 0 } last && ShortName(last.Type) == ShortName(failed)))
+                    signature = new ReportSignature(failed, []);
             }
             else if (_servingExceptions > 0)
             {
@@ -317,6 +325,8 @@ public sealed partial class ServerSessionWatch
             .FirstOrDefault() is { } first && (Starts(first, "System.Net.Security.") || Starts(first, "System.Net.Http."));
 
     private static bool Starts(string frame, string prefix) => frame.StartsWith(prefix, StringComparison.Ordinal);
+
+    private static string ShortName(string type) => type[(type.LastIndexOf('.') + 1)..];
 
     private static string ExitText(int code) => code is >= -1 and < 256 ? code.ToString() : "0x" + code.ToString("X8");
 

@@ -92,6 +92,10 @@ public static class WorldCreationRun
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    /// <summary>What a creation pass that made no world says, with the mod that stopped it when the engine's log names one.</summary>
+    public static string FailureMessage(int code, ServerLoadFailure? failure) =>
+        $"World creation stopped with exit code {code}; no usable save was written." + (failure is null ? "" : " " + failure.Describe());
+
     private static async Task RunCreationAsync(LaunchSession.Prepared prepared, string saveName, string logDir,
         Action<string> say, Hooks? hooks, CancellationToken cancel)
     {
@@ -156,6 +160,10 @@ public static class WorldCreationRun
         hooks?.Finished?.Invoke(code, timedOut, saveExists);
         cancel.ThrowIfCancellationRequested();
         if (code != CreatedExitCode || !saveExists)
-            throw new InvalidOperationException($"World creation stopped with exit code {code}; no usable save was written.");
+        {
+            // A mod that throws while loading ends the engine before it can print why; only its own log names the mod.
+            var failure = timedOut ? null : ServerLoadFailure.Read(creation.ProcessId, creation.StartedAt, prepared.Selections);
+            throw new InvalidOperationException(FailureMessage(code, failure));
+        }
     }
 }

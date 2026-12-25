@@ -396,9 +396,16 @@ public class WorkflowTests
         Assert.Equal(client.Order.ModuleIds, report.Mods.Select(m => m.Id));
         Assert.Equal("v1.0.0", report.Mods.Single(m => m.Id == "CrashyMod").Version);
 
+        // A mod that threw while loading: the report has the type the engine's log gave, and nothing of its message.
+        var load = ServerLoadFailure.For(ModderLords.Core.Support.SubModuleLoadFailure.Parse(
+            @"[17:02:54.594] OnSubModuleLoad failed for Crashy (CrashyMod.dll): DirectoryNotFoundException: Could not find a part of the path 'C:\Users\someone\x.xml'.")!, selections);
+        vm.Host.ReportSession(new(), unchecked((int)0xE0434352), TimeSpan.FromSeconds(6), prepared, load)!.Wait();
+        Assert.Equal(("failed-start", "DirectoryNotFoundException"), (sent[1].Kind, sent[1].Signature!.Type));
+        Assert.Empty(sent[1].Signature!.Frames);
+
         vm.SendServerReports = false;
         Assert.Null(vm.Host.ReportSession(Crashed(), 3, TimeSpan.FromMinutes(5), prepared));
-        Assert.Single(sent);
+        Assert.Equal(2, sent.Count);
     });
 
     private static void Pump() =>

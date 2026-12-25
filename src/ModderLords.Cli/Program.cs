@@ -579,7 +579,7 @@ switch (cmd)
         Console.Write(prepared.Plan.Describe());
         if (opts.ContainsKey("dry-run")) return 0;
         ProfileStore.Save(profile);
-        return await RunEngine(prepared.Plan, opts);
+        return await RunEngine(prepared.Plan, opts, prepared.Selections);
     }
 
     case "launch":
@@ -769,7 +769,7 @@ switch (cmd)
             creationDiagnostics = CreationDiagnostics.Start(paths.LogsDir, plan, createWorld);
             Console.WriteLine($"[ModderLords] creation diagnostics -> {creationDiagnostics.ManifestPath}");
         }
-        try { return await RunEngine(plan, opts, creationDiagnostics); }
+        try { return await RunEngine(plan, opts, selections, creationDiagnostics); }
         finally { if (standIn is not null) WorldCreationRun.RemoveStandIn(paths, standIn); }
     }
 
@@ -830,7 +830,7 @@ static List<ModSelection> ParseSelections(string? spec, ModuleCatalog catalog, o
     return list;
 }
 
-static async Task<int> RunEngine(LaunchPlan plan, Dictionary<string, string> opts, CreationDiagnostics? creationDiagnostics = null)
+static async Task<int> RunEngine(LaunchPlan plan, Dictionary<string, string> opts, IReadOnlyList<ModSelection> selections, CreationDiagnostics? creationDiagnostics = null)
 {
     using (creationDiagnostics)
     {
@@ -921,9 +921,12 @@ static async Task<int> RunEngine(LaunchPlan plan, Dictionary<string, string> opt
 
     var code = await engine.Exited;
     var uptime = DateTimeOffset.Now - engine.StartedAt;
+    var loadFailure = code is 0 or WorldCreationRun.CreatedExitCode || serving.Task.IsCompleted ? null
+        : ServerLoadFailure.Read(engine.ProcessId, engine.StartedAt, selections);
+    var explained = loadFailure?.Describe() ?? ExitCodeExplainer.Explain(code);
     creationDiagnostics?.Complete(code, timedOut, File.Exists(Path.Combine(plan.Paths.SavesDir, (creationDiagnostics?.SaveName ?? "") + ".sav")));
-    Console.WriteLine($"[ModderLords] engine exit code {code} after {uptime:hh\\:mm\\:ss}. {ExitCodeExplainer.Explain(code)}");
-    log.WriteLine($"[ModderLords] exit {code}: {ExitCodeExplainer.Explain(code)}");
+    Console.WriteLine($"[ModderLords] engine exit code {code} after {uptime:hh\\:mm\\:ss}. {explained}");
+    log.WriteLine($"[ModderLords] exit {code}: {explained}");
     return code;
     }
 }

@@ -674,6 +674,15 @@ Games started from ModderLords skip the intro video, and no longer stop on the
 game's "Mod change detected" box after the mod set changes. ModderLords does what pressing OK would have done
 before the game starts. [How](#your-own-game)
 
+### A mod stops the server while it loads
+<!-- help-keywords: server won't start, failed to start, exit code, world creation stopped, no usable save, OnSubModuleLoad, client only, which mod -->
+
+Some mods can't start on a dedicated server, which has no screen and lacks the game's interface files. One such mod
+ends the server, or the making of a new world, within seconds. ModderLords then reads the game engine's own log and says in the status
+line and the Console which mod it was and the error it gave. When the mod's code was set to run on the server, it also suggests **Client only** on the Mods
+tab. That fits a mod that only changes what players see; for any other, update it or turn it off. When the
+log names no mod, you get the exit code and what it usually means.
+
 ### Crash reports
 <!-- help-keywords: crash, desync, telemetry, privacy, anonymous, send reports -->
 
@@ -1205,7 +1214,8 @@ or is older than it. A profile with no verifications is a draft, which only deve
 **I have a problem…** first runs the crash triage (`Core/Support/CrashTriage.cs`) on this PC's logs: the newest game
 log (`rgl_log_<pid>.txt`, one per game process) marks when the last session started, and only logs written since
 then are read, so an old error is not blamed. It parses .NET exceptions, collapses repeats, and blames the first one
-whose stack has a mod's own code in it, matched by the DLL names in the mods' `SubModule.xml`; libraries that run
+whose stack has a mod's own code in it, matched by the DLL names in the mods' `SubModule.xml`; the engine's
+`OnSubModuleLoad failed for` line, which has no stack, is matched by the DLL it names; libraries that run
 other mods' code (Harmony, ButterLib, UIExtenderEx, MCM, Coop) are blamed only when no other mod is in the trace. The
 result goes into the bundle as `triage.txt`, and the player's own words from **Describe what happened** as
 `description.txt` (trimmed to 4,000 characters, redacted like the rest). `server-session.txt` links a player's bundle
@@ -1302,13 +1312,22 @@ desync, since Coop's server prints nothing of its own when worlds drift apart. A
 below (caught, and the server went on) and a failed web call (the host's internet) do not count. Setup exits (Coop's terms, a modified
 Coop, War Sails settings, world creation) are skipped. The report keeps the exception's type and up to five method
 names, cut down to identifier characters so no path or message survives, plus the mod list in load order and the
-versions. A run that served and ended without any of these is a clean session, sent with how long it ran and the most
+versions. A mod that throws while loading ends the engine before the console shows anything, so a failed start's
+exception type comes from the engine's own log (below) when it has one; its message and DLL are not sent. A run that served and ended without any of these is a clean session, sent with how long it ran and the most
 players it had at once (from the Coop adapter's perf lines, when Settings sync is on); clean sessions are what turn
 the other counts into rates. `HostViewModel` sends it in the background to the worker's `POST /reports`
 (`worker/compat-intake/src/reports.js`) unless the Server tab's checkbox (`UiState.SendServerReports`) is off. The
 worker refuses any field it does not know, stores no IP or sender hash, counts clean sessions per day, mod set and
 versions rather than storing each, and answers `GET /reports/summary` with counts per mod and version, per error and
 per mod set, each with its reports per clean session.
+
+**A mod that fails to load.** The engine's last line is then `OnSubModuleLoad failed for <submodule> (<dll>):
+<exception>: <message>`, only in `C:\ProgramData\Mount and Blade II Bannerlord\logs\rgl_log_<pid>.txt`.
+`SubModuleLoadFailure` (`Core/Support`) reads it for the server's process id, skipping a log older than the run, and
+finds the mod by the DLL names in the manifests (many mods share the submodule name "Bannerlord Module Loader", so the
+name is no help). `ServerLoadFailure` (`ModderLords.Coop/Launch`) words it for the host and decides whether to
+suggest Client only: not for the game's, Coop's or our own modules, nor for TAOM's. The Host tab, `WorldCreationRun` (so
+the test harness too) and `ModderLords.Cli launch` use it. A failed world creation still sends no report.
 
 Two kinds come from the player's side. **Play** and **Launch client** hand the started game to
 `MainViewModel.WatchGame`, which waits for it to exit off the UI thread and asks `GameSessionReport` whether it
