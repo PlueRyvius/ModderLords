@@ -2968,7 +2968,7 @@ public partial class MainViewModel : ObservableObject
     private static readonly System.Net.Http.HttpClient GameReportHttp = new();
 
     /// <summary>Where the game writes rgl_log_&lt;pid&gt;.txt and the watchdog's log: beside the crashes folder.</summary>
-    internal static string GameLogsDir => Path.Combine(Path.GetDirectoryName(ServerPaths.CrashesDir)!, "logs");
+    internal static string GameLogsDir => ServerPaths.EngineLogsDir;
 
     /// <summary>
     /// Waits, off the UI thread, for the game Play or Launch client started to exit; if it crashed, reports it

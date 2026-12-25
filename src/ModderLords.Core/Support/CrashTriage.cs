@@ -30,7 +30,7 @@ public sealed record TriageReport(IReadOnlyList<TriageError> Errors, IReadOnlyLi
 
 /// <summary>
 /// Reads a support bundle's logs and names the error most likely behind a crash or broken screen: it parses .NET stack
-/// traces, collapses repeats, puts the first error thrown by a mod's own code first and names that mod from the
+/// traces and the engine's own line for a mod that failed to load (<see cref="SubModuleLoadFailure"/>), collapses repeats, puts the first error thrown by a mod's own code first and names that mod from the
 /// bundle's manifests. Deterministic; no network.
 /// </summary>
 public static partial class CrashTriage
@@ -199,6 +199,15 @@ public static partial class CrashTriage
             var s = StateRx().Match(line);
             if (s.Success) { state = s.Groups[1].Value; continue; }
 
+            // A mod that threw while loading: one line, no stack trace, but the DLL says whose it is.
+            if (SubModuleLoadFailure.Parse(line) is { } load)
+            {
+                var where = $"OnSubModuleLoad ({load.Dll})";
+                yield return new TriageError(ShortType(load.ExceptionType), load.Message, load.Owner(modules.Select(m => (m.Id, (IEnumerable<string>)m.CodeRoots))),
+                    where, state, file, i + 1, 1, [where]);
+                continue;
+            }
+
             var start = ExceptionRx().Match(line);
             if (!start.Success) continue;
 
@@ -281,7 +290,7 @@ public static partial class CrashTriage
             "The mod met a value it does not know. Another mod often adds it (a troop role, item, culture), or the mod's saved settings or save data came from an older version.",
         "MissingMethodException" or "MissingFieldException" or "TypeLoadException" or "EntryPointNotFoundException" =>
             "The mod was built for a different version of the game or of a library it uses. Update it, or match the game version it was made for.",
-        "FileNotFoundException" or "FileLoadException" or "DllNotFoundException" =>
+        "FileNotFoundException" or "DirectoryNotFoundException" or "FileLoadException" or "DllNotFoundException" =>
             "A file the mod needs is missing. Check its dependencies are installed and enabled, and verify the mod's files.",
         "InvalidCastException" => "Two mods disagree about what an object is, often because one replaces a game class the other expects.",
         "NullReferenceException" => "The mod used something that was not there. Often load order, a missing dependency or a save made without the mod.",

@@ -1095,7 +1095,7 @@ public partial class HostViewModel : ObservableObject
             var rotatedCrashes = Preflight.RotateCrashDirs(ServerPaths.CrashesDir);
             // The engine's error logs sit next to the crash folder and are unbounded: a single assert storm wrote 2.7 GB
             // in one session (2026-09-12). The size cap keeps the newest, so the session being diagnosed survives.
-            var rotatedEngineLogs = Preflight.RotateLogs(Path.Combine(Path.GetDirectoryName(ServerPaths.CrashesDir)!, "logs"), "rgl_log_errors_*.txt", keep: 6);
+            var rotatedEngineLogs = Preflight.RotateLogs(ServerPaths.EngineLogsDir, "rgl_log_errors_*.txt", keep: 6);
             _launchLog = new CappedLogWriter(Path.Combine(logDir, $"launch-{DateTime.Now:yyyyMMdd-HHmmss}.log"));
             _pending.Clear();
             _totalDropped = 0;
@@ -1321,9 +1321,13 @@ public partial class HostViewModel : ObservableObject
                 AddLine(LogCategory.Warning, $"[ModderLords] {launchWarnings.Count} warning(s) were raised before this launch; the cause is usually among them:");
                 foreach (var w in launchWarnings) AddLine(LogCategory.Warning, "[ModderLords]   " + w);
             }
-            Status = Loc.F("Engine exited with {0}: {1}", code, ExitCodeExplainer.Explain(code));
-            AddLine(LogCategory.Milestone, "[ModderLords] " + Status);
-            ReportSession(reportWatch, code, DateTimeOffset.Now - _engine.StartedAt, prepared);
+            // A mod that throws while loading ends the engine before anything reaches the console; the engine's own log
+            // on this PC names it, which beats any guess from the exit code.
+            var loadFailure = remote is null && code != 0 && !_stopRequested && !reportWatch.ReachedServing
+                ? ServerLoadFailure.Read(_engine.ProcessId, _engine.StartedAt, prepared.Selections) : null;
+            Status = Loc.F("Engine exited with {0}: {1}", code, loadFailure?.Describe() ?? ExitCodeExplainer.Explain(code));
+            AddLine(loadFailure is null ? LogCategory.Milestone : LogCategory.Error, "[ModderLords] " + Status);
+            ReportSession(reportWatch, code, DateTimeOffset.Now - _engine.StartedAt, prepared, loadFailure);
             _launchLog?.Dispose(); _launchLog = null;
             _server.Detach();
             _liveSync?.Dispose(); _liveSync = null;
@@ -1672,11 +1676,11 @@ public partial class HostViewModel : ObservableObject
     /// console says what was sent, so the host sees it happen. After a crash or failed start the banner asks whether to
     /// send the logs too (<see cref="OfferCrashLogs"/>).
     /// </summary>
-    internal Task? ReportSession(ServerSessionWatch watch, int exitCode, TimeSpan ran, LaunchSession.Prepared prepared)
+    internal Task? ReportSession(ServerSessionWatch watch, int exitCode, TimeSpan ran, LaunchSession.Prepared prepared, ServerLoadFailure? loadFailure = null)
     {
         if (!Main.SendServerReports || SendServerReport is not { } send) return null;
         ServerReport? report;
-        try { report = watch.Finish(exitCode, _stopRequested, ran, ReportVersionsFor(prepared), ReportModsFor(prepared)); }
+        try { report = watch.Finish(exitCode, _stopRequested, ran, ReportVersionsFor(prepared), ReportModsFor(prepared), loadFailure?.Failure.ExceptionType); }
         catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] crash report skipped: " + ex.Message); return null; }
         return report is null ? null : SendReport(report, send);
     }
