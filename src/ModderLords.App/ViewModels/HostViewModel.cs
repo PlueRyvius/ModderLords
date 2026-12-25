@@ -1343,6 +1343,7 @@ public partial class HostViewModel : ObservableObject
                 ? ServerLoadFailure.Read(_engine.ProcessId, _engine.StartedAt, prepared.Selections) : null;
             Status = Loc.F("Engine exited with {0}: {1}", code, loadFailure?.Describe() ?? ExitCodeExplainer.Explain(code));
             AddLine(loadFailure is null ? LogCategory.Milestone : LogCategory.Error, "[ModderLords] " + Status);
+            if (!_stopRequested && code is not (0 or 11 or unchecked((int)0xC000013A))) SaySinceItWorked();
             ReportSession(reportWatch, code, DateTimeOffset.Now - _engine.StartedAt, prepared, loadFailure);
             _launchLog?.Dispose(); _launchLog = null;
             _server.Detach();
@@ -1766,6 +1767,7 @@ public partial class HostViewModel : ObservableObject
     internal void BeginHistory(LaunchSession.Prepared prepared, Profile launched, bool experimentalCompat)
     {
         (_historyServed, _historyOnMap) = (false, false);
+        _saidSince = 0;
         var id = Guid.NewGuid().ToString("N");
         var at = DateTime.UtcNow;
         _history = Task.Run(() => LaunchHistory.Begin(HistoryRecord(id, at, prepared, launched, experimentalCompat)));
@@ -1816,7 +1818,21 @@ public partial class HostViewModel : ObservableObject
             : refusal.CodeRoots.Count > 0 ? "the player runs code the server does not: " + string.Join(", ", refusal.CodeRoots)
             : refusal.Reason ?? refusal.Kind;
         AfterHistory(id => LaunchHistory.Refused(id, over));
+        SaySinceItWorked();
     }
+
+    /// <summary>Once a launch, in the Console: what is different from the last launch that worked. Nothing when this one did.</summary>
+    internal void SaySinceItWorked()
+    {
+        if (Interlocked.Exchange(ref _saidSince, 1) != 0) return;
+        var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        AfterHistory(_ =>
+        {
+            if (SinceItWorked.Lines(LaunchRecord.Server) is not { } lines) return;
+            ui.BeginInvoke(() => { foreach (var l in SinceItWorked.ForConsole(lines)) AddLine(LogCategory.Warning, l); });
+        });
+    }
+    private int _saidSince;
 
     internal void EndHistory(string end, int exitCode, TimeSpan ran) =>
         UpdateHistory(l => l with { End = end, ExitCode = exitCode, Seconds = (int)ran.TotalSeconds });

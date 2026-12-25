@@ -545,6 +545,14 @@ public class WorkflowTests
         Assert.True(launch.Served && launch.PlayerOnMap && launch.Worked);
         Assert.Equal((1, 720), (launch.Refused, launch.Seconds!.Value));
         Assert.Contains("CrashyMod", Assert.Single(launch.RefusedOver));
+        // The next launch of that save runs the mod's code again and is refused: the Console says what differs, once.
+        host.BeginHistory(prepared with { Selections = selections.Select(s => s with { Role = ServerRole.Run }).ToList() }, vm.Profile, false);
+        host.NoteRefused(typed);
+        host.NoteRefused(typed);
+        host.HistoryWritten.Wait();
+        Pump();
+        Assert.Single(host.Console, l => l.Text.Contains("CrashyMod went from Client only to Server + Client."));
+        Assert.Single(host.Console, l => l.Text.Contains("worked: a player reached the map. Since then:"));
         Assert.DoesNotContain("Secret", File.ReadAllText(LaunchHistory.FilePath));
         Assert.DoesNotContain("203.0.113", File.ReadAllText(LaunchHistory.FilePath));
         for (var i = 0; i < 10; i++)

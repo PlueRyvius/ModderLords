@@ -488,6 +488,7 @@ test("a ZIP sent on its own gets a summary read from it, deleted with it; one th
     "triage.txt": "No .NET exceptions found in 11 log file(s).\nmore",
     "description.txt": "Party names show the wrong text\nafter loading a save.\n",
     "server-session.txt": "hosted: 3fa9c2e1b07d\njoined: 3fa9c2e1b07d\n",
+    "launch-changes.txt": "The server last worked (a player reached the map) 2026-12-25 16:50 UTC. Changed since then:\n- BellumCivile went from Server + Client to Client only.\n",
     "configuration/server.json": JSON.stringify({ Found: true, CoopVersion: "v0.1.8" }),
     "decisions.json": JSON.stringify({ Latest: [
       { Key: "host.newWorld.warSails", Outcome: "hidden", Reason: "This Coop server's package has no War Sails." },
@@ -499,7 +500,8 @@ test("a ZIP sent on its own gets a summary read from it, deleted with it; one th
   const { id } = await (await upload(e, "/reports/bundles", body)).json();
   const row = e.REPORTS.raw.prepare("SELECT summary FROM bundle_summaries WHERE id = ?").get(id);
   assert.deepEqual(JSON.parse(row.summary), { description: "Party names show the wrong text after loading a save.", hostedLobby: "3fa9c2e1b07d", joinedLobby: "3fa9c2e1b07d", mode: "Host", modderLords: "1.20.0", game: "v1.5.7", coop: "v0.1.10",
-    serverCoop: "v0.1.8", decisions: ["host.newWorld.warSails: hidden. This Coop server's package has no War Sails."], mods: 3,
+    serverCoop: "v0.1.8", decisions: ["host.newWorld.warSails: hidden. This Coop server's package has no War Sails."],
+    since: ["The server last worked (a player reached the map) 2026-12-25 16:50 UTC. Changed since then:", "- BellumCivile went from Server + Client to Client only."], mods: 3,
     triage: "No .NET exceptions found in 11 log file(s).", launches: 2, lastLaunch: "Engine exited with -532462766: .NET unhandled exception (0xE0434352).", warnings: 6 });
 
   const plain = await upload(e, "/reports/bundles", zip(), { ip: "5.6.7.8" });

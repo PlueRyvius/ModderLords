@@ -63,6 +63,8 @@ export async function summarize(bytes) {
     const env = (await json("environment.json")) ?? {};
     const modules = await json("modules.json");
     const triage = await readText(bytes, list.get("triage.txt"));
+    // The newest launch against the last one that worked (src/ModderLords.Core/Support/LaunchComparison.cs).
+    const since = ((await readText(bytes, list.get("launch-changes.txt"))) ?? "").split(/\r?\n/).map((l) => clip(l, 200)).filter(Boolean).slice(0, 16);
     const description = await readText(bytes, list.get("description.txt"));
     const session = (await readText(bytes, list.get("server-session.txt"))) ?? "";
     const lobby = (side) => new RegExp(`^${side}: ([0-9a-f]{12})\\s*$`, "m").exec(session)?.[1] ?? null;
@@ -92,6 +94,7 @@ export async function summarize(bytes) {
       coop: clip(env.CoopVersion, 40),
       serverCoop: clip(server.CoopVersion, 40),
       decisions: decisions.length ? decisions : null,
+      since: since.length ? since : null,
       mods: Array.isArray(modules?.EffectiveLoadOrder) ? modules.EffectiveLoadOrder.length : null,
       triage: clip(triage?.split(/\r?\n/)[0], 200),
       launches: launches.length,

@@ -34,6 +34,24 @@
                 </StackPanel>
             </Border>
 
+            <!-- The newest launch against the last one that worked (the launch history). -->
+            <StackPanel x:Name="SincePanel" Visibility="Collapsed" Margin="0,0,0,14">
+                <TextBlock Text="{l:T 'What changed since it last worked'}" FontSize="16" FontWeight="Bold" />
+                <TextBlock x:Name="SinceWhen" Margin="0,2,0,6" TextWrapping="Wrap" Foreground="{DynamicResource MutedForeground}" />
+                <ItemsControl x:Name="SinceList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <BulletDecorator Margin="0,2">
+                                <BulletDecorator.Bullet>
+                                    <TextBlock Text="&#x2022;" Margin="0,0,6,0" />
+                                </BulletDecorator.Bullet>
+                                <TextBlock Text="{Binding Mode=OneWay}" TextWrapping="Wrap" />
+                            </BulletDecorator>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
             <!-- What ModderLords hid, refused or left out in this run, and why (the decision record). -->
             <StackPanel x:Name="ChosePanel" Visibility="Collapsed" Margin="0,0,0,14">
                 <TextBlock Text="{l:T 'What ModderLords chose for you'}" FontSize="16" FontWeight="Bold" />

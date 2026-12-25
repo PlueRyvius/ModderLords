@@ -31,6 +31,12 @@ public partial class SupportReportWindow : Window
         _disableMod = disableMod;
         _hosting = hosting;
         CategoriesGrid.ItemsSource = context.Categories;
+        if (SinceItWorked.Lines(hosting ? LaunchRecord.Server : LaunchRecord.Game) is { } since)
+        {
+            SinceWhen.Text = since[0];
+            SinceList.ItemsSource = since.Skip(1).ToList();
+            SincePanel.Visibility = Visibility.Visible;
+        }
         var chose = ChoseItem.Notable(DecisionRecord.Latest());
         ChoseList.ItemsSource = chose;
         ChosePanel.Visibility = chose.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
