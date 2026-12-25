@@ -801,7 +801,8 @@ Two things happen before the game starts, so it reaches the main menu with nobod
 
 The load order (`LoadOrder.Compute`) is yours as far as the manifests allow. A mod that patches Coop goes right after
 Coop, or after the last other mod it needs when that comes later (`Limitless.CoopCompat` needs both Coop and Limitless).
-On the server, where Coop loads after the other mods, a mod that needs one of those follows Coop as well.
+On the server, where Coop loads after the other mods, a mod that needs Coop in either way a manifest can say it
+(`DependedModule` or a `LoadBeforeThis` metadata entry) follows Coop, and so does a mod that needs one of those.
 
 ### The server
 
