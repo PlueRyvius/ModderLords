@@ -37,6 +37,7 @@
 //   GET  /reports/<id>/bundle    maintainer only: download one
 
 import { summarize } from "./bundle-summary.js";
+import { flagDiscord } from "./notify.js";
 
 export const SCHEMA = 1;
 export const KINDS = ["crash", "desync", "failed-start", "clean", "game-crash", "join-refused"];
@@ -431,7 +432,19 @@ async function uploadBundle(request, env, who, id, reply) {
     await db.prepare("INSERT OR REPLACE INTO bundle_summaries (id, summary) VALUES (?, ?)").bind(key, JSON.stringify(summary)).run()
       .catch(() => {});
   }
+  if (!id) await flagDiscord(env, handSentLine(key, summary), DASHBOARD_BUNDLES);
   return reply(201, { id: key, report: reportId != null });
+}
+
+/**
+ * The Discord line for logs a person sent with "I have a problem". Senders are told only the maintainer can read them
+ * and that they are deleted after 30 days, so nothing they wrote goes in it, only that they wrote something. The ZIP's
+ * contents come from a stranger, so its mode and version are used only when they look like one.
+ */
+function handSentLine(id, summary) {
+  const mode = { Host: "a host", Player: "a player" }[summary?.mode] ?? "someone";
+  const version = /^\d{1,4}(\.\d{1,5}){1,3}$/.test(summary?.modderLords ?? "") ? ` on ModderLords ${summary.modderLords}` : "";
+  return `Problem report from ${mode}${version}: \`${id}\`${summary?.description ? ", with a description" : ""}`;
 }
 
 /** The maintainer's list of stored ZIPs. Deletes what is past BUNDLE_DAYS, and ids that never got their logs. */
@@ -490,6 +503,8 @@ function isAdmin(request, env) {
   return Boolean(env.ADMIN_TOKEN) && auth === `Bearer ${env.ADMIN_TOKEN}`;
 }
 
+/** Where the maintainer reads sent logs; signed in only (worker/report-dashboard). */
+const DASHBOARD_BUNDLES = "https://modderlords-report-dashboard.modderlords.workers.dev/bundles";
 const objectKey = (id) => `bundles/${id}.zip`;
 const tooLarge = () => `The logs are larger than ${MAX.bundleBytes / (1024 * 1024)} MB.`;
 

@@ -117,6 +117,10 @@ Set the `DISCORD_WEBHOOK_URL` secret (`npx wrangler secret put DISCORD_WEBHOOK_U
 time posts one line to that channel: its name and link. Votes for a mod already on the list are not flagged. Without
 the secret nothing is sent, and a Discord outage never loses a suggestion.
 
+With the same secret, logs a person sends with **I have a problem…** post one line as they arrive: the id, host or
+player, the ModderLords version and a link to the dashboard. It says whether they wrote a description but never quotes
+it, since senders are told only the maintainer can read it. Logs sent for a crash report are not flagged.
+
 ## Share codes for mod lists
 
 `src/lists.js` turns a mod list into a short code and back, for the app's **Get share code** and **Open a code**.
