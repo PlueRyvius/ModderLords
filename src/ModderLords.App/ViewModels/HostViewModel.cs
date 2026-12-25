@@ -1164,6 +1164,8 @@ public partial class HostViewModel : ObservableObject
                 }
                 catch (WorldCreationFailedException failed)
                 {
+                    BeginHistory(prepared, launchProfile, experimentalCompat);
+                    EndHistory(LaunchEnd.NeverStarted, failed.ExitCode, failed.Ran);
                     ReportCreation(creationWatch, failed, prepared);
                     throw;
                 }
@@ -1231,6 +1233,8 @@ public partial class HostViewModel : ObservableObject
             }
             var reportWatch = _reportWatch = new ServerSessionWatch();
             var startedAt = _engine.StartedAt;
+            // Reconnecting to a Linux server is the launch already in the history, not another one.
+            if (!attach) BeginHistory(prepared, launchProfile, experimentalCompat);
             _joinRefusalsSent.Clear();
             _updateHintsSaid.Clear();
             RecordRunningSession(prepared, launchProfile);
@@ -1251,9 +1255,11 @@ public partial class HostViewModel : ObservableObject
             _engine.LineReceived += line =>
             {
                 reportWatch.Observe(line.Text);
+                ObserveHistory(line.Text);
                 if (JoinRefusalWatch.ObserveAny(line.Text) is { } refusal)
                     Application.Current.Dispatcher.BeginInvoke(() =>
                     {
+                        NoteRefused(refusal);
                         SayUpdateModderLords(refusal.Mismatches);
                         SayCodeMissing(refusal, prepared.Selections);
                         if (refusal.Mismatches.Count > 0) ReportJoinRefused(refusal.Mismatches, DateTimeOffset.Now - startedAt, prepared);
@@ -1309,6 +1315,8 @@ public partial class HostViewModel : ObservableObject
             var code = await _engine.Exited;
             IsRunning = false;
             IsServing = false;
+            EndHistory(_stopRequested || code is 0 or 11 or unchecked((int)0xC000013A) ? LaunchEnd.Stopped   // 11: made a world; the last is Ctrl+C
+                : reportWatch.ReachedServing ? LaunchEnd.Crashed : LaunchEnd.NeverStarted, code, DateTimeOffset.Now - startedAt);
             _backupTimer?.Dispose(); _backupTimer = null;
             // The stop writes the save one last time; keep that state too. Skipped when nothing changed, so a server
             // that crashes while loading does not push good copies out.
@@ -1748,6 +1756,83 @@ public partial class HostViewModel : ObservableObject
                     : Loc.F("A player could not join: {0} is set to {1}, so this server does not run its code but the player's game does. Set {0} to {2} on the Mods tab and launch again.", mod.Module.Id, RoleLabels.For(mod.Role), RoleLabels.ServerAndClient)));
         }
     }
+
+    // ---- the launch history ------------------------------------------------------------------------
+
+    /// <summary>This launch in the history; the task because reading the mods' files takes a moment and the launch does not wait.</summary>
+    private Task<string>? _history;
+    private bool _historyServed, _historyOnMap;
+
+    internal void BeginHistory(LaunchSession.Prepared prepared, Profile launched, bool experimentalCompat)
+    {
+        (_historyServed, _historyOnMap) = (false, false);
+        var id = Guid.NewGuid().ToString("N");
+        var at = DateTime.UtcNow;
+        _history = Task.Run(() => LaunchHistory.Begin(HistoryRecord(id, at, prepared, launched, experimentalCompat)));
+    }
+
+    internal static LaunchRecord HistoryRecord(string id, DateTime atUtc, LaunchSession.Prepared prepared, Profile launched, bool experimentalCompat)
+    {
+        var versions = ReportVersionsFor(prepared);
+        LaunchedMod Mod(string moduleId, string? version)
+        {
+            var s = prepared.Selections.Concat(prepared.ClientOptional).FirstOrDefault(x => x.Module.Id.Equals(moduleId, StringComparison.OrdinalIgnoreCase));
+            var own = s is null || OfficialModules.IsGameModule(moduleId);   // the game's own modules change only with the game
+            return new LaunchedMod(moduleId, version, own ? null : s!.Role.ToString(), own ? null : LaunchHistory.Fingerprint(s!.Module));
+        }
+        return new LaunchRecord
+        {
+            Id = id, Kind = LaunchRecord.Server, StartedUtc = atUtc,
+            Profile = LaunchHistory.Code(launched.Name),
+            Save = string.IsNullOrWhiteSpace(launched.SaveName) ? null : LaunchHistory.Code(launched.SaveName),
+            ModderLords = versions.ModderLords, Coop = versions.Coop, BannerlordVersion = versions.Game,
+            Mods = ReportModsFor(prepared).Concat(prepared.ClientOptional.Select(s => new ReportedMod(s.Module.Id, s.Module.Version)))
+                .DistinctBy(m => m.Id, StringComparer.OrdinalIgnoreCase).Select(m => Mod(m.Id, m.Version)).ToList(),
+            Settings = new SortedDictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["Compat guards"] = OnOff(launched.CompatGuards),
+                ["Settings sync"] = OnOff(launched.SettingsSync),
+                ["Automatic compatibility"] = OnOff(launched.AutomaticCompatibility),
+                ["Experimental compatibility"] = OnOff(experimentalCompat),
+                ["My order wins"] = OnOff(launched.ManualLoadOrder),
+                ["Gameplay settings"] = LaunchHistory.FileCode(prepared.Paths.ModConfigPath),
+                ["Mod settings"] = LaunchHistory.FileCode(ProfileStore.SettingsOverridesPath(launched.Name)),
+            },
+        };
+    }
+
+    private static string OnOff(bool on) => on ? "on" : "off";
+
+    /// <summary>The server's lines, on its output thread: up, and the first player on the map.</summary>
+    internal void ObserveHistory(string line)
+    {
+        if (!_historyServed && SmokeSignals.IsServing(line)) { _historyServed = true; UpdateHistory(l => l with { Served = true }); }
+        if (!_historyOnMap && SmokeSignals.IsPlayerOnMap(line)) { _historyOnMap = true; UpdateHistory(l => l with { PlayerOnMap = true }); }
+    }
+
+    internal void NoteRefused(JoinRefusalWatch.Refusal refusal)
+    {
+        var over = refusal.Mismatches.Count > 0 ? string.Join("; ", refusal.Mismatches.Select(m => JoinRefusalWatch.Describe(m)))
+            : refusal.CodeRoots.Count > 0 ? "the player runs code the server does not: " + string.Join(", ", refusal.CodeRoots)
+            : refusal.Reason ?? refusal.Kind;
+        AfterHistory(id => LaunchHistory.Refused(id, over));
+    }
+
+    internal void EndHistory(string end, int exitCode, TimeSpan ran) =>
+        UpdateHistory(l => l with { End = end, ExitCode = exitCode, Seconds = (int)ran.TotalSeconds });
+
+    private void UpdateHistory(Func<LaunchRecord, LaunchRecord> change) => AfterHistory(id => LaunchHistory.Update(id, change));
+
+    /// <summary>In order, off the UI thread, each once the one before is written.</summary>
+    private void AfterHistory(Action<string> then)
+    {
+        lock (_historyGate)
+            _history = _history?.ContinueWith(t => { then(t.Result); return t.Result; }, TaskContinuationOptions.OnlyOnRanToCompletion);
+    }
+    private readonly object _historyGate = new();
+
+    /// <summary>Tests only: everything written so far.</summary>
+    internal Task HistoryWritten => _history ?? Task.CompletedTask;
 
     private static string OwnVersion() =>
         typeof(HostViewModel).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "?";

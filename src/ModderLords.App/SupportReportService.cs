@@ -255,6 +255,7 @@ internal static class SupportReportService
         AddIfFile(result, Path.Combine(launcherLogs, "app-errors.log"), "application errors", 100);
         AddIfFile(result, Path.Combine(launcherLogs, DecisionRecord.FileName), DecisionCategory, 98);
         AddIfFile(result, Path.Combine(launcherLogs, DecisionRecord.OldFileName), DecisionCategory, 60);
+        AddIfFile(result, Path.Combine(launcherLogs, LaunchHistory.FileName), DecisionCategory, 99);
         AddIfFile(result, Path.Combine(launcherLogs, ProfileChangeLog.FileName), DecisionCategory, 97);
         AddIfFile(result, Path.Combine(launcherLogs, ProfileChangeLog.OldFileName), DecisionCategory, 59);
         AddIfFile(result, Path.Combine(ProfileStore.RootDir, "ui-state.json"), "app settings", 85);
@@ -512,7 +513,7 @@ internal static class SupportReportService
         "Crash metadata" => "Text/JSON/XML from the newest crash folder; never minidumps",
         "Mod logs" => "Logs your mods wrote in the last three days (ModLogs and the game's log folder)",
         "Configuration files" => "Server, gameplay and app settings, passed through secret redaction",
-        "Decision record" => "What ModderLords chose to show, hide, allow or refuse, and why, and what changed your mods' roles and ticks, from this and recent runs",
+        "Decision record" => "What ModderLords chose to show, hide, allow or refuse, and why, what changed your mods' roles and ticks, and your last launches and how they ended",
         _ => "Recent relevant text diagnostics",
     };
 
