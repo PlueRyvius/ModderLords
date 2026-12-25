@@ -203,4 +203,35 @@ public class CoopCompatOrderTests
         var ids = Order(Mod("Limitless"), Mod("Follower", "CoopNightly", "Limitless"), Mod("Addon", "Follower"), Mod("AddonOfAddon", "Addon"));
         Assert.Equal(["Limitless", "CoopNightly", "Follower", "Addon", "AddonOfAddon", "DedicatedServer.Windows"], ids.Skip(3));
     }
+
+    // ---- Coop named only as a plain <DependedModule>, with no metadata entry ----------------------------------
+
+    private static DiscoveredModule Plain(string id, params string[] dependsOn) =>
+        new(id, "v1.0.0", @"W\" + id, ModuleSourceKind.Workshop, new ModuleInfoExtended
+        {
+            Id = id, Name = id, Version = ApplicationVersion.Empty,
+            DependentModules = dependsOn.Select(d => new DependentModule { Id = d }).ToList(),
+        });
+
+    [Theory]
+    [InlineData("Coop")]
+    [InlineData("CoopNightly")]
+    public void On_the_server_a_plain_dependency_on_Coop_follows_it_and_so_does_what_needs_it(string coopId)
+    {
+        List<DiscoveredModule> stock =
+            [Stock("Native", "Native"), Stock("SandBoxCore", "SandBoxCore"), Stock("SandBox", "Sandbox"),
+             Stock("Coop", coopId), Stock("DedicatedServer.Windows", "DedicatedServer.Windows")];
+        var result = LoadOrder.Compute(stock, [Plain("NeedsThat", "NeedsCoop"), Plain("NeedsCoop", coopId), Plain("Other")],
+            ["NeedsThat", "NeedsCoop", "Other"], LoadOrder.Profile.DedicatedServer);
+        Assert.Equal(["Other", coopId, "NeedsCoop", "NeedsThat", "DedicatedServer.Windows"], result.ModuleIds.Skip(3));
+        Assert.DoesNotContain(result.Issues, i => i.Contains("should be loaded before"));
+    }
+
+    [Fact]
+    public void On_the_client_a_plain_dependency_on_Coop_stays_where_the_user_put_it_after_Coop()
+    {
+        var result = Client(["Coop", "Other", "NeedsCoop"], community: [Plain("Coop"), Plain("Other"), Plain("NeedsCoop", "Coop")]);
+        Assert.Equal(["Coop", "Other", "NeedsCoop"], result.ModuleIds.Skip(3));
+        Assert.Empty(result.Issues);
+    }
 }

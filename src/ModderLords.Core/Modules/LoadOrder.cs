@@ -170,7 +170,12 @@ public static class LoadOrder
         bool WantsToFollowCoop(string id)
         {
             var m = community.FirstOrDefault(c => c.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
-            return m is not null && LoadsAfterCoop(m, coopIds, knownToFollowCoop);
+            if (m is null) return false;
+            if (LoadsAfterCoop(m, coopIds, knownToFollowCoop)) return true;
+            // On the server Coop is pinned after the community block, so a mod that names Coop only as a plain
+            // <DependedModule> has to be moved too. On the player's machine the dependency sort already puts it after
+            // Coop, and following would needlessly pull it up right beside Coop.
+            return tailIds.Count > 0 && LoadsAfter(m).Any(coopIds.Contains);
         }
         // Following Coop only means something when Coop is actually in the order. On the dedicated server it always
         // is, pinned in the tail. On a player's machine it is an ordinary community module -- possibly absent
