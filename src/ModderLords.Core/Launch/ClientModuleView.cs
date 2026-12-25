@@ -12,6 +12,10 @@ namespace ModderLords.Core.Launch;
 /// is the whole folder or nothing, so that mod is a real folder here instead: one junction per top-level folder it
 /// keeps, and copies of its top-level files. Nothing is copied out of the folders themselves.
 ///
+/// A mod that ships its own program (.exe) is a real folder too, with the folders holding programs copied, because a
+/// program sees through a junction to the mod's real path: see <see cref="ClientViewCopies"/>, which also takes what
+/// the game changes in any copied file back to the installed mod.
+///
 /// The view mirrors Steam's layout: the game sits at &lt;id&gt;\common\&lt;game folder name&gt; and &lt;id&gt;\workshop is a junction to
 /// the real steamapps\workshop, so a path counted up from the game's exe still reaches the Workshop. Reported
 /// 2026-10-22: Fourberie opens "../../../../workshop/content/261550/2875710877/FourberieConfig.xml" from the exe folder,
@@ -53,13 +57,18 @@ public static class ClientModuleView
         foreach (var file in Directory.EnumerateFiles(plan.GameRoot))
             File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
         var names = FolderNames(plan.SelectedModules);
+        var copies = new List<ClientViewCopies.Entry>();
         foreach (var mod in plan.SelectedModules)
         {
             var target = Path.Combine(root, "Modules", names[mod.Id]);
             var leftOut = LeftOut(plan, mod.Id);
-            if (leftOut.Count == 0) Junction.Create(target, mod.FolderPath);
-            else LinkWithout(target, mod.FolderPath, leftOut);
+            // The game's own modules are always linked: their programs, if any, are not started from here.
+            var programs = mod.IsStock || Modules.OfficialModules.IsGameModule(mod.Id) || !ClientViewCopies.Needed(mod.FolderPath)
+                ? null : ClientViewCopies.FoldersWithPrograms(mod.FolderPath);
+            if (leftOut.Count == 0 && programs is null) Junction.Create(target, mod.FolderPath);
+            else copies.Add(LinkWithout(target, mod.FolderPath, leftOut, programs ?? []));
         }
+        ClientViewCopies.WriteLedger(view, copies);
         return root;
     }
 
@@ -99,18 +108,17 @@ public static class ClientModuleView
             : [];
 
     [SupportedOSPlatform("windows")]
-    private static void LinkWithout(string target, string modFolder, IReadOnlyList<string> leftOut)
+    private static ClientViewCopies.Entry LinkWithout(string target, string modFolder, IReadOnlyList<string> leftOut, IReadOnlyList<string> copied)
     {
         Directory.CreateDirectory(target);
         foreach (var dir in Directory.EnumerateDirectories(modFolder))
         {
             var name = Path.GetFileName(dir);
-            if (leftOut.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+            if (leftOut.Contains(name, StringComparer.OrdinalIgnoreCase) || copied.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
             Junction.Create(Path.Combine(target, name), dir);
         }
         // SubModule.xml and whatever else sits beside it (default configs, readmes). Copied rather than linked: a
         // hard link needs the same drive, and a view is thrown-away state made fresh for every launch.
-        foreach (var file in Directory.EnumerateFiles(modFolder))
-            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+        return ClientViewCopies.Copy(modFolder, target, copied.Where(c => !leftOut.Contains(c, StringComparer.OrdinalIgnoreCase)).ToList());
     }
 }
