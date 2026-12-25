@@ -3006,7 +3006,13 @@ public partial class MainViewModel : ObservableObject
             var report = GameCrashReport(pid, code, ran, GameLogsDir, versions, mods);
             LaunchHistory.Update(history, l => l with { End = report is null ? LaunchEnd.Closed : LaunchEnd.Crashed, ExitCode = code, Seconds = (int)ran.TotalSeconds });
             // Reads the setting itself, as it is now: a game can run for hours.
-            if (report is not null) await dispatcher.InvokeAsync(() => ReportGameCrash(report));
+            if (report is null) return;
+            var since = SinceItWorked.Lines(LaunchRecord.Game);
+            await dispatcher.InvokeAsync(() =>
+            {
+                if (since is not null) foreach (var l in SinceItWorked.ForConsole(since)) Log(LogCategory.Warning, l);
+                return ReportGameCrash(report);
+            });
         });
     }
 

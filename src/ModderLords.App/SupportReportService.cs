@@ -202,6 +202,9 @@ internal static class SupportReportService
         AddStructuredConfiguration(serverPaths, generated, warnings, new SupportRedactor(tokens, secrets));
         AddServerDetails(profile, serverPaths, generated);
         generated.Add(new SupportGeneratedText("decisions.json", DecisionRecord.ToJson(), 100, true));
+        var launches = LaunchHistory.Load();
+        var since = new[] { LaunchRecord.Server, LaunchRecord.Game }.Select(k => LaunchComparison.For(launches, k)?.Describe()).OfType<string>().ToList();
+        if (since.Count > 0) generated.Add(new SupportGeneratedText(LaunchComparison.ArchiveName, string.Join("\n\n", since) + "\n", 100, true));
 
         var categories = sources.GroupBy(s => FriendlyCategory(s.Category))
             .Select(g => new SupportCategoryEstimate(g.Key, DetailFor(g.Key), SupportBundleBuilder.EstimateSourceBytes(g)))

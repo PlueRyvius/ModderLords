@@ -16,6 +16,7 @@ using System.Windows.Data;
 
 namespace ModderLords.App.Tests;
 
+[Collection("launch history")]   // one history file a run: LaunchHistoryTests must not add launches in the middle
 public class WorkflowTests
 {
     [Fact]
@@ -540,11 +541,19 @@ public class WorkflowTests
         host.ObserveHistory("[DedicatedServer] player entered the campaign: peer 1");
         host.EndHistory(LaunchEnd.Stopped, 0, TimeSpan.FromMinutes(12));
         host.HistoryWritten.Wait();
-        var launch = Assert.Single(LaunchHistory.Load(), l => !before.Contains(l.Id));
+        var launch = Assert.Single(LaunchHistory.Load(), l => !before.Contains(l.Id) && l.Save == LaunchHistory.Code("My Secret Save"));
         Assert.Equal(("DependencyOnly", "v1.0.0"), (launch.Mods.Single(m => m.Id == "CrashyMod").Role, launch.Mods.Single(m => m.Id == "CrashyMod").Version));
         Assert.True(launch.Served && launch.PlayerOnMap && launch.Worked);
         Assert.Equal((1, 720), (launch.Refused, launch.Seconds!.Value));
         Assert.Contains("CrashyMod", Assert.Single(launch.RefusedOver));
+        // The next launch of that save runs the mod's code again and is refused: the Console says what differs, once.
+        host.BeginHistory(prepared with { Selections = selections.Select(s => s with { Role = ServerRole.Run }).ToList() }, vm.Profile, false);
+        host.NoteRefused(typed);
+        host.NoteRefused(typed);
+        host.HistoryWritten.Wait();
+        Pump();
+        Assert.Single(host.Console, l => l.Text.Contains("CrashyMod went from Client only to Server + Client."));
+        Assert.Single(host.Console, l => l.Text.Contains("worked: a player reached the map. Since then:"));
         Assert.DoesNotContain("Secret", File.ReadAllText(LaunchHistory.FilePath));
         Assert.DoesNotContain("203.0.113", File.ReadAllText(LaunchHistory.FilePath));
         for (var i = 0; i < 10; i++)

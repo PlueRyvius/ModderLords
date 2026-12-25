@@ -200,8 +200,11 @@ ${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${es
     // What ModderLords hid, refused or left out on that PC, and why (decisions.json in the ZIP).
     const chose = Array.isArray(s.decisions) && s.decisions.length
       ? `<div class="small"><b>ModderLords chose:</b><ul>${s.decisions.filter((d) => typeof d === "string").map((d) => `<li>${esc(d)}</li>`).join("")}</ul></div>` : "";
+    // What is different from the last launch that worked (launch-changes.txt): a heading line, then "- change" lines.
+    const since = Array.isArray(s.since) && s.since.length
+      ? `<div class="small">${s.since.filter((l) => typeof l === "string").map((l) => l.startsWith("- ") ? `&bull; ${esc(l.slice(2))}` : `<b>${esc(l)}</b>`).join("<br>")}</div>` : "";
     return `<tr id="send-${esc(b.id)}"><td>${esc(b.uploaded)}</td><td><code>${esc(b.id)}</code><br><span class="muted small">${kb(b.bytes)}</span></td>
-<td class="wrap small">${said}${setup || '<span class="muted">No summary (sent before summaries)</span>'}${what ? `<br><span class="muted">${what}</span>` : ""}${chose}${linked}</td>
+<td class="wrap small">${said}${setup || '<span class="muted">No summary (sent before summaries)</span>'}${what ? `<br><span class="muted">${what}</span>` : ""}${since}${chose}${linked}</td>
 <td>${opts.bundles ? `<a href="/bundle/${esc(b.id)}">Download</a>` : '<span class="muted">needs ADMIN_TOKEN</span>'}</td></tr>`;
   });
   const problemSection = filter.mod || filter.sig ? "" : `<h2 id="problems">Sent from I have a problem <span class="count">${n(problems.length)}</span></h2>

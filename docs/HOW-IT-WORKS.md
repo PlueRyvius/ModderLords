@@ -646,6 +646,14 @@ copies what it found.
 It reads only this PC's logs. If you play on someone else's server and nothing is found, the error may be on their
 side: ask the host to open **I have a problem…** too. When you host on the same PC as your game, both sides are read.
 
+**What changed since it last worked** appears when your newest launch went wrong and an earlier one worked. It gives
+the time of the one that worked and lists what is different: a mod turned on or off, a role, a version, a mod's files
+that changed without a new version, the load order, a setting, the save, or an update of ModderLords, Coop or the game.
+It does not know which of them is the cause, so start with the first and try putting it back. For a host, a launch
+worked when a player reached the map; for a player, when the game ran a few minutes and closed normally. A host also
+sees the list in the Console after a crash or a refused join. ModderLords keeps this from version 1.26.3 on, so it needs
+one launch that worked after that update.
+
 **Still stuck? Send a report** starts with **Describe what happened**: type what you saw, where in the game and what
 you were doing, such as "party names show the wrong text after loading a save". It is optional, but it is the only
 way to report something that went wrong without an error in the logs. It opens by itself when no error was found.
@@ -1256,7 +1264,8 @@ in load order with its version, role and a fingerprint of its files (Workshop up
 settings that decide how mods run. It is written when the launch starts and updated as the server comes up, a player
 reaches the map ("player entered the campaign", which Coop's server prints by itself), a join is refused and the run
 ends, so an entry with no end means ModderLords or the PC went down first. The last launch that worked is kept for each
-save however old it is. A hosted launch worked when a player reached the map and it did not crash; a player's game when
+save however old it is. `LaunchComparison` lists what differs between the newest launch and the last one that worked for
+the same save, or else the same profile (`launch-changes.txt` in the bundle, which the dashboard shows too). A hosted launch worked when a player reached the map and it did not crash; a player's game when
 it ran five minutes and closed normally. Saves and profiles are short codes, and no player is named. The bundle carries it.
 
 **The decision record** (`Core/Support/DecisionRecord.cs`). Choices that change what someone sees or gets are recorded
