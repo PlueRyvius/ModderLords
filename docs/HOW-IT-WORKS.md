@@ -1239,6 +1239,14 @@ for 30 days, where only the maintainer can read it, and answers with an id to qu
 maintainer's Discord channel the id, host or player, and the ModderLords version, never what was written. The crash banner's
 **Send the logs** uploads the same zip for one crash report (below).
 
+**The profile change log** (`Core/Profiles/ProfileChangeLog.cs`, `logs\profile-changes.jsonl`) says what changed a
+profile's mods. Every `ProfileStore.Save` is compared with the file it replaces, and a line names each mod whose role,
+tick or other setting changed, from what to what, and the code that saved. Opening a profile writes its ticked mods and
+their roles; the Role drop-down and adding dropped mods write a line of their own, saved or not. `OtherWriter` marks a
+file that something else changed since this process last read or wrote it, such as a second copy of ModderLords. Profiles
+are short codes rather than names, and settings other than the mods' are named without values. It starts afresh past
+256 KB, the old file kept as `profile-changes.old.jsonl`, and the bundle carries both beside the decision record.
+
 **The decision record** (`Core/Support/DecisionRecord.cs`). Choices that change what someone sees or gets are recorded
 where they are made: an option shown or hidden, a launch, join or Create allowed or refused, a mod included, left
 out or given a smaller role, a copy picked among several, a setting added or changed. Each has a key, such as
