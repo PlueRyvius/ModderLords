@@ -1251,11 +1251,12 @@ public partial class HostViewModel : ObservableObject
             _engine.LineReceived += line =>
             {
                 reportWatch.Observe(line.Text);
-                if (JoinRefusalWatch.Observe(line.Text) is { } mismatches)
+                if (JoinRefusalWatch.ObserveAny(line.Text) is { } refusal)
                     Application.Current.Dispatcher.BeginInvoke(() =>
                     {
-                        SayUpdateModderLords(mismatches);
-                        ReportJoinRefused(mismatches, DateTimeOffset.Now - startedAt, prepared);
+                        SayUpdateModderLords(refusal.Mismatches);
+                        SayCodeMissing(refusal, prepared.Selections);
+                        if (refusal.Mismatches.Count > 0) ReportJoinRefused(refusal.Mismatches, DateTimeOffset.Now - startedAt, prepared);
                     });
                 if (CoopEula.IsRefusalLine(line.Text)) _eulaRefused = true;
                 if (line.Text.Contains("Applying server time control", StringComparison.Ordinal) || line.Text.Contains(SmokeSignals.ServerEventMarker, StringComparison.Ordinal))
@@ -1727,6 +1728,25 @@ public partial class HostViewModel : ObservableObject
         AddLine(LogCategory.Warning, "[ModderLords] " + Loc.F(
             "A player could not join because their {0} differs from the server's. They should update ModderLords to this version ({1}), then start the game from ModderLords (Play or Launch client), which installs it.",
             string.Join(", ", ours.Select(o => JoinRefusalWatch.Describe(o))), OwnVersion()));
+    }
+
+    /// <summary>
+    /// A player refused although the mod lists match: Coop's words name types, not what to do about them. Says which mod
+    /// it is and which setting decides it, once per distinct refusal a launch.
+    /// </summary>
+    internal void SayCodeMissing(JoinRefusalWatch.Refusal refusal, IReadOnlyList<ModSelection> onServer)
+    {
+        if (refusal.Mismatches.Count > 0 || refusal.CodeRoots.Count == 0 || !_updateHintsSaid.Add(refusal.Key)) return;
+        foreach (var root in refusal.CodeRoots)
+        {
+            var mod = onServer.FirstOrDefault(s => s.Module.Id.Equals(root, StringComparison.OrdinalIgnoreCase))
+                      ?? onServer.FirstOrDefault(s => s.Module.Info.SubModules.Any(d => root.Equals(Path.GetFileNameWithoutExtension(d.DLLName ?? ""), StringComparison.OrdinalIgnoreCase)));
+            AddLine(LogCategory.Warning, "[ModderLords] " + (mod is null
+                ? Loc.F("A player could not join: their game runs {0} and this server does not. Turn it on for the server too, or have them turn it off.", root)
+                : mod.Role == ServerRole.Run
+                    ? Loc.F("A player could not join: this server has {0} on, but its code did not register what the player's game expects. Look for errors from {0} further up in the Console, and check that you both have the same version.", mod.Module.Id)
+                    : Loc.F("A player could not join: {0} is set to {1}, so this server does not run its code but the player's game does. Set {0} to {2} on the Mods tab and launch again.", mod.Module.Id, RoleLabels.For(mod.Role), RoleLabels.ServerAndClient)));
+        }
     }
 
     private static string OwnVersion() =>
