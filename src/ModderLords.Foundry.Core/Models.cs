@@ -122,6 +122,8 @@ public sealed class JobRecord
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
     public string Mod { get; set; } = "";
     public string What { get; set; } = "";
+    /// <summary>The request's kind: map, review or board. Empty in records from before kinds were kept.</summary>
+    public string Kind { get; set; } = "";
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset? EndedAt { get; set; }
     public string Outcome { get; set; } = "Running";

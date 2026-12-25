@@ -53,6 +53,7 @@ public sealed class FoundryStore
     public string AssessmentPath(string id) => Path.Combine(ModDir(id), "assessment.json");
     public string ReviewPath(string id) => Path.Combine(ModDir(id), "review.json");
     public string BackgroundPath(string id) => Path.Combine(ModDir(id), "background.json");
+    public string BoardPath(string id) => Path.Combine(ModDir(id), "board.json");
     public string CodeDir(string id) => Path.Combine(ModDir(id), "code");
     public string ModuleDir(string id) => Path.Combine(ModDir(id), "module");
 
@@ -75,6 +76,10 @@ public sealed class FoundryStore
 
     public IReadOnlyList<BackgroundPart> LoadBackground(string id) => Read<List<BackgroundPart>>(BackgroundPath(id)) ?? [];
     public void SaveBackground(string id, IReadOnlyList<BackgroundPart> parts) => Write(BackgroundPath(id), parts);
+
+    /// <summary>The board text as it was written or last edited; empty when there is none.</summary>
+    public string LoadBoard(string id) => File.Exists(BoardPath(id)) ? File.ReadAllText(BoardPath(id)) : "";
+    public void SaveBoard(string id, string json) => File.WriteAllText(BoardPath(id), json);
 
     public List<ShippedMod> LoadShipped() => Read<List<ShippedMod>>(ShippedPath)
         ?? DefaultShipped.Select(id => new ShippedMod { Id = id, Name = id }).ToList();
