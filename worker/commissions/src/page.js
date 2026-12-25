@@ -1,7 +1,7 @@
 // The board's pages, built on the server. Every value from the database or a form goes through esc(). The public page
 // runs no script of its own; the only script is Cloudflare Turnstile's, when it is set up.
 
-import { findMod, money, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from "./data.js";
+import { findMod, money, readWhy, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from "./data.js";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -42,12 +42,33 @@ input,textarea,select{min-height:44px;padding:8px 12px;border-radius:8px;border:
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #2c3037;text-align:left;vertical-align:top}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.row label{flex:1 1 140px}
 .scroll{overflow-x:auto}
+.why{border-top:1px solid #2c3037;padding-top:10px;font-size:14px;color:#c9c6be}
+.why summary{cursor:pointer;padding:12px 0;color:#f0b35a;font-weight:600}
+.why summary:focus-visible{outline:2px solid #f0b35a;outline-offset:2px;border-radius:6px}
+.why h3{margin:14px 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#9d9a92;font-weight:600}
+.why p{margin:0 0 6px;line-height:1.5}.why ul{margin:0;padding-left:20px;line-height:1.6}.why b{color:#f5f3ee}
 `;
 
 function shell(title, body, { turnstile = false } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><style>${CSS}</style>${turnstile ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : ""}</head>
 <body><main class="wrap">${body}</main></body></html>`;
+}
+
+const SIZE_WORD = { small: "a small", medium: "a medium", large: "a large" };
+
+/** The "why it's this size" section of a card: closed until opened, and plain text throughout. */
+function whyBlock(m) {
+  const w = readWhy(m.why);
+  if (!w) return "";
+  const total = w.work.reduce((n, x) => n + x.count, 0);
+  const work = w.work.length
+    ? `<h3>The work</h3><p>${total} thing${total === 1 ? "" : "s"} to make work in Coop:</p><ul>${w.work.map((x) => `<li><b>${x.count}</b> ${esc(x.label)}</li>`).join("")}</ul>` : "";
+  const off = w.off.length ? `<h3>May be switched off in Coop</h3><ul>${w.off.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const versions = [w.mod_version && `mod version ${esc(w.mod_version)}`, w.coop_version && `Coop ${esc(w.coop_version)}`].filter(Boolean).join(", ");
+  const when = w.assessed || versions ? `<p class="meta">Looked at${w.assessed ? ` on ${esc(w.assessed)}` : ""}${versions ? `: ${versions}` : ""}. An estimate from reading the mod, before any work starts.</p>` : "";
+  return `<details class="why"><summary>Why it&#39;s ${SIZE_WORD[m.size]} project</summary>
+${w.does ? `<h3>What the mod does</h3><p>${esc(w.does)}</p>` : ""}<h3>Why this size</h3><p>${esc(w.why)}</p>${work}${off}${when}</details>`;
 }
 
 function modCard(m, supportUrl, wanted = false) {
@@ -63,6 +84,7 @@ function modCard(m, supportUrl, wanted = false) {
   return `<article class="card mod${wanted ? " wanted" : ""}" id="mod-${Number(m.id)}">
 <div class="top"><h2>${name}</h2><span class="badge ${m.status}">${LABEL[m.status]}</span></div>
 <div class="meta">${SIZE_LABEL[m.size]}${m.note ? ` · ${esc(m.note)}` : ""}</div>
+${whyBlock(m)}
 ${progress}
 ${action}
 <div class="meta">Not affiliated with or endorsed by the mod&#39;s author.</div></article>`;
@@ -139,6 +161,7 @@ function modForm(m = {}) {
 <label>Donors<input name="backers" inputmode="numeric" value="${m.backers ?? 0}"></label></div>
 <div class="row"><label>Public note<input name="note" maxlength="${LIMITS.note}" value="${esc(m.note)}"></label>
 <label>Release link<input name="release_link" maxlength="${LIMITS.link}" value="${esc(m.release_link)}"></label></div>
+<label>Why it&#39;s this size (public; paste the board text from the Foundry, or leave empty)<textarea name="why" rows="5" maxlength="${LIMITS.why}" spellcheck="false">${esc(m.why)}</textarea></label>
 <div class="row"><button class="btn" type="submit">${m.id ? "Save" : "Add mod"}</button></div></form>`;
 }
 
