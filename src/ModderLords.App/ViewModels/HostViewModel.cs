@@ -1130,6 +1130,7 @@ public partial class HostViewModel : ObservableObject
             {
                 Status = Loc.F("Generating world '{0}'…", launchProfile.SaveName);
                 AddLine(LogCategory.Milestone, $"[ModderLords] generating world '{launchProfile.SaveName}' with {profileModuleIds.Count} active mod(s) before starting the server");
+                var creationWatch = new ServerSessionWatch();
                 try
                 {
                     await WorldCreationRun.RunAsync(prepared, launchProfile.SaveName, launchProfile.Server, logDir,
@@ -1148,6 +1149,7 @@ public partial class HostViewModel : ObservableObject
                                 // Everything the creation process says goes to the log and the console, exactly as the run
                                 // phase does. Only the worldcreate milestones were kept before, so when creation failed the
                                 // engine's own explanation — the one line that says why — had already been thrown away.
+                                creationWatch.Observe(line.Text);
                                 var c = LogClassifier.Classify(line.Text);
                                 _launchLog?.WriteLine($"{line.At:HH:mm:ss.fff} {c.Category,-10} {line.Text}");
                                 _pending.Enqueue(new ConsoleLine(line.At.ToString("HH:mm:ss"), c.Category, line.Text));
@@ -1159,6 +1161,11 @@ public partial class HostViewModel : ObservableObject
                             },
                             Finished = FinishCreationProgress,
                         });
+                }
+                catch (WorldCreationFailedException failed)
+                {
+                    ReportCreation(creationWatch, failed, prepared);
+                    throw;
                 }
                 finally { _creationEngine = null; }
                 AddLine(LogCategory.Milestone, $"[ModderLords] world '{launchProfile.SaveName}' saved; starting the server");
@@ -1684,6 +1691,14 @@ public partial class HostViewModel : ObservableObject
         catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] crash report skipped: " + ex.Message); return null; }
         return report is null ? null : SendReport(report, send);
     }
+
+    /// <summary>
+    /// A world creation that ended without a world: the engine died before there was a server, so it is reported as a
+    /// failed start with the same fields. Not when the launcher stopped it at the time limit or the host pressed Stop,
+    /// nor for the setup exits a server's report skips (<see cref="ServerSessionWatch.SetupExitCodes"/>).
+    /// </summary>
+    internal Task? ReportCreation(ServerSessionWatch watch, WorldCreationFailedException failed, LaunchSession.Prepared prepared) =>
+        failed.TimedOut || watch.ReachedServing ? null : ReportSession(watch, failed.ExitCode, failed.Ran, prepared, failed.LoadFailure);
 
     /// <summary>
     /// The hosted server refused a player because their mods differ (<see cref="JoinRefusalWatch"/>): reports which

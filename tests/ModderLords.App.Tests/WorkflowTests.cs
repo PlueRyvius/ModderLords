@@ -403,9 +403,18 @@ public class WorkflowTests
         Assert.Equal(("failed-start", "DirectoryNotFoundException"), (sent[1].Kind, sent[1].Signature!.Type));
         Assert.Empty(sent[1].Signature!.Frames);
 
+        // The same while a new world is being made; not when it ran out of time, gave up by itself (12) or began serving.
+        WorldCreationFailedException Failed(int code, bool timedOut = false) => new(code, timedOut, TimeSpan.FromSeconds(6), load);
+        vm.Host.ReportCreation(new(), Failed(unchecked((int)0xE0434352)), prepared)!.Wait();
+        Assert.Equal(("failed-start", "DirectoryNotFoundException", 6), (sent[2].Kind, sent[2].Signature!.Type, sent[2].SessionSeconds));
+        Assert.Null(vm.Host.ReportCreation(new(), Failed(-1, timedOut: true), prepared));
+        Assert.Null(vm.Host.ReportCreation(new(), Failed(12), prepared));
+        Assert.Null(vm.Host.ReportCreation(Crashed(), Failed(3), prepared));
+
         vm.SendServerReports = false;
         Assert.Null(vm.Host.ReportSession(Crashed(), 3, TimeSpan.FromMinutes(5), prepared));
-        Assert.Equal(2, sent.Count);
+        Assert.Null(vm.Host.ReportCreation(new(), Failed(3), prepared));
+        Assert.Equal(3, sent.Count);
     });
 
     private static void Pump() =>

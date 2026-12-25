@@ -686,7 +686,7 @@ log names no mod, you get the exit code and what it usually means.
 ### Crash reports
 <!-- help-keywords: crash, desync, telemetry, privacy, anonymous, send reports -->
 
-When a server you host crashes, fails to start or desyncs, ModderLords sends a short
+When a server you host crashes, fails to start (or crashes while making a new world) or desyncs, ModderLords sends a short
 anonymous report (the mod list with versions, the versions of ModderLords, Coop and the game, and the error's type
 and methods; nothing personal), so we learn which mods break. A session that ends cleanly is counted too, so crashes
 become crash rates. Your own game crashing (started from ModderLords) and your server refusing a player whose mods
@@ -1310,7 +1310,7 @@ it decides whether the run is worth a report: an error exit after SERVING is a c
 and a run that ended cleanly (or by the host's Stop) but logged an exception with a stack trace while serving is a
 desync, since Coop's server prints nothing of its own when worlds drift apart. An exception logged as a warning or
 below (caught, and the server went on) and a failed web call (the host's internet) do not count. Setup exits (Coop's terms, a modified
-Coop, War Sails settings, world creation) are skipped. The report keeps the exception's type and up to five method
+Coop, War Sails settings, a creation pass stopping itself) are skipped. The report keeps the exception's type and up to five method
 names, cut down to identifier characters so no path or message survives, plus the mod list in load order and the
 versions. A mod that throws while loading ends the engine before the console shows anything, so a failed start's
 exception type comes from the engine's own log (below) when it has one; its message and DLL are not sent. A run that served and ended without any of these is a clean session, sent with how long it ran and the most
@@ -1327,7 +1327,10 @@ per mod set, each with its reports per clean session.
 finds the mod by the DLL names in the manifests (many mods share the submodule name "Bannerlord Module Loader", so the
 name is no help). `ServerLoadFailure` (`ModderLords.Coop/Launch`) words it for the host and decides whether to
 suggest Client only: not for the game's, Coop's or our own modules, nor for TAOM's. The Host tab, `WorldCreationRun` (so
-the test harness too) and `ModderLords.Cli launch` use it. A failed world creation still sends no report.
+the test harness too) and `ModderLords.Cli launch` use it. A world creation
+whose engine died is reported as a failed start (`HostViewModel.ReportCreation`, from `WorldCreationFailedException`);
+one stopped at the time limit or by the host, or that ended itself with a setup exit code, is not. The CLI and
+harness send nothing.
 
 Two kinds come from the player's side. **Play** and **Launch client** hand the started game to
 `MainViewModel.WatchGame`, which waits for it to exit off the UI thread and asks `GameSessionReport` whether it
