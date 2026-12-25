@@ -197,3 +197,35 @@ test("a mod not on the board fills in the request form, escaped", async () => {
   const bad = await (await get(env, "/?link=javascript:alert(1)")).text();
   assert.doesNotMatch(bad, /javascript:/);
 });
+
+test("a request is flagged in Discord with only the mod's name and link, and a Discord failure loses nothing", async () => {
+  const real = globalThis.fetch;
+  const sent = [];
+  try {
+    globalThis.fetch = async (url, init) => { sent.push({ url: String(url), body: JSON.parse(init.body) }); return new Response(null, { status: 204 }); };
+    const hook = "https://discord.com/api/webhooks/123/abc-DEF_1";
+    const env = envWith({ DISCORD_WEBHOOK_URL: hook });
+    await post(env, "/request", { mod_name: "@everyone [Fancy](http://x) *Mod*", link: "https://www.nexusmods.com/mountandblade2bannerlord/mods/1", details: "private notes", contact: "me@example.com" });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, hook);
+    assert.deepEqual(sent[0].body.allowed_mentions, { parse: [] });
+    assert.match(sent[0].body.content, /<https:\/\/www\.nexusmods\.com\/mountandblade2bannerlord\/mods\/1>$/);
+    assert.ok(sent[0].body.content.includes("\\@everyone \\[Fancy\\]\\(http\\://x\\) \\*Mod\\*"), sent[0].body.content);
+    assert.ok(!sent[0].body.content.includes("private notes") && !sent[0].body.content.includes("me@example.com"));
+
+    await post(env, "/request", { mod_name: "Bot", website: "http://spam" });
+    assert.equal(sent.length, 1, "a bot's request is not flagged");
+
+    await post(envWith(), "/request", { mod_name: "No hook" });
+    await post(envWith({ DISCORD_WEBHOOK_URL: "https://evil.example/hook" }), "/request", { mod_name: "Bad hook" });
+    assert.equal(sent.length, 1, "nothing is sent without a Discord webhook address");
+
+    globalThis.fetch = async () => { throw new Error("Discord is down"); };
+    const down = envWith({ DISCORD_WEBHOOK_URL: hook });
+    const res = await post(down, "/request", { mod_name: "Still stored" });
+    assert.equal(res.headers.get("Location"), "/?m=sent#request");
+    assert.equal(down.DB.raw.prepare("SELECT COUNT(*) AS n FROM requests").get().n, 1);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

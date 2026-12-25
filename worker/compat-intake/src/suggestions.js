@@ -11,6 +11,10 @@
 //   POST   /suggestions/<id>/vote   vote
 //   DELETE /suggestions/<id>/vote   take the vote back
 //   POST   /suggestions/<id>/hide   maintainer only (Authorization: Bearer <ADMIN_TOKEN>)
+//
+// With the DISCORD_WEBHOOK_URL secret set, a mod suggested for the first time is flagged in that Discord channel.
+
+import { flagDiscord, plain } from "./notify.js";
 
 export const MAX_NAME = 80;
 export const LIST_LIMIT = 100;
@@ -95,6 +99,8 @@ export async function handleSuggestions(request, env, url, who, reply) {
       .bind(link.key, name, link.url, link.site, now).run();
     const row = await db.prepare("SELECT id FROM suggestions WHERE key = ?").bind(link.key).first();
     await addVote(db, row.id, who);
+    // A mod nobody had suggested before. Later votes for it are not flagged.
+    await flagDiscord(env, `App: someone suggested **${plain(name)}** for Coop`, link.url);
     return reply(201, { existed: false, suggestion: await one(db, row.id, who) });
   }
 

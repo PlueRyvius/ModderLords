@@ -131,3 +131,31 @@ test("the sender's IP is never stored", async () => {
   assert.ok(seen.length > 0);
   assert.ok(!seen.some((p) => String(p).includes("203.0.113.9")));
 });
+
+test("a first suggestion is flagged in Discord, a vote for it is not, and a Discord failure loses nothing", async () => {
+  const real = globalThis.fetch;
+  const sent = [];
+  try {
+    globalThis.fetch = async (url, init) => { sent.push({ url: String(url), body: JSON.parse(init.body) }); return new Response(null, { status: 204 }); };
+    const hook = "https://discord.com/api/webhooks/123/abc-DEF_1";
+    const e = { ...env(), DISCORD_WEBHOOK_URL: hook };
+    assert.equal((await call(e, "POST", "/suggestions", { name: "Diplomacy @here", url: NEXUS })).status, 201);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, hook);
+    assert.deepEqual(sent[0].body.allowed_mentions, { parse: [] });
+    assert.equal(sent[0].body.content, "App: someone suggested **Diplomacy \\@here** for Coop <https://www.nexusmods.com/mountandblade2bannerlord/mods/1234>");
+
+    assert.equal((await call(e, "POST", "/suggestions", { name: "Diplomacy", url: NEXUS }, "5.6.7.8")).status, 200);
+    assert.equal(sent.length, 1, "a second player suggesting the same mod only votes");
+
+    const plainEnv = env();
+    assert.equal((await call(plainEnv, "POST", "/suggestions", { name: "Quiet", url: STEAM })).status, 201);
+    assert.equal(sent.length, 1, "nothing is sent without the secret");
+
+    globalThis.fetch = async () => { throw new Error("Discord is down"); };
+    assert.equal((await call(e, "POST", "/suggestions", { name: "Stored anyway", url: STEAM })).status, 201);
+    assert.equal((await list(e)).length, 2);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

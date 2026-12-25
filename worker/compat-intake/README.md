@@ -111,6 +111,12 @@ curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" https://modderlords-compat
 To try the tab against a local worker (`npx wrangler dev`), start ModderLords with
 `MODDERLORDS_SUGGESTIONS=http://localhost:8787/suggestions`.
 
+### A flag in Discord (optional)
+
+Set the `DISCORD_WEBHOOK_URL` secret (`npx wrangler secret put DISCORD_WEBHOOK_URL`) and a mod suggested for the first
+time posts one line to that channel: its name and link. Votes for a mod already on the list are not flagged. Without
+the secret nothing is sent, and a Discord outage never loses a suggestion.
+
 ## Share codes for mod lists
 
 `src/lists.js` turns a mod list into a short code and back, for the app's **Get share code** and **Open a code**.
