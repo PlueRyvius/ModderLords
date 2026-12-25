@@ -372,6 +372,7 @@ public partial class MainViewModel
             // Rows first (so edits not saved yet are kept), then the pins, then rows again from the profile, so the
             // save that follows sees the pinned copies ticked rather than whatever was ticked before.
             CollectProfileFromRows();
+            ProfileChangeLog.Edited(name, nameof(AddToProfile), "adding " + string.Join(", ", installed.Select(i => i.Id)));
             ProfilePins.Apply(Profile, installed);
             Rescan();
             SaveProfileCommand.Execute(null);

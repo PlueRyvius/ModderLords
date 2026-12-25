@@ -62,12 +62,18 @@ public partial class ModRow : ObservableObject
         {
             // Not offered while the experimental columns are hidden, so there is nothing a host could have meant by it.
             if (value == RoleChoice.ServerOnly && !ShowExperimental) return;
+            var before = RoleChoice;
             // The tick first: going from "Client only" to "Server only" then passes through nothing but the two.
             if (ShowExperimental && value is RoleChoice.ServerOnly or RoleChoice.ServerAndClient)
                 ServerAuthoritative = value == RoleChoice.ServerOnly;
             Role = RoleLabels.Role(value);
+            if (RoleChoice != before) RoleChosen?.Invoke(before);
         }
     }
+    /// <summary>The Role cell itself was used, with what it showed before. Nothing else sets the role this way, so the
+    /// change log can tell a choice made in the drop-down from a role that came with a list or a verified profile.</summary>
+    internal Action<RoleChoice>? RoleChosen { get; set; }
+
     /// <summary>Behaviours excluded from gating (kept on clients), edited in the Behaviours window.</summary>
     public List<string> ClientSideBehaviors { get; set; } = new();
     /// <summary>The assembly scan, computed on demand. The grid's columns never call this: reading a mod's DLLs for
@@ -731,6 +737,7 @@ public partial class MainViewModel : ObservableObject
             if (!ProfileNames.Contains(profile.Name)) ProfileNames.Add(profile.Name);
         }
         Profile = profile ?? new Profile { Name = name };
+        ProfileChangeLog.Opened(Profile, nameof(LoadProfile));
         _profileOpened = true;
         if (problem is not null) ProfileProblem = problem;
         SelectedProfileName = Profile.Name;
@@ -1345,7 +1352,12 @@ public partial class MainViewModel : ObservableObject
             foreach (var row in modRows.Where(r => !r.LoadsBeforeGame)) Mods.Add(row);
 
             // Rows are rebuilt on every scan, so the old ones (and their handlers) go with them.
-            foreach (var row in Mods) row.PropertyChanged += ModRowChanged;
+            foreach (var row in Mods)
+            {
+                row.PropertyChanged += ModRowChanged;
+                row.RoleChosen = before => ProfileChangeLog.Edited(Profile.Name, "Role drop-down",
+                    new ModChange(row.Id, "Role", RoleLabels.For(before), RoleLabels.For(row.RoleChoice)));
+            }
 
             foreach (var row in Mods) row.Compat = db.For(row.Id, row.Version);
             ApplyCrashNotes(updateSetNote: false); // RefreshPreview below does the mod set's

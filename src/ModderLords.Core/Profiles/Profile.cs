@@ -268,13 +268,19 @@ public static class ProfileStore
     private static string Detail(JsonException ex) =>
         string.IsNullOrEmpty(ex.Path) ? $"line {ex.LineNumber + 1}" : $"{ex.Path}, line {ex.LineNumber + 1}";
 
-    public static void Save(Profile profile)
+    /// <param name="by">Filled in by the compiler: the change log names the code that saved.</param>
+    public static void Save(Profile profile, [System.Runtime.CompilerServices.CallerMemberName] string by = "")
     {
         Directory.CreateDirectory(ProfilesDir);
         var p = PathFor(profile.Name);
         var tmp = p + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(profile, Json));
+        var json = JsonSerializer.Serialize(profile, Json);
+        string? before = null;
+        try { if (File.Exists(p)) before = File.ReadAllText(p); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        File.WriteAllText(tmp, json);
         File.Move(tmp, p, overwrite: true);
+        ProfileChangeLog.Saved(profile, p, before, json, by);
     }
 
     /// <summary>Host overrides for this profile's mod settings. Written by the coop side, but the profile folder's
