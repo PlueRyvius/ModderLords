@@ -521,6 +521,15 @@ public class WorkflowTests
         Assert.Equal(client.Order.ModuleIds, refused.Mods.Select(m => m.Id));
         Assert.False(host.HasCrashLogsOffer);
         Assert.Contains(host.Console, l => l.Text.Contains("could not join because their mods differ (CrashyMod)"));
+
+        // Refused with matching lists: the server lists the mod but does not run it.
+        var off = selections.Select(s => s.Module.Id == "CrashyMod" ? s with { Role = ServerRole.DependencyOnly } : s).ToList();
+        var typed = ModderLords.Core.Reports.JoinRefusalWatch.ObserveAny("[Coop] Join validation denied for peer 0 (203.0.113.42:51234): ModuleValidation; client build a, server build a; " +
+            "This client syncs kingdom decision type 'CrashyMod.PactDecision', but the server does not.")!;
+        host.SayCodeMissing(typed, off);
+        host.SayCodeMissing(typed, off);
+        Pump();
+        Assert.Single(host.Console, l => l.Text.Contains("CrashyMod is set to Client only") && l.Text.Contains("Set CrashyMod to Server + Client"));
         for (var i = 0; i < 10; i++)
             host.ReportJoinRefused([new("Other" + i, "1", "2")], TimeSpan.FromMinutes(40), prepared)?.Wait();
         Assert.Equal(HostViewModel.MaxJoinRefusalReports, sent.Count);

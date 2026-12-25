@@ -77,6 +77,57 @@ public static partial class GameSessionReport
 /// </summary>
 public static partial class JoinRefusalWatch
 {
+    /// <summary>
+    /// Any join Coop refused, whatever it said. The mismatches are the differences ModderLords understands, and are
+    /// what a report sends; Coop has refused joins whose mod lists matched (a mod's own kingdom decision types), and
+    /// those passed unseen when only the list wordings counted.
+    /// </summary>
+    /// <param name="Kind">Coop's word for it: ModuleValidation, BuildMismatch...</param>
+    /// <param name="CodeRoots">Mods whose code the player runs and the server does not, by the namespace their types are in.</param>
+    /// <param name="Reason">Coop's own words for a mods refusal, without addresses, shortened. Null for other kinds.</param>
+    public sealed record Refusal(string Kind, IReadOnlyList<ReportedMismatch> Mismatches, IReadOnlyList<string> CodeRoots, string? Reason)
+    {
+        /// <summary>The same refusal again, from a player who keeps trying.</summary>
+        public string Key => Mismatches.Count > 0 ? JoinRefusalWatch.Key(Mismatches) : $"{Kind}|{string.Join(",", CodeRoots)}|{(CodeRoots.Count > 0 ? "" : Reason)}";
+    }
+
+    /// <summary>The refusal in one console line, or null when it is not one. Notes it in the decision record.</summary>
+    public static Refusal? ObserveAny(string line)
+    {
+        var m = DeniedRx().Match(line);
+        if (!m.Success) return null;
+        var kind = m.Groups["kind"].Value;
+        if (Observe(line) is { } listed) return new Refusal(kind, listed, [], null);   // noted there
+        if (kind != "ModuleValidation")
+        {
+            Support.DecisionRecord.Allowed("server.join", false, $"Coop refused a player: {kind}.", ("kind", kind));
+            return new Refusal(kind, [], [], null);
+        }
+        var roots = ClientOnlyTypeRx().Matches(line).Select(t => ServerReportScrubber.ModId(t.Groups["root"].Value)).OfType<string>()
+            .Distinct(StringComparer.Ordinal).ToList();
+        var text = AddressRx().Replace(line[(m.Index + m.Length)..], "[address]");
+        // Coop puts both build numbers before the reason; they are the same here and say nothing.
+        var build = text.LastIndexOf("server build ", StringComparison.Ordinal);
+        var end = build < 0 ? -1 : text.IndexOf(';', build);
+        if (end >= 0) text = text[(end + 1)..];
+        text = text.Trim(' ', ';', '"');
+        if (text.Length > 300) text = text[..300] + "...";
+        Support.DecisionRecord.Allowed("server.join", false, roots.Count > 0
+                ? $"Coop refused a player: their game runs code from {string.Join(", ", roots)} that this server does not."
+                : "Coop refused a player over their mods: " + text,
+            ("kind", kind), ("reason", text));
+        return new Refusal(kind, [], roots, text);
+    }
+
+    [GeneratedRegex(@"Join validation denied for peer \d+ \([^)]*\): (?<kind>\w{1,60})")]
+    private static partial Regex DeniedRx();
+
+    [GeneratedRegex(@"This client syncs [\w ]{1,60} type '(?<root>[A-Za-z_]\w{0,80})[.'][^|]{0,300}?the server does not")]
+    private static partial Regex ClientOnlyTypeRx();
+
+    [GeneratedRegex(@"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b")]
+    private static partial Regex AddressRx();
+
     /// <summary>The differences in one console line, or null when it is not a join refused over the mods.</summary>
     public static IReadOnlyList<ReportedMismatch>? Observe(string line)
     {

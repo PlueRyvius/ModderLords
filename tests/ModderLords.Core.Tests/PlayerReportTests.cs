@@ -123,6 +123,39 @@ public sealed class PlayerReportTests
     [InlineData("[21:10:03 WRN] Join validation denied for peer 3 (1.2.3.4:5): ModuleValidation; client build a, server build b; Server does not support module 'Coop'.")]
     public void Other_lines_and_refusals_are_not_reported(string line) => Assert.Null(JoinRefusalWatch.Observe(line));
 
+    /// <summary>The lists matched, so every wording ModderLords knew was absent and the refusal passed unseen.</summary>
+    [Fact]
+    public void A_refusal_over_a_mods_own_types_names_the_mod_and_keeps_no_address()
+    {
+        const string line = "[Coop] Join validation denied for peer 0 (\"203.0.113.42:52563\"): ModuleValidation; client build \"0.1.9+67\", server build \"0.1.9+67\"; " +
+            "\"This client syncs kingdom decision type 'BellumCivile.DefensivePactJoinDecision', but the server does not. Use the same compat mods as the server. | " +
+            "This client syncs kingdom decision type 'BellumCivile.MandateReformDecision', but the server does not. Use the same compat mods as the server. | " +
+            "This client syncs kingdom decision type 'BellumCivile.PrivyCouncilAppointmentDecision', but the server doe...(+191)\"";
+        Assert.Null(JoinRefusalWatch.Observe(line));
+        var refusal = JoinRefusalWatch.ObserveAny(line)!;
+        Assert.Equal("ModuleValidation", refusal.Kind);
+        Assert.Equal(["BellumCivile"], refusal.CodeRoots);
+        Assert.Empty(refusal.Mismatches);
+        Assert.StartsWith("This client syncs", refusal.Reason);
+        Assert.DoesNotContain("203.0.113.42", refusal.Reason);
+        Assert.Equal(refusal.Key, JoinRefusalWatch.ObserveAny(line.Replace("peer 0", "peer 1"))!.Key);
+    }
+
+    [Fact]
+    public void Every_refusal_is_seen_whatever_Coop_says()
+    {
+        var listed = JoinRefusalWatch.ObserveAny(Refused)!;
+        Assert.Equal(JoinRefusalWatch.Observe(Refused), listed.Mismatches);
+        var build = JoinRefusalWatch.ObserveAny("[21:10:03 WRN] Join validation denied for peer 3 (1.2.3.4:5): BuildMismatch; client build a, server build b; Incompatible co-op mod build.")!;
+        Assert.Equal("BuildMismatch", build.Kind);
+        Assert.Null(build.Reason);
+        var unknown = JoinRefusalWatch.ObserveAny("[21:10:03 WRN] Join validation denied for peer 3 (1.2.3.4:5): ModuleValidation; client build a, server build b; Something new from 1.2.3.4:5.")!;
+        Assert.Empty(unknown.CodeRoots);
+        Assert.Equal("Something new from [address].", unknown.Reason);
+        Assert.Null(JoinRefusalWatch.ObserveAny("[21:10:03 WRN] Join validation denied 4 times for peer 3 (1.2.3.4:5) on one connection"));
+        Assert.Null(JoinRefusalWatch.ObserveAny("[21:10:03 INF] SERVING"));
+    }
+
     [Fact]
     public void Only_modules_ModderLords_installs_count_as_its_own()
     {

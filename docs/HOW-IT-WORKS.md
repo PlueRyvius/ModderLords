@@ -465,7 +465,8 @@ ModderLords adds its compat module right after it, and installs it on players' g
 Keep these two mods on **Server + Client** on the Mods tab. On **Client only** the server runs the compat module without
 its mod: Coop can then refuse players even though their mods match, with a message such as "This client syncs kingdom
 decision type … but the server does not", and the world is saved without the mod's own data. ModderLords warns about it
-in the Console when the server starts. To fix it, set the role back, and load a save backup from before the change.
+in the Console when the server starts, and again when a player is refused over it, naming the mod and the role to
+set. To fix it, set the role back, and load a save backup from before the change.
 
 ## The Host tab
 <!-- help-tab: Host -->
@@ -1260,7 +1261,8 @@ choices are recorded at a few places they all pass through:
 - the server package picker (`server.package`);
 - `Preflight` (`server.preflight`);
 - `ModConfig.AddMissing` (`server.gameplaySettings.added`);
-- `JoinRefusalWatch` (`server.join`);
+- `JoinRefusalWatch` (`server.join`): every refusal, including ones where the mod lists match and wordings ModderLords
+  does not know. Only differences in the lists are sent as a join-refused report;
 - `ModuleSelector` (`server.copy.<id>` / `client.copy.<id>`);
 - `ClientLaunchSession` (`client.game`, `client.coop`);
 - `ClientManifest.CompareWithLauncherData` (`client.matchesServer`).
