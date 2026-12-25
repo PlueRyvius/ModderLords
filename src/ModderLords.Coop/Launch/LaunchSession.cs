@@ -242,6 +242,25 @@ public sealed class LaunchSession
         }
     }
 
+    /// <summary>
+    /// A mod whose co-op compat module runs on the server while the mod's own code does not, by the host's choice of
+    /// role. Players' games run both, so the two sides differ although the mod lists match: report 00dj (2026-12-25) was
+    /// Bellum Civile on Client only, where Coop refused every player over kingdom decision types only they had. A
+    /// warning, not a refusal: whether players can still join depends on the mod.
+    /// </summary>
+    public static IEnumerable<string> CompanionWithoutMod(Profile profile, IReadOnlyList<ModSelection> selections)
+    {
+        foreach (var (modId, companionId) in CompanionModules)
+        {
+            if (!selections.Any(s => s.Module.Id.Equals(companionId, StringComparison.OrdinalIgnoreCase))) continue;
+            var mod = profile.EnabledMods.FirstOrDefault(m => m.Id.Equals(modId, StringComparison.OrdinalIgnoreCase));
+            if (mod?.Role is not (ServerRole.DependencyOnly or ServerRole.ClientOptional)) continue;
+            yield return $"{modId} is set to {RoleLabels.For(mod.Role)}, so the server does not run it, but its co-op module {companionId} does run. " +
+                         "Players' games run both, so Coop can refuse them even though their mods match, and the world is saved without " +
+                         $"{modId}'s own data. Set {modId} to {RoleLabels.ServerAndClient} on the Mods tab, or turn it off.";
+        }
+    }
+
     private static bool SameFolder(string a, string b) =>
         string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
@@ -353,6 +372,8 @@ public sealed class LaunchSession
             if (compatDb.Find(s.Module.Id) is { Verdict: CompatVerdict.Broken } broken)
                 messages.Add($"WARNING {s.Module.Id} is recorded as Broken on the Coop server" +
                              (string.IsNullOrWhiteSpace(broken.Notes) ? "." : ": " + broken.Notes));
+
+        foreach (var problem in CompanionWithoutMod(profile, selections)) messages.Add("WARNING " + problem);
 
         // Also not judgement calls: a TAOM install with its content missing, or a TAOM launch without the module that
         // carries ModderLords' TAOM support. Both would start and then fail in ways that look like co-op bugs.
