@@ -961,6 +961,7 @@ public partial class MainViewModel : ObservableObject
         }
         try { ProfileStore.Rename(old, newName); }
         catch (Exception ex) { return Loc.T("Rename failed: ") + ex.Message; }
+        ProfileChangeLog.Did(old, "rename the profile", "now " + LaunchHistory.Code(newName));
 
         if (isOpen)
         {
@@ -996,6 +997,7 @@ public partial class MainViewModel : ObservableObject
         string? movedTo;
         try { movedTo = ProfileStore.Delete(name); }
         catch (Exception ex) { return Loc.T("Delete failed: ") + ex.Message; }
+        ProfileChangeLog.Did(name, "delete the profile");
         LoadProfileList();
         if (isOpen)
         {
@@ -2680,6 +2682,7 @@ public partial class MainViewModel : ObservableObject
                 var name = win.ProfileNameText.Length > 0 ? win.ProfileNameText : "shared";
                 var imported = file.ToProfile(name);
                 imported.PendingLauncherApply = win.ApplyToLauncher && missing.Count > 0;
+                ProfileChangeLog.Did(imported.Name, "import a mod list", $"{file.Mods.Count} mods, {missing.Count} not installed");
                 ProfileStore.Save(imported);
                 LoadProfileList();
                 SelectedProfileName = imported.Name;
@@ -2844,6 +2847,7 @@ public partial class MainViewModel : ObservableObject
                 var process = ClientLaunchSession.Start(client.Plan, note => { Log(LogCategory.Tool, "[ModderLords] " + note); AppendClientLaunchLog(clientLog, note); });
                 Status = Loc.F("Client started for server profile '{0}' (pid {1}).", Host!.ClientProfile.Name, process.Id);
                 AppendClientLaunchLog(clientLog, $"started pid={process.Id}");
+                ProfileChangeLog.Did(Host!.ClientProfile.Name, "start the game", "for the server");
                 WatchGame(process, client);
                 WatchForUpdateRequest(process);
                 return;
@@ -2865,6 +2869,7 @@ public partial class MainViewModel : ObservableObject
             Status = Loc.F("Bannerlord started with {0} modules (pid {1}).", prepared.Order.ModuleIds.Count, p.Id);
             Log(LogCategory.Tool, $"[ModderLords] Play: {prepared.Plan.Exe} (pid {p.Id})");
             AppendClientLaunchLog(clientLog, $"started pid={p.Id}");
+            ProfileChangeLog.Did(Profile.Name, "start the game");
             WatchGame(p, prepared);
             WatchForUpdateRequest(p);
         }

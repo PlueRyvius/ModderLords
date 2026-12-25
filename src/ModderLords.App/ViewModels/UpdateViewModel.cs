@@ -172,6 +172,8 @@ public partial class UpdateViewModel : ObservableObject
             ProgressText = Loc.T("Installing…");
             var exe = await Task.Run(() => installer.Install(zip));
 
+            ModderLords.Core.Profiles.ProfileChangeLog.Did(_main.Profile.Name, "update ModderLords", "to " + UpdateChecker.Format(release.Version));
+
             var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = installer.InstallDir };
             start.ArgumentList.Add("--updated-from");
             start.ArgumentList.Add(UpdateChecker.Format(Running));
