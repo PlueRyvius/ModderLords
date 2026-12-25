@@ -12,7 +12,10 @@ night, at `RUN_AT` (UTC), it:
    signature that comes back after its issue was closed gets a comment;
 3. **spots regressions**: a mod version, or a ModderLords, Coop or game version, that crashes far more per clean
    session than the version before it. Each is announced once;
-4. **sends a message** (Discord first) when an issue opens or comes back, or a regression is found.
+4. **lists logs people sent**: every new log bundle once, by id, kind and size, including those sent from Report a
+   problem with no report and those for reports with no error signature, which never get an issue;
+5. **sends a message** (Discord first) when an issue opens or comes back, a regression is found, or logs were sent.
+   It goes out with the nightly run, not at the moment the logs arrive.
 
 Python's standard library only, in Docker Compose. Grafana can run beside it for ad-hoc SQL.
 
