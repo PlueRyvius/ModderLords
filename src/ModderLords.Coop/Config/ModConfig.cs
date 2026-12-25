@@ -32,7 +32,7 @@ public static class ModConfig
         public string Display => Kind == JsonValueKind.String ? JsonSerializer.Deserialize<string>(RawValue) ?? "" : RawValue;
     }
 
-    /// <summary>Known enum-valued keys and their choices (from the shipped comments).</summary>
+    /// <summary>Known enum-valued keys and their choices in Coop's own names: Coop ignores any other value (ModConfigChoicesTests).</summary>
     public static readonly Dictionary<string, string[]> Choices = new(StringComparer.OrdinalIgnoreCase)
     {
         ["difficulty.playerReceivedDamage"] = ["VeryEasy", "Easy", "Realistic"],
@@ -45,7 +45,8 @@ public static class ModConfig
         ["difficulty.clanMemberDeathChance"] = ["VeryEasy", "Easy", "Realistic"],
         ["difficulty.battleDeath"] = ["VeryEasy", "Easy", "Realistic"],
         ["modOptions.goldFoodInfluenceChangeInBattles"] = ["Disabled", "OneDayMax", "Enabled"],
-        ["modOptions.lordDefectionRetries"] = ["Vanilla", "Disabled", "Reduced"],
+        ["modOptions.lordDefectionRetries"] = ["Vanilla", "NeverExpire", "AlwaysRetry"],
+        ["modOptions.clansAfterKingdomDestruction"] = ["Vanilla", "KeepClans"],
     };
 
     public static string? TemplatePath(ServerPaths paths)
