@@ -430,7 +430,7 @@ its **Donate** button. If not, the board's request form is filled in for you; it
 request**.
 
 ### The two ModderLords modules
-<!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy, new character, character creation, joining player, starting troops -->
+<!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy, module validation failed, kingdom decision type, new character, character creation, joining player, starting troops -->
 
 Two small in-game modules ship with ModderLords:
 
@@ -461,6 +461,11 @@ Some mods also get a **standalone co-op compat module**: Bellum Civile (`BellumC
 (`BetterEconomy.CoopCompat`). It
 works without ModderLords, so it can be shared with players on other launchers. When the mod is on the server's list,
 ModderLords adds its compat module right after it, and installs it on players' games the same way as ModderLords Compat.
+
+Keep these two mods on **Server + Client** on the Mods tab. On **Client only** the server runs the compat module without
+its mod: Coop can then refuse players even though their mods match, with a message such as "This client syncs kingdom
+decision type … but the server does not", and the world is saved without the mod's own data. ModderLords warns about it
+in the Console when the server starts. To fix it, set the role back, and load a save backup from before the change.
 
 ## The Host tab
 <!-- help-tab: Host -->
@@ -1068,6 +1073,8 @@ On top of that channel each supported mod has its own layer:
   own. When it is loaded, ModderLords.Compat leaves its own copy of those patches off (`StandaloneBellum`) and plugs
   its chat notices and the vote deadline into the module's `Hooks` class. Bellum's player actions and prompts stay in
   ModderLords.Compat, since they need the operation plan below.
+- **The mod off the server, its module on it** (Client only or Client optional): `LaunchSession.CompanionWithoutMod` adds
+  a launch warning for each standalone module, since Coop's module list matches and only the registered types differ.
 
 General co-op fixes that are not tied to one mod live here too:
 

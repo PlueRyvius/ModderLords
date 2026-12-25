@@ -469,6 +469,38 @@ public class CompatSelectionTests : IDisposable
         Assert.Contains(messages, m => m.Contains("BellumCivile.CoopCompat is missing", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Report 00dj (2026-12-25): Bellum Civile on Client only, its co-op module still on the server, every player refused.
+    /// </summary>
+    [Theory]
+    [InlineData("BellumCivile", ServerRole.DependencyOnly, "Client only")]
+    [InlineData("BellumCivile", ServerRole.ClientOptional, "Client optional")]
+    [InlineData("BetterEconomy", ServerRole.DependencyOnly, "Client only")]
+    [InlineData("BellumCivile", ServerRole.Run, null)]
+    [InlineData("BellumCivile", ServerRole.AsShipped, null)]
+    public void A_compat_module_whose_mod_the_server_does_not_run_is_warned_about(string modId, ServerRole role, string? label)
+    {
+        var profile = new Profile { Mods = { new ProfileMod { Id = modId, Role = role, Enabled = true } } };
+        var companion = new ModSelection(Module("compat", modId + ".CoopCompat"), ServerRole.AsShipped);
+
+        var problems = LaunchSession.CompanionWithoutMod(profile, [companion]).ToList();
+
+        if (label is null) { Assert.Empty(problems); return; }
+        var problem = Assert.Single(problems);
+        Assert.StartsWith($"{modId} is set to {label},", problem);
+        Assert.Contains($"Set {modId} to Server + Client", problem);
+        // Without the co-op module on the server there is nothing to disagree with it.
+        Assert.Empty(LaunchSession.CompanionWithoutMod(profile, []));
+    }
+
+    [Fact]
+    public void A_mod_that_is_turned_off_is_not_warned_about()
+    {
+        var profile = new Profile { Mods = { new ProfileMod { Id = "BellumCivile", Role = ServerRole.DependencyOnly, Enabled = false } } };
+        Assert.Empty(LaunchSession.CompanionWithoutMod(profile,
+            [new ModSelection(Module("compat", "BellumCivile.CoopCompat"), ServerRole.AsShipped)]));
+    }
+
     [Fact]
     public void Compat_modules_are_not_part_of_the_world()
     {
