@@ -12,7 +12,14 @@ night, at `RUN_AT` (UTC), it:
    signature that comes back after its issue was closed gets a comment;
 3. **spots regressions**: a mod version, or a ModderLords, Coop or game version, that crashes far more per clean
    session than the version before it. Each is announced once;
-4. **sends a message** (Discord first) when an issue opens or comes back, or a regression is found.
+4. **lists reports written by hand** (Report a problem's Send): each new one once, by id and size. What the person
+   wrote stays on the dashboard;
+5. **counts unidentified crashes**: one line for all new crashes, failed starts and game crashes without an error
+   signature, which never get an issue, with counts by kind and the mod lists that fail most. Refused joins are left
+   out;
+6. **sends a message** (Discord first) when an issue opens or comes back, or any of 3 to 5 found something. It goes
+   out with the nightly run, not when a report arrives. If the post fails, it is sent on the next run. The first run
+   with 4 and 5 looks back 3 days, not at every old report.
 
 Python's standard library only, in Docker Compose. Grafana can run beside it for ad-hoc SQL.
 
