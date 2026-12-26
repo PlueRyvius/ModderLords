@@ -1668,13 +1668,16 @@ public partial class HostViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private async Task Stop()
     {
-        var process = _creationEngine ?? _engine;
-        if (process is null) return;
+        if ((_creationEngine ?? _engine) is { } process) await StopAsync(process, TimeSpan.FromSeconds(30));
+    }
+
+    private async Task StopAsync(IServerHost process, TimeSpan graceful)
+    {
         _stopRequested = true;
         ProfileChangeLog.Did(Profile.Name, "stop the server");
         _reportWatch?.Stopping();
         Status = Loc.T("Stopping…");
-        await process.StopAsync(TimeSpan.FromSeconds(30));
+        await process.StopAsync(graceful);
     }
 
     // ---- crash and desync reports ----------------------------------------------------------------------
@@ -2205,9 +2208,13 @@ public partial class HostViewModel : ObservableObject
     /// <summary>Make the active buffered launch log visible to a support snapshot before it is copied.</summary>
     internal void FlushSupportLogs() => _launchLog?.Flush();
 
+    /// <summary>
+    /// Stops whatever Stop would, a world being created included, before the window closes. Done at once when the
+    /// server has already exited or has not started yet.
+    /// </summary>
     public async Task OnClosingAsync()
     {
-        if (_engine is { IsRunning: true }) await _engine.StopAsync(TimeSpan.FromSeconds(20));
+        if ((_creationEngine ?? _engine) is { IsRunning: true } process) await StopAsync(process, TimeSpan.FromSeconds(20));
     }
 
     /// <summary>The running server is on a Linux machine, so closing ModderLords leaves it running.</summary>

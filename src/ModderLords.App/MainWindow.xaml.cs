@@ -15,7 +15,7 @@ namespace ModderLords.App;
 
 public partial class MainWindow : Window
 {
-    private bool _closeConfirmed;
+    private readonly StopServerThenClose _stopThenClose;
     private readonly UiState _ui;
     /// <summary>Set while the saved state is being applied, so restoring a tab or a theme is not written straight
     /// back as if the user had chosen it.</summary>
@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _stopThenClose = new StopServerThenClose(this);
         // The version comes from Directory.Build.props, so a local build shows the real number rather than 1.0.0.
         // Debug builds say so: a screenshot from an unreleased build should never look like a release.
         var v = typeof(MainWindow).Assembly.GetName().Version;
@@ -786,22 +787,20 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object sender, CancelEventArgs e)
     {
+        if (_stopThenClose.HoldsOff(e)) return;
         SaveGeometry();
         UiStateStore.Save(_ui);
+        if (_stopThenClose.Confirmed) return;
         // Unsaved list edits first: once the server question below is answered the window closes for real.
-        if (!_closeConfirmed && !ViewModel.ResolveUnsavedChanges()) { e.Cancel = true; return; }
-        if (_closeConfirmed || ViewModel.Host is not { IsRunning: true } host) return;
+        if (!ViewModel.ResolveUnsavedChanges()) { e.Cancel = true; return; }
+        if (ViewModel.Host is not { IsRunning: true } host) return;
         // A server on a Linux machine is meant to outlive ModderLords; it reconnects when ModderLords opens again.
         if (host.ServerKeepsRunning) { host.LeaveServerRunning(); return; }
         CloseAfterStoppingServer(host, e);
     }
 
-    private async void CloseAfterStoppingServer(HostViewModel host, CancelEventArgs e)
-    {
-        e.Cancel = true;
-        if (MessageBox.Show(Loc.T("The server is running. Stop it and close?"), "ModderLords", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-        await host.OnClosingAsync();
-        _closeConfirmed = true;
-        Close();
-    }
+    private async void CloseAfterStoppingServer(HostViewModel host, CancelEventArgs e) =>
+        await _stopThenClose.RunAsync(e,
+            () => MessageBox.Show(Loc.T("The server is running. Stop it and close?"), "ModderLords", MessageBoxButton.YesNo) == MessageBoxResult.Yes,
+            host.OnClosingAsync);
 }
