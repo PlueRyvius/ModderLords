@@ -10,6 +10,15 @@
       "UpdatedAt": "2026-09-02T00:00:00Z"
     },
     {
+      "Id": "Bannerlord.Diplomacy",
+      "Verdict": "Broken",
+      "TestedVersions": [ "v1.5.7" ],
+      "TestedCoopVersion": "v0.1.9",
+      "Notes": "Diplomacy. Turn it off for Coop: neither role works. With Server + Client, v1.5.7 stops the dedicated server while it loads (exit 0xE0434352, \"Past Configuration stage\"). With Client only the server starts, but the mod's war and peace changes happen on a player's own game and never reach the server: in one host's log the same peace deals were made over and over, one of them 118 times. Its other features have not been tested. From players' reports on Coop v0.1.9 and game v1.5.7.",
+      "Url": "https://github.com/DiplomacyTeam/Bannerlord.Diplomacy",
+      "UpdatedAt": "2026-12-25T00:00:00Z"
+    },
+    {
       "Id": "Bannerlord.EncyclopediaExtender",
       "Verdict": "Unknown",
       "TestedVersions": [],
