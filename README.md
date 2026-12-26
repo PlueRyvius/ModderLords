@@ -1019,8 +1019,8 @@ refused launch or a mod left off the server), then creates a redacted support ZI
 the form. Nothing is uploaded automatically. GitHub issues and attachments are public, so review the ZIP before
 posting it. Saves are never included unless you choose one, are packaged separately, and cannot be captured while
 the server is running. **Send to ModderLords** instead uploads the same redacted ZIP, never a save, to the
-ModderLords maintainer only; it is not public and is deleted after 30 days. You get an id (such as
-`7k2m-q9xd-0hfa-3wvz`, also copied to the clipboard) to quote in a GitHub issue.
+ModderLords maintainer only; it is not public, is stored with the time it was sent, and is
+deleted after 30 days. You get an id (such as `7k2m-q9xd-0hfa-3wvz`, also copied to the clipboard) to quote in a GitHub issue.
 
 ---
 

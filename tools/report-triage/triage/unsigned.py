@@ -29,8 +29,15 @@ def handwritten(db, today=None):
         ORDER BY b.uploaded, b.id""", (since,)).fetchall()
 
 
+def sent_at(uploaded):
+    """Discord's own markup for a time, which each reader sees in their time zone; the day alone where only that was kept."""
+    if "T" not in (uploaded or ""):
+        return uploaded
+    return f"<t:{int(dt.datetime.fromisoformat(uploaded.replace('Z', '+00:00')).timestamp())}:f>"
+
+
 def handwritten_line(b):
-    return f"`{b['id']}`, {max(1, round((b['bytes'] or 0) / 1024))} KB, {b['uploaded']}"
+    return f"`{b['id']}`, {max(1, round((b['bytes'] or 0) / 1024))} KB, {sent_at(b['uploaded'])}"
 
 
 def unidentified_line(db, today=None):

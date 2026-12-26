@@ -423,28 +423,33 @@ async function uploadBundle(request, env, who, id, reply) {
   if (busy) return reply(429, { error: busy }, { "Retry-After": "3600" });
 
   const key = id ?? bundleId();
-  await bucket.put(objectKey(key), body, { httpMetadata: { contentType: "application/zip" }, customMetadata: { uploaded: day } });
+  // Logs a person chose to send keep the time they came. A crash's logs keep only the day, like its report: the app's
+  // README promises that. Both compare as text with a day, so a row's age is worked out the same way.
+  const uploaded = id ? day : new Date().toISOString().slice(0, 19) + "Z";
+  await bucket.put(objectKey(key), body, { httpMetadata: { contentType: "application/zip" }, customMetadata: { uploaded } });
   if (id) await db.prepare("UPDATE report_bundles SET bytes = ?, uploaded = ? WHERE id = ?").bind(body.length, day, id).run();
-  else await db.prepare("INSERT INTO report_bundles (id, report_id, received, bytes, uploaded) VALUES (?, NULL, ?, ?, ?)").bind(key, day, body.length, day).run();
+  else await db.prepare("INSERT INTO report_bundles (id, report_id, received, bytes, uploaded) VALUES (?, NULL, ?, ?, ?)").bind(key, day, body.length, uploaded).run();
   // A summary for the dashboard. Best effort: an upload never fails because its ZIP could not be read.
   const summary = await summarize(body);
   if (summary) {
     await db.prepare("INSERT OR REPLACE INTO bundle_summaries (id, summary) VALUES (?, ?)").bind(key, JSON.stringify(summary)).run()
       .catch(() => {});
   }
-  if (!id) await flagDiscord(env, handSentLine(key, summary), DASHBOARD_BUNDLES);
+  if (!id) await flagDiscord(env, handSentLine(key, uploaded, summary), DASHBOARD_BUNDLES);
   return reply(201, { id: key, report: reportId != null });
 }
 
 /**
  * The Discord line for logs a person sent with "I have a problem". Senders are told only the maintainer can read them
  * and that they are deleted after 30 days, so nothing they wrote goes in it, only that they wrote something. The ZIP's
- * contents come from a stranger, so its mode and version are used only when they look like one.
+ * contents come from a stranger, so its mode and version are used only when they look like one. <t:N:f> is Discord's
+ * own markup: each reader sees the time in their own time zone.
  */
-function handSentLine(id, summary) {
+function handSentLine(id, uploaded, summary) {
   const mode = { Host: "a host", Player: "a player" }[summary?.mode] ?? "someone";
   const version = /^\d{1,4}(\.\d{1,5}){1,3}$/.test(summary?.modderLords ?? "") ? ` on ModderLords ${summary.modderLords}` : "";
-  return `Problem report from ${mode}${version}: \`${id}\`${summary?.description ? ", with a description" : ""}`;
+  const sent = `<t:${Math.floor(Date.parse(uploaded) / 1000)}:f>`;
+  return `Problem report from ${mode}${version}: \`${id}\`, sent ${sent}${summary?.description ? ", with a description" : ""}`;
 }
 
 /** The maintainer's list of stored ZIPs. Deletes what is past BUNDLE_DAYS, and ids that never got their logs. */

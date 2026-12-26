@@ -174,7 +174,8 @@ on the Server tab (`src/reports.js`; the app side is `src/ModderLords.Core/Repor
 | `GET /reports/<id>/bundle` | Maintainer only: downloads one ZIP. |
 
 - Nothing about the sender is stored: not the IP, not its hash. The rate limits (10 an hour and 40 a day per sender,
-  5,000 a day in all) count the salted IP hash in KV, which expires on its own. A report keeps the day it arrived.
+  5,000 a day in all) count the salted IP hash in KV, which expires on its own. A report keeps the day it arrived,
+  and so do its logs; logs sent on their own keep the time too, for the Discord flag and the dashboard.
 - Mod sets are grouped by a hash of the mod ids and versions in load order.
 - `ServerReportTests` in the C# tests checks the app's limits match `MAX` here.
 - As a ZIP arrives, the intake reads a few small files the app wrote into it (`src/bundle-summary.js`): the player's own words
