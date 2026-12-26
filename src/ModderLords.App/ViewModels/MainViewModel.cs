@@ -3133,6 +3133,17 @@ public sealed class HostColumnWidthConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
 }
 
+/// <summary>Shows the Server tab's note while the server cannot use the join port typed there (ServerSettings.VisibilityHoldsJoinPort).
+/// Takes the join port, Steam, visibility and whether the server is on another machine.</summary>
+public sealed class JoinPortNoteConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        values is [int port, bool steam, ServerVisibility visibility, bool remote] && !remote
+        && new ServerSettings { JoinPort = port, Steam = steam, Visibility = visibility }.VisibilityHoldsJoinPort
+            ? Visibility.Visible : Visibility.Collapsed;
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+}
+
 public sealed class InverseBoolToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => value is true ? Visibility.Collapsed : Visibility.Visible;

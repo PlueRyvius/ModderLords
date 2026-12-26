@@ -462,7 +462,7 @@ switch (cmd)
         var runner = new ModderLords.Core.Smoke.SmokeRunner(new ModderLords.Core.Smoke.SmokeOptions
         {
             GameRoot = client.GameRoot,
-            JoinPort = profile.Server.JoinPort,
+            JoinPort = profile.Server.JoinPortInUse,
             SteadyFor = TimeSpan.FromSeconds(steady),
             CloseClientWhenDone = !opts.ContainsKey("keep-client"),
             ReportRoot = Path.Combine(ProfileStore.RootDir, "smoke"),
@@ -699,6 +699,13 @@ switch (cmd)
             Console.WriteLine("[ModderLords] WARNING Bellum 1.3.1 adapters enabled for this isolated validation process only; production flags remain false");
         }
 
+        // --port is the ENGINE port. JoinPort is the Coop port clients dial, a different number entirely (7210
+        // against 4200 by default), and assigning one to the other both misdirects clients and rewrites the user's
+        // server-config.json behind their back. Keep what is configured unless --join-port says otherwise.
+        var configured = ServerConfig.Read(paths.ServerConfigPath);
+        var adHocSettings = configured?.Settings ?? new ServerSettings();
+        if (int.TryParse(opts.GetValueOrDefault("join-port"), out var joinPort)) adHocSettings.JoinPort = joinPort;
+
         var plan = new LaunchPlan
         {
             Paths = paths,
@@ -706,6 +713,7 @@ switch (cmd)
             EnginePort = int.TryParse(opts.GetValueOrDefault("port"), out var port) ? port : 7210,
             Region = opts.GetValueOrDefault("region") ?? "EU",
             SaveName = opts.GetValueOrDefault("save"),
+            ServeFromConfigFile = adHocSettings.JoinPort != ServerSettings.CoopJoinPort,
             Visibility = diagnosticData is null ? null : ModderLords.Core.Profiles.ServerVisibility.None,
             ExtraEnvironment = extraEnv,
         };
@@ -750,12 +758,6 @@ switch (cmd)
         }
         // The official server chooses its save from server-config.json. Render the ad-hoc request explicitly so a
         // previous run cannot make --create-world load an unrelated old campaign (or make --save load the wrong one).
-        var configured = ServerConfig.Read(paths.ServerConfigPath);
-        var adHocSettings = configured?.Settings ?? new ServerSettings();
-        // --port is the ENGINE port. JoinPort is the Coop port clients dial, a different number entirely (7210
-        // against 4200 by default), and assigning one to the other both misdirects clients and rewrites the user's
-        // server-config.json behind their back. Keep what is configured unless --join-port says otherwise.
-        if (int.TryParse(opts.GetValueOrDefault("join-port"), out var joinPort)) adHocSettings.JoinPort = joinPort;
         if (diagnosticData is not null) adHocSettings.Steam = false;
         // --compat is intentionally driven by the existing server-config.json. Preserve its save name when no
         // explicit --save was supplied. World creation is the one exception: it names a scratch save that Coop makes

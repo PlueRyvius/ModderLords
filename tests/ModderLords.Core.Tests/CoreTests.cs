@@ -146,6 +146,49 @@ public class LaunchPlanTests
         Assert.Equal("0", env["DOTNET_MULTILEVEL_LOOKUP"]);
         Assert.DoesNotContain("pw", plan.Describe());
     }
+
+    [Fact]
+    public void A_join_port_of_the_hosts_own_leaves_the_save_and_password_to_the_config_file()
+    {
+        // /coopsave puts Coop's server in its "in-game Host" mode, which listens on UDP 4200 whatever the file says.
+        var plan = new LaunchPlan { Paths = ServerPaths.Create(@"C:\srv"), ModuleIds = ["Native", "Coop"], SaveName = "my save", Password = "pw", ServeFromConfigFile = true };
+
+        foreach (var args in new[] { plan.Arguments(), plan.WithEnvironment("MODDERLORDS_X", "1").Arguments() })
+        {
+            Assert.DoesNotContain("/coopsave", args);
+            Assert.DoesNotContain("/cooppassword", args);
+        }
+        Assert.Equal("my save", plan.WithEnvironment("MODDERLORDS_X", "1").SaveName);
+    }
+
+    [Theory]
+    [InlineData(4200, true, ServerVisibility.FriendsOnly, null, 4200, false)]
+    [InlineData(4277, true, ServerVisibility.Public, null, 4277, false)]
+    [InlineData(4277, false, ServerVisibility.None, null, 4277, false)]
+    [InlineData(4277, true, ServerVisibility.FriendsOnly, null, 4200, true)]
+    [InlineData(4277, true, ServerVisibility.None, null, 4200, true)]
+    [InlineData(4277, true, ServerVisibility.None, "box", 4277, false)]
+    public void Steam_visibility_wins_over_the_join_port_and_the_host_is_told(int port, bool steam, ServerVisibility visibility, string? remote, int used, bool told)
+    {
+        var server = new ServerSettings { JoinPort = port, Steam = steam, Visibility = visibility, RemoteHost = remote };
+
+        Assert.Equal(used, server.JoinPortInUse);
+        var message = LaunchSession.JoinPortMessage(server);
+        Assert.Equal(told, message is not null);
+        if (told) Assert.Contains("UDP 4200, not 4277", message);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(70000, true)]
+    [InlineData(4277, false)]
+    public void A_join_port_nobody_can_reach_stops_the_launch(int port, bool blocked)
+    {
+        var paths = ServerPaths.Create(Path.Combine(Path.GetTempPath(), "ml-no-server"));
+
+        foreach (var onThisPc in new[] { true, false })
+            Assert.Equal(blocked, Preflight.Run(paths, port, 7210, false, onThisPc).Any(p => p.Blocking && p.Message.Contains("between 1 and 65535")));
+    }
 }
 
 public class LoadOrderTests

@@ -956,7 +956,7 @@ public static class InGameTestRun
         var runner = new Core.Smoke.SmokeRunner(new Core.Smoke.SmokeOptions
         {
             GameRoot = client.GameRoot,
-            JoinPort = profile.Server.JoinPort,
+            JoinPort = profile.Server.JoinPortInUse,
             SteadyFor = TimeSpan.Zero,
             // Still wait for the server to list the player on the map, but not the 15 s guess after it: the run's setup
             // waits for Coop's own join-finished signal on the player's game.

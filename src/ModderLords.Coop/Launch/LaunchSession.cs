@@ -645,6 +645,7 @@ public sealed class LaunchSession
             if (profile.CompatGuards) extraEnv["MODDERLORDS_SERVER_NAME"] = profile.Server.ServerName.Trim();
             else messages.Add("WARNING server name: shown only with Server guards on (the guards module advertises it); players see the Steam name");
         }
+        if (JoinPortMessage(profile.Server) is { } portMessage) messages.Add(portMessage);
         var plan = new LaunchPlan
         {
             Paths = paths,
@@ -653,11 +654,18 @@ public sealed class LaunchSession
             Region = profile.Server.Region,
             SaveName = string.IsNullOrWhiteSpace(profile.SaveName) ? null : profile.SaveName,
             Password = string.IsNullOrEmpty(profile.Server.Password) ? null : profile.Server.Password,
+            ServeFromConfigFile = profile.Server.JoinPortInUse != ServerSettings.CoopJoinPort,
             Visibility = profile.Server.Visibility,
             ExtraEnvironment = extraEnv,
         };
         return new Prepared(paths, catalog, selections, order, overlayPlan, plan, messages) { OperationPlan = operationPlan, ClientOptional = clientOptional };
     }
+
+    /// <summary>What the Console says when the server cannot use the profile's join port; null when it can.</summary>
+    public static string? JoinPortMessage(ServerSettings server) => !server.VisibilityHoldsJoinPort ? null
+        : $"WARNING join port: the server listens on UDP {ServerSettings.CoopJoinPort}, not {server.JoinPort}. Coop can only use another port "
+          + "when Steam visibility is Public or Steam discoverability is off (Server tab). Players and port forwarding need "
+          + $"{ServerSettings.CoopJoinPort}.";
 
     /// <summary>
     /// Tells the server about a character takeover still waiting beside the save it is about to load. The server's

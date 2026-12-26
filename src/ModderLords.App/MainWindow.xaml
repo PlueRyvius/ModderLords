@@ -679,6 +679,7 @@
                             <CheckBox IsChecked="{Binding Profile.Server.TraceBandits}" />
                         </StackPanel>
                     </UniformGrid>
+                    <controls:JoinPortNote Margin="0,12,0,0" />
                     <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource WarningForeground}" TextWrapping="Wrap"
                                Text="{l:T 'Leave the Trace switches off for normal play. They make the engine print hundreds of thousands of lines a second: the launch log grows by gigabytes a minute and the machine slows down. They are for chasing a specific bug, then turning back off.'}" />
                     <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap"
