@@ -12,7 +12,8 @@ dotnet run --project src/ModderLords.Foundry
 | Tab | Works now | Not built |
 |---|---|---|
 | **Needs you** | Decisions, failures, and mods a Coop update will break | |
-| **New mods** | Add a mod, assess it, second pass, decide; write the board text | Build, Prove and Ship |
+| **Requested online** | What people asked for on the donation board and in the app, one line per mod; add one or open its page | Dismissing a line |
+| **New mods** | Add a mod, assess it, second pass, decide; write the board text and feature list; mark what works; publish to the board | Build, Prove and Ship; setting a feature's state from in-game tests |
 | **Maintenance** | Code check against a Coop or game update; support level; last in-game test | Checking for mod updates; starting in-game tests |
 | **Kit and rules** | The patterns, and the house rules | The shared kit itself |
 | **Activity** | Every job sent to Claude, with progress and Cancel | |
@@ -32,20 +33,45 @@ dotnet run --project src/ModderLords.Foundry
 `AssessmentCheck` stands between these steps: a table with a row that has no known pattern, place, fix or test does not
 reach a decision. It proves that the table is complete, not that it is right.
 
-### Board text
+### Board text, status and the donation board
 
-The donation board (`worker/commissions`) can show, under a mod's card, why the job is small, medium or large. Once a
-mod has reached Decide, **Write board text** asks Claude for that short public version: what the mod does, why it is
-its size, the work in numbers and what may be switched off in Coop. It is written from the finished table only, and it
-leaves out the author and their permissions, the recommendation, the open questions and anything about other people's
-patches.
+A mod's page has four tabs: **Summary**, **Status**, **Table** and **Board text**.
 
-The text lands in the mod's folder as `board.json` and shows in a box you can edit. **Copy for the board** checks it
-against the board's limits (`BoardText.Problems`), saves it and copies it; you paste it into the mod's form on the
-board's admin page. The Foundry sends nothing to the board and holds none of its sign-ins. Writing it does not change
-the mod's step or your decision.
+The donation board (`worker/commissions`) can show, under a mod's card, why the job is small, medium or large, and how
+many of its features work in Coop. Once a mod has reached Decide, **Write board text** asks Claude for two files, made
+from the finished table only:
 
-### What runs without a click
+- `board.json`: what the mod does, why it is its size, the work in numbers and what may be switched off in Coop.
+- `features.json`: the table's rows grouped under names a player would use, such as "Settings follow the host". Rows
+  that need nothing done are left out.
+
+Both leave out the author and their permissions, the recommendation, the open questions and anything about other
+people's patches. Writing them does not change the mod's step or your decision.
+
+**Board text** shows the text in a box you can edit. **Accept and publish** checks it against the board's limits
+(`BoardText.Problems`), saves it and sends it to the board with the mod's size, and the feature list when there is one.
+**Status** lists the features; you set each one to Not started, In progress, Working, Off in Coop or Blocked, with an
+optional public note, and **Publish status** sends that list alone. Asking for the board text again keeps the states
+you set.
+
+The board finds the mod by **the mod's page** (its Nexus or Workshop link), else by name. A mod the board does not
+have is added hidden, so nothing shows publicly until you set its status on the board's admin page. Publishing never
+touches donations, statuses or author notes.
+
+### Requested online
+
+The tab merges the board's requests with the app's suggestions (`worker/compat-intake`, `/suggestions`), one line per
+mod, most asked first. Only the name, the link and the count are read. **Add** takes a Workshop or GitHub link straight
+into intake; a Nexus mod opens its page, since the download needs a sign-in. A mod already in the Foundry says so.
+
+### The board's key
+
+Reading requests and publishing use the board's `FOUNDRY_KEY` (`worker/commissions/src/api.js`), which can do only
+those two things. On this PC it is the one line of `%USERPROFILE%\modderlords-foundry-board-key.txt`: in the user's
+profile, not in the Foundry's folder. Without it the app's suggestions still show and publishing says where the key
+belongs. `MODDERLORDS_BOARD` points the Foundry at a board run locally.
+
+## What runs without a click
 
 Many Coop problems start with the world, the engine or the server, not a player. Two things make sure they are looked at:
 
@@ -130,7 +156,7 @@ code, so it stays out of this repository.
 ## Checking the UI without using the desktop
 
 ```powershell
-ModderLordsFoundry.exe --snapshot <folder> [--check] [--light] [--assess <path>]
+ModderLordsFoundry.exe --snapshot <folder> [--check] [--light] [--mod-tab <n>] [--assess <path>]
 ```
 
-This saves a picture of every tab with the window off screen. `--assess` needs a listening chat.
+This saves a picture of every tab with the window off screen. `--mod-tab` opens that tab of the mod's page (0 is Summary). `--assess` needs a listening chat.

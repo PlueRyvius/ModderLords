@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -65,6 +66,24 @@ public sealed class ModVm(ModStatus status) : Observable
     public string BoardText { get; set; } = "";
     public bool CanWriteBoard => Busy.Length == 0 && HasAssessment && Problems.Count == 0 && Status.Step >= Step.Decide;
     public string BoardLabel => BoardText.Length > 0 ? "Write it again" : "Write board text";
+    public bool HasBoardText => BoardText.Trim().Length > 0;
+    /// <summary>The mod's Nexus or Workshop page: how the board knows which mod this is.</summary>
+    public string Page { get => Status.Page; set { if (Status.Page == value.Trim()) return; Status.Page = value.Trim(); Changed?.Invoke(this); Raise(); } }
+    public string Published => Status.PublishedAt is { } at ? $"Last published {at:d MMM, HH:mm}" : "Not published yet";
+    /// <summary>Raised when the page or a feature's state or note is edited, so it can be saved.</summary>
+    public event Action<ModVm>? Changed;
+    public ObservableCollection<FeatureVm> Features { get; } = [];
+    public bool HasFeatures => Features.Count > 0;
+    public string ProgressTitle { get { var (working, total, _) = Feature.Progress(FeatureList); return $"{working} of {total}"; } }
+    public string ProgressRest { get { var (_, _, rest) = Feature.Progress(FeatureList); return "working" + (rest.Length > 0 ? " · " + rest : ""); } }
+    public double ProgressPercent { get { var (working, total, _) = Feature.Progress(FeatureList); return total == 0 ? 0 : 100.0 * working / total; } }
+    public IReadOnlyList<Feature> FeatureList => Features.Select(f => f.Feature).ToList();
+    public void LoadFeatures(IEnumerable<Feature> list)
+    {
+        Features.Clear();
+        foreach (var f in list) Features.Add(new(f, () => { Changed?.Invoke(this); Raise(nameof(ProgressTitle)); Raise(nameof(ProgressRest)); Raise(nameof(ProgressPercent)); }));
+        Refresh();
+    }
     public string History => string.Join("\n", Status.Decisions.Select(d => $"{d.At:d MMM yyyy}  {d.What}"));
 
     private int Count(string pattern) => Assessment?.Rows.Count(r => r.Pattern == pattern) ?? 0;
@@ -81,6 +100,37 @@ public sealed class ModVm(ModStatus status) : Observable
 }
 
 public sealed record AreaVm(string Name, string Answer);
+
+/// <summary>One feature on the Status tab. The state and the note are the user's to set.</summary>
+public sealed class FeatureVm(Feature feature, Action changed) : Observable
+{
+    public Feature Feature { get; } = feature;
+    public static IReadOnlyList<string> StateNames { get; } = Feature.States.Select(Feature.Name).ToList();
+    public string Label => Feature.Label;
+    public string Detail => Feature.Rows.Count == 1 ? "1 row" : $"{Feature.Rows.Count} rows";
+    public string State
+    {
+        get => Feature.Name(Feature.State);
+        set { var state = Feature.States.FirstOrDefault(s => Feature.Name(s) == value); if (state == null || state == Feature.State) return; Feature.State = state; Raise(); Raise(nameof(Look)); changed(); }
+    }
+    public string Look => Feature.State;
+    public string Note { get => Feature.Note; set { if (Feature.Note == value) return; Feature.Note = value; Raise(); changed(); } }
+}
+
+/// <summary>One line of the Requested online tab.</summary>
+public sealed class AskedVm(Asked asked, ModVm? mod)
+{
+    public Asked Asked { get; } = asked;
+    public ModVm? Mod { get; } = mod;
+    public string Name => Asked.Name;
+    public string Detail => $"{Board.Site(Asked.Link)} · asked {(Asked.Count == 1 ? "once" : $"{Asked.Count} times")} · {(Asked.OnBoardForm && Asked.InApp ? "board and app" : Asked.InApp ? "app" : "board")}"
+        + (Asked.BoardStatus.Length > 0 ? $" · on the board ({Asked.BoardStatus.Replace('_', ' ')})" : "");
+    /// <summary>A Workshop or GitHub link goes straight into intake; anything else has to be downloaded by hand first.</summary>
+    public bool CanAdd => Board.Site(Asked.Link) is "Workshop" or "GitHub";
+    public string State => Mod != null ? "In Foundry" : Asked.Link.Length == 0 ? "No link" : CanAdd ? "New" : "Needs the download";
+    public string Look => Mod != null ? "working" : CanAdd ? "not_started" : "off";
+    public string Action => Mod != null ? "Open" : CanAdd ? "Add" : Asked.Link.Length > 0 ? "Open page" : "";
+}
 
 public sealed class RowVm(MapRow row)
 {
@@ -174,6 +224,16 @@ public sealed class MainViewModel : Observable
     public ObservableCollection<JobVm> Jobs { get; } = [];
     public IReadOnlyList<ProductVersion> CoopVersions { get; private set; } = [];
     public IReadOnlyList<Pattern> AllPatterns => Patterns.All;
+    /// <summary>The New mods tab's place in the window. Maintenance follows it.</summary>
+    public const int ModsTab = 2;
+    public ObservableCollection<AskedVm> AskedMods { get; } = [];
+    private string _askedNote = "Not checked yet";
+    public string AskedNote { get => _askedNote; set => Set(ref _askedNote, value); }
+    private int _modTab;
+    /// <summary>Which of a mod's own tabs is open: Summary, Status, Table, Board text.</summary>
+    public int ModTab { get => _modTab; set => Set(ref _modTab, value); }
+    private readonly Board _board = new(new HttpClient());
+    private bool _asking, _publishing;
 
     private ProductVersion? _from, _to;
     public ProductVersion? From { get => _from; set => Set(ref _from, value); }
@@ -195,6 +255,7 @@ public sealed class MainViewModel : Observable
     public bool Connected { get => _connected; set => Set(ref _connected, value); }
     private int _tab;
     public int Tab { get => _tab; set => Set(ref _tab, value); }
+    public string AskedHeader => AskedMods.Count == 0 ? "Requested online" : $"Requested online ({AskedMods.Count(a => a.Mod == null)} new)";
     public string NeedsYouHeader => Cards.Count == 0 ? "Needs you" : $"Needs you ({Cards.Count})";
     public string FolderText => _store.Root;
 
@@ -216,6 +277,10 @@ public sealed class MainViewModel : Observable
     public Command CancelJob { get; }
     public Command WriteBoard { get; }
     public Command CopyBoard { get; }
+    public Command PublishBoard { get; }
+    public Command PublishStatus { get; }
+    public Command RefreshAsked { get; }
+    public Command UseAsked { get; }
 
     public MainViewModel(FoundryStore store)
     {
@@ -239,6 +304,10 @@ public sealed class MainViewModel : Observable
         OpenFolder = new(() => Open(_store.Root));
         WriteBoard = new(() => { if (Mod is { CanWriteBoard: true } m) _ = RequestAsync(m, "board"); });
         CopyBoard = new(CopyBoardText);
+        PublishBoard = new(async () => await PublishAsync(text: true));
+        PublishStatus = new(async () => await PublishAsync(text: false));
+        RefreshAsked = new(async () => await RefreshAskedAsync());
+        UseAsked = new(async p => { if (p is AskedVm a) await UseAskedAsync(a); });
         Connect = new(() => Open(_requests.ConnectLink));
         CopyConnect = new(() => { Clipboard.SetText(_requests.ConnectMessage); Status = "Copied. Paste it into any Claude Code chat on this PC."; });
         CheckCoop = new(async () => await CheckAllAsync(Installs.Coop));
@@ -255,6 +324,7 @@ public sealed class MainViewModel : Observable
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
         Tick();
+        _ = RefreshAskedAsync();
     }
 
     private void Reload()
@@ -282,7 +352,8 @@ public sealed class MainViewModel : Observable
     private ModVm LoadMod(ModStatus status)
     {
         var vm = new ModVm(status);
-        try { vm.Load(_store.LoadAssessment(status.Id), _store.LoadBackground(status.Id)); vm.BoardText = _store.LoadBoard(status.Id); }
+        vm.Changed += SaveEdits;
+        try { vm.Load(_store.LoadAssessment(status.Id), _store.LoadBackground(status.Id)); vm.BoardText = _store.LoadBoard(status.Id); vm.LoadFeatures(_store.LoadFeatures(status.Id)); }
         catch (InvalidDataException ex) { status.Attention = Attention.Failed; status.Note = ex.Message; }
         return vm;
     }
@@ -293,7 +364,7 @@ public sealed class MainViewModel : Observable
         foreach (var m in Mods)
         {
             if (m.Busy.Length > 0) continue;
-            Command show = new(() => { Mod = m; Tab = 1; });
+            Command show = new(() => { Mod = m; Tab = ModsTab; });
             if (m.Status.Attention == Attention.Failed) Cards.Add(new($"{m.Title} stopped", m.Status.Note, "Look at it", show));
             else if (m.Status.Attention == Attention.NeedsYou && m.Outdated)
                 Cards.Add(new($"{m.Title} needs assessing again", "The Foundry now asks for more than its assessment answers.", "Open", show));
@@ -302,7 +373,7 @@ public sealed class MainViewModel : Observable
             else if (m.Status.Attention == Attention.NeedsYou) Cards.Add(new($"{m.Title} is ready to assess", "Claude reads the code and fills in the table, then a second pass looks for anything missed.", "Open", show));
         }
         foreach (var s in Shipped.Where(s => s.Mod.Support != SupportLevel.Retired && s.Result is { WillBreak: true }))
-            Cards.Add(new($"{s.Name} will break", s.Headline, "See what is missing", new(() => { ShippedMod = s; Tab = 2; })));
+            Cards.Add(new($"{s.Name} will break", s.Headline, "See what is missing", new(() => { ShippedMod = s; Tab = ModsTab + 1; })));
         Raise(nameof(NeedsYouHeader));
     }
 
@@ -318,8 +389,9 @@ public sealed class MainViewModel : Observable
             var vm = LoadMod(added);
             Mods.Insert(0, vm);
             Mod = vm;
-            Tab = 1;
+            Tab = ModsTab;
             Input = "";
+            GuessPage(vm);
             Status = $"Added {added.Name}";
             BuildCards();
         }
@@ -327,7 +399,7 @@ public sealed class MainViewModel : Observable
         finally { _adding = false; }
     }
 
-    public async Task AddPathAsync(string path) { Input = path; Tab = 1; await AddAsync(); }
+    public async Task AddPathAsync(string path) { Input = path; Tab = ModsTab; await AddAsync(); }
 
     private async Task RequestAsync(ModVm mod, string kind)
     {
@@ -411,9 +483,94 @@ public sealed class MainViewModel : Observable
     {
         if (!result.Ok) { Status = $"The board text for {mod.Title} was not written: {result.Detail}"; return; }
         mod.BoardText = _store.LoadBoard(mod.Status.Id);
-        var problems = BoardText.Problems(mod.BoardText, mod.Total);
-        Status = problems.Count == 0 ? $"The board text for {mod.Title} is ready to read." : $"The board text for {mod.Title} needs a fix: {problems[0]}";
+        IReadOnlyList<string> problems = BoardText.Problems(mod.BoardText, mod.Total);
+        try
+        {
+            var features = _store.LoadFeatures(mod.Status.Id);
+            mod.LoadFeatures(features);
+            if (problems.Count == 0) problems = Feature.Problems(features, mod.Total);
+        }
+        catch (InvalidDataException ex) { problems = [ex.Message]; }
+        Status = problems.Count == 0 ? $"The board text and feature list for {mod.Title} are ready to read." : $"The board text for {mod.Title} needs a fix: {problems[0]}";
         mod.Refresh();
+    }
+
+    private void SaveEdits(ModVm mod)
+    {
+        _store.Save(mod.Status);
+        if (mod.HasFeatures) _store.SaveFeatures(mod.Status.Id, mod.FeatureList);
+    }
+
+    /// <summary>Sends the mod to the donation board: with <paramref name="text"/>, its size and "why it's this size"
+    /// text as accepted here, plus the feature list when there is one; without, the feature list alone.</summary>
+    private async Task PublishAsync(bool text)
+    {
+        if (Mod is not { } mod || _publishing) return;
+        IReadOnlyList<string> problems = text ? BoardText.Problems(mod.BoardText, mod.Total) : [];
+        if (problems.Count == 0 && mod.HasFeatures) problems = Feature.Problems(mod.FeatureList, mod.Total);
+        if (problems.Count == 0 && !text && !mod.HasFeatures) problems = ["There is no feature list yet."];
+        if (problems.Count > 0) { Status = "Not published: " + problems[0]; return; }
+        _publishing = true;
+        try
+        {
+            if (text) _store.SaveBoard(mod.Status.Id, mod.BoardText);
+            Status = $"Publishing {mod.Title}…";
+            var result = await _board.PublishAsync(mod.Title, mod.Page, text ? mod.Assessment?.Size : null, text ? mod.BoardText : null,
+                mod.HasFeatures ? Feature.ForBoard(mod.FeatureList) : null);
+            if (!result.Ok) { Status = $"Not published. {(result.Problem.StartsWith("The board's key") ? result.Problem : "The board: " + result.Problem)}"; return; }
+            mod.Status.PublishedAt = DateTimeOffset.Now;
+            _store.Save(mod.Status);
+            mod.Refresh();
+            Status = result.Created ? $"{mod.Title} was added to the board as hidden. Set its status on the board's admin page when it should show."
+                : result.Status == "hidden" ? $"Published. {mod.Title} is hidden on the board, so nobody sees it yet."
+                : $"Published. {mod.Title} is live on the board.";
+        }
+        finally { _publishing = false; }
+    }
+
+    private async Task RefreshAskedAsync()
+    {
+        if (_asking) return;
+        _asking = true;
+        AskedNote = "Checking…";
+        try
+        {
+            var result = await _board.AskedAsync();
+            AskedMods.Clear();
+            foreach (var a in result.Mods) AskedMods.Add(new(a, Mods.FirstOrDefault(m => Same(m, a))));
+            foreach (var m in Mods) GuessPage(m);
+            Raise(nameof(AskedHeader));
+            AskedNote = $"Checked {DateTime.Now:HH:mm}" + (result.Problem.Length > 0 ? ". " + result.Problem : "");
+        }
+        catch (Exception ex) { AskedNote = "Could not check: " + ex.Message; }
+        finally { _asking = false; }
+    }
+
+    private static string Plain(string name) => new(name.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+    private static bool Same(ModVm mod, Asked asked) =>
+        (mod.Page.Length > 0 && Board.Match(null, mod.Page) == Board.Match(null, asked.Link)) || (Plain(mod.Title).Length > 0 && Plain(mod.Title) == Plain(asked.Name));
+
+    /// <summary>Fills in a mod's page when it is not set: the link it was added from, else the page of the request with its name.</summary>
+    private void GuessPage(ModVm mod)
+    {
+        if (mod.Page.Length > 0) return;
+        if (Board.Site(mod.Status.Source) is "Nexus" or "Workshop") mod.Page = mod.Status.Source;
+        else if (AskedMods.FirstOrDefault(a => a.Asked.Link.Length > 0 && Plain(a.Name) == Plain(mod.Title)) is { } asked) mod.Page = asked.Asked.Link;
+    }
+
+    private async Task UseAskedAsync(AskedVm asked)
+    {
+        if (asked.Mod is { } mod) { Mod = mod; Tab = ModsTab; return; }
+        if (asked.CanAdd)
+        {
+            await AddPathAsync(asked.Asked.Link);
+            await RefreshAskedAsync();
+            return;
+        }
+        if (asked.Asked.Link.Length == 0) return;
+        Open(asked.Asked.Link);
+        Tab = ModsTab;
+        Status = $"Download {asked.Name} from its page, then drop the zip on this window.";
     }
 
     /// <summary>Saves the text as edited and copies it. Text the board would refuse or cut is not copied.</summary>

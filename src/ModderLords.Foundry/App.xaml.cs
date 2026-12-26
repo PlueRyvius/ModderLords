@@ -29,7 +29,7 @@ public partial class App : Application
         new ResourceDictionary { Source = new Uri($"Themes/{(dark ? "Dark" : "Light")}.xaml", UriKind.Relative) };
 
     /// <summary>Saves a picture of every tab with the window off screen, so the UI can be checked without taking over the desktop.
-    /// --check runs the Coop check first; --assess &lt;path&gt; adds a mod and waits for Claude to assess it.</summary>
+    /// --check runs the Coop check first; --mod-tab &lt;n&gt; opens that tab of the mod's page (0 is Summary); --assess &lt;path&gt; adds a mod and waits for Claude to assess it.</summary>
     private static async Task SnapshotAsync(MainWindow window, MainViewModel vm, string folder, string[] args)
     {
         Directory.CreateDirectory(folder);
@@ -48,6 +48,8 @@ public partial class App : Application
             vm.Assess.Execute(null);
             while (vm.Mod is { Status.Attention: Attention.Working }) await Task.Delay(1000);
         }
+        var modTab = Array.IndexOf(args, "--mod-tab");
+        if (modTab >= 0 && modTab + 1 < args.Length && int.TryParse(args[modTab + 1], out var open)) vm.ModTab = open;
         for (var tab = 0; tab < window.Tabs.Items.Count; tab++)
         {
             window.Tabs.SelectedIndex = tab;

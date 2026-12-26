@@ -124,6 +124,39 @@
                 </ScrollViewer>
             </TabItem>
 
+            <TabItem Header="{Binding AskedHeader}" Tag="requested">
+                <DockPanel Margin="10" TextElement.FontWeight="Normal">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshAsked}" />
+                        <StackPanel>
+                            <TextBlock Text="Requested online" FontSize="16" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{Binding AskedNote}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" Text="What people asked for on the donation board and in the app, one line per mod, most asked first. Only the mod's name and link are read here; what a sender wrote about themselves stays on the board's admin page." />
+                    <TextBlock DockPanel.Dock="Top" Text="Nothing has been asked for yet." Margin="0,8" Visibility="{Binding AskedMods.Count, Converter={StaticResource Show}, ConverterParameter=not}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding AskedMods}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="0,1,0,0" Padding="0,8">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="{Binding Action}" MinWidth="100" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="{Binding Action, Converter={StaticResource Show}}"
+                                                    Command="{Binding DataContext.UseAsked, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding State}" VerticalAlignment="Center" Foreground="{DynamicResource MutedForeground}" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Style="{StaticResource Muted}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
             <TabItem Header="New mods" Tag="new-mods">
                 <DockPanel Margin="10" TextElement.FontWeight="Normal">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
@@ -194,22 +227,24 @@
                                 <Button Content="Decline" Command="{Binding Decline}" />
                                 <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0" Text="Build, Prove and Ship aren't connected yet. Go ahead records your decision." />
                             </StackPanel>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel>
-                                    <Border Background="{DynamicResource WarningBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding Status.GameProblems.Count, Converter={StaticResource Show}}">
-                                        <StackPanel><TextBlock Text="{Binding GameTitle}" FontWeight="Bold" /><TextBlock Text="{Binding GameText}" TextWrapping="Wrap" /></StackPanel>
-                                    </Border>
-                                    <Border Background="{DynamicResource DangerBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding Problems.Count, Converter={StaticResource Show}}">
-                                        <StackPanel><TextBlock Text="The table isn't complete" FontWeight="Bold" /><TextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" /></StackPanel>
-                                    </Border>
-                                    <Border Background="{DynamicResource WarningBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding HasUnseen, Converter={StaticResource Show}}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding UnseenTitle}" FontWeight="Bold" />
-                                            <TextBlock Text="{Binding UnseenText}" TextWrapping="Wrap" />
-                                            <TextBlock Text="They run without a player clicking anything, and Claude didn't say it read them." TextWrapping="Wrap" Margin="0,4,0,0" />
-                                        </StackPanel>
-                                    </Border>
-                                    <StackPanel Visibility="{Binding HasAssessment, Converter={StaticResource Show}}">
+                            <StackPanel DockPanel.Dock="Top">
+                                <Border Background="{DynamicResource WarningBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding Status.GameProblems.Count, Converter={StaticResource Show}}">
+                                    <StackPanel><TextBlock Text="{Binding GameTitle}" FontWeight="Bold" /><TextBlock Text="{Binding GameText}" TextWrapping="Wrap" /></StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource DangerBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding Problems.Count, Converter={StaticResource Show}}">
+                                    <StackPanel><TextBlock Text="The table isn't complete" FontWeight="Bold" /><TextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" /></StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource WarningBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding HasUnseen, Converter={StaticResource Show}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding UnseenTitle}" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding UnseenText}" TextWrapping="Wrap" />
+                                        <TextBlock Text="They run without a player clicking anything, and Claude didn't say it read them." TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <TabControl Visibility="{Binding HasAssessment, Converter={StaticResource Show}}" SelectedIndex="{Binding DataContext.ModTab, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <TabItem Header="Summary">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10" TextElement.FontWeight="Normal"><StackPanel>
                                         <TextBlock Text="{Binding Assessment.Summary}" TextWrapping="Wrap" />
                                         <UniformGrid Rows="1" Margin="0,10">
                                             <UniformGrid.Resources>
@@ -229,13 +264,52 @@
                                         <TextBlock Style="{StaticResource Heading}" Text="Permission" /><TextBlock Text="{Binding Assessment.Permission}" TextWrapping="Wrap" />
                                         <TextBlock Style="{StaticResource Heading}" Text="Upkeep" /><TextBlock Text="{Binding Assessment.Upkeep}" TextWrapping="Wrap" />
                                         <StackPanel Visibility="{Binding History, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Your decisions" /><TextBlock Text="{Binding History}" /></StackPanel>
-                                        <TextBlock Style="{StaticResource Heading}" Text="Board text" />
-                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="The short, public version for the donation board: what the mod does and why it is this size. Nothing leaves this PC. Read it, change what you like, then copy it and paste it into the mod's form on the board's admin page." />
-                                        <TextBox Text="{Binding BoardText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0" AutomationProperties.Name="Board text" Visibility="{Binding BoardText, Converter={StaticResource Show}}" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
-                                            <Button Content="{Binding Mod.BoardLabel}" Style="{StaticResource UsesClaude}" Command="{Binding WriteBoard}" Visibility="{Binding Mod.CanWriteBoard, Converter={StaticResource Show}}" ToolTip="Uses Claude. It writes the text from the finished table." />
-                                            <Button Content="Copy for the board" Command="{Binding CopyBoard}" Margin="4,0,0,0" Visibility="{Binding Mod.BoardText, Converter={StaticResource Show}}" ToolTip="Checks the text against the board's limits, saves it and copies it." />
+                                    </StackPanel></ScrollViewer>
+                                </TabItem>
+                                <TabItem Header="Status">
+                                    <DockPanel Margin="10" TextElement.FontWeight="Normal">
+                                        <StackPanel DockPanel.Dock="Top" Visibility="{Binding HasFeatures, Converter={StaticResource Show}, ConverterParameter=not}">
+                                            <TextBlock Text="No feature list yet" FontSize="16" />
+                                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4" Text="The feature list groups the table's rows under names a player would use. Claude makes it together with the board text; you then mark each feature as the work goes on, and publish it so the board shows what works." />
+                                            <Button HorizontalAlignment="Left" Content="{Binding Mod.BoardLabel}" Style="{StaticResource UsesClaude}" Command="{Binding WriteBoard}" Visibility="{Binding Mod.CanWriteBoard, Converter={StaticResource Show}}" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" />
                                         </StackPanel>
+                                        <DockPanel DockPanel.Dock="Top" Visibility="{Binding HasFeatures, Converter={StaticResource Show}}">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                <TextBlock Style="{StaticResource Muted}" Text="{Binding Mod.Published}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                <Button Content="Publish status" Command="{Binding PublishStatus}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" ToolTip="Sends the feature list to the donation board: each name, its state and its note. Nothing else is sent." />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock TextWrapping="Wrap"><Run Text="{Binding ProgressTitle, Mode=OneWay}" FontSize="20" /><Run Text="  " /><Run Text="{Binding ProgressRest, Mode=OneWay}" Foreground="{DynamicResource MutedForeground}" /></TextBlock>
+                                                <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Height="8" Margin="0,6,0,10" AutomationProperties.Name="Features working" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4" Visibility="{Binding HasFeatures, Converter={StaticResource Show}}">
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="State" Width="130" Margin="10,0,0,0" />
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="Public note (optional)" Width="260" />
+                                            <TextBlock Style="{StaticResource Muted}" Text="Feature" />
+                                        </DockPanel>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasFeatures, Converter={StaticResource Show}}">
+                                            <ItemsControl ItemsSource="{Binding Features}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="0,1,0,0" Padding="0,8">
+                                                            <DockPanel>
+                                                                <ComboBox DockPanel.Dock="Right" Width="130" VerticalAlignment="Center" Margin="10,0,0,0" ItemsSource="{x:Static local:FeatureVm.StateNames}" SelectedItem="{Binding State}" AutomationProperties.Name="{Binding Label}" />
+                                                                <TextBox DockPanel.Dock="Right" Width="260" VerticalAlignment="Center" Text="{Binding Note, UpdateSourceTrigger=LostFocus}" MaxLength="120" ToolTip="A few public words, such as why it is off. Shown on the board." AutomationProperties.Name="Public note" />
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                                                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Detail}" />
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </DockPanel>
+                                </TabItem>
+                                <TabItem Header="Table">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10" TextElement.FontWeight="Normal"><StackPanel>
                                         <StackPanel Visibility="{Binding Background.Count, Converter={StaticResource Show}}">
                                             <TextBlock Style="{StaticResource Heading}" Text="Behind the scenes" />
                                             <DataGrid ItemsSource="{Binding Background}" MaxHeight="420">
@@ -256,9 +330,24 @@
                                                 <DataGridTextColumn Header="Found by" Binding="{Binding FoundBy}" Width="90" ElementStyle="{StaticResource Wrap}" />
                                             </DataGrid.Columns>
                                         </DataGrid>
-                                    </StackPanel>
-                                </StackPanel>
-                            </ScrollViewer>
+                                    </StackPanel></ScrollViewer>
+                                </TabItem>
+                                <TabItem Header="Board text">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10" TextElement.FontWeight="Normal"><StackPanel>
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="The short, public version for the donation board: what the mod does and why it is this size. Read it and change what you like. Accept and publish sends it to the board with the mod's size, and the feature list when there is one." />
+                                        <TextBlock Style="{StaticResource Heading}" Text="The mod's page" />
+                                        <TextBox Text="{Binding Page, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="The mod's page" ToolTip="Its Nexus or Workshop page. The board finds the mod by this, or by its name when this is empty." />
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                            <Button Content="Accept and publish" Command="{Binding PublishBoard}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" Margin="0,0,4,0" Visibility="{Binding Mod.HasBoardText, Converter={StaticResource Show}}" ToolTip="Checks the text against the board's limits, saves it and sends it to the board. A mod the board does not have yet is added hidden." />
+                                            <Button Content="Copy" Command="{Binding CopyBoard}" Margin="0,0,4,0" Visibility="{Binding Mod.HasBoardText, Converter={StaticResource Show}}" ToolTip="Copies the text, to paste into the board's admin page by hand." />
+                                            <Button Content="{Binding Mod.BoardLabel}" Style="{StaticResource UsesClaude}" Command="{Binding WriteBoard}" Visibility="{Binding Mod.CanWriteBoard, Converter={StaticResource Show}}" ToolTip="Uses Claude. It writes the text and the feature list from the finished table." />
+                                            <TextBlock Style="{StaticResource Muted}" Text="{Binding Mod.Published}" VerticalAlignment="Center" Margin="10,0" />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Heading}" Text="The text" Visibility="{Binding HasBoardText, Converter={StaticResource Show}}" />
+                                        <TextBox Text="{Binding BoardText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" MaxHeight="320" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Board text" Visibility="{Binding HasBoardText, Converter={StaticResource Show}}" />
+                                    </StackPanel></ScrollViewer>
+                                </TabItem>
+                            </TabControl>
                         </DockPanel>
                     </Grid>
                 </DockPanel>
