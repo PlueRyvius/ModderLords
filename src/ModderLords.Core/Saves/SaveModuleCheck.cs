@@ -27,10 +27,11 @@ public static class SaveModuleCheck
     /// Coop is a community module by <see cref="SaveHeader.CommunityModuleIds"/>'s definition but it is server
     /// infrastructure: it is stock in the server package, so it is in every save and in no profile's mod list. Left
     /// in, it would report "Coop is missing" on every launch and the warning would be trained away immediately.
+    /// The same goes for the modules the launcher adds itself: they are in the save and never in the planned list.
     /// </summary>
     private static bool IsInfrastructure(string id) =>
         Export.ClientManifest.CoopClientModuleIds.Contains(id) || Export.ClientManifest.IsServerOnly(id)
-        || id.StartsWith("ModderLords.", StringComparison.OrdinalIgnoreCase);
+        || id.StartsWith("ModderLords.", StringComparison.OrdinalIgnoreCase) || Reports.JoinRefusalWatch.LauncherModules.Contains(id);
 
     public static Result Compare(SaveHeader save, IReadOnlyDictionary<string, string> plannedCommunityVersions)
     {

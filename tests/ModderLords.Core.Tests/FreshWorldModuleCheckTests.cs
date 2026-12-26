@@ -55,6 +55,25 @@ public class FreshWorldModuleCheckTests
         finally { Directory.Delete(dir, true); }
     }
 
+    /// <summary>
+    /// The launcher adds its co-op module for Bellum to every launch and leaves it out of the planned list, but the
+    /// engine writes it into the save: every such world was called mismatched on every launch.
+    /// </summary>
+    [Fact]
+    public void A_world_made_with_the_launchers_own_modules_is_not_mismatched()
+    {
+        var dir = NewDir();
+        try
+        {
+            WriteSave(dir, "bellum", """{"List":{"Modules":"Native;SandBoxCore;Sandbox;ModderLords.Compat;BellumCivile;BellumCivile.CoopCompat;BetterEconomy.CoopCompat;Coop","Module_BellumCivile":"v1.5.1.0","Module_BellumCivile.CoopCompat":"v1.13.0.0","ApplicationVersion":"v1.5.7","CharacterName":"","MainHeroLevel":"1","DayLong":"0"}}""");
+            Assert.Empty(SaveModuleCheck.MessagesForLaunch(dir, "bellum", new Dictionary<string, string> { ["BellumCivile"] = "v1.5.1" }, null));
+            // Bellum itself missing is still worth the warning, and is all it names.
+            var warning = Assert.Single(SaveModuleCheck.MessagesForLaunch(dir, "bellum", new Dictionary<string, string>(), null));
+            Assert.Contains("not in this launch (BellumCivile)", warning);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Fact]
     public void Missing_save_is_silent_for_a_vanilla_load_order()
     {
