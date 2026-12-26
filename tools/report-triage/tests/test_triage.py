@@ -12,7 +12,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from triage import db as store  # noqa: E402
-from triage import issues, notify, regressions, sync  # noqa: E402
+from triage import issues, notify, regressions, sync, unsigned  # noqa: E402
 from triage.__main__ import run_once, seconds_until  # noqa: E402
 from triage.config import Config  # noqa: E402
 
@@ -217,10 +217,16 @@ class UnsignedTests(unittest.TestCase):
         fake = FakeExport([], bundles=[bundle("k1")])
         self.run_with(fake)
         self.assertEqual(len(self.sent), 1)
-        self.assertIn("- `k1`, 438 KB", self.sent[0])
+        self.assertIn(f"- `k1`, 438 KB, {sync.today()}", self.sent[0], "the day alone, where no time was kept")
         self.assertIn("https://dash.example/bundles", self.sent[0])
         self.run_with(fake)
         self.assertEqual(len(self.sent), 1, "the export repeats recent bundles; the message does not")
+
+    def test_a_report_written_by_hand_says_when_it_was_sent(self):
+        sent = {**bundle("k4"), "uploaded": f"{sync.today()}T22:27:04Z"}
+        self.run_with(FakeExport([], bundles=[sent]))
+        self.assertRegex(self.sent[0], r"- `k4`, 438 KB, <t:\d{10}:f>")
+        self.assertEqual(unsigned.sent_at("2026-12-25T22:27:04Z"), "<t:1798237624:f>")
 
     def test_unidentified_crashes_share_one_line(self):
         day = sync.today()

@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS report_bundles (
   report_id INTEGER REFERENCES reports(id),
   received TEXT NOT NULL,          -- YYYY-MM-DD the id was given
   bytes INTEGER,                   -- size of the stored ZIP, NULL until it is sent
-  uploaded TEXT                    -- YYYY-MM-DD it was sent
+  uploaded TEXT                    -- when it was sent: YYYY-MM-DDTHH:MM:SSZ on its own, only YYYY-MM-DD for a report's logs
 );
 CREATE INDEX IF NOT EXISTS report_bundles_uploaded ON report_bundles(uploaded);
 

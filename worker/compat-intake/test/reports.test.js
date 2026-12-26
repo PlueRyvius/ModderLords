@@ -286,17 +286,22 @@ test("logs a person sends are flagged in Discord without what they wrote; a cras
     });
 
     const { id } = await (await upload(e, "/reports/bundles", bundle("Host", "1.26.2"))).json();
-    assert.equal(only(sent).content, `Problem report from a host on ModderLords 1.26.2: \`${id}\`, with a description ${link}`);
+    const stored = (key) => e.REPORTS.raw.prepare("SELECT uploaded FROM report_bundles WHERE id = ?").get(key).uploaded;
+    const at = (key) => `sent <t:${Date.parse(stored(key)) / 1000}:f>`;
+    assert.match(stored(id), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    assert.ok(Math.abs(Date.now() - Date.parse(stored(id))) < 60_000);
+    assert.equal(only(sent).content, `Problem report from a host on ModderLords 1.26.2: \`${id}\`, ${at(id)}, with a description ${link}`);
     assert.deepEqual(sent[0].allowed_mentions, { parse: [] });
 
     // What the ZIP says about itself is a stranger's text too.
     const odd = await (await upload(e, "/reports/bundles", bundle("@everyone", "1.0 @here"), { ip: "2.2.2.2" })).json();
-    assert.equal(sent[1].content, `Problem report from someone: \`${odd.id}\`, with a description ${link}`);
+    assert.equal(sent[1].content, `Problem report from someone: \`${odd.id}\`, ${at(odd.id)}, with a description ${link}`);
     const bare = await (await upload(e, "/reports/bundles", zip(), { ip: "3.3.3.3" })).json();
-    assert.equal(sent[2].content, `Problem report from someone: \`${bare.id}\` ${link}`);
+    assert.equal(sent[2].content, `Problem report from someone: \`${bare.id}\`, ${at(bare.id)} ${link}`);
 
     const crash = await (await post(e, report())).json();
     assert.equal((await upload(e, `/reports/${crash.id}/bundle`, bundle("Host", "1.26.2"), { ip: "4.4.4.4" })).status, 201);
+    assert.match(stored(crash.id), /^\d{4}-\d\d-\d\d$/, "a crash's logs keep only the day, like its report");
     assert.equal((await upload(e, "/reports/bundles", new Uint8Array(100), { ip: "5.5.5.5" })).status, 400);
     assert.equal((await upload(env(), "/reports/bundles", zip())).status, 201);
     assert.equal(sent.length, 3, "not for a crash's logs, a refused upload or without the secret");

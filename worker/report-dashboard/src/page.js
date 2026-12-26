@@ -15,6 +15,8 @@ const slot = (kind, kinds) => {
   const extra = kinds.filter((k) => !KIND_ORDER.includes(k));
   return Math.min(8, KIND_ORDER.length + 1 + extra.indexOf(kind));
 };
+/** When logs were sent: "2026-12-25 22:27 UTC", or the day alone where only that is kept. */
+const sentAt = (s) => typeof s === "string" ? s.replace(/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d).*$/, "$1 $2 UTC") : s;
 const n = (x) => Number(x || 0).toLocaleString("en-US");
 const pct = (r) => (r == null ? "" : `${(r * 100).toFixed(r < 0.1 ? 1 : 0)}%`);
 
@@ -203,7 +205,7 @@ ${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${es
     // What is different from the last launch that worked (launch-changes.txt): a heading line, then "- change" lines.
     const since = Array.isArray(s.since) && s.since.length
       ? `<div class="small">${s.since.filter((l) => typeof l === "string").map((l) => l.startsWith("- ") ? `&bull; ${esc(l.slice(2))}` : `<b>${esc(l)}</b>`).join("<br>")}</div>` : "";
-    return `<tr id="send-${esc(b.id)}"><td>${esc(b.uploaded)}</td><td><code>${esc(b.id)}</code><br><span class="muted small">${kb(b.bytes)}</span></td>
+    return `<tr id="send-${esc(b.id)}"><td>${esc(sentAt(b.uploaded))}</td><td><code>${esc(b.id)}</code><br><span class="muted small">${kb(b.bytes)}</span></td>
 <td class="wrap small">${said}${setup || '<span class="muted">No summary (sent before summaries)</span>'}${what ? `<br><span class="muted">${what}</span>` : ""}${since}${chose}${linked}</td>
 <td>${opts.bundles ? `<a href="/bundle/${esc(b.id)}">Download</a>` : '<span class="muted">needs ADMIN_TOKEN</span>'}</td></tr>`;
   });
@@ -250,7 +252,7 @@ export function bundlesPage(sig, bundles, problem) {
   const rows = (bundles ?? []).map((b) => {
     const id = String(b.id ?? "");
     const r = b.report && typeof b.report === "object" ? b.report : {};
-    const facts = [b.uploaded, typeof b.bytes === "number" ? `${Math.max(1, Math.round(b.bytes / 1024))} KB` : null, r.kind,
+    const facts = [sentAt(b.uploaded), typeof b.bytes === "number" ? `${Math.max(1, Math.round(b.bytes / 1024))} KB` : null, r.kind,
       r.signature?.type, r.versions?.modderLords && `ModderLords ${r.versions.modderLords}`, r.versions?.coop && `Coop ${r.versions.coop}`,
       typeof r.mods === "number" ? `${r.mods} mods` : null].filter((x) => typeof x === "string" && x).map(esc).join(" · ");
     return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? `<li><a href="/bundle/${esc(id)}">Bundle ${esc(id)}</a> <span class="muted small">${facts}</span></li>` : "";

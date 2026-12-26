@@ -247,7 +247,7 @@ test("logs sent from Report a problem have their own list, since they have no re
   const db = d1();
   const crash = add(db, {});
   db.raw.prepare("INSERT INTO report_bundles VALUES ('with-a-report', ?, ?, 2048, ?)").run(crash, day(0), day(0));
-  db.raw.prepare("INSERT INTO report_bundles VALUES ('2e8k-xgvk-ex6y-46te', NULL, ?, 630778, ?)").run(day(1), day(1));
+  db.raw.prepare("INSERT INTO report_bundles VALUES ('2e8k-xgvk-ex6y-46te', NULL, ?, 630778, ?)").run(day(1), `${day(1)}T22:27:04Z`);
   db.raw.prepare("INSERT INTO bundle_summaries VALUES ('2e8k-xgvk-ex6y-46te', ?)").run(JSON.stringify({ description: "Party names <i>wrong</i>", mode: "Host", game: "v1.5.7", coop: "v0.1.10", serverCoop: "v0.1.8", mods: 44, warnings: 6, lastLaunch: "Engine exited <b>badly</b>",
     decisions: ["host.newWorld.warSails: hidden. <No> War Sails."],
     since: ["The server last worked 2026-12-25 16:50 UTC. Changed since then:", "- <Bellum> went from Server + Client to Client only."] }));
@@ -268,6 +268,8 @@ test("logs sent from Report a problem have their own list, since they have no re
   assert.match(text, /\u201cParty names &lt;i&gt;wrong&lt;\/i&gt;\u201d/, "the player's words, escaped");
   assert.match(text, /href="\/bundle\/2e8k-xgvk-ex6y-46te"/);
   assert.match(text, /616 KB/);
+  assert.ok(text.includes(`<td>${day(1)} 22:27 UTC</td>`), "when it was sent, to the minute");
+  assert.ok(text.includes(`<td>${day(2)}</td>`), "the day alone for logs sent before times were kept");
   assert.match(text, /Host · game v1\.5\.7 · Coop v0\.1\.10 · server Coop v0\.1\.8 · 44 mods/);
   assert.match(text, /ModderLords chose:<\/b><ul><li>host\.newWorld\.warSails: hidden\. &lt;No&gt; War Sails\.<\/li>/, "the choices, escaped");
   assert.match(text, /<b>The server last worked 2026-12-25 16:50 UTC\. Changed since then:<\/b><br>&bull; &lt;Bellum&gt; went from/, "what changed since it worked, escaped");

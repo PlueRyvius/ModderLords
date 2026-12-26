@@ -1248,7 +1248,8 @@ one, and goes in a second zip. Nothing is uploaded unless you say so: you attach
 or press **Send to ModderLords**, which builds the same zip without a save, held under 10 MB, and posts it to the
 worker's `POST /reports/bundles` (`SupportUpload`, `ServerReportClient.UploadBundleAsync`). The worker keeps it in R2
 for 30 days, where only the maintainer can read it, and answers with an id to quote in an issue. It also tells the
-maintainer's Discord channel the id, host or player, and the ModderLords version, never what was written. The crash banner's
+maintainer's Discord channel the id, host or player, the ModderLords version and when it was sent, never what was
+written. That time is kept with the zip; a crash report's logs keep only the day, like the report. The crash banner's
 **Send the logs** uploads the same zip for one crash report (below).
 
 **The profile change log** (`Core/Profiles/ProfileChangeLog.cs`, `logs\profile-changes.jsonl`) says what changed a
