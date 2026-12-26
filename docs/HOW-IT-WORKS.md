@@ -664,7 +664,8 @@ Sails** when the Coop server can't run it), a launch or join it refused, a mod i
 added. Many of these never show up in a log, so a report without them can't explain the problem. For a host it also
 names the Coop server that actually runs, with its own Coop and game versions, which can differ from the player's.
 It also lists your last 50 launches of the server and the game: which mods ran, with which version and role, whether
-their files changed, and how each launch ended. Saves and profiles are short codes there, and players are never named.
+their files changed, and how each launch ended. And it has the order you did things in, such as changing a role,
+loading an older save or updating ModderLords. Saves and profiles are short codes there, and players are never named.
 Nothing to do: this is collected as you use the app, and stays on this PC unless you send a report. The same list shows under **What ModderLords chose for you**
 in this window, so you can read it before sending anything; it only appears when there is something on it.
 
@@ -1255,7 +1256,10 @@ profile's mods. Every `ProfileStore.Save` is compared with the file it replaces,
 tick or other setting changed, from what to what, and the code that saved. Opening a profile writes its ticked mods and
 their roles; the Role drop-down and adding dropped mods write a line of their own, saved or not. `OtherWriter` marks a
 file that something else changed since this process last read or wrote it, such as a second copy of ModderLords. Profiles
-are short codes rather than names, and settings other than the mods' are named without values. It starts afresh past
+are short codes rather than names, and settings other than the mods' are named without values. Lines of kind `did` give
+the order of events: launching and stopping the server, starting the game, loading an older version of a save,
+importing a save or a mod list, renaming or deleting a profile, and updating ModderLords (`ProfileChangeLog.Did`). Their
+save codes match the launch history's. It starts afresh past
 256 KB, the old file kept as `profile-changes.old.jsonl`, and the bundle carries both beside the decision record.
 
 **The launch history** (`Core/Support/LaunchHistory.cs`, `logs\launch-history.json`) keeps the last 50 server and game

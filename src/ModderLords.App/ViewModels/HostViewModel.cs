@@ -587,6 +587,7 @@ public partial class HostViewModel : ObservableObject
                 return false;
 
             var r = SavePreparer.ImportFrom(path, paths, name, overwrite: exists, takeover: takeover);
+            ProfileChangeLog.Did(Profile.Name, "import a save", exists ? "in place of one with that name" : null, name);
             foreach (var w in r.Warnings) AddLine(LogCategory.Warning, "[ModderLords] " + w);
             AddLine(LogCategory.Tool, $"[ModderLords] imported '{name}' into {paths.SavesDir}");
             AddLine(LogCategory.Tool, "[ModderLords] " + SessionLine(r));
@@ -981,6 +982,8 @@ public partial class HostViewModel : ObservableObject
         Main.IsDirty = false;
         var launchProfile = ProfileStore.Snapshot(Profile);
         var experimentalCompat = Main.ExperimentalCompat;
+        ProfileChangeLog.Did(launchProfile.Name, attach ? "reconnect to the server" : newWorld ? "launch the server with a new world" : "launch the server",
+            saveName: launchProfile.SaveName);
         Console.Clear();
         Status = Loc.T("Checking…");
         var autoCreateWorld = false;
@@ -1052,7 +1055,11 @@ public partial class HostViewModel : ObservableObject
             if (!attach && chosenVersion is { IsCurrent: false, OnMachine: false } && remote is null)
             {
                 Status = Loc.T("Loading the chosen version of the save…");
-                try { await Task.Run(() => ApplyChosenVersion(LaunchSession.ResolvePaths(launchProfile), launchProfile.SaveName, chosenVersion)); }
+                try
+                {
+                    await Task.Run(() => ApplyChosenVersion(LaunchSession.ResolvePaths(launchProfile), launchProfile.SaveName, chosenVersion));
+                    ProfileChangeLog.Did(launchProfile.Name, "load an older version of the save", chosenVersion.Label, launchProfile.SaveName);
+                }
                 catch (Exception ex)
                 {
                     AddLine(LogCategory.Error, $"[ModderLords] could not load the chosen version of '{launchProfile.SaveName}': {ex.Message}");
@@ -1664,6 +1671,7 @@ public partial class HostViewModel : ObservableObject
         var process = _creationEngine ?? _engine;
         if (process is null) return;
         _stopRequested = true;
+        ProfileChangeLog.Did(Profile.Name, "stop the server");
         _reportWatch?.Stopping();
         Status = Loc.T("Stopping…");
         await process.StopAsync(TimeSpan.FromSeconds(30));

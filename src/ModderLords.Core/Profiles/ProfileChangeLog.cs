@@ -10,13 +10,14 @@ public sealed record ModChange(string Id, string What, string? From, string? To)
 
 /// <summary>
 /// One line of the log. <see cref="Kind"/> is <c>opened</c> (with every ticked mod's role), <c>edited</c> (someone used
-/// a control, saved or not) or <c>saved</c> (what the file held before and after). <see cref="By"/> is the code that
+/// a control, saved or not), <c>saved</c> (what the file held before and after) or <c>did</c> (an action, such as a
+/// launch, that says in what order things happened; <see cref="Save"/> is the save's code). <see cref="By"/> is the code that
 /// did it. <see cref="OtherWriter"/>: the file on disk was not what this process last read or wrote, so another copy of
 /// ModderLords, or a person, changed it in between.
 /// </summary>
 public sealed record ProfileChange(DateTime AtUtc, string Kind, string Profile, string By, string App, int Process,
     bool OtherWriter = false, IReadOnlyList<ModChange>? Mods = null, IReadOnlyList<string>? Settings = null,
-    IReadOnlyList<string>? On = null, string? Note = null);
+    IReadOnlyList<string>? On = null, string? Note = null, string? Save = null);
 
 /// <summary>
 /// What changed a profile's mods, and when (<c>logs\profile-changes.jsonl</c>). A host's role changed between two
@@ -57,6 +58,16 @@ public static class ProfileChangeLog
     /// <summary>Something that changes several mods at once, such as adding dropped mods.</summary>
     public static void Edited(string profileName, string by, string note) =>
         Safely(() => Append(New("edited", profileName, by) with { Note = note }));
+
+    /// <summary>
+    /// Someone did something that matters when a problem is put in order: launched, stopped, loaded an older save. The
+    /// note is ours, never anything typed; a save is written as a code (<see cref="Support.LaunchHistory.Code"/>).
+    /// </summary>
+    public static void Did(string profileName, string action, string? note = null, string? saveName = null) =>
+        Safely(() => Append(New("did", profileName, action) with
+        {
+            Note = note, Save = string.IsNullOrWhiteSpace(saveName) ? null : Support.LaunchHistory.Code(saveName),
+        }));
 
     /// <summary>A profile file is about to be replaced. <paramref name="before"/> is null for a new one.</summary>
     internal static void Saved(Profile profile, string path, string? before, string after, string by) => Safely(() =>

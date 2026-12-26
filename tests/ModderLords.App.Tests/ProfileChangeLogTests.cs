@@ -82,6 +82,24 @@ public sealed class ProfileChangeLogTests
         Assert.DoesNotContain(profile.Name, text);
     }
 
+    /// <summary>What was done, in order, with the save as the code the launch history uses, so the two line up.</summary>
+    [Fact]
+    public void Actions_are_logged_in_order_without_names()
+    {
+        var profile = New();
+        ProfileStore.Save(profile);
+        ProfileChangeLog.Did(profile.Name, "launch the server", saveName: "Uncle Bob's World");
+        ProfileChangeLog.Did(profile.Name, "stop the server");
+        var renamed = profile.Name + " again";
+        Assert.Null(new MainViewModel(false).RenameNamed(profile.Name, renamed));
+
+        var did = Lines(profile).Where(l => l.Kind == "did").ToList();
+        Assert.Equal(["launch the server", "stop the server", "rename the profile"], did.Select(l => l.By));
+        Assert.Equal(ModderLords.Core.Support.LaunchHistory.Code("Uncle Bob's World"), did[0].Save);
+        Assert.Equal("now " + Code(new Profile { Name = renamed }), did[2].Note);
+        Assert.DoesNotContain("Uncle Bob", Text());
+    }
+
     [Fact]
     public void A_file_something_else_changed_is_marked()
     {
