@@ -19,3 +19,4 @@ database_id = "43733701-ee1e-40ca-8587-c0502c275a69"
 #   ADMIN_TOKEN       at least 24 characters; what the maintainer types to sign in to /admin
 #   IP_SALT           any long random string; it keeps the rate-limit keys from being reversed into IPs
 #   TURNSTILE_SECRET  Turnstile secret key; with TURNSTILE_SITE_KEY set, the form needs it
+#   FOUNDRY_KEY       optional, at least 24 characters; lets the Foundry app read requests and publish (src/api.js)

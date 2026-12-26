@@ -8,6 +8,7 @@
 //   TURNSTILE_SECRET    secret: Turnstile's server key
 //   ADMIN_TOKEN         secret: what the maintainer types to sign in (24 characters or more)
 //   IP_SALT             secret: salts the rate-limit hash, so no IP is stored
+//   FOUNDRY_KEY         secret, optional: lets the maintainer's Foundry app read requests and publish (api.js)
 //
 // SECURITY. Every POST must come from this site (Origin check) and the admin cookie is SameSite=Strict, so other sites
 // cannot drive the admin forms. Every value shown is escaped (page.js) and every SQL value bound (data.js). Requests
@@ -17,6 +18,7 @@ import { signedIn, sessionCookie, clearCookie, same, weakToken } from "./auth.js
 import * as data from "./data.js";
 import { boardPage, loginPage, notSetUpPage, adminPage } from "./page.js";
 import { flagDiscord, plain } from "./notify.js";
+import { handleApi } from "./api.js";
 
 const BASE = {
   "Referrer-Policy": "same-origin",
@@ -167,6 +169,7 @@ export default {
     const url = new URL(request.url);
     if (!env.DB) return new Response("The DB database is not bound.", { status: 503 });
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return handleAdmin(request, env, url);
+    if (url.pathname.startsWith("/api/")) return handleApi(request, env, url);
 
     if (url.pathname === "/request") {
       if (request.method !== "POST") return redirect("/#request");

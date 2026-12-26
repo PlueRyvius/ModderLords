@@ -1,7 +1,7 @@
 // The board's pages, built on the server. Every value from the database or a form goes through esc(). The public page
 // runs no script of its own; the only script is Cloudflare Turnstile's, when it is set up.
 
-import { findMod, money, readWhy, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from "./data.js";
+import { findMod, money, readWhy, readFeatures, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from "./data.js";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -46,6 +46,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 .why summary{cursor:pointer;padding:12px 0;color:#f0b35a;font-weight:600}
 .why summary:focus-visible{outline:2px solid #f0b35a;outline-offset:2px;border-radius:6px}
 .why h3{margin:14px 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#9d9a92;font-weight:600}
+.feat{display:grid;gap:8px}.bar.two{display:flex}.bar.two i{border-radius:0}
+.why .states{list-style:none;padding:0}.states li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #2c3037}
+.states small{display:block;color:#9d9a92;font-size:12px}.st{font-style:normal;font-size:12px;white-space:nowrap;padding:2px 9px;border-radius:999px;background:#2c3037;color:#c9c6be}
+.st.working{background:#1d3a2a;color:#9fe3b8}.st.in_progress{background:#1c3446;color:#a5d8f5}.st.off{background:#40331a;color:#f3cd8c}.st.blocked{background:#44201f;color:#f5aaa5}
 .why p{margin:0 0 6px;line-height:1.5}.why ul{margin:0;padding-left:20px;line-height:1.6}.why b{color:#f5f3ee}
 `;
 
@@ -71,6 +75,21 @@ function whyBlock(m) {
 ${w.does ? `<h3>What the mod does</h3><p>${esc(w.does)}</p>` : ""}<h3>Why this size</h3><p>${esc(w.why)}</p>${work}${off}${when}</details>`;
 }
 
+const STATE_LABEL = { working: "Working", in_progress: "In progress", off: "Off for now", blocked: "Blocked", not_started: "Not started" };
+
+/** How far the patch is: a bar and a line that are always shown, and the feature list, closed until opened. */
+function featureBlock(m) {
+  const list = readFeatures(m.features);
+  if (!list.length) return "";
+  const total = list.reduce((n, f) => n + f.count, 0);
+  const of = (state) => list.filter((f) => f.state === state).reduce((n, f) => n + f.count, 0);
+  const working = of("working"), doing = of("in_progress");
+  const pct = (n) => Math.round((n / total) * 1000) / 10;
+  return `<div class="feat"><div class="bar two" role="img" aria-label="${working} of ${total} working, ${doing} in progress"><i class="released" style="width:${pct(working)}%"></i><i class="in_progress" style="width:${pct(doing)}%"></i></div>
+<div class="sum"><span><b>${working} of ${total}</b> feature${total === 1 ? "" : "s"} working in Coop</span></div>
+<details class="why"><summary>What works so far</summary><ul class="states">${list.map((f) => `<li><span>${esc(f.label)}${f.note ? `<small>${esc(f.note)}</small>` : ""}</span><em class="st ${f.state}">${STATE_LABEL[f.state]}</em></li>`).join("")}</ul></details></div>`;
+}
+
 function modCard(m, supportUrl, wanted = false) {
   const pct = m.goal_cents ? Math.min(100, Math.round((m.raised_cents / m.goal_cents) * 100)) : 0;
   const progress = m.goal_cents
@@ -85,6 +104,7 @@ function modCard(m, supportUrl, wanted = false) {
   return `<article class="card mod${wanted ? " wanted" : ""}" id="mod-${Number(m.id)}">
 <div class="top"><h2>${name}</h2><span class="badge ${m.status}">${LABEL[m.status]}</span></div>
 <div class="meta">${SIZE_LABEL[m.size]}${m.note ? ` · ${esc(m.note)}` : ""}</div>
+${featureBlock(m)}
 ${whyBlock(m)}
 ${progress}
 ${action}
