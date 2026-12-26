@@ -1,4 +1,4 @@
-Bellum Civile Coop Compat v1.13.0 (by ModderLords)
+Bellum Civile Coop Compat v1.13.2 (by ModderLords)
 
 Makes Bellum Civile work in Bannerlord Coop.
 
@@ -53,6 +53,10 @@ You still play Bellum
   in 10 minutes: an ultimatum is refused (you keep the crown), a feud
   ruling is accepted, a feud you don't judge is judged as a lord would,
   and anything else just doesn't happen.
+- Your house counts as a noble house of your realm, as in single player: you
+  can be awarded a fief (as its ruler too), and your vote counts. A fief
+  your realm takes is deliberated for some days before the vote, so there is
+  time to ask its lords for their support.
 - You vote on Bellum's own realm decisions (a defensive pact's call, a
   voluntary pact, a mandate reform, a privy council appointment) like any
   other kingdom decision.

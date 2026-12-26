@@ -31,6 +31,7 @@ anything Bellum would ask the player becomes a prompt to that player in the agen
 | 4d | Treaty hostages (`HostagePactBehavior` lines shown, its pacts mirrored): a player ruler's early release or execution of a hostage in their keeping goes to the server, which queues Bellum's judgment as the player (the player rules the receiving house, the pact holds, an execution is allowed) and resolves it at once as the player: the release of both houses' hostages, or the execution, with Bellum's relations and honor; Bellum's map-screen check on resolving passes for that call, as a dedicated server has no map screen (`Hostages`) | 1.11.0 | `dialogue-hostage-pact` |
 | 4d | Companion vassal houses (`CompanionSubinfeudationBehavior` lines shown): a player vassal's grant of a barony to a companion, named on the PC, goes to the server with the companion, the barony and the name; the server builds Bellum's grant again as the player (the player holds the barony and a title above it, the gold and influence) and runs Bellum's `TryCreateVassalClan` there: the new house, the barony and its title, the price; what Bellum refuses reaches the player as a notice (`Subinfeudation`) | 1.12.0 | `dialogue-companion-vassal` |
 | 4d | Marriage proposals (`SpecificMarriageProposalBehavior` lines shown, vanilla's generic proposal hidden again as in single player): Coop concludes the marriage barter on its server with a MarriageBarterable of its own, which Bellum gave default terms; the PC now sends Bellum's terms when the barter opens (the couple, the house chosen), and the server binds them to Coop's MarriageBarterable for that player and couple, so Bellum's price, checks and household apply there; on the server every player's house keeps a household as the player's own does (`HouseholdMembership.Supports`), so a player's companion may marry. Known gap: Bellum's relations (`DynamicRelationBehavior`) are not mirrored, so the server's price can be higher than the PC's; Coop then refuses the offer and the player offers again (`Marriages`) | 1.13.0 | `dialogue-marriage` |
+| fix | Players' clans are noble houses to Bellum everywhere (`PlayerHouses`), and a fief a player's realm takes is deliberated before its vote (`FiefVotes`) | 1.13.2 | `fief-king`, `dialogue-fief-support` |
 | later | The rest of Bellum's dialogue lines (survey in the side notes, S4-dialogue.md): 4d the ones needing their own server command (spymasters, exile asylum, mercenary bands); the peace parley UI (stage 0) | | |
 
 Stage 3c notes (defaults, reversible): an unanswered civil-war call, treason appeal, feud support call or title
@@ -41,6 +42,25 @@ of it first and asked, as Bellum does for the player. X4 no longer keeps a playe
 (`IsValidFeudClan`): a lord may press a claim on a player's fief, and the ruling comes to the player. Not staged in a suite: the succession opportunity (it needs a
 ruler's death with a strong player-led faction waiting) and the feud support call and title demand; their patches are
 checked at install (the module logs "not found" otherwise, which `bellum.compat` fails on).
+
+**A player's clan is a "minor faction".** The game marks every player's clan so, and Bellum leaves minor factions out
+except `Clan.PlayerClan`, on the server a placeholder. Until 1.13.2 only claim feuds knew better (`IsValidFeudClan`), so no
+player could be awarded a fief or vote on one, a player king included. The older adapter in ModderLords.CompatSync.Coop
+had the fix for Bellum 1.3.1, from a list of methods, and does not run on 1.5.1. `PlayerHouses` reads Bellum's code at
+install instead: it rewrites every player test close to an `IsMinorFaction` read, plus a short list where the two stand
+apart (`Whole`), and reports a missing one of the tests fief votes stand on (`Required`). What Bellum's AI may not do to
+a player is still `PlayersNotAi`'s.
+
+**Deliberation of a fief** opened only for `Clan.PlayerClan`'s kingdom, so a player's realm voted at once and the lobbying
+lines of stage 4b never showed. `FiefVotes` opens it for any realm a player's clan is in, tells the players and sends
+them the state at once.
+
+**Bellum 1.5.9, checked by installing the module's patches on it outside the game (2026-12-26, not run in a game):** the
+1.13.2 fixes find everything they need. Three older parts do not: `FactionManagerBehavior.OnWeeklyTick` is gone (nothing to
+stop), the treaty draft gate finds no player test (now in `CouncilProspect`), and `Marriages` misses
+`PlayerMarriagePricing.Bind` (now `BindAgreement` and `BindNegotiated`), so a player's marriage terms are not kept. 1.5.9
+also has 16 new ticks a player's PC should leave to the server (`BetrothalBehavior`, `RoyalMessenger`,
+`MarshalCampaignEntry` and hourly ones in known behaviours). Until those are done the module is for 1.5.1.
 
 Stage 1 notes: Bellum's dialogue lines and buttons are off on players' PCs, not routed, until stage 3. Bellum's own
 inquiries are not suppressed generically (its diplomacy action menu wraps vanilla's war and peace proposals), but the

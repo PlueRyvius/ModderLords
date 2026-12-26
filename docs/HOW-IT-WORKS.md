@@ -606,7 +606,8 @@ read, and stays that way. The highlights:
   each player.
 - **Bannerlord Living Economy**: the server runs the economy; each player's towns, gold and menu actions are their own.
 - **Fourberie**: each player runs their own criminal empire; a few of its fights are not available in co-op.
-- **Bellum Civile**: its votes, peace and treaties go through Coop's kingdom votes.
+- **Bellum Civile**: its votes, peace and treaties go through Coop's kingdom votes. Players can be awarded fiefs and
+  lobby lords before the vote.
 - **Improved Garrisons**, **Modular Smithing 2**, **CoopMarriage**, **CoopModPatch** and art packs work. Frameworks
   are kept for Coop's join check.
 - **Europe 1100**'s own code still crashes the server.
@@ -1079,7 +1080,8 @@ On top of that channel each supported mod has its own layer:
 - **Fourberie**: each player's books, crimes, prompts and effects run on the server as that player and are mirrored
   back to them.
 - **Bellum Civile**: Peace Parley is replaced by Coop's peace vote, and a treaty for a player's realm becomes a vote.
-  Votes Bellum adds reach players, and kingdoms players rule stay in step. The parley, voted peace, treaty vote,
+  Votes Bellum adds reach players, and kingdoms players rule stay in step. A player's clan, a minor faction to the game,
+  counts as a noble house in Bellum's code, and a fief their realm takes is deliberated before its vote. The parley, voted peace, treaty vote,
   kingdom founding and thread-safety fixes live in the standalone module `coop-compat/BellumCivileCoopCompat`, built
   to the community Coop Compat repo's rules: no dependency on ModderLords, Coop read by reflection, no messages of its
   own. When it is loaded, ModderLords.Compat leaves its own copy of those patches off (`StandaloneBellum`) and plugs

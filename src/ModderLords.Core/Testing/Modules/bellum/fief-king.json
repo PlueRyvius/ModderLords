@@ -1,0 +1,29 @@
+{
+  // A player king takes a castle in a realm with one vassal, and is on the ballot for it (PlayerHouses, FiefVotes).
+  // Reported by a player: a king with one vassal could not give a fief to themself. The game marks every player's clan a
+  // minor faction, and Bellum excepts only Clan.PlayerClan, on the server a placeholder: no player could be awarded a fief
+  // or vote on one, and the vote came at once instead of after Bellum's deliberation.
+  "api": 2,
+  "name": "fief-king",
+  "mode": "coop",
+  "description": "A player king with one vassal takes a castle: the realm deliberates on it, and the king's own house is on the ballot.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.compat", "side": "server", "args": { "expect": "Player houses: players' clans|Fief votes: on the server" } },
+    { "id": "bellum.makeRuler", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.addVassals", "side": "server", "args": { "kingdom": "$realm.value", "count": "1" } },
+    { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.FiefNominationHelper", "method": "IsValidCandidate", "args": "playerClan|playerRealm|null", "expect": "True" } },
+    { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.FiefNominationHelper", "method": "IsValidVoter", "args": "playerClan|playerRealm", "expect": "True" } },
+    { "id": "bellum.captureFief", "side": "server", "as": "fief", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.fiefDeliberation", "side": "server", "args": { "kingdom": "$realm.value", "fief": "$fief.value" } },
+    { "id": "bellum.fiefDeliberation", "side": "client:1", "args": { "kingdom": "$realm.value", "fief": "$fief.value" } },
+    { "id": "bellum.fiefDue", "side": "server", "args": { "kingdom": "$realm.value", "fief": "$fief.value" } },
+    { "id": "bellum.passDays", "side": "server", "args": { "days": "1" } },
+    { "id": "bellum.fiefBallot", "side": "server", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value", "fief": "$fief.value" } },
+    { "id": "bellum.fiefBallot", "side": "client:1", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value", "fief": "$fief.value" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

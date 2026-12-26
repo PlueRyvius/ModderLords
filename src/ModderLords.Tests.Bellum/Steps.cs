@@ -41,6 +41,7 @@ public static class Steps
         FeudSteps.Register();
         ActionsSteps.Register();
         TalkSteps.Register();
+        FiefSteps.Register();
         ArmySteps.Register();
         HostageSteps.Register();
         SubinfeudationSteps.Register();
