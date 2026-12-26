@@ -75,7 +75,8 @@ function modCard(m, supportUrl, wanted = false) {
   const pct = m.goal_cents ? Math.min(100, Math.round((m.raised_cents / m.goal_cents) * 100)) : 0;
   const progress = m.goal_cents
     ? `<div class="bar"><i class="${m.status}" style="width:${pct}%"></i></div>
-<div class="sum"><span><b>${money(m.raised_cents)}</b> of ${money(m.goal_cents)}</span><span>${m.backers} donor${m.backers === 1 ? "" : "s"}</span></div>`
+<div class="sum"><span><b>${money(m.raised_cents)}</b> of ${money(m.goal_cents)}</span><span>${m.backers} donor${m.backers === 1 ? "" : "s"}</span></div>
+<div class="meta">Target: a best guess at the AI usage this patch needs.</div>`
     : `<div class="sum"><span><b>${money(m.raised_cents)}</b> donated</span><span>${m.backers} donor${m.backers === 1 ? "" : "s"}</span></div>`;
   const action = m.status === "released" && m.release_link
     ? `<a class="btn line" href="${esc(m.release_link)}" rel="noopener">Download free</a>`
@@ -105,7 +106,7 @@ export function boardPage(mods, { filter = "all", supportUrl, siteKey, message, 
 <header class="head"><div style="flex:1 1 520px;display:flex;flex-direction:column;gap:10px">
 <div class="eyebrow">ModderLords Coop patches</div>
 <h1>Help bring your favourite mod to Coop</h1>
-<p class="lead">Donations cover the AI compute it takes to make a Coop patch. When a mod&#39;s donations are enough, I work on it and release the patch free for everyone. A donation doesn&#39;t buy the patch or anything else.</p>
+<p class="lead">Donations pay for the AI usage it takes to make a Coop patch. Each mod&#39;s target is my best guess at that usage, not a price and not a guarantee. When a mod&#39;s donations are enough, I work on it and release the patch free for everyone. A donation doesn&#39;t buy the patch or anything else.</p>
 </div><a class="btn" href="#request">Request a mod</a></header>
 ${msg}${came}
 <section class="stats" aria-label="Totals">
@@ -121,7 +122,7 @@ ${msg}${came}
 <li>Donate on Buy Me a Coffee and put the mod's name in your message. Donors get no early access or extras: everyone gets the same free patch.</li>
 <li>When a mod's donations are enough, I build it, test it in a real Coop game, and release it free.</li>
 <li>Small fixes are free when I can get to them. If a game or Coop update means heavy rework, it may need more donations.</li>
-<li>Each mod's target is based on the AI usage it takes to complete the patch.</li>
+<li>A target is an estimate of the AI usage a patch needs. If the work takes less, the rest goes toward the next mod.</li>
 </ol></div>
 <form class="stack" method="post" action="/request">
 <h2>Request a mod</h2>
