@@ -122,7 +122,7 @@ ${msg}${came}
 <li>Donate on Buy Me a Coffee and put the mod's name in your message. Donors get no early access or extras: everyone gets the same free patch.</li>
 <li>When a mod's donations are enough, I build it, test it in a real Coop game, and release it free.</li>
 <li>Small fixes are free when I can get to them. If a game or Coop update means heavy rework, it may need more donations.</li>
-<li>A target is an estimate of the AI usage a patch needs. If the work takes less, the rest goes toward the next mod. If it takes more, the mod may need more donations before it&#39;s finished.</li>
+<li>A target is an estimate of the AI usage a patch needs. If the work takes less, the rest goes toward the next mod.</li>
 </ol></div>
 <form class="stack" method="post" action="/request">
 <h2>Request a mod</h2>
