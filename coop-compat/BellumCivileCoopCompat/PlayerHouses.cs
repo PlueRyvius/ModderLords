@@ -59,6 +59,20 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Patches.BlockVanillaClanLeaveKingdomPatch::Prefix",
             // Whose opinions Bellum's court life moves.
             "BellumCivile.Behaviors.DynamicRelationBehavior::IsEligibleHero",
+            // Feudal service reviewed by AI: its first test keeps out a player liege, who sets their own vassals' terms.
+            // Rewriting only the two tests near IsMinorFaction would let the AI set them.
+            "BellumCivile.Behaviors.FeudalServiceBehavior::IsValidAiServiceRelationship",
+        };
+
+        /// <summary>
+        /// Tests left as Bellum wrote them. Whether a clan's household follows Bellum's lordship rules: its callers then tell
+        /// the player apart by Clan.PlayerClan alone, so on the server a player's vacant villages would be granted out each
+        /// day, commanders hired with their gold, and companions without an estate or indenture retired from command. While
+        /// the server acts for a player (AsPlayer) their household is supported, so their own grants still work.
+        /// </summary>
+        public static readonly HashSet<string> Kept = new HashSet<string>
+        {
+            "BellumCivile.HouseholdMembership::Supports",
         };
 
         /// <summary>Methods left as Bellum wrote them: its cheat commands, and debug or test code nobody runs in a game.</summary>
@@ -85,6 +99,7 @@ namespace BellumCivileCoopCompat
             foreach (var method in Candidates(bellum))
             {
                 var name = method.DeclaringType.FullName + "::" + method.Name;
+                if (Kept.Contains(name)) continue;
                 try
                 {
                     _count = 0;

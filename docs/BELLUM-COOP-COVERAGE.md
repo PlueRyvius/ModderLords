@@ -49,7 +49,9 @@ player could be awarded a fief or vote on one, a player king included. The older
 had the fix for Bellum 1.3.1, from a list of methods, and does not run on 1.5.1. `PlayerHouses` reads Bellum's code at
 install instead: it rewrites every player test close to an `IsMinorFaction` read, plus a short list where the two stand
 apart (`Whole`), and reports a missing one of the tests fief votes stand on (`Required`). What Bellum's AI may not do to
-a player is still `PlayersNotAi`'s.
+a player is still `PlayersNotAi`'s. One test is left alone (`Kept`): `HouseholdMembership.Supports`. With it,
+`LordshipBehavior` would grant out a player's vacant villages, hire commanders with their gold and retire companions who
+have no estate, since it tells the player apart by `Clan.PlayerClan` alone.
 
 **Deliberation of a fief** opened only for `Clan.PlayerClan`'s kingdom, so a player's realm voted at once and the lobbying
 lines of stage 4b never showed. `FiefVotes` opens it for any realm a player's clan is in, tells the players and sends
