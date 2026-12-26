@@ -197,6 +197,22 @@ public static class Instructions
         }
         ```
 
+        Also write `{{store.FeaturesPath(mod.Id)}}`, the list the user ticks off as the work gets done and the board
+        shows as progress:
+
+        ```json
+        [ { "label": "Creating guard, recruiter and transfer parties", "rows": [8, 4, 21], "state": "not_started", "note": "" } ]
+        ```
+
+        - A feature is something a player would notice working or not working: "Settings follow the host", not a
+          piece of plumbing. Aim for six to fifteen, each a few words (at most {{Feature.MaxLabel}} characters).
+        - `rows` are the table's rows it stands for, counted from 1 in the table's own order. Every row that needs
+          something done goes in exactly one feature; rows that need nothing are left out.
+        - `state` is `not_started`, or `off` for a feature the table says would be turned off or can't be done yet,
+          with the reason in `note` in a few plain words (at most {{Feature.MaxNote}} characters). Leave `note` empty otherwise.
+        - If the file is already there, keep the `state` and `note` of every feature you keep: the user set them.
+        - The same rules as the text: everyday words, and nothing from the private list below.
+
         - `work`: sort the table's {{rows}} rows into three to six groups a player would understand, biggest first. Leave
           out rows that need nothing done. Each row is counted once, so the counts can't add up to more than {{rows}}.
         - `off`: only features the table says would be turned off or can't be done yet. An empty list is a fine answer.

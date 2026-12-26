@@ -16,6 +16,10 @@ public sealed class ModStatus
     public string Name { get; set; } = "";
     public string Version { get; set; } = "";
     public string Source { get; set; } = "";
+    /// <summary>The mod's Nexus or Workshop page, which is how the donation board knows the mod. Empty: matched by name.</summary>
+    public string Page { get; set; } = "";
+    /// <summary>When its board text or feature list last went to the board.</summary>
+    public DateTimeOffset? PublishedAt { get; set; }
     public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.Now;
     public Step Step { get; set; }
     public Attention Attention { get; set; }
