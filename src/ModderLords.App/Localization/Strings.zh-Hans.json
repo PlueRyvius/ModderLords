@@ -160,6 +160,7 @@
   "Engine port / region": "引擎端口 / 区域",
   "Trace tick / publish / bandits": "跟踪 tick / 发布 / 强盗",
   "Diagnostics only. The engine prints hundreds of thousands of lines a second with these on, which fills the launch log with gigabytes and slows the whole machine. Leave them off unless you are chasing a specific bug.": "仅用于诊断。开启后引擎每秒输出数十万行，会让启动日志膨胀到数 GB 并拖慢整台机器。除非在排查特定问题，否则请保持关闭。",
+  "Players join on UDP 4200, not the join port above. Coop can only use another port when Steam visibility is Public or Steam discoverability is off.": "玩家通过 UDP 4200 加入，而不是上面的加入端口。只有当 Steam 可见性为 Public 或关闭 Steam 可发现性时，Coop 才能使用其他端口。",
   "Leave the Trace switches off for normal play. They make the engine print hundreds of thousands of lines a second: the launch log grows by gigabytes a minute and the machine slows down. They are for chasing a specific bug, then turning back off.": "正常游玩时请关闭跟踪开关。它们会让引擎每秒输出数十万行：启动日志每分钟增长数 GB，机器也会变慢。它们仅用于排查特定问题，用完请关闭。",
   "Gameplay settings (difficulty, fast forward, cheats) are on the Gameplay tab. They live in Coop's CoopData\\mod-config.json, which that tab edits for you.": "游戏设置（难度、快进、作弊）在“游戏玩法”标签页中。它们保存在 Coop 的 CoopData\\mod-config.json 中，该标签页会替你编辑。",
   "Advanced": "高级",

@@ -1031,9 +1031,8 @@ public partial class HostViewModel : ObservableObject
             {
                 var paths = LaunchSession.ResolvePaths(launchProfile);
                 // This PC's ports say nothing about a server on another machine.
-                return remote is null
-                    ? Preflight.Run(paths, launchProfile.Server.JoinPort, launchProfile.Server.EnginePort, launchProfile.EnabledMods.Any())
-                    : Preflight.Run(paths, -1, -1, launchProfile.EnabledMods.Any());
+                return Preflight.Run(paths, launchProfile.Server.JoinPortInUse, launchProfile.Server.EnginePort, launchProfile.EnabledMods.Any(),
+                    portsOnThisPc: remote is null);
             });
             foreach (var p in pre) AddLine(p.Blocking ? LogCategory.Error : LogCategory.Warning, "[ModderLords] " + p.Message);
             if (pre.Any(p => p.Blocking))

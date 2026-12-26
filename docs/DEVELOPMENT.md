@@ -66,6 +66,10 @@ the project only when it is true. So CI builds the whole app without a Coop inst
   `engine\dotnet\dotnet.exe TaleWorlds.Starter.DotNetCore.dll _MODULES_*Native*DedicatedServer.Windows*SandBoxCore*SandBox*Coop*_MODULES_ /dedicatedcustomserver 7210 EU 0`
   with environment `DOTNET_ROOT`, `DOTNET_MULTILEVEL_LOOKUP=0`, `BANNERLORD_USER_DIR=<data dir>`, `COOP_DATA_DIR=<CoopData>`.
 - The engine core accepts `/coopsave <name>`, `/cooppassword <pw>`, `/coopvisibility public|friends_only|none` on that command line.
+  `/coopsave` puts the server in its "in-game Host" mode, which always listens on UDP 4200 and ignores `port` in
+  `server-config.json` (`join port: UDP 4200 (in-game Host default)`). Without it the save, port and password come from
+  the file (`join port: UDP 4277 (server-config.json)`) and `/cooppassword` is ignored. Whether `/coopvisibility` still
+  counts then is not known, so it is treated as ignored (`ServerSettings.VisibilityHoldsJoinPort`). Checked 2026-12-25, Coop v0.1.9.
 - The engine reads console commands from stdin (`stop` shuts down cleanly with exit code 0).
 - A save named on the command line must already exist in `<data dir>\Game Saves\`; bootstrapping a new world from
   `default_new_game.sav` is the console host's job, so this launcher does it too (`SavePreparer`).

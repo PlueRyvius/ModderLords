@@ -85,6 +85,7 @@ internal static class RemoteCommands
     {
         var host = RemoteHosts.Find(name) ?? throw new ArgumentException($"no remote host named {name}; add it first: remote add {name} --host ADDRESS");
         var profile = LoadProfile(opts);
+        profile.Server.RemoteHost = host.Name;   // in memory only: no Steam there, so its visibility must not hold the join port
         var layout = RemoteLayout.For(profile.Name);
         using var shell = RemoteShell.Connect(host);
         var setup = new LinuxServerSetup(shell, line => Console.WriteLine("[remote] " + line));

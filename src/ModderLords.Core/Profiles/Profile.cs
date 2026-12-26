@@ -51,8 +51,21 @@ public sealed class ProfileMod
 
 public sealed class ServerSettings
 {
-    /// <summary>UDP port Coop clients join (server-config.json "port").</summary>
-    public int JoinPort { get; set; } = 4200;
+    /// <summary>The port Coop's server listens on when nothing else is asked for.</summary>
+    public const int CoopJoinPort = 4200;
+
+    /// <summary>UDP port Coop clients join (server-config.json "port"). <see cref="JoinPortInUse"/> is the one the server opens.</summary>
+    public int JoinPort { get; set; } = CoopJoinPort;
+    /// <summary>
+    /// True when the server cannot use <see cref="JoinPort"/> and stays on Coop's own. Coop reads the port from
+    /// server-config.json only when the save is not named on its command line, and started that way it leaves the
+    /// other command line settings alone (seen with the password, Coop v0.1.9). The file has no Steam visibility, so a
+    /// server meant for friends or hidden could be listed for everyone: the visibility wins over the port.
+    /// </summary>
+    [JsonIgnore] public bool VisibilityHoldsJoinPort =>
+        JoinPort != CoopJoinPort && Steam && Visibility != ServerVisibility.Public && string.IsNullOrEmpty(RemoteHost);
+    /// <summary>The UDP port the server really listens on, for everything that repeats or checks it.</summary>
+    [JsonIgnore] public int JoinPortInUse => VisibilityHoldsJoinPort ? CoopJoinPort : JoinPort;
     public int EnginePort { get; set; } = 7210;
     public string Region { get; set; } = "EU";
     public string Password { get; set; } = "";

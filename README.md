@@ -621,7 +621,7 @@ a backup of the previous file under `config-backups`; the rest change how the la
 
 | Setting | Default | What it does, and when to change it |
 |---|---|---|
-| Join port | 4200 | The UDP port players connect to. Forward it on your router for direct joins; Steam joins need no forwarding. Change it only if something else on the machine already has 4200. |
+| Join port | 4200 | The UDP port players connect to. Forward it on your router for direct joins; Steam joins need no forwarding. Change it only if something else on the machine already has 4200. Another port needs Steam visibility Public or Steam discoverability off; otherwise the server stays on 4200 and says so. |
 | Password | empty | Players are prompted for it. Empty means anyone who can reach the server may join. |
 | Steam discoverability | on | Advertise the server on Steam, so players can find it in the Coop mod's browser without port forwarding. Needs a logged-in Steam client running on this machine. Turn it off for a private, direct-IP-only server. |
 | Steam visibility | Public | Who sees the advertised server: public, friends only, or none. Only meaningful with discoverability on. |

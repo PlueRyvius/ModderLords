@@ -251,11 +251,15 @@ The logs are read on this PC only and nothing is sent; **Copy** puts the summary
 to it unticked.
 
 ## Hosting
-<!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join, map mod, distance cache, firewall, .net host -->
+<!-- help-keywords: host, server, coop, multiplayer, launch server, launch client, players, join, map mod, distance cache, firewall, .net host, join port, 4200, port forward, direct ip -->
 
 1. Tick the server's mods on **Mods** and save.
 2. Pick a world on **Saves**, or use **Create new world** instead of **Launch server** in step 4 for a new one.
-3. Set a password on **Server** if you want one.
+3. Set a password on **Server** if you want one. Leave **Join port** at 4200 unless something else on the PC uses it.
+   With another port, forward that one, and players who join by address add it: `203.0.113.7:4277`.
+   A port outside 1 to 65535 stops the launch with a message. Coop can only use another port when **Steam visibility**
+   is Public or **Steam discoverability** is off; otherwise the server stays on 4200, and the Server tab and the Console
+   say so.
 4. Press **Launch server**. The status line reads *SERVING, waiting for clients* when it is ready. When the launch
    has to create its world first (TAOM, or **Generate a new world with the active mods** on Server), a progress bar on the top bar
    follows it. The first time a server starts, Windows may ask whether to let **.NET Host** through the firewall.
@@ -849,7 +853,11 @@ terms and for scheduled restarts. The CLI and the test harness don't show it.
 3. **Overlay**: a mod whose manifest says "client only" gets a shadow copy of its `SubModule.xml` so the headless
    server accepts it. Folders a profile keeps off the server ("Folders: server and client") are left out the same way.
    The mod's own files are never changed.
-4. **Write config**: `server-config.json`, with a backup each time. A named save that is not on disk yet and is not
+4. **Write config**: `server-config.json`, with a backup each time. The save and password are normally also passed
+   as arguments (`/coopsave`, `/cooppassword`), but `/coopsave` makes Coop listen on UDP 4200 whatever the file says. So
+   for another join port they are left out and the server takes all three from the file
+   (`LaunchPlan.ServeFromConfigFile`). The file has no Steam visibility, so a server listed on Steam for friends only or
+   not at all keeps the arguments and port 4200 (`ServerSettings.JoinPortInUse`), with a warning. A named save that is not on disk yet and is not
    being generated is copied from Coop's template: `default_new_game.sav`, or `default_new_game_warsails.sav` when
    `modOptions.warSails` is on (`SavePreparer.FindTemplate`). With War Sails on and no War Sails template the launch
    stops and says why, since the plain template has no NavalDLC and Coop would stop with exit code 9.
