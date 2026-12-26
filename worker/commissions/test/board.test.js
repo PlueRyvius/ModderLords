@@ -279,3 +279,15 @@ test("a bad why text saves nothing and says so; an empty one clears it", async (
   await post(env, "/admin/mod", modFields({ id: String(id), why: "" }), h);
   assert.equal(env.DB.raw.prepare("SELECT why FROM mods").get().why, null);
 });
+
+test("the board says donations pay for AI usage and that a target is a best guess", async () => {
+  const env = envWith();
+  const h = { Cookie: await login(env) };
+  await post(env, "/admin/mod", modFields({ name: "With Target", goal: "40" }), h);
+  await post(env, "/admin/mod", modFields({ name: "No Target" }), h);
+  const page = await (await get(env, "/")).text();
+  assert.match(page, /Donations pay for the AI usage/);
+  assert.match(page, /not a price and not a guarantee/);
+  assert.match(page, /the rest goes toward the next mod/);
+  assert.equal(page.split("Target: a best guess at the AI usage").length - 1, 1, "only a mod with a target carries the line");
+});

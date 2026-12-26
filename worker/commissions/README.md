@@ -1,7 +1,7 @@
 # Commissions board
 
 A public page of the mods being funded for a free Bannerlord Coop patch. Players donate on Buy Me a Coffee; when a mod's
-donations are enough the patch is built and released free. Donations cover AI compute, not the maintainer's time,
+donations are enough the patch is built and released free. Donations pay for AI usage, not the maintainer's time,
 and buy nothing: the board never calls them payments or prices.
 
 - `/`: the board. Each mod shows the amount raised (and its goal, if it has one), backers and status (Funding, In progress, Released), with a
@@ -17,8 +17,9 @@ Coffee message.
 
 People pay for the work, not for the patch: every patch is free for everyone.
 
-- **Wording stays true.** The board says the money pays for AI compute. If it ever covers more (time, hosting), change
-  it to "funds the work (mostly AI compute)".
+- **Wording stays true.** The board says the money pays for AI usage, and that a target is a best guess at that usage, not a price or a
+  guarantee. If it ever covers more (time, hosting), change
+  it to "funds the work (mostly AI usage)".
 - **No backer perks** tied to a patch: no early access, no backers-only downloads. Perks would turn it into selling the
   mod.
 - **Every entry says** "Not affiliated with or endorsed by the mod's author."
