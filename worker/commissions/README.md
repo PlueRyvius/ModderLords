@@ -10,6 +10,21 @@ and buy nothing: the board never calls them payments or prices.
 - `/admin`: the maintainer's page. Read and delete requests, put one on the board (as **Hidden**, so nothing is public
   before you have looked at it), add or edit mods, track what each mod's author said, and add payments.
 
+**The Foundry's key (optional).** With the `FOUNDRY_KEY` secret set (24 characters or more), the maintainer's Foundry
+app can use two paths, sending the key as `Authorization: Bearer <key>`:
+
+- `GET /api/requests`: what people asked for, one line per mod (name, link, how many asked), and the board's mods. What
+  a sender wrote about themselves is left out.
+- `POST /api/mod` with `{ "name", "link", "size", "why", "features" }`: sets the size, the "why it's this size" text
+  and the feature list of the mod with that link (or name). A mod the board does not have is added hidden.
+
+The key is not the admin token and can do nothing else: no donations, statuses, author notes or deletions. Without the
+secret the paths answer 404.
+
+**The feature list.** `features` is `[{ "label", "state", "count", "note" }]` with a state of `working`,
+`in_progress`, `off`, `blocked` or `not_started`. A card that has one shows a bar, "8 of 27 features working in Coop",
+and the list under "What works so far". A board made before it needs `migrate-features.sql` run once.
+
 Totals are entered by hand on the admin page: one form per payment. Backers put the mod's name in their Buy Me a
 Coffee message.
 

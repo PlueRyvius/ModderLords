@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../src/index.js";
-import { parseMoney, cleanLink, money, cleanWhy } from "../src/data.js";
+import { parseMoney, cleanLink, money, cleanWhy, cleanFeatures } from "../src/data.js";
 
 // A D1 database over Node's own SQLite with the board's schema.
 function d1() {
@@ -290,4 +290,80 @@ test("the board says donations pay for AI usage and that a target is a best gues
   assert.match(page, /not a price and not a guarantee/);
   assert.match(page, /the rest goes toward the next mod/);
   assert.equal(page.split("Target: a best guess at the AI usage").length - 1, 1, "only a mod with a target carries the line");
+});
+
+const KEY = "a-test-foundry-key-that-is-long-enough";
+const api = (env, path, body, key = KEY) => worker.fetch(new Request(ORIGIN + path, {
+  method: body === undefined ? "GET" : "POST", body: body === undefined ? undefined : JSON.stringify(body),
+  headers: key ? { Authorization: `Bearer ${key}` } : {},
+}), env);
+const FEATURES = [
+  { label: "Runs on a server", state: "working", count: 4 },
+  { label: "Guard <b>parties</b>", state: "in_progress", count: 5, fix: "private fix note" },
+  { label: "Guards joining your battle", state: "off", note: "Not tested in a Coop battle yet" },
+];
+
+test("the Foundry's door is shut without a key, and to the wrong one", async () => {
+  assert.equal((await api(envWith(), "/api/requests")).status, 404, "no key set: the path does not exist");
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  assert.equal((await api(env, "/api/requests", undefined, null)).status, 401);
+  assert.equal((await api(env, "/api/requests", undefined, "wrong")).status, 401);
+  assert.equal((await api(env, "/api/requests", undefined, TOKEN)).status, 401, "the admin token is not the key");
+  assert.equal((await api(env, "/api/mod", { name: "X", size: "huge" })).status, 400);
+  assert.equal((await api(env, "/api/elsewhere")).status, 404);
+  assert.equal((await api(envWith({ FOUNDRY_KEY: "short" }), "/api/requests", undefined, "short")).status, 404, "a weak key is no key");
+});
+
+test("the Foundry reads what was asked for, one line per mod, without what senders wrote about themselves", async () => {
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  const nexus = "https://www.nexusmods.com/mountandblade2bannerlord/mods/10493";
+  await post(env, "/request", { mod_name: "Proven Steel", link: nexus, details: "secret details", contact: "me@example.com" });
+  await post(env, "/request", { mod_name: "proven steel!!", link: nexus + "?tab=files" }, { "CF-Connecting-IP": "5.6.7.8" });
+  await post(env, "/request", { mod_name: "Other Mod" }, { "CF-Connecting-IP": "9.9.9.9" });
+  const res = await api(env, "/api/requests");
+  const text = await res.text();
+  const body = JSON.parse(text);
+  assert.equal(body.requests.length, 2);
+  assert.equal(body.requests.find((r) => r.link?.includes("10493")).count, 2);
+  assert.ok(!text.includes("secret details") && !text.includes("me@example.com"));
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+});
+
+test("publishing adds an unknown mod hidden, and changes only size, why and features on a known one", async () => {
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  const link = "https://www.nexusmods.com/mountandblade2bannerlord/mods/10493";
+  const first = await (await api(env, "/api/mod", { name: "Proven Steel", link, size: "large", why: WHY, features: FEATURES })).json();
+  assert.deepEqual([first.status, first.created], ["hidden", true]);
+  assert.ok(!(await (await get(env, "/")).text()).includes("Proven Steel"), "a published mod is not public until the maintainer says so");
+
+  const h = { Cookie: await login(env) };
+  await post(env, "/admin/mod", modFields({ id: String(first.id), name: "Proven Steel", link, size: "large", goal: "40", raised: "25", backers: "2", why: JSON.stringify(WHY) }), h);
+  const again = await (await api(env, "/api/mod", { name: "renamed in the Foundry", link: link + "?tab=posts", size: "medium", features: FEATURES.slice(0, 1) })).json();
+  assert.deepEqual([again.id, again.status, again.created], [first.id, "funding", false]);
+  const row = env.DB.raw.prepare("SELECT * FROM mods").all();
+  assert.equal(row.length, 1);
+  assert.deepEqual([row[0].name, row[0].size, row[0].raised_cents, row[0].backers, row[0].goal_cents, row[0].status], ["Proven Steel", "medium", 2500, 2, 4000, "funding"]);
+  assert.ok(row[0].why, "a why that was not sent is kept");
+  assert.equal(JSON.parse(row[0].features).length, 1);
+  await post(env, "/admin/mod", modFields({ id: String(first.id), name: "Proven Steel", link }), h);
+  assert.ok(env.DB.raw.prepare("SELECT features FROM mods").get().features, "saving the admin form keeps the feature list");
+});
+
+test("a published feature list shows on the card, escaped, with its progress and without private fields", async () => {
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  const { id } = await (await api(env, "/api/mod", { name: "Proven Steel", size: "large", features: FEATURES })).json();
+  await post(env, "/admin/mod", modFields({ id: String(id), name: "Proven Steel" }), { Cookie: await login(env) });
+  const page = await (await get(env, "/")).text();
+  assert.ok(page.includes("<b>4 of 10</b> features working in Coop"));
+  assert.ok(page.includes("Guard &lt;b&gt;parties&lt;/b&gt;") && page.includes("Not tested in a Coop battle yet"));
+  assert.ok(page.includes('class="st off">Off for now'));
+  assert.ok(!page.includes("private fix note") && !page.includes("<script"));
+});
+
+test("a feature list the board does not understand is refused whole", () => {
+  assert.ok(cleanFeatures([{ label: "x", state: "done" }]).error);
+  assert.ok(cleanFeatures([{ state: "working" }]).error);
+  assert.ok(cleanFeatures("nope").error);
+  assert.ok(cleanFeatures(Array.from({ length: 31 }, () => ({ label: "x", state: "working" }))).error);
+  assert.deepEqual(cleanFeatures([{ label: " x ", state: "working", count: -2 }]).value, [{ label: "x", state: "working", count: 1, note: null }]);
 });
