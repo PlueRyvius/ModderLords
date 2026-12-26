@@ -1,0 +1,22 @@
+{
+  // A claim feud between lords never takes a player's side for them (PlayerHouses.Always). The player's house is asked
+  // instead (Feuds). Once Bellum knew players' houses as feud clans, its "who stands with whom" excepted only the server's
+  // placeholder, so a player friendly with one side was drafted, even after refusing the call.
+  "api": 2,
+  "name": "feud-side",
+  "mode": "coop",
+  "description": "A player who is a close friend of a feuding lord is not put on that lord's side by Bellum without being asked.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.factionIn", "side": "server", "as": "lord", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.setRelation", "side": "server", "args": { "heroName": "$me.heroName", "b": "$lord.leaderHero", "value": "100" } },
+    { "id": "bellum.feudSide", "side": "server", "args": { "heroName": "$me.heroName", "leader": "$lord.leader" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

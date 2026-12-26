@@ -45,6 +45,30 @@ namespace BellumCivileCoopCompat
         };
 
         /// <summary>
+        /// Methods with no IsMinorFaction read whose every player test must still mean "any player": Bellum decides there
+        /// whether to leave something to the player, so on the server its AI decided it for them. All are required.
+        /// </summary>
+        public static readonly HashSet<string> Always = new HashSet<string>
+        {
+            // Who takes a side in a claim feud by itself. A player's house is asked instead (Feuds); since IsValidFeudClan
+            // knows players, it was also counted in, and drafted, without an answer or after refusing.
+            "BellumCivile.Behaviors.ClaimFeudBehavior::BuildFeudSide",
+            "BellumCivile.Behaviors.ClaimFeudBehavior::ResolveFeudCallsToArms",
+            // Whose vote for a sovereign is their own, and kept (Elections).
+            "BellumCivile.Behaviors.ElectiveSuccessionBehavior::Refresh",
+            // Whose answer an offered peace in a civil war or feud waits for (PeaceOffers).
+            "BellumCivile.Behaviors.WarScoreBehavior::IsPlayerConflictLeader",
+            "BellumCivile.Behaviors.WarScoreBehavior::QueuePlayerInternalWhitePeace",
+            "BellumCivile.Behaviors.InternalPeaceSettlementBehavior::QueueSettlementWithReason",
+            "BellumCivile.Behaviors.InternalPeaceSettlementBehavior::CanAcceptTerms",
+            "BellumCivile.Behaviors.InternalPeaceSettlementBehavior::CompleteVote",
+            // Whose judgment the defeated await (Tribunals).
+            "BellumCivile.Behaviors.CivilWarResolutionBehavior::ResolveLiegeVictoryInternal",
+            "BellumCivile.Behaviors.CivilWarResolutionBehavior::ResolveRebelVictory",
+            "BellumCivile.Behaviors.CivilWarResolutionBehavior::ApplyDecisiveCollapsedCivilWarDemand",
+        };
+
+        /// <summary>
         /// Methods where the player test stands further from the IsMinorFaction read but belongs to it (an early "if this is
         /// the player's clan"): every player test in them is rewritten. Bellum's AI-only tests of that shape stay as they
         /// are, as a player's clan is refused there either way (and PlayersNotAi guards them).
@@ -64,6 +88,13 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.FeudalServiceBehavior::IsValidAiServiceRelationship",
         };
 
+        /// <summary>The same as <see cref="Always"/> in later Bellum versions only, so not reported when absent.</summary>
+        public static readonly HashSet<string> Later = new HashSet<string>
+        {
+            // Bellum 1.5.9 moved the "who takes a side by itself" test out of ResolveFeudCallsToArms.
+            "BellumCivile.Behaviors.ClaimFeudBehavior::CanAnswerNpcFeudCall",
+        };
+
         /// <summary>
         /// Tests left as Bellum wrote them. Whether a clan's household follows Bellum's lordship rules: its callers then tell
         /// the player apart by Clan.PlayerClan alone, so on the server a player's vacant villages would be granted out each
@@ -74,6 +105,8 @@ namespace BellumCivileCoopCompat
         {
             "BellumCivile.HouseholdMembership::Supports",
         };
+
+        private static bool Asked(string name) => Always.Contains(name) || Later.Contains(name);
 
         /// <summary>Methods left as Bellum wrote them: its cheat commands, and debug or test code nobody runs in a game.</summary>
         private static bool Skipped(MethodBase method)
@@ -103,13 +136,13 @@ namespace BellumCivileCoopCompat
                 try
                 {
                     _count = 0;
-                    _whole = Whole.Contains(name);
+                    _whole = Whole.Contains(name) || Asked(name);
                     harmony.Patch(method, transpiler: new HarmonyMethod(typeof(PlayerHouses), nameof(Transpiler)));
                     if (_count > 0) Rewritten[name] = (Rewritten.TryGetValue(name, out var n) ? n : 0) + _count;
                 }
                 catch (Exception ex) { trouble.Add(name + " could not be patched (" + ex.GetBaseException().Message + ")"); }
             }
-            trouble.AddRange(Required.Where(r => !Rewritten.ContainsKey(r)).Select(r => r.Substring(r.LastIndexOf('.') + 1) + " not found"));
+            trouble.AddRange(Required.Concat(Always).Where(r => !Rewritten.ContainsKey(r)).Select(r => r.Substring(r.LastIndexOf('.') + 1) + " not found"));
             SubModule.Log("Player houses: players' clans are noble houses to Bellum (" + Rewritten.Count + " methods, " + Rewritten.Values.Sum() + " tests).");
             if (trouble.Count > 0)
                 SubModule.Log("Player houses: " + string.Join("; ", trouble) + ".");
@@ -135,7 +168,7 @@ namespace BellumCivileCoopCompat
                     byte[] il;
                     try { il = method.GetMethodBody()?.GetILAsByteArray(); }
                     catch { continue; }
-                    if (il != null && Calls(bellum.ManifestModule, il, calls))
+                    if (il != null && (Asked(type.FullName + "::" + method.Name) || Calls(bellum.ManifestModule, il, calls)))
                         yield return method;
                 }
             }

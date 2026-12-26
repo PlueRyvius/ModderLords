@@ -32,6 +32,7 @@ anything Bellum would ask the player becomes a prompt to that player in the agen
 | 4d | Companion vassal houses (`CompanionSubinfeudationBehavior` lines shown): a player vassal's grant of a barony to a companion, named on the PC, goes to the server with the companion, the barony and the name; the server builds Bellum's grant again as the player (the player holds the barony and a title above it, the gold and influence) and runs Bellum's `TryCreateVassalClan` there: the new house, the barony and its title, the price; what Bellum refuses reaches the player as a notice (`Subinfeudation`) | 1.12.0 | `dialogue-companion-vassal` |
 | 4d | Marriage proposals (`SpecificMarriageProposalBehavior` lines shown, vanilla's generic proposal hidden again as in single player): Coop concludes the marriage barter on its server with a MarriageBarterable of its own, which Bellum gave default terms; the PC now sends Bellum's terms when the barter opens (the couple, the house chosen), and the server binds them to Coop's MarriageBarterable for that player and couple, so Bellum's price, checks and household apply there; on the server every player's house keeps a household as the player's own does (`HouseholdMembership.Supports`), so a player's companion may marry. Known gap: Bellum's relations (`DynamicRelationBehavior`) are not mirrored, so the server's price can be higher than the PC's; Coop then refuses the offer and the player offers again (`Marriages`) | 1.13.0 | `dialogue-marriage` |
 | fix | Players' clans are noble houses to Bellum everywhere (`PlayerHouses`), and a fief a player's realm takes is deliberated before its vote (`FiefVotes`) | 1.13.2 | `fief-king`, `dialogue-fief-support` |
+| fix | Decisions Bellum took for players on the server: a side in a claim feud (`PlayerHouses.Always`), a vote for a sovereign and the crown it wins (`Elections`), terms that end a civil war (`PeaceOffers`), judgment on the defeated (`Tribunals`) | 1.13.2 | `feud-side`, `election`, `civil-war-terms`, `tribunal` (not run in a game yet) |
 | later | The rest of Bellum's dialogue lines (survey in the side notes, S4-dialogue.md): 4d the ones needing their own server command (spymasters, exile asylum, mercenary bands); the peace parley UI (stage 0) | | |
 
 Stage 3c notes (defaults, reversible): an unanswered civil-war call, treason appeal, feud support call or title
@@ -56,6 +57,21 @@ have no estate, since it tells the player apart by `Clan.PlayerClan` alone.
 **Deliberation of a fief** opened only for `Clan.PlayerClan`'s kingdom, so a player's realm voted at once and the lobbying
 lines of stage 4b never showed. `FiefVotes` opens it for any realm a player's clan is in, tells the players and sends
 them the state at once.
+
+**Decisions Bellum took for players.** Where Bellum tells the player apart by `Clan.PlayerClan` alone, the server took a
+real player for a lord. `PlayerHouses.Always` rewrites whole the methods where that did harm, and three parts ask the player:
+
+- *Claim feuds:* no player is put on a side unasked. The call for supporters (`Feuds`) is the only way in.
+- *Elections:* each connected player votes, and the crown waits for them. Unanswered: the support they gave stands. A
+  player who wins is crowned; before, `PlayersNotAi` made them "unavailable" and the crown went to an emergency vote.
+- *Civil-war terms:* put to the player who rules the realm. Unanswered: the war goes on. While that ruler is away the
+  envoy waits until the offer runs out.
+- *Judgment on the defeated:* the winning player gets one house at a time. Unanswered: "Decide later", asked again the
+  next day. Bellum's notice of the war's outcome is dropped on the server, where it would hold judgments back for ever.
+
+Still open: an elective realm a player rules never holds its mandate election (`PlayersNotAi` skips its court); a feud
+already saved with a drafted player on a side keeps them; a treaty vote can spend a player's influence; a child heir's
+regency, a rebel's crown while its player is away, and hostages' fates are still settled without the player.
 
 **Bellum 1.5.9, checked by installing the module's patches on it outside the game (2026-12-26, not run in a game):** the
 1.13.2 fixes find everything they need. Three older parts do not: `FactionManagerBehavior.OnWeeklyTick` is gone (nothing to

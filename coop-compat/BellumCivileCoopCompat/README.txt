@@ -49,10 +49,15 @@ You still play Bellum
   to a realm you rule, a call to join a rebellion, an accused lord asking
   for your support, a chance to strike after a ruler's death, claim feud
   rulings and judgments, court business awaiting you, succession pledges,
-  claim fabrication setbacks, and your lordships' questions. Not answered
-  in 10 minutes: an ultimatum is refused (you keep the crown), a feud
-  ruling is accepted, a feud you don't judge is judged as a lord would,
-  and anything else just doesn't happen.
+  claim fabrication setbacks, your lordships' questions, your vote when
+  your realm elects its ruler, terms to end a civil war against you, and
+  judgment on the houses you defeat. Not answered in 10 minutes: an
+  ultimatum is refused (you keep the crown), a feud ruling is accepted, a
+  feud you don't judge is judged as a lord would, the support you gave a
+  candidate stands, a civil war goes on, a defeated house waits (you are
+  asked again the next day), and anything else just doesn't happen.
+- You are never put on a side in a claim feud without being asked, and if
+  the lords elect you, the crown is yours.
 - Your house counts as a noble house of your realm, as in single player: you
   can be awarded a fief (as its ruler too), and your vote counts. A fief
   your realm takes is deliberated for some days before the vote, so there is
