@@ -1,0 +1,27 @@
+{
+  // The court of a realm a player rules: it was switched off on the server, so it had no terms and no sponsorship.
+  "api": 2,
+  "name": "court-ruler",
+  "mode": "coop",
+  "world": "first",
+  "description": "A new court term opens in a realm a player rules, the choice of a faction to sponsor waits for them, and what they choose holds. Needs Bellum 1.5.9 or later.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.takeThrone", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.addInfluence", "side": "server", "args": { "heroName": "$me.heroName", "amount": "2000" } },
+    { "id": "bellum.courtDue", "side": "server", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": "4" } },
+    { "id": "bellum.courtOpen", "side": "server", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.courtOpen", "side": "client:1", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.sponsor", "side": "client:1", "as": "pick" },
+    { "id": "bellum.carried", "side": "server", "args": { "expect": "CourtAgendaBehavior.TrySelectCrownFavor done" } },
+    { "id": "bellum.sponsored", "side": "server", "args": { "kingdom": "$realm.value", "expect": "$pick.value" } },
+    { "id": "bellum.sponsored", "side": "client:1", "args": { "kingdom": "$realm.value", "expect": "$pick.value" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

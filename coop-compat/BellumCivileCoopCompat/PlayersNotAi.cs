@@ -63,13 +63,13 @@ namespace BellumCivileCoopCompat
             new Target(B + "IdeologyBehavior", "TriggerGrandCoalition", "kingdom", Answer.False, "a grand coalition against a player's realm", Whose.Ruled),
 
             // Clan rallied into a court faction, rebellion, civil-war side, treason solidarity or a succession challenge.
-            new Target(F + "CourtMembershipEligibility", "CanBelong", "clan", Answer.False, "a player's clan put in a court faction"),
+            new Target(F + "CourtMembershipEligibility", "CanBelong", "clan", Answer.False, "a player's clan put in a court faction") { Unless = _ => _tellsReview && !_reviewing },
             new Target(B + "IdeologyBehavior", "OnDailyTickClan_Rebellion", "clan", Answer.Skip, "a player's clan joining or forming a rebellion"),
             new Target(F + "CivilWarSolidarityHelper", "IsEligibleCandidate", "candidate", Answer.False, "a player's clan rallied to a rebellion"),
             new Target(F + "CivilWarSolidarityHelper", "IsEligibleProjectionCandidate", "candidate", Answer.False, "a player's clan counted in a rebellion's strength"),
             new Target(B + "IdeologyBehavior", "IsEligibleTreasonSolidaritySupporter", "supporter", Answer.False, "a player's clan rallied to an accused house"),
             new Target(B + "IdeologyBehavior", "IsValidGrandCoalitionMember", "clan", Answer.False, "a player's clan put in a grand coalition"),
-            new Target(B + "SuccessionChallengeBehavior", "NobleParticipant", "clan", Answer.False, "a player's clan pledged in a succession challenge"),
+            new Target(B + "SuccessionChallengeBehavior", "NobleParticipant", "clan", Answer.False, "a player's clan pledged in a succession challenge") { Unless = InPlayersChallenge },
 
             // Leader executed, fiefs confiscated: treason and expulsion outcomes against a player's clan.
             new Target(B + "IdeologyBehavior", "ShouldExpelledLordRebel", "targetClan", Answer.False, "an expelled player's clan made to rebel"),
@@ -89,7 +89,9 @@ namespace BellumCivileCoopCompat
             new Target(B + "CrownAccessionBehavior", "Capture", "victim.Clan", Answer.Skip, "a player ruler's crown passed by Bellum law"),
             new Target(F + "HereditaryRealmSuccession", "CanConsiderClan", "clan", Answer.False, "a player's clan drawn into a crown line") { Unless = Elections.Crowning },
             new Target(F + "SuccessionChallengeSchedule", "IsDue", "realmId", Answer.False, "a succession challenge against a player ruler", Whose.Ruled),
-            new Target(B + "SuccessionChallengeBehavior", "Available", "hero.Clan", Answer.False, "a player's relative made a challenger"),
+            new Target(B + "SuccessionChallengeBehavior", "Available", "hero.Clan", Answer.False, "a player's relative made a challenger") { Unless = InPlayersChallenge },
+            // Bellum hands a realm back to whoever holds its title, and refuses to where the player rules it.
+            new Target(B + "FactionManagerBehavior", "TryCorrectRulerFromTitleMantle", "kingdom", Answer.False, "a player ruler's crown handed to the title's holder", Whose.Ruled),
             new Target(B + "ElectiveContestBehavior", "Capture", "ballot.Realm", Answer.Skip, "a disputed election decided for players"),
 
             // Hostages, pacts, war calls.
@@ -112,13 +114,50 @@ namespace BellumCivileCoopCompat
             // Clan members split off into a mercenary band.
             new Target(B + "DynamicMercenaryBandBehavior", "EvaluateClan", "clan", Answer.Skip, "a player's family split into a mercenary band"),
 
-            // Court business run for a player's realm (wars, protection, alliances, decrees).
-            new Target(B + "CourtAgendaBehavior", "TryGetCourtRuler", "realm", Answer.False, "court business run for a player's realm", Whose.Ruled),
+            // Court business of a player's realm goes on, run as its ruler (CourtRulers); this is a call from elsewhere.
             new Target(B + "CourtAgendaBehavior", "AcceptProtection", "p.Protector", Answer.Skip, "a player's realm made to protect (and declare war)", Whose.Ruled),
 
             // A landless player's clan moved into a refuge realm.
             new Target(B + "ExiledClanRecoveryBehavior", "IsRecoverableExileCandidate", "clan", Answer.False, "a player's clan moved into a refuge realm"),
         };
+
+        // Bellum asks "can this house belong to a court faction?" both when its AI sorts houses into factions and when a
+        // player's own faction needs a leader or a member: only the first is kept from players.
+        [ThreadStatic] private static bool _reviewing;
+        private static bool _tellsReview;   // Bellum 1.5.1 has no such review of its own: there the answer stays no
+
+        private static void ReviewPrefix() => _reviewing = true;
+
+        private static Exception ReviewFinalizer(Exception __exception)
+        {
+            _reviewing = false;
+            return __exception;
+        }
+
+        // A challenge for the crown that a player raised themself: their house, and the sovereign's, take part in it. Without
+        // this Bellum found its own challenger unavailable, and dropped the challenge the next hour.
+        private static bool InPlayersChallenge(object who)
+        {
+            var type = AccessTools.TypeByName(B + "SuccessionChallengeBehavior");
+            var challenges = AccessTools.Property(type, "Instance")?.GetValue(null, null) ?? AccessTools.Field(type, "Instance")?.GetValue(null)
+                ?? AccessTools.Method(typeof(Campaign), nameof(Campaign.GetCampaignBehavior)).MakeGenericMethod(type).Invoke(Campaign.Current, null);
+            if (!(who is Clan clan) || !(AccessTools.Field(type, "_records")?.GetValue(challenges) is System.Collections.IEnumerable records)) return false;
+            foreach (var record in records)
+            {
+                object Read(string name) => AccessTools.Property(record.GetType(), name)?.GetValue(record, null) ?? AccessTools.Field(record.GetType(), name)?.GetValue(record);
+                if (!(Read("IsOpen") is true) || !(Read("Challenger") is Hero challenger) || !Coop.IsPlayerHero(challenger)) continue;
+                if (challenger.Clan == clan || (Read("Realm") as Kingdom)?.RulingClan == clan) return true;
+            }
+            return false;
+        }
+
+        // A player's request against a realm whose ruler, another player, is away: Bellum would answer for them.
+        private static bool AbsentRuler(MethodBase method, object instance, object[] args, Target target)
+        {
+            if (!target.Asked) return false;
+            var ruler = (Resolve(method, instance, args, target.Who) as Kingdom)?.RulingClan?.Leader;
+            return ruler != null && !ReferenceEquals(ruler, AsPlayer.Current) && Coop.IsPlayerHero(ruler) && !Prompts.CanAsk(ruler);
+        }
 
         private static readonly Dictionary<MethodBase, Target> ByMethod = new Dictionary<MethodBase, Target>();
         private static readonly Dictionary<string, int> Kept = new Dictionary<string, int>();
@@ -162,6 +201,9 @@ namespace BellumCivileCoopCompat
                     catch (Exception ex) { missing.Add(Short(target) + " (" + ex.GetBaseException().Message + ")"); }
                 }
             }
+            var review = AccessTools.TypeByName(B + "IdeologyBehavior") is Type ideology ? AccessTools.GetDeclaredMethods(ideology).FirstOrDefault(m => m.Name == "ReviewCourtMembership") : null;
+            _tellsReview = review != null;
+            if (review != null) harmony.Patch(review, prefix: new HarmonyMethod(typeof(PlayersNotAi), nameof(ReviewPrefix)), finalizer: new HarmonyMethod(typeof(PlayersNotAi), nameof(ReviewFinalizer)));
             SubModule.Log("Players not AI: on the server Bellum's AI leaves players' clans and realms alone (" + count + " decisions).");
             if (missing.Count > 0)
                 SubModule.Log("Players not AI: not found in this Bellum version: " + string.Join(", ", missing));
@@ -200,7 +242,7 @@ namespace BellumCivileCoopCompat
             target = null;
             if (!Coop.OnServer || !ByMethod.TryGetValue(method, out target))
                 return false;
-            if (AsPlayer.Current != null)
+            if (AsPlayer.Current != null && !AbsentRuler(method, instance, args, target))
                 return false;   // the server is acting for a player who chose this (player agency): Bellum treats them as the player
             object who;
             try { who = Resolve(method, instance, args, target.Who); }

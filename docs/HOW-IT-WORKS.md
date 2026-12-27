@@ -683,7 +683,9 @@ read, and stays that way. The highlights:
   lobby lords before the vote. They are asked before they join a feud, when their realm elects its ruler, when rebels
   offer their realm peace, and how to judge the houses they defeat. Made for Bellum 1.5.9, where they are also asked
   before their own feud or conspiracy comes to a head, when a realm demands fiefs back after a civil war, and when one
-  offers to exchange prisoners. Its betrothals of children, marshal's campaigns, army orders and council tasks are not
+  offers to exchange prisoners. A realm a player rules has a working court, and the kingdom screen's buttons work:
+  a councillor's work, sponsoring a court faction, abdicating, giving a fief back, leaving with your lands, and pacts.
+  A player convicted of treason chooses to submit or defy. Its betrothals of children, marshal's campaigns, army orders and council tasks are not
   available in co-op yet.
 - **Improved Garrisons**, **Modular Smithing 2**, **CoopMarriage**, **CoopModPatch** and art packs work. Frameworks
   are kept for Coop's join check.
@@ -1187,6 +1189,8 @@ On top of that channel each supported mod has its own layer:
   counts as a noble house in Bellum's code, and a fief their realm takes is deliberated before its vote. Bellum asks the
   player, not its AI, for a side in a claim feud, a vote for a sovereign, terms to end a civil war, and judgment on the
   defeated; from 1.5.9 also for an ultimatum or feud petition of their own, fiefs demanded back, and a prisoner exchange.
+  The court of a realm a player rules runs on the server as that player (`CourtRulers`), and a verdict of treason, a
+  hostage's fate or another player's demand for a title is put to the player (`Verdicts`).
   Ticks and vote types that newer Bellum versions add are read from its code when the module installs. The parley, voted peace, treaty vote,
   kingdom founding and thread-safety fixes live in the standalone module `coop-compat/BellumCivileCoopCompat`, built
   to the community Coop Compat repo's rules: no dependency on ModderLords, Coop read by reflection, no messages of its

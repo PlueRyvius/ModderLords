@@ -49,9 +49,10 @@ public static class PlayersSteps
     private static IEnumerable<StepWait?> JoinKingdom(StepContext ctx)
     {
         var clan = PlayerClan(ctx);
-        var kingdom = ctx.HasArg("kingdom") ? KingdomById(ctx.Arg("kingdom")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("kingdom")}'")
-            : Kingdom.All.Where(k => k != null && !k.IsEliminated && k.RulingClan != null && !HasPlayers(k) && !k.StringId.Contains("_rebels"))
-                .OrderByDescending(k => k.Clans.Count).First();
+        var open = Kingdom.All.Where(k => k != null && !k.IsEliminated && k.RulingClan != null && !HasPlayers(k) && !k.StringId.Contains("_rebels"));
+        var kingdom = ctx.HasArg("weakest") ? open.OrderBy(k => k.CurrentTotalStrength).First()
+            : ctx.HasArg("kingdom") ? KingdomById(ctx.Arg("kingdom")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("kingdom")}'")
+            : open.OrderByDescending(k => k.Clans.Count).First();
         if (clan.Kingdom != kingdom)
             ChangeKingdomAction.ApplyByJoinToKingdom(clan, kingdom, default, false);
         yield return ctx.Until(() => clan.Kingdom == kingdom, $"{clan.StringId} to join {kingdom.StringId}", Sync);

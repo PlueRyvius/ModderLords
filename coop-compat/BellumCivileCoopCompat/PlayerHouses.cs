@@ -66,6 +66,12 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.CivilWarResolutionBehavior::ResolveLiegeVictoryInternal",
             "BellumCivile.Behaviors.CivilWarResolutionBehavior::ResolveRebelVictory",
             "BellumCivile.Behaviors.CivilWarResolutionBehavior::ApplyDecisiveCollapsedCivilWarDemand",
+            // Who is asked to lead a court faction rather than made its leader (Prompts).
+            "BellumCivile.Behaviors.IdeologyBehavior::BeginCourtTerm",
+            // Whose forging setback waits for their answer (Pollers puts the letter to them).
+            "BellumCivile.Behaviors.FeudalClaimFabricationBehavior::OnDailyTick",
+            // Whose councillors keep the work their ruler set.
+            "BellumCivile.Behaviors.PrivyCouncilBehavior::TryReviewAiAssignment",
         };
 
         /// <summary>

@@ -43,7 +43,7 @@ public static class ActionsSteps
 
     /// <summary>
     /// Player: calls Bellum's <c>method</c> ("Type.Method", e.g. RealmLawBehavior.TryApplyPlayerLaw) as its button does,
-    /// with <c>args</c> (| separated: playerClan, playerHero, playerRealm, text:..., null, true, false, int:N, enum:Name,
+    /// with <c>args</c> (| separated: playerClan, playerHero, playerRealm, text:..., text (the step's own <c>text</c>, for a value from an earlier step), null, true, false, int:N, enum:Name,
     /// lawOther:GROUP (a law of the group other than the realm's), lawActive:GROUP, fiefTitle (the title of settlement <c>fief</c>)). In co-op the module sends the call to
     /// the server. Reports value (what the call answered here) and law (the law picked, if any).
     /// </summary>
@@ -69,6 +69,7 @@ public static class ActionsSteps
                 "null" => null,
                 "true" => true,
                 "false" => false,
+                "text" => ctx.Arg("text"),
                 _ when token.StartsWith("text:") => token.Substring(5),
                 _ when token.StartsWith("int:") => int.Parse(token.Substring(4), CultureInfo.InvariantCulture),
                 _ when token.StartsWith("enum:") => Enum.Parse(parameters[i].ParameterType, token.Substring(5)),

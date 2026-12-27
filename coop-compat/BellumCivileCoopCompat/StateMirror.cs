@@ -45,6 +45,19 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.PolicyDeliberationBehavior",
             "BellumCivile.Behaviors.ExpulsionDeliberationBehavior",
             "BellumCivile.Behaviors.HostagePactBehavior",
+            // Pacts, for the Diplomacy tab's buttons and votes.
+            "BellumCivile.Behaviors.DefensivePactThreatBehavior",
+            "BellumCivile.Behaviors.DefensivePactBehavior",
+            "BellumCivile.Behaviors.VoluntaryPactProposalBehavior",
+        };
+
+        /// <summary>Saved values that stay on the server: open pact votes reach players as kingdom decisions (DecisionSync), and a second copy would never close.</summary>
+        private static readonly HashSet<string> Omitted = new HashSet<string> { "BellumCivile_DefensivePactJoinVotes" };
+
+        /// <summary>What a behaviour works out on this PC itself and would drop when it loads: put back after the server's state.</summary>
+        private static readonly Dictionary<string, string[]> OwnFields = new Dictionary<string, string[]>
+        {
+            ["DefensivePactBehavior"] = new[] { "_frontiers", "_frontierRealms", "_frontierDiscoveryDue", "_frontierLastDay", "_frontierNextDiscoveryDay" },
         };
 
         private const int Chunk = 24 * 1024;
@@ -192,6 +205,7 @@ namespace BellumCivileCoopCompat
                 using (var writer = new BinaryWriter(zip))
                 {
                     var codec = new Codec();
+                    foreach (var key in Omitted) store.Values.Remove(key);
                     writer.Write(store.Values.Count);
                     foreach (var kv in store.Values)
                     {
@@ -240,6 +254,8 @@ namespace BellumCivileCoopCompat
                     store.Values[key] = codec.Read(reader);
                 }
             }
+            var own = OwnFields.TryGetValue(behaviour.GetType().Name, out var names)
+                ? names.Select(n => AccessTools.Field(behaviour.GetType(), n)).Where(f => f != null).ToDictionary(f => f, f => CopyOf(f.GetValue(behaviour))) : null;
             behaviour.SyncData(store);
             // Bellum keeps lookup caches and indexes over this state (factions by clan, titles by holder, estates by hero); drop or
             // rebuild them as its own changes and loading do.
@@ -251,7 +267,13 @@ namespace BellumCivileCoopCompat
                 try { method.Invoke(behaviour, null); }
                 catch { }
             }
+            // Last: Bellum's own rebuild of its indexes drops these too.
+            if (own != null)
+                foreach (var kv in own) kv.Key.SetValue(behaviour, kv.Value);
         }
+
+        // A list of its own: Bellum empties the one it has when it loads.
+        private static object CopyOf(object value) => value is System.Collections.IDictionary map ? Activator.CreateInstance(value.GetType(), map) : value;
 
         private sealed class Store : IDataStore
         {

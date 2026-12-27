@@ -1,0 +1,23 @@
+{
+  // A vassal leaves their realm and keeps their lands: only the game's own war began, not Bellum's war of independence.
+  "api": 2,
+  "name": "actions-secede",
+  "mode": "coop",
+  "world": "first",
+  "description": "A player with a castle leaves their realm from the kingdom screen: the server starts Bellum's war of independence and the player's PC follows.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.endGrace", "side": "server", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.secede", "side": "client:1" },
+    { "id": "bellum.carried", "side": "server", "args": { "expect": "WarPeaceRevampBehavior.TryStartPlayerLandedSecession done" } },
+    { "id": "bellum.leftRealm", "side": "server", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value" } },
+    { "id": "bellum.leftRealm", "side": "client:1", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

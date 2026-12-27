@@ -1,0 +1,24 @@
+{
+  // A lord gives a fief back to the realm: it changed on the player's PC only.
+  "api": 2,
+  "name": "actions-fief-back",
+  "mode": "coop",
+  "world": "first",
+  "description": "A player gives their castle back from the clan screen and the realm deliberates on who gets it, on the server and on the player's PC.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": "1000000" } },
+    { "id": "bellum.addInfluence", "side": "server", "args": { "heroName": "$me.heroName", "amount": "2000" } },
+    { "id": "bellum.giveBack", "side": "client:1", "args": { "fief": "$realm.fief" } },
+    { "id": "bellum.carried", "side": "server", "args": { "expect": "FiefDeliberationBehavior.QueueRelinquishedSettlementVote done" } },
+    { "id": "bellum.fiefDeliberation", "side": "server", "args": { "kingdom": "$realm.value", "fief": "$realm.fief" } },
+    { "id": "bellum.fiefDeliberation", "side": "client:1", "args": { "kingdom": "$realm.value", "fief": "$realm.fief" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

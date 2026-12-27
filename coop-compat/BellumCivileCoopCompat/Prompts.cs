@@ -84,6 +84,10 @@ namespace BellumCivileCoopCompat
             // Calls.SuccessionClan names the player as Bellum's loop reaches their faction. An absent player: not yet.
             new Site("BellumCivile.NotificationHelper", "ShowPlayerSuccessionOpportunity", (instance, args) => Calls.SuccessionPlayer,
                 Fallback.Nothing, "a succession opportunity", quietWhenAbsent: true),
+            // A court faction's peers choose a player's house to lead it at a new court term. Unanswered or absent: whoever
+            // led it goes on.
+            new Site("BellumCivile.Behaviors.IdeologyBehavior", "ShowPlayerCourtFactionLeadershipInquiry", (instance, args) => ChosenLeader(args),
+                Fallback.Nothing, "the leadership of a court faction", quietWhenAbsent: true),
         };
 
         private static readonly Dictionary<MethodBase, Site> ByMethod = new Dictionary<MethodBase, Site>();
@@ -183,6 +187,35 @@ namespace BellumCivileCoopCompat
             return true;
         }
 
+        /// <summary>
+        /// Server: from now until the returned handle is disposed (same frame, main thread), acts as <paramref name="hero"/>.
+        /// While they are connected, what Bellum asks or tells "the player" goes to them. Null if the server could not.
+        /// </summary>
+        public static IDisposable Enter(Hero hero, string what)
+        {
+            var scope = AsPlayer.Enter(hero);
+            if (scope == null || !CanAsk(hero))
+                return scope;
+            var frame = new Frame { Hero = hero, Site = new Site("", "", (i, a) => hero, Fallback.Nothing, what), Scope = scope, Outer = _frame };
+            _frame = frame;
+            return new Leaving(frame);
+        }
+
+        private sealed class Leaving : IDisposable
+        {
+            private readonly Frame _of;
+            private bool _left;
+            public Leaving(Frame of) { _of = of; }
+
+            public void Dispose()
+            {
+                if (_left) return;
+                _left = true;
+                _frame = _of.Outer;
+                _of.Scope.Dispose();
+            }
+        }
+
         /// <summary>Server: runs <paramref name="action"/> on the next tick, outside whatever Bellum is doing now.</summary>
         public static void Later(Action action)
         {
@@ -206,6 +239,15 @@ namespace BellumCivileCoopCompat
         private static Hero RulerOf(Kingdom kingdom)
         {
             var leader = kingdom?.RulingClan?.Leader;
+            return leader != null && Coop.IsPlayerHero(leader) ? leader : null;
+        }
+
+        // The house Bellum ranks first in that faction, as its court term does just before it asks.
+        private static Hero ChosenLeader(object[] args)
+        {
+            var ranked = AccessTools.Method(AccessTools.TypeByName("BellumCivile.Behaviors.IdeologyBehavior"), "GetRankedCourtFactionLeadershipCandidates")
+                ?.Invoke(null, new[] { args[0], args[1] }) as IEnumerable<Clan>;
+            var leader = ranked?.FirstOrDefault()?.Leader;
             return leader != null && Coop.IsPlayerHero(leader) ? leader : null;
         }
 

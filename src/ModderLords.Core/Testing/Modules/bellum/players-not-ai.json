@@ -17,7 +17,7 @@
     { "id": "bellum.compat", "side": "server", "args": { "expect": "Players not AI: on the server|Crown accession: on the server" } },
 
     { "id": "bellum.joinKingdom", "side": "server", "as": "q", "args": { "heroName": "$me.heroName" } },
-    { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.CourtMembershipEligibility", "method": "CanBelong", "args": "playerClan|playerRealm", "expect": "False" } },
+    { "id": "bellum.courtReview", "side": "server", "args": { "heroName": "$me.heroName" } },
     { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.CivilWarSolidarityHelper", "method": "IsEligibleCandidate", "args": "playerClan|null|null", "expect": "False" } },
     { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.Behaviors.ClaimFeudBehavior", "method": "IsValidFeudClan", "args": "playerClan|null", "expect": "True" } },
     { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.Behaviors.BellumMarriageStrategyHelper", "method": "MarriageProspectEligible", "args": "playerHero", "expect": "False" } },
@@ -42,10 +42,10 @@
     { "id": "bellum.enemies", "side": "client:1", "args": { "kingdom": "$realm.value", "expect": "$wars.value" } },
     { "compare": "bellum.kingdoms", "sides": ["server", "client:1"] },
     { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.Behaviors.ProxyWarBehavior", "method": "IsValidAiSubterfugeKingdom", "args": "playerRealm", "expect": "False" } },
-    { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.Behaviors.CourtAgendaBehavior", "method": "TryGetCourtRuler", "args": "playerRealm|null|null", "expect": "False" } },
+    { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.Behaviors.CourtAgendaBehavior", "method": "TryGetCourtRuler", "args": "playerRealm|null|null", "expect": "True" } },
     { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.SuccessionChallengeSchedule", "method": "IsDue", "args": "playerRealmId|100000|0", "expect": "False" } },
 
-    { "id": "bellum.keptFromPlayers", "side": "server", "args": { "expect": "IdeologyBehavior.CanScheduleTreasonDecree" } },
+    { "id": "bellum.keptFromPlayers", "side": "server", "args": { "expect": "IdeologyBehavior.CanScheduleTreasonDecree|CourtMembershipEligibility.CanBelong" } },
     { "id": "game.noErrors", "side": "server", "continueOnFail": true },
     { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
   ]

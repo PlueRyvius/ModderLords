@@ -1,0 +1,24 @@
+{
+  // A lord abandons their own claim feud: the Factions tab's button did nothing.
+  "api": 2,
+  "name": "actions-feud-end",
+  "mode": "coop",
+  "world": "first",
+  "description": "A player in a claim feud abandons it from the Factions tab, and it ends on the server.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": "1000000" } },
+    { "id": "bellum.addInfluence", "side": "server", "args": { "heroName": "$me.heroName", "amount": "2000" } },
+    { "id": "bellum.playerFeud", "side": "server", "as": "feud", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value", "press": "false" } },
+    { "id": "bellum.call", "side": "client:1", "args": { "method": "ClaimFeudBehavior.TryAbandonPlayerFeud", "args": "text|playerClan", "text": "$feud.value" } },
+    { "id": "bellum.carried", "side": "server", "args": { "expect": "ClaimFeudBehavior.TryAbandonPlayerFeud done" } },
+    { "id": "bellum.feudGone", "side": "server", "args": { "id": "$feud.value" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}
