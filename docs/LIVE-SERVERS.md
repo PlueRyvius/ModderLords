@@ -17,6 +17,8 @@ and what they log shows how those patches hold up in real play.
 | 5 | Joining is the agreement to log. One line by the join button says so; there is no tick box. | These are test servers. The line is what makes joining an informed choice. |
 | 6 | No player cap set by us. | Real load is what we want to learn about. |
 | 7 | Nexus mods stay a manual download. | ModderLords does not download from Nexus. |
+| 8 | Every host gets a **Compat files** choice on the **Server** tab: **Newest**, or a version. | A host can try a fix, or go back to the last good version, without changing their ModderLords version. |
+| 9 | Every host gets **Update server** on the **Host** tab, for a server on this PC too. | Updating a running server's mods is the same job for everyone. |
 
 ## What a player does
 
@@ -46,12 +48,17 @@ Four, each from fresh `origin/main` after the one before it has merged. None is 
 ### 1. Compat files as their own releases
 
 - A script packages the compat files on their own, with the version check `package-release.ps1` already makes.
-- The app can fetch a named version into the mod store and use it **for one profile only**. The copy in the game's
-  Modules folder is not replaced. `ClientModuleInstaller` never downgrades, so a test build put there would get the
+- The app can fetch a named version into the mod store and use it **for one launch or profile only**. The copy in the
+  game's Modules folder is not replaced. `ClientModuleInstaller` never downgrades, so a test build put there would get the
   player refused by ordinary servers.
-- The host side uses the same named version, in place of the copy beside the exe.
-- When Coop refuses a join over these files (`ClientUpdateRequest`), such a profile gets the version its server names. It
-  must not install the bundled copy or update the app instead.
+- **Server** tab, **Compat files**: **Newest** (the default, the copy that ships with the app or a later release) or a
+  version, saved with the profile. The server then runs that version in place of the copy beside the exe.
+- When Coop refuses a join over these files (`ClientUpdateRequest`), the player's app gets the version the server names,
+  older or newer, and restarts the game with it. Today an older server only gets the message that the host should update.
+  - This works only when the player's game runs `ModderLords.Compat`, which leaves the note. In 29 of the 44 reported
+    mismatches over it, the player did not have it at all (2026-12-03 to 12-27).
+  - The version must be one we released. A server cannot name a download address, only a version.
+- `docs/HOW-IT-WORKS.md` and `README.md`: the new setting, and joining a server with a different version.
 - **The app updater reads `releases/latest`.** A compat release in this repository must never become "latest", or installed
   apps would stop seeing app updates. Use a separate releases repository, as Modular Smithing 2 does.
 - Each compat release names the oldest app version it works with.
@@ -67,9 +74,15 @@ Four, each from fresh `origin/main` after the one before it has merged. None is 
 
 ### 3. Update server
 
-- Built on `ModderLords.Remote`, which already sends only changed files, keeps backups and warns before restarts.
-- Shown only for a Linux server, behind the same switch as the rest of Linux hosting.
-- Prepares the `live-servers.json` change. Merging it stays a separate step, so publishing remains the maintainer's act.
+- On the **Host** tab beside the scheduled restart, for every host. It warns the players, saves, backs the world up,
+  updates the mods and compat files, restarts, and waits until the server is serving.
+- The banner that says a mod updated while the server ran offers it too.
+- On this PC it restarts through the normal launch. On a Linux machine it uses `ModderLords.Remote`, which already sends
+  only changed files, keeps backups and warns before restarts. Linux stays behind its switch.
+- If the server does not come back up, it says why and keeps the backup. It does not roll back by itself.
+- For a Live Server only, it prepares the `live-servers.json` change. Merging that stays a separate step, so publishing
+  remains the maintainer's act.
+- `docs/HOW-IT-WORKS.md` and `README.md`.
 
 ### 4. Reports from the server itself
 
@@ -107,6 +120,10 @@ Four, each from fresh `origin/main` after the one before it has merged. None is 
 
 ## Later
 
+- **A share code that stays current**, so any host's players see "Update needed" as on a Live Server. It needs a way to
+  prove who owns a code. Its own PR, once the tab works.
+- **"Can players reach my server?"**, a check of the join port from outside the host's network. It needs a machine to test
+  from, such as the VPS.
 - One-click join. Coop has `/autoconnect`, which only our smoke test uses. It rewrites the player's graphics
   configuration file and leaves it read-only, so the file must be put back every time.
 - Following Workshop updates automatically. Steam serves only the newest version, so until then an updated Workshop mod
