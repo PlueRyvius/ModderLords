@@ -69,6 +69,22 @@ namespace BellumCivileCoopCompat
             (B + "CouncilAppointmentDeliberationBehavior", "SetCommittedCandidateVote"),
             (B + "ElectiveSuccessionBehavior", "TryCommitPromise"),
             (B + "CourtAgendaBehavior", "CommitMandate"),
+            // Buttons of the kingdom screen (1.16.0): giving a fief back to the realm, abdicating, proposing a non-aggression
+            // pact, forming, joining or leaving a defensive pact, a councillor's work, the Crown's sponsorship of a court
+            // faction, and leaving, abandoning or surrendering a claim feud.
+            (B + "FiefDeliberationBehavior", "QueueRelinquishedSettlementVote"),
+            (B + "CrownAccessionBehavior", "ConfirmAbdication"),
+            (B + "CrownAccessionBehavior", "BeginElectiveAbdication"),
+            (B + "VoluntaryPactProposalBehavior", "TryCreateAndFile"),
+            (B + "DefensivePactBehavior", "TryFileJoinVote"),
+            (B + "DefensivePactBehavior", "TryFileDepartureVote"),
+            (B + "PrivyCouncilBehavior", "TrySetOfficeAssignment"),
+            (B + "CourtAgendaBehavior", "TrySelectCrownFavor"),
+            (B + "ClaimFeudBehavior", "TryWithdrawPlayerSupport"),
+            (B + "ClaimFeudBehavior", "TryAbandonPlayerFeud"),
+            (B + "ClaimFeudBehavior", "TrySurrenderPlayerFeud"),
+            // Leaving a realm with one's lands: Bellum's war of independence.
+            (B + "WarPeaceRevampBehavior", "TryStartPlayerLandedSecession"),
         };
 
         /// <summary>
@@ -90,6 +106,28 @@ namespace BellumCivileCoopCompat
             "LordshipBehavior.TryGrantFromPlayerHouse", "LordshipBehavior.TryRevoke", "LordshipBehavior.TrySignIndenture",
             "LordshipBehavior.ReturnVassalLordship", "ClientKingdomBehavior.TryVoluntarilyRelease",
             "ElectiveSuccessionBehavior.TryCommitPromise", "CourtAgendaBehavior.CommitMandate",
+            // Screens that would say "unavailable", or let the game's own vote run, on any other answer.
+            "FiefDeliberationBehavior.QueueRelinquishedSettlementVote", "CrownAccessionBehavior.ConfirmAbdication",
+            "CrownAccessionBehavior.BeginElectiveAbdication", "VoluntaryPactProposalBehavior.TryCreateAndFile",
+            "DefensivePactBehavior.TryFileJoinVote", "DefensivePactBehavior.TryFileDepartureVote", "PrivyCouncilBehavior.TrySetOfficeAssignment",
+            "WarPeaceRevampBehavior.TryStartPlayerLandedSecession",
+        };
+
+        /// <summary>
+        /// What must still hold on the server for a call that Bellum itself doesn't check, as its screen only offered it then:
+        /// the reason to refuse, or null.
+        /// </summary>
+        private static readonly Dictionary<string, Func<Hero, object[], string>> Checks = new Dictionary<string, Func<Hero, object[], string>>
+        {
+            ["FiefDeliberationBehavior.QueueRelinquishedSettlementVote"] = (sender, values) =>
+                (values[0] as Settlement)?.OwnerClan == sender.Clan && sender.Clan != null ? null : "That fief is not yours any more.",
+        };
+
+        /// <summary>Bellum's "could not be completed" messages, which would follow every call sent to the server: (type, method).</summary>
+        private static readonly (string Type, string Method)[] Failures =
+        {
+            ("BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy.HierarchyTitleNodeVM", "ShowActionFailure"),
+            ("BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy.HierarchyTitleNodeVM", "ShowFormationSelectionFailure"),
         };
 
         public const string Sent = "Sent to the server, which carries it out for you.";
@@ -127,6 +165,15 @@ namespace BellumCivileCoopCompat
                 if (prefix == null) { missing.Add(key + " (returns " + method.ReturnType.Name + ")"); continue; }
                 harmony.Patch(method, prefix: new HarmonyMethod(typeof(RemoteCalls), prefix) { priority = Priority.First });
             }
+            foreach (var (typeName, name) in Failures)
+            {
+                var method = AccessTools.TypeByName(typeName) is Type screen ? AccessTools.DeclaredMethod(screen, name) : null;
+                if (method == null) missing.Add(Short(typeName) + "." + name);
+                else harmony.Patch(method, prefix: new HarmonyMethod(typeof(RemoteCalls), nameof(FailurePrefix)) { priority = Priority.First });
+            }
+            foreach (var personal in AccessTools.TypeByName("BellumCivile.BellumCivileNotifications") is Type notes
+                         ? AccessTools.GetDeclaredMethods(notes).Where(m => m.Name == "ShowPersonal") : Enumerable.Empty<MethodInfo>())
+                harmony.Patch(personal, prefix: new HarmonyMethod(typeof(RemoteCalls), nameof(PersonalPrefix)));
             Agency.Handle("call", OnCall);
             SubModule.Log("Bellum actions: a player's titles, lordships, feud petitions, succession law and council dismissals are carried out by the server ("
                 + ByKey.Count + " of " + (Targets.Length + Later.Count(l => AccessTools.TypeByName(l.Type) is Type t && AccessTools.DeclaredMethod(t, l.Method) != null)) + ").");
@@ -155,6 +202,14 @@ namespace BellumCivileCoopCompat
             return false;
         }
 
+        private static DateTime _justSent;
+
+        // The answer comes from the server, so nothing has failed yet.
+        private static bool FailurePrefix() => !Coop.OnPlayerPc || DateTime.UtcNow > _justSent.AddMilliseconds(250);
+
+        // "The petition could not be sent: Sent to the server, ...": already said (Send).
+        private static bool PersonalPrefix(object __0) => !Coop.OnPlayerPc || __0?.ToString().Contains(Sent) != true;
+
         private static void Send(MethodBase method, object[] args)
         {
             var parameters = method.GetParameters();
@@ -166,7 +221,7 @@ namespace BellumCivileCoopCompat
                     tokens.Add(parameters[i].IsOut ? "~" : Encode(args[i]));
                 sent = Agency.ToServer("call", tokens.ToArray());
             }
-            if (sent) _sent++;
+            if (sent) { _sent++; _justSent = DateTime.UtcNow; }
             var line = sent ? Sent : PlayerActions.Line;
             // Bellum shows the reason it gives back; say where the action went.
             for (var i = 0; i < parameters.Length; i++)
@@ -182,7 +237,7 @@ namespace BellumCivileCoopCompat
         // ---- arguments by id ----
 
         private static bool Encodable(Type type) =>
-            type == typeof(Clan) || type == typeof(Hero) || type == typeof(Kingdom) || type == typeof(Settlement) || type == typeof(string)
+            typeof(Delegate).IsAssignableFrom(type) || type == typeof(CampaignTime?) || type.Name == "CrownAccessionRecord" || type == typeof(Clan) || type == typeof(Hero) || type == typeof(Kingdom) || type == typeof(Settlement) || type == typeof(string)
             || type == typeof(bool) || type == typeof(bool?) || type == typeof(int) || type == typeof(float) || type == typeof(double) || type.IsEnum || type.Name == "FeudalTitleRecord" || type.Name == "FactionObject"
             || type.Name == "PlayerMotion" || type.Name == "CourtAgendaRecord" || type.Name == "FeudalTitleFormationCandidate" || type.Name == "ReleaseOffer" || type == typeof(PolicyObject);
 
@@ -190,7 +245,9 @@ namespace BellumCivileCoopCompat
         {
             switch (value)
             {
-                case null: return "~";
+                case null:
+                case Delegate _: return "~";   // a screen's callback stays on this PC
+                case CampaignTime _: return "y:";   // the end of a realm's court term: the server reads its own
                 case Clan clan: return ReferenceEquals(clan, Clan.PlayerClan) ? "@clan" : "c:" + clan.StringId + "|" + clan.Leader?.Name;
                 case Hero hero: return ReferenceEquals(hero, Hero.MainHero) ? "@hero" : "h:" + hero.StringId + "|" + hero.Name;
                 case Kingdom kingdom: return "k:" + kingdom.StringId + "|" + kingdom.Name;
@@ -220,6 +277,11 @@ namespace BellumCivileCoopCompat
             {
                 // A client kingdom's release: the client's ruler the player spoke to; the server makes the offer again.
                 return Member(value, "Recipient") is Hero recipient ? "r:" + Encode(recipient) : "~";
+            }
+            if (value.GetType().Name == "CrownAccessionRecord")
+            {
+                // An abdication as the player confirmed it: the realm and the heir. The server works it out again.
+                return "b:" + (Member(value, "Realm") as Kingdom)?.StringId + "|" + Encode(Member(value, "Heir"));
             }
             if (value.GetType().Name == "FeudalTitleFormationCandidate")
             {
@@ -306,6 +368,21 @@ namespace BellumCivileCoopCompat
                                && Str(Member(m, "FilingCost")) == parts[4];
                     });
                 }
+                case 'y':
+                {
+                    var court = Behaviour("BellumCivile.Behaviors.CourtAgendaBehavior");
+                    return court == null ? null : AccessTools.Method(court.GetType(), "GetCrownFavorExpiry")?.Invoke(court, new object[] { earlier?.OfType<Kingdom>().FirstOrDefault() });
+                }
+                case 'b':
+                {
+                    var parts = body.Split(new[] { '|' }, 2);
+                    var realm = Kingdom.All.FirstOrDefault(k => k?.StringId == parts[0]);
+                    var crowns = Behaviour("BellumCivile.Behaviors.CrownAccessionBehavior");
+                    if (realm == null || crowns == null || parts.Length < 2) return null;
+                    var preview = new object[] { realm, null, null };
+                    if (!(AccessTools.Method(crowns.GetType(), "TryPreviewAbdication")?.Invoke(crowns, preview) is true)) return null;
+                    return ReferenceEquals(Member(preview[1], "Heir"), Decode(parts[1], typeof(Hero), sender)) ? preview[1] : null;
+                }
                 case 'o': return MBObjectManager.Instance?.GetObject<PolicyObject>(body);
                 case 'r':
                 {
@@ -367,7 +444,7 @@ namespace BellumCivileCoopCompat
             if (!method.IsStatic && instance == null)
                 return;
             object result = null;
-            string gone = null;
+            string gone = null, refused = null;
             var ok = Prompts.RunAsking(sender, "Bellum's " + args[0], () =>
             {
                 for (var i = 0; i < parameters.Length; i++)
@@ -377,7 +454,8 @@ namespace BellumCivileCoopCompat
                     catch { values[i] = null; }
                     if (values[i] == null && args[i + 1] != "~") { gone = args[i + 1]; return; }
                 }
-                result = method.Invoke(instance, values);
+                refused = Checks.TryGetValue(args[0], out var check) ? check(sender, values) : null;
+                result = refused == null ? method.Invoke(instance, values) : false;
             });
             if (gone != null)
             {
@@ -388,6 +466,7 @@ namespace BellumCivileCoopCompat
             }
             var reason = string.Join(" ", parameters.Select((p, i) => p.IsOut ? values[i] : null).OfType<object>()
                 .Where(v => v is string || v is TextObject).Select(v => v.ToString()).Where(s => s.Length > 0));
+            if (refused != null) reason = refused;
             var outcome = !ok ? "not carried out" : result is bool b ? (b ? "done" : "refused") : "done";
             if (ok) _done++;
             lock (Carried) { Carried.Add(args[0] + " " + outcome); if (Carried.Count > 50) Carried.RemoveAt(0); }

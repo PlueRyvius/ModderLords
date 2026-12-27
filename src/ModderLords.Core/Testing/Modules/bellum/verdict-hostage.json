@@ -1,0 +1,28 @@
+{
+  // A pact breaks while a player ruler holds its hostage (Verdicts): Bellum's AI chose the hostage's fate.
+  "api": 2,
+  "name": "verdict-hostage",
+  "mode": "coop",
+  "world": "first",
+  "description": "War breaks a pact, the player who holds the hostage is asked what becomes of them, and the one they spare goes free.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.makeRuler", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.hostagePact", "side": "server", "as": "held", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.declareWar", "side": "server", "args": { "kingdom": "$held.kingdom", "target": "$realm.value" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "2" } },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q", "args": { "title": "A Broken Pledge" } },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q.value", "answer": "pick:0" } },
+    { "id": "bellum.prisoner", "side": "server", "args": { "heroId": "$held.value", "expect": "no" } },
+    { "id": "bellum.prisoner", "side": "client:1", "args": { "heroId": "$held.value", "expect": "no" } },
+    { "id": "bellum.alive", "side": "server", "args": { "heroId": "$held.value", "expect": "yes" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

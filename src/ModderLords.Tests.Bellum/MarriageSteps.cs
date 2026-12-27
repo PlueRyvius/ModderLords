@@ -126,6 +126,9 @@ public static class MarriageSteps
             party.Position = town.GatePosition;
             EnterSettlementAction.ApplyForParty(party, town);
         }
+        // The lord's own AI would ride out again within a second, before the player can talk to them.
+        theirs.SetMoveModeHold();
+        theirs.Ai.SetDoNotMakeNewDecisions(true);
         yield return ctx.Until(() => mine.CurrentSettlement == town && theirs.CurrentSettlement == town, $"both parties in {town.StringId}", Sync);
         ctx.Log($"{mine.StringId} and {theirs.StringId} in {town.StringId} \"{town.Name}\"");
         ctx.Report("value", town.StringId);

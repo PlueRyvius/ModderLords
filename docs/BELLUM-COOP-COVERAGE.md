@@ -34,6 +34,7 @@ anything Bellum would ask the player becomes a prompt to that player in the agen
 | fix | Players' clans are noble houses to Bellum everywhere (`PlayerHouses`), and a fief a player's realm takes is deliberated before its vote (`FiefVotes`) | 1.13.2 | `fief-king`, `dialogue-fief-support` |
 | fix | Decisions Bellum took for players on the server: a side in a claim feud (`PlayerHouses.Always`), a vote for a sovereign and the crown it wins (`Elections`), terms that end a civil war (`PeaceOffers`), judgment on the defeated (`Tribunals`) | 1.13.2 | `feud-side`, `election`, `civil-war-terms`, `tribunal` |
 | 1.5.9 | Bellum 1.5.9: its new ticks, votes, treaty check, dowries and calls, and the questions it now asks (`Restitution`, `Escalations`, `PlayerRulers`) | 1.15.0 | `restitution`, `escalation-conspiracy`, `escalation-feud`, `prisoner-exchange`, `exchange-vote` |
+| audit | Kingdom screen buttons that did nothing (`RemoteCalls`), the court of a player's realm (`CourtRulers`), and judgments Bellum's AI gave for players (`Verdicts`) | 1.16.0 | `court-ruler`, `actions-council`, `actions-abdicate`, `actions-fief-back`, `actions-feud-end`, `actions-pacts`, `actions-secede`, `verdict-treason`, `verdict-hostage` |
 | later | The rest of Bellum's dialogue lines (survey in the side notes, S4-dialogue.md): 4d the ones needing their own server command (spymasters, exile asylum, mercenary bands); the peace parley UI (stage 0) | | |
 
 Stage 3c notes (defaults, reversible): an unanswered civil-war call, treason appeal, feud support call or title
@@ -70,13 +71,38 @@ real player for a lord. `PlayerHouses.Always` rewrites whole the methods where t
 - *Judgment on the defeated:* the winning player gets one house at a time. Unanswered: "Decide later", asked again the
   next day. Bellum's notice of the war's outcome is dropped on the server, where it would hold judgments back for ever.
 
-Still open: an elective realm a player rules never holds its mandate election (`PlayersNotAi` skips its court); a feud
-already saved with a drafted player on a side keeps them; a treaty vote can spend a player's influence; a child heir's
-regency, a rebel's crown while its player is away, and hostages' fates are still settled without the player.
+**The court of a player's realm** (1.16.0). `PlayersNotAi` switched the whole court of such a realm off: no terms, faction
+business or mandate elections, and a Royal Peace that was announced and never carried out. `CourtRulers` lets it run. While
+Bellum's court ticks are at that realm the server acts as its ruler, so Bellum leaves the Crown's choices alone and its
+questions go to them. An abdication, which Bellum finishes on a later tick, gets its player back the same way.
+
+**Buttons that did nothing** (1.16.0). Their calls now go to the server (`RemoteCalls`). Bellum's "could not be completed"
+messages are held back for a moment after a call is sent, since the answer comes later. A PC works out which realms are
+neighbours by itself (`MaintainFrontierCache`, a few pairs a day), which the pact buttons wait for.
+
+**Heroes made during the campaign** (`NewHeroes`, 1.16.0). On a player's PC such a hero is in the campaign's list of living
+heroes but not among the characters `Hero.FindFirst` searches, so Bellum's lookups by id and the module's own (what the
+server sends about a lord, a bribe, a summons) found nobody. Where the game's search finds no one, the module now asks the
+campaign's lists.
+
+**Judgments** (`Verdicts`, 1.16.0), each put to the player it concerns:
+
+- *Treason, voted by the council:* submit or defy. Never an execution. Unanswered: they submit. Away: cast out by the
+  game's own rule.
+- *A hostage they hold when a pact breaks:* spare, keep or execute. Unanswered or away: the hostage stays, asked again daily.
+- *A title another player demands:* yield or refuse. Unanswered or away: nothing happens and nothing is spent.
+- *Treaty votes:* Bellum guesses each house's vote and charges its influence. Players are no longer charged.
+- *An ultimatum to a ruler who is away:* it can't be issued until they are back. Bellum's AI could give up their crown.
+- *A ruler whose realm's title is held by another house:* Bellum hands the realm to the title's holder. A player keeps their crown.
+- *Pacts on a player's screen:* the server's state no longer clears the PC's own list of threatened borders, which left every pact
+  "still being assessed".
+
+Still open: a feud already saved with a drafted player on a side keeps them; a child heir's regency; terms a player offers
+in their own civil war; estates for landless player vassals; a claim from a royal heiress in a realm that isn't hereditary.
 
 ## Bellum 1.5.9
 
-The module is made for 1.5.9 since 1.15.0, and still works on 1.5.1. Newer versions will come, so what it can it reads
+The module is made for 1.5.9 since 1.15.0; older versions are not supported. Newer versions will come, so what it can it reads
 from the Bellum it finds, and what only a later version has is looked for quietly:
 
 - **Ticks** (`ServerDecides.PatchFound`): besides the list, every tick a Bellum behaviour listens to is turned off on

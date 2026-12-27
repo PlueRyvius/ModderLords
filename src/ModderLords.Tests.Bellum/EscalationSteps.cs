@@ -101,7 +101,7 @@ public static class EscalationSteps
 
     /// <summary>
     /// Server: player <c>heroName</c>'s house, in realm <c>kingdom</c>, has a claim on another lord's fief and feuds over it,
-    /// pressed until it comes to a head. The player must be asked, and no petition filed for them. Reports the feud (value).
+    /// pressed until it comes to a head (not with <c>press</c> false). The player must be asked, and no petition filed for them. Reports the feud (value).
     /// </summary>
     private static IEnumerable<StepWait?> PlayerFeud(StepContext ctx)
     {
@@ -128,6 +128,11 @@ public static class EscalationSteps
             break;
         }
         if (record == null) throw new StepFailedException($"{mine.StringId} could press no claim in {realm.StringId}");
+        if (ctx.Arg("press", "true") == "false")
+        {
+            ctx.Report("value", Get(record, "RecordId") as string ?? "");
+            yield break;
+        }
         Call(record, "SetPressure", 100f);
         var before = Waiting();
         var push = new object?[] { mine, 1f, null };

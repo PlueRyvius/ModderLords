@@ -196,6 +196,11 @@ namespace BellumCivileCoopCompat
         {
             if (!Coop.OnPlayerPc)
                 return true;
+            // A claim feud is selected, not a faction: Bellum's own button runs here with its question, and the call that
+            // leaves, abandons or surrenders the feud goes to the server (RemoteCalls).
+            if ((__originalMethod.Name == "ExecuteJoin" || __originalMethod.Name == "ExecuteCreate")
+                && AccessTools.Method(__instance.GetType(), "GetSelectedClaimFeudRecord")?.Invoke(__instance, null) != null)
+                return true;
             if (FactionActions.Send(__instance, __originalMethod.Name))
                 return __originalMethod.Name == "ExecuteCreate";
             return Refuse();

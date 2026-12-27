@@ -1,0 +1,24 @@
+{
+  // A realm's council convicts a player's house of treason (Verdicts): they were cast out with no choice.
+  "api": 2,
+  "name": "verdict-treason",
+  "mode": "coop",
+  "world": "first",
+  "description": "A player convicted of treason is asked to submit or defy; they submit, live, and leave the realm on the server and on their PC.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.convict", "side": "server", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q" },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q.value", "kind": "$q.kind", "answer": "first" } },
+    { "id": "bellum.leftRealm", "side": "server", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value", "free": "true" } },
+    { "id": "bellum.leftRealm", "side": "client:1", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value", "free": "true" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

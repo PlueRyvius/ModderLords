@@ -364,8 +364,12 @@ public static class TalkSteps
         var kingdom = KingdomById(ctx.Arg("kingdom")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("kingdom")}'");
         var clients = Behavior("BellumCivile.Behaviors.ClientKingdomBehavior");
         var isClient = clients?.GetType().GetMethod("IsClientKingdom", Any);
+        // Bellum's rulers don't negotiate while their realm is deposing them (an earlier suite may have left such a realm).
+        var elections = Behavior("BellumCivile.Behaviors.ElectiveSuccessionBehavior");
+        var deposing = elections?.GetType().GetMethod("PendingDeposition", Any);
         var other = Kingdom.All.Where(k => k != null && k != kingdom && !k.IsEliminated && !k.StringId.Contains("_rebels") && k.RulingClan?.Leader != null
-                && k.RulingClan.Leader.IsAlive && !k.IsAtWarWith(kingdom) && isClient?.Invoke(clients, new object[] { k }) is not true)
+                && k.RulingClan.Leader.IsAlive && !k.IsAtWarWith(kingdom) && isClient?.Invoke(clients, new object[] { k }) is not true
+                && deposing?.Invoke(elections, new object[] { k }) == null)
             .OrderBy(k => k.Clans.Count).FirstOrDefault() ?? throw new StepFailedException($"no realm at peace with {kingdom.StringId}");
         ctx.Log($"{other.StringId}, ruled by {other.RulingClan.Leader.StringId}");
         ctx.Report("value", other.StringId);

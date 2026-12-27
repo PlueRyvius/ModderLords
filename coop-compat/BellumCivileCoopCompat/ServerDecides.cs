@@ -62,7 +62,7 @@ namespace BellumCivileCoopCompat
             [B + "CrownAccessionBehavior"] = new[] { "ResumePending", "ProcessPlayerCrownDepartures" },
             [B + "DefensivePactAiBehavior"] = new[] { "OnDailyTick" },
             [B + "DefensivePactBehavior"] = new[]
-                { "MaintainFrontierCache", "MaintainMemberships", "PruneCompletedPacts", "RecoverJoinVotes", "ProcessPendingCalls", "ProcessPlayerNotice" },
+                { "MaintainMemberships", "PruneCompletedPacts", "RecoverJoinVotes", "ProcessPendingCalls", "ProcessPlayerNotice" },
             [B + "DynamicMercenaryBandBehavior"] = new[] { "OnDailyTickClan", "OnDailyTick", "OnTick" },
             [B + "DynamicRelationBehavior"] = new[] { "OnDailyTick", "ProcessPendingRelationWork" },
             [B + "DynasticClaimBehavior"] = new[] { "OnDailyTick" },
@@ -103,6 +103,8 @@ namespace BellumCivileCoopCompat
         /// <summary>Ticks a player's PC keeps: they only draw, or write Bellum's own log, or another part has them (InternalPeace).</summary>
         public static readonly HashSet<string> Screens = new HashSet<string>
         {
+            // Which realms border which, worked out from the map: a pact's button needs it (StateMirror keeps it).
+            "DefensivePactBehavior.MaintainFrontierCache",
             "CourtPoliticalPositionBehavior.FlushTelemetry", "DiplomacyCompatibilityBehavior.OnTick", "InfluenceBudgetTelemetryBehavior.OnDailyTick",
             "InternalPeaceSettlementBehavior.OnTick", "RealmLeadershipDiagnostics.OnHourlyTick", "RebellionSummaryBehavior.OnDailyTick",
             "SuccessionYearlySummaryBehavior.OnDailyTick", "WarPeaceYearlySummaryBehavior.OnDailyTick", "WarScoreMapWidgetBehavior.TryAddMapView",

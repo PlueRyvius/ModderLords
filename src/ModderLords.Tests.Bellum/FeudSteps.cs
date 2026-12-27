@@ -180,5 +180,6 @@ public static class FeudSteps
         ChangeRulingClanAction.Apply(kingdom, clan);
         yield return ctx.Until(() => kingdom.RulingClan == clan, $"{clan.StringId} to rule {kingdom.StringId}", TimeSpan.FromSeconds(30));
         ctx.Report("value", kingdom.StringId);
+        ctx.Report("clan", clan.StringId);
     }
 }

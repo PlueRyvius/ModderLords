@@ -1,4 +1,4 @@
-Bellum Civile Coop Compat v1.15.0 (by ModderLords)
+Bellum Civile Coop Compat v1.16.0 (by ModderLords)
 
 Makes Bellum Civile work in Bannerlord Coop.
 
@@ -43,15 +43,24 @@ You still play Bellum
 - Bellum's own actions work: the Factions tab (join, leave, found,
   ultimatum, abandon, surrender), titles, lordships, claim feud petitions,
   succession law, your vote in an elective succession, the Crown panel's
-  court business and council motions, and dismissing a councillor. The
-  server carries each one out as you, with Bellum's own checks and costs.
+  court business and council motions, dismissing a councillor or setting
+  their work, sponsoring a court faction, abdicating, giving a fief back,
+  leaving a realm with your lands, and proposing a non-aggression or
+  defensive pact. The server carries each one out as you, with Bellum's
+  own checks and costs.
+- A realm you rule has a working court: terms, faction business, crises,
+  mandate elections and Royal Peace, with the Crown's choices left to you.
 - When Bellum would ask you something, the server asks you: an ultimatum
   to a realm you rule, a call to join a rebellion, an accused lord asking
   for your support, a chance to strike after a ruler's death, claim feud
   rulings and judgments, court business awaiting you, succession pledges,
   claim fabrication setbacks, your lordships' questions, your vote when
-  your realm elects its ruler, terms to end a civil war against you, and
-  judgment on the houses you defeat. Not answered in 10 minutes: an
+  your realm elects its ruler, terms to end a civil war against you,
+  judgment on the houses you defeat, leading a court faction, submitting
+  to or defying a verdict of treason, the fate of a hostage you hold when
+  a pact breaks, and another player's demand for your title. Not answered
+  in 10 minutes: a verdict of treason is accepted (you lose your lands and
+  leave the realm, never your life), a hostage stays in your keeping, an
   ultimatum is refused (you keep the crown), a feud ruling is accepted, a
   feud you don't judge is judged as a lord would, the support you gave a
   candidate stands, a civil war goes on, a defeated house waits (you are
@@ -104,6 +113,6 @@ ModderLords installs and orders this for you, and also tells your realm a
 treaty's terms in chat.
 
 Made for Bellum Civile 1.5.9 on game 1.5.7, with Bannerlord Coop 0.1.9.
-Bellum 1.5.1 still works.
+Older Bellum versions are not supported.
 Not for game 1.4.8: version 1.0.0 was for Bellum Civile 1.3.1 (game 1.4.8)
 and Coop 0.1.6.

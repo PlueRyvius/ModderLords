@@ -1,0 +1,26 @@
+{
+  // A ruler sets a councillor's work: Bellum changed it on the player's PC only, and its AI chose the work on the server.
+  "api": 2,
+  "name": "actions-council",
+  "mode": "coop",
+  "world": "first",
+  "description": "A player who rules sets their marshal's work from the council screen: the server and the player's PC both show it, and Bellum's AI leaves it alone.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.takeThrone", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.addInfluence", "side": "server", "args": { "heroName": "$me.heroName", "amount": "2000" } },
+    { "id": "bellum.seat", "side": "server", "as": "seat", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.call", "side": "client:1", "args": { "method": "PrivyCouncilBehavior.TrySetOfficeAssignment", "args": "playerRealm|enum:Marshal|text|playerClan|true", "text": "$seat.work" } },
+    { "id": "bellum.carried", "side": "server", "args": { "expect": "PrivyCouncilBehavior.TrySetOfficeAssignment done" } },
+    { "id": "bellum.councilWork", "side": "server", "args": { "kingdom": "$realm.value", "expect": "$seat.work" } },
+    { "id": "bellum.councilWork", "side": "client:1", "args": { "kingdom": "$realm.value", "expect": "$seat.work" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "3" } },
+    { "id": "bellum.councilWork", "side": "server", "args": { "kingdom": "$realm.value", "expect": "$seat.work" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

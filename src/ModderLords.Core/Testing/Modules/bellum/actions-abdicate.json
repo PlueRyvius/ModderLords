@@ -1,0 +1,22 @@
+{
+  // A ruler gives up their crown: it did nothing, or waited forever.
+  "api": 2,
+  "name": "actions-abdicate",
+  "mode": "coop",
+  "world": "first",
+  "description": "A player who rules abdicates from the kingdom screen and the crown passes, on the server and on their PC. Needs Bellum 1.5.9 or later.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.takeThrone", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.abdicate", "side": "client:1", "as": "how" },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 400, "args": { "days": "8" } },
+    { "id": "bellum.ruler", "side": "server", "as": "now", "args": { "kingdom": "$realm.value", "notClan": "$realm.clan" } },
+    { "id": "bellum.ruler", "side": "client:1", "args": { "kingdom": "$realm.value", "notClan": "$realm.clan" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

@@ -3,9 +3,11 @@
   // stage 3d). The PC runs Bellum's own screen and question; the change itself (RealmLawBehavior.TryApplyPlayerLaw)
   // goes to the server, which carries it out as the player and sends back its state. Without the module the button only
   // changed the player's PC (stage 1 then turned it off).
+  // A world of its own: after actions-secede the player's realm is a wartime one, whose law Bellum does not let anyone alter.
   "api": 2,
   "name": "agency-law",
   "mode": "coop",
+  "world": "fresh",
   "description": "A player ruler changes the realm's succession law from their PC: the server carries it out as the player, and both sides have the new law.",
   "steps": [
     {
