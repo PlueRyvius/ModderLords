@@ -1,3 +1,5 @@
+using ModderLords.Coop.Testing;
+using ModderLords.Core.Profiles;
 using ModderLords.Core.Testing;
 using ModderLords.Testing;
 using Xunit;
@@ -277,6 +279,20 @@ public class TestPlanTests
         Assert.Equal([["core", "rides"], ["a", "b"], ["c"], ["x", "y"], ["fresh"], ["two"], ["save"], ["reload"], ["new"]],
             Names(SuiteSelection.CoopLaunches(SuiteSelection.ShareWorlds(suites, perWorld: 2))));
         Assert.Null(suites[3].NamedWorld);   // "fresh" is not a test world's name
+    }
+
+    [Fact]
+    public void A_suite_that_must_go_first_starts_a_shared_world_and_the_others_follow()
+    {
+        TestPlan First(string name) => CoopSuite(name) with { World = TestPlan.FirstInWorld };
+        IReadOnlyList<TestPlan> suites = [CoopSuite("a"), First("p"), CoopSuite("b"), First("q"), CoopSuite("c")];
+        Assert.Equal([["p", "a", "c"], ["q", "b"]], Names(SuiteSelection.CoopLaunches(SuiteSelection.ShareWorlds(suites))));
+        // No world goes over the limit, and one with no first suite is made when the others need it.
+        Assert.Equal([["p", "b"], ["q", "c"], ["a"]], Names(SuiteSelection.CoopLaunches(SuiteSelection.ShareWorlds(suites, perWorld: 2))));
+        Assert.Null(First("p").NamedWorld);
+        // It gets the run's hero save like any suite, and failing first on a shared world still reruns it alone.
+        var launch = SuiteSelection.ShareWorlds([First("p"), CoopSuite("a")]);
+        Assert.Equal([["p"]], Names(SuiteSelection.Reruns(launch, Report(("p", StepOutcome.Fail), ("a", StepOutcome.Pass)))));
     }
 
     [Fact]
@@ -604,6 +620,43 @@ public class TestPlanTests
         Assert.True(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([plain]));
         Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([plain with { NewPlayer = true }]));
         Assert.False(ModderLords.Coop.Testing.InGameTestRun.StartsOnRunWorld([plain with { After = "own" }]));
+    }
+
+    [Fact]
+    public void A_hero_save_serves_later_runs_until_what_it_was_made_from_changes()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "ml-hero-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string World(string name) { var f = Path.Combine(dir, name + ".sav"); File.WriteAllText(f, name); File.WriteAllText(Path.ChangeExtension(f, ".json"), "{}"); return f; }
+            var world = World("world");
+            string? Key(string game = "v1.5.7", string mod = "v1.0.0", string account = "1") => ModderLords.Coop.Testing.HeroWorldCache.Key(
+                world, game, "1.0", ["A", "B"], new Dictionary<string, string?> { ["A"] = mod, ["B"] = null, ["NavalDLC"] = "v1" }, [account]);
+            var cache = new ModderLords.Coop.Testing.HeroWorldCache(Path.Combine(dir, "hero-worlds"), "world");
+
+            // The first small run only asks; the next one is told to make the save.
+            Assert.False(cache.AskedBefore(Key()));
+            Assert.True(cache.AskedBefore(Key()));
+            Assert.False(cache.AskedBefore(Key(mod: "v1.0.1")));
+
+            Assert.Null(cache.Find(Key()));
+            Assert.True(cache.Keep(World("hero"), Key()));
+            Assert.Equal("hero", File.ReadAllText(cache.Find(Key())!));
+            Assert.Null(cache.Find(Key(game: "v1.5.8")));
+            Assert.Null(cache.Find(Key(mod: "v1.0.1")));
+            Assert.Null(cache.Find(Key(account: "2")));
+            File.WriteAllText(world, "another world");
+            Assert.Null(cache.Find(Key()));
+            File.WriteAllText(world, "world");
+            Assert.NotNull(cache.Find(Key()));
+            cache.Drop();
+            Assert.Null(cache.Find(Key()));
+            // No world yet (it is generated on the first run): nothing to match.
+            File.Delete(world);
+            Assert.Null(Key());
+        }
+        finally { Directory.Delete(dir, recursive: true); }
     }
 
     [Fact]
@@ -1241,6 +1294,23 @@ public sealed class TestSequencerTests : IDisposable
         stop.Cancel();
         await game;
         return report;
+    }
+
+    [Fact]
+    public void A_profile_loaded_again_for_a_launch_still_gets_the_package_under_test()
+    {
+        var options = new InGameTestOptions { ProfileName = "p", PackagePin = ("Bellum.Compat", @"C:\unpacked\Bellum.Compat") };
+        // Two launches, each with the profile as it is on disk.
+        for (var launch = 0; launch < 2; launch++)
+        {
+            var profile = new Profile { Name = "p", Mods = [new ProfileMod { Id = "bellum.compat", Enabled = false, SourcePath = @"C:\game\Modules\Bellum.Compat" }, new ProfileMod { Id = "Other", SourcePath = "other" }] };
+            InGameTestRun.WithPackage(profile, options);
+            Assert.Equal(@"C:\unpacked\Bellum.Compat", profile.Mods[0].SourcePath);
+            Assert.True(profile.Mods[0].Enabled);
+            Assert.Equal("other", profile.Mods[1].SourcePath);
+        }
+        var plain = new Profile { Name = "p", Mods = [new ProfileMod { Id = "Bellum.Compat", SourcePath = "installed" }] };
+        Assert.Equal("installed", InGameTestRun.WithPackage(plain, options with { PackagePin = null }).Mods[0].SourcePath);
     }
 
     private static IEnumerable<StepWait?> Do(Action action) { action(); yield break; }

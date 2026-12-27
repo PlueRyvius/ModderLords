@@ -28,6 +28,8 @@ public sealed record InGameTestOptions
     public string? World { get; init; }
     /// <summary>Generate the profile's test world again even when the kept one still fits (ProfileTestWorld).</summary>
     public bool NewWorld { get; init; }
+    /// <summary>Coop: make the hero save again even when the one kept from an earlier run still fits (HeroWorldCache).</summary>
+    public bool NewHero { get; init; }
     public bool KeepClient { get; init; }
     /// <summary>Coop: give every suite a world of its own instead of sharing where suites can (SuiteSelection.ShareWorlds).</summary>
     public bool FreshWorlds { get; init; }
@@ -51,6 +53,8 @@ public sealed record InGameTestOptions
     public string? PackageVersion { get; init; }
     /// <summary>Only check the package; start no game.</summary>
     public bool PackageCheckOnly { get; init; }
+    /// <summary>The mod under test and its unpacked copy, once <see cref="Package"/> is unpacked.</summary>
+    public (string ModId, string Folder)? PackagePin { get; init; }
 }
 
 /// <summary>How a run ended: the exit code the CLI returns, every launch's report and run folder, and why it stopped early.</summary>
@@ -236,8 +240,8 @@ public static class InGameTestRun
             }
             // Not while a game kept open (--keep-client) runs: Coop's auto-join keeps the file read-only until it closes.
             if (carry.Config is { } config && !ClientLauncher.IsClientRunning()) say("[ModderLords] " + config.Restore());
-            // The hero save is this run's only: a later run may have other mods, another Coop or another game.
-            if (carry.HeroWorld is { } hero)
+            // The run folder's copy has done its work; a later run uses the one HeroWorldCache keeps.
+            if (carry.HeroWorld is { } hero && !carry.HeroFromCache)
                 foreach (var file in new[] { hero, SavePreparer.SessionPath(hero) })
                     try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
@@ -255,7 +259,20 @@ public static class InGameTestRun
         // starts each of those launches instead.
         bool OnHeroWorld(int i) => StartsOnRunWorld(launches[i]);
         var runWorld = options.World ?? (WorldCreationRun.Generates(profile) ? ProfileTestWorld.Name(profile.Name) : null);
-        var heroPending = runWorld is not null && Enumerable.Range(0, launches.Count).Count(OnHeroWorld) >= HeroWorldMinLaunches;
+        var onHeroWorld = Enumerable.Range(0, launches.Count).Count(OnHeroWorld);
+        // An earlier run's hero save serves this one while the game, the mods and the world are the ones it was made with.
+        var heroCache = runWorld is null ? null : new HeroWorldCache(Path.Combine(ProfileStore.RootDir, "hero-worlds"), runWorld);
+        string? HeroKey() => HeroWorldCache.Key(TestSuites.WorldPath(runWorld!), installedGame,
+            typeof(InGameTestRun).Assembly.GetName().Version?.ToString() ?? "", profile.EnabledMods.Select(m => m.Id), installed,
+            SteamAccounts.OnThisPc().Select(a => a.Id.ToString()));
+        if (heroCache is not null && onHeroWorld > 0 && !options.NewHero && !options.NewWorld && heroCache.Find(HeroKey()) is { } keptHero)
+        {
+            carry.HeroWorld = keptHero;
+            carry.HeroFromCache = true;
+            say($"[ModderLords] using the hero save kept from an earlier run: {keptHero} (--new-hero makes a new one)");
+        }
+        var heroPending = heroCache is not null && carry.HeroWorld is null && onHeroWorld > 0
+            && (onHeroWorld >= HeroWorldMinLaunches || options.NewHero || heroCache.AskedBefore(HeroKey()));
         bool HeroFirst(int i) => heroPending && OnHeroWorld(i);
         var n = 0;
         for (; n < launches.Count && !cancel.IsCancellationRequested; n++)
@@ -286,15 +303,17 @@ public static class InGameTestRun
                 carry.NextName = composed.Name;
                 carry.MakeHero = true;
                 var heroRun = SuiteSelection.Compose("hero-world", [HeroSuite], SuiteSelection.CoopSetup) with { Loads = loads };
-                var made = await RunCoop(ProfileStore.Load(options.ProfileName)!, heroRun, options, say, cancel, null, carry);
+                var made = await RunCoop(LoadProfile(options), heroRun, options, say, cancel, null, carry);
                 carry.MakeHero = false;
                 carry.RejoinFailed = false;
+                if (carry.HeroWorld is { } madeHero && heroCache!.Keep(madeHero, HeroKey()))
+                    say("[ModderLords] the hero save is kept for later runs too, until the game, a mod's version or the world changes");
                 if (carry.HeroWorld is null)
                     say($"[ModderLords] no hero save was made{(made.Folder is null ? "" : $" (evidence: {made.Folder})")}; each suite makes its own character on joining");
                 if (cancel.IsCancellationRequested) break;
             }
             carry.UseHero = carry.HeroWorld is not null && OnHeroWorld(n);
-            var fresh = ProfileStore.Load(options.ProfileName)!;
+            var fresh = LoadProfile(options);
             var keptNow = new Dictionary<string, string>(StringComparer.Ordinal);
             carry.NextName = n + 1 < launches.Count ? (HeroFirst(n + 1) ? "hero-world" : LaunchName(n + 1)) : null;
             var rejoining = carry.Game is { HasExited: false };
@@ -305,7 +324,15 @@ public static class InGameTestRun
                 carry.RejoinFailed = false;
                 if (one.Folder is not null) say($"[ModderLords] the kept game did not rejoin (evidence: {one.Folder}); starting the game again for {launches[n][0].Name}");
                 keptNow.Clear();
-                one = await RunCoop(ProfileStore.Load(options.ProfileName)!, composed, launchOptions, say, cancel, keptNow, carry);
+                one = await RunCoop(LoadProfile(options), composed, launchOptions, say, cancel, keptNow, carry);
+            }
+            if (one.Report is null && carry.UseHero && carry.HeroFromCache && !cancel.IsCancellationRequested)
+            {
+                // Never reached the map from the kept save: whether or not the save is why, no later run should trust it.
+                heroCache!.Drop();
+                carry.HeroWorld = null;
+                carry.HeroFromCache = false;
+                say("[ModderLords] the game never reached the map from the kept hero save, so it is dropped; the next launch makes its own character");
             }
             if (one.Report is not null)
             {
@@ -595,6 +622,28 @@ public static class InGameTestRun
     }
 
     /// <summary>
+    /// The run's profile as it is on disk, with the package under test pinned again: each Coop launch loads it anew, and
+    /// without the pin it would run the installed copy of the mod instead.
+    /// </summary>
+    private static Profile LoadProfile(InGameTestOptions options) => WithPackage(ProfileStore.Load(options.ProfileName)!, options);
+
+    /// <summary>The profile with the package under test in place of its own copy of that mod; unchanged without one.</summary>
+    public static Profile WithPackage(Profile profile, InGameTestOptions options)
+    {
+        if (options.PackagePin is { } pin) Pin(profile, pin.ModId, pin.Folder);
+        return profile;
+    }
+
+    /// <summary>Makes the profile load a mod from this folder, in memory: the profile on disk is not changed.</summary>
+    private static void Pin(Profile profile, string modId, string folder)
+    {
+        var mod = profile.Mods.FirstOrDefault(m => m.Id.Equals(modId, StringComparison.OrdinalIgnoreCase));
+        if (mod is null) profile.Mods.Add(mod = new ProfileMod { Id = modId, Role = ServerRole.AsShipped });
+        mod.Enabled = true;
+        mod.SourcePath = folder;
+    }
+
+    /// <summary>
     /// <c>--package</c>: checks the release zip; if it is fit to publish, unpacks it into
     /// %LOCALAPPDATA%\ModderLords\package-tests\&lt;Mod&gt;-&lt;version&gt;-&lt;hash&gt; and pins that copy in the profile, in memory.
     /// With no suite or modules named, the run then picks the test modules that require the mod. Null when ready; the
@@ -616,10 +665,8 @@ public static class InGameTestRun
         string folder;
         try { folder = PackageCheck.Unpack(zip, report.ModId!, parent); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return "could not unpack the release zip: " + ex.Message; }
-        var mod = profile.Mods.FirstOrDefault(m => m.Id.Equals(report.ModId, StringComparison.OrdinalIgnoreCase));
-        if (mod is null) profile.Mods.Add(mod = new ProfileMod { Id = report.ModId!, Role = ServerRole.AsShipped });
-        mod.Enabled = true;
-        mod.SourcePath = folder;   // in memory: the profile on disk is not changed
+        options = options with { PackagePin = (report.ModId!, folder) };
+        Pin(profile, report.ModId!, folder);
         say($"[ModderLords] package unpacked to {folder}; this run loads {report.ModId} from there");
         if (options.Suite is null && options.Modules is null)
         {
@@ -707,6 +754,8 @@ public static class InGameTestRun
         /// (a .sav with Coop's session file beside it, in the launch's run folder); null until made.
         /// </summary>
         public string? HeroWorld { get; set; }
+        /// <summary><see cref="HeroWorld"/> is an earlier run's (<see cref="HeroWorldCache"/>): not this run's to delete.</summary>
+        public bool HeroFromCache { get; set; }
         /// <summary>This launch is the setup-only one that makes <see cref="HeroWorld"/>.</summary>
         public bool MakeHero { get; set; }
         /// <summary>This launch's server starts on a fresh copy of <see cref="HeroWorld"/> instead of the plain world.</summary>
@@ -829,7 +878,7 @@ public static class InGameTestRun
                 foreach (var w in imported.Warnings) say("[ModderLords] WARNING " + w);
                 say(hero is null
                     ? $"[ModderLords] world {world} copied fresh -> {imported.SavePath}"
-                    : $"[ModderLords] world {world} with the test player's hero copied fresh from this run's hero save -> {imported.SavePath}");
+                    : $"[ModderLords] world {world} with the test player's hero copied fresh from the hero save -> {imported.SavePath}");
             }
             catch (Exception ex) { return Stop("could not copy the test world: " + ex.Message); }
             profile.SaveName = "mltest-" + world;

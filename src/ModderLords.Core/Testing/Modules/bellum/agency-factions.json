@@ -6,6 +6,7 @@
   "api": 2,
   "name": "agency-factions",
   "mode": "coop",
+  "world": "first",
   "description": "A player, a vassal of a lords' realm, founds a faction from Bellum's Factions screen: the server founds it as that player, and both sides have it.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },

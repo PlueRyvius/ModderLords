@@ -1341,9 +1341,12 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
   released versions check that old saves still load.
 - **Suites share a world where they can.** Coop suites of one module run one after another on the same world, up to 8
   to a launch; between them, options a suite changed are put back. One that fails there runs again alone in a fresh
-  world, and that result counts; the run names it at the end. A suite that needs a fresh world (a new player, two
+  world, and that result counts; the run names it at the end. A suite marked `"world": "first"` starts one of the
+  shared worlds, and the suites that do not mind follow it. A suite that needs a fresh world (a new player, two
   players, saving) restarts the server on a fresh copy, and the player's game, still open, goes back to the main menu
   and joins again. `--fresh-worlds` gives every suite its own.
+- **The test player's character is made once.** The world saved with it is kept between runs, and used while the game,
+  the mods' versions and the world are the same; `--new-hero` makes a new one.
 - **More than one player**: a Coop suite that names `client:2` (or higher) starts that many players' games on one PC.
   So they join as separate players, each extra game reports its own Coop player id. That patch is installed only when
   the test switch names client:2 or higher; normal play and hosting never install it.
