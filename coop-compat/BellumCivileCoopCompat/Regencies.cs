@@ -379,10 +379,31 @@ namespace BellumCivileCoopCompat
         private static bool Ready(object record, Hero regent, out Hero ward)
         {
             ward = Hero_(News.Get(record, "WardHeroId"));
-            return ward != null && ward.IsAlive && ward.Clan == regent.Clan && ward.Age >= Convert.ToSingle(_majority.Invoke(null, null))
-                && !ward.IsDisabled && !ward.IsPrisoner && !ward.IsTraveling && Free(ward.PartyBelongedTo) && !Coop.IsPlayerHero(ward)
-                && regent.IsAlive && !regent.IsPrisoner && regent.Clan.Leader == regent && News.Get(record, "RegentHeroId") as string == regent.StringId
-                && regent.PartyBelongedTo != null && regent.PartyBelongedTo.LeaderHero == regent && Free(regent.PartyBelongedTo);
+            var why = Waits(record, regent, ward);
+            if (why != null && ward != null && !ward.IsChild && (!Waiting.TryGetValue(regent, out var told) || told != why))
+            {
+                Waiting[regent] = why;
+                SubModule.Log("Regencies: " + regent.StringId + "'s regency for " + ward.StringId + " goes on for now: " + why + ".");
+            }
+            return why == null;
+        }
+
+        /// <summary>What each player regent's handover was last seen waiting for (logged once per change).</summary>
+        private static readonly Dictionary<Hero, string> Waiting = new Dictionary<Hero, string>();
+
+        /// <summary>Why the heir can't take over yet, or null when they can.</summary>
+        private static string Waits(object record, Hero regent, Hero ward)
+        {
+            if (ward == null || !ward.IsAlive || ward.Clan != regent.Clan) return "the heir is not in the house";
+            if (ward.Age < Convert.ToSingle(_majority.Invoke(null, null))) return "the heir is not of age";
+            if (ward.IsDisabled || ward.IsPrisoner || ward.IsTraveling) return "the heir is away (" + ward.HeroState + ")";
+            if (!Free(ward.PartyBelongedTo)) return "the heir's party is busy";
+            if (Coop.IsPlayerHero(ward)) return "the heir is played already";
+            if (!regent.IsAlive || regent.IsPrisoner) return "the regent is not free";
+            if (regent.Clan.Leader != regent) return "the house is led by " + regent.Clan.Leader?.StringId;
+            if (News.Get(record, "RegentHeroId") as string != regent.StringId) return "the regent on record is " + News.Get(record, "RegentHeroId");
+            if (regent.PartyBelongedTo == null || regent.PartyBelongedTo.LeaderHero != regent) return "the regent leads no party";
+            return Free(regent.PartyBelongedTo) ? null : "the regent's party is busy";
         }
 
         /// <summary>Server: the regent's player goes on as the heir who came of age. For tests: what came of it.</summary>

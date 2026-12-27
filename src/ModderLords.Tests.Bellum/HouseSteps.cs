@@ -229,7 +229,7 @@ public static class HouseSteps
 
     /// <summary>
     /// Either side: the regency of the house hero <c>heroId</c> is in, waited for to be <c>expect</c>: "ward|regent" (their
-    /// ids), or "none".
+    /// ids), or "none". A regent must lead the house and a party too.
     /// </summary>
     private static IEnumerable<StepWait?> Regency(StepContext ctx)
     {
@@ -241,6 +241,12 @@ public static class HouseSteps
         }
         var expect = ctx.HasArg("ward") ? ctx.Arg("ward") + "|" + ctx.Arg("regent") : "none";
         yield return ctx.Until(() => Read() == expect, $"the regency to be {expect}", TimeSpan.FromSeconds(60));
+        if (expect != "none")
+        {
+            var regent = HeroOf(ctx, "regent");
+            ctx.Assert(regent.Clan?.Leader == regent, $"the house is led by {regent.Clan?.Leader?.StringId}");
+            ctx.Assert(regent.PartyBelongedTo?.LeaderHero == regent, $"the regent leads no party (state {regent.HeroState}, in {regent.PartyBelongedTo?.StringId ?? "none"})");
+        }
         ctx.Report("value", Read());
     }
 

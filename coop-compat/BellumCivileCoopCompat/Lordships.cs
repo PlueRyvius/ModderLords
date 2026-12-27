@@ -52,8 +52,21 @@ namespace BellumCivileCoopCompat
             var tick = type == null ? null : AccessTools.DeclaredMethod(type, "OnTick");
             if (tick == null) missing.Add("OnTick");
             else harmony.Patch(tick, prefix: new HarmonyMethod(typeof(Lordships), nameof(TickPrefix)) { priority = Priority.First });
+            var retire = type == null ? null : AccessTools.DeclaredMethod(type, "CanRetireParty");
+            if (retire == null) missing.Add("CanRetireParty");
+            else harmony.Patch(retire, postfix: new HarmonyMethod(typeof(Lordships), nameof(RetirePostfix)));
             SubModule.Log("Lordships: a player's villages, captains and indentures are the player's own to give.");
             if (missing.Count > 0) SubModule.Log("Lordships: not found in this Bellum version: LordshipBehavior." + string.Join(", ", missing));
+        }
+
+        // ---- a player's own party ----
+
+        // A regent who is no kin of the house (a companion, say) is a retainer to Bellum, and a retainer without an estate
+        // loses their command. A player regent is spared in single player because theirs is the main party. The server has
+        // none, so it took their party from them and made them a fugitive.
+        private static void RetirePostfix(MobileParty __0, ref bool __result)
+        {
+            if (__result && Coop.OnServer && (Coop.IsPlayerHero(__0?.LeaderHero) || Coop.IsPlayerHero(__0?.Owner))) __result = false;
         }
 
         // ---- who could take over ----
