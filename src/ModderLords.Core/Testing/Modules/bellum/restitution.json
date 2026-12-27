@@ -1,0 +1,24 @@
+{
+  // Since Bellum 1.5.9 a realm that ends its civil war demands the fiefs others took meanwhile (Restitution). On the server
+  // Bellum's AI answered for a player ruler: it gave their fiefs away, or took their realm to war.
+  "api": 2,
+  "name": "restitution",
+  "mode": "coop",
+  "description": "A reunited realm demands a castle from a player ruler: the player is asked, gives it back, and both sides see it returned. Needs Bellum 1.5.9 or later.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.makeRuler", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.restitution", "side": "server", "as": "d", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q" },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q.value", "kind": "$q.kind", "answer": "first" } },
+    { "id": "bellum.fiefRealm", "side": "server", "args": { "fief": "$d.value", "expect": "$d.crown" } },
+    { "id": "bellum.fiefRealm", "side": "client:1", "args": { "fief": "$d.value", "expect": "$d.crown" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

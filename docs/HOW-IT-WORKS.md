@@ -608,7 +608,10 @@ read, and stays that way. The highlights:
 - **Fourberie**: each player runs their own criminal empire; a few of its fights are not available in co-op.
 - **Bellum Civile**: its votes, peace and treaties go through Coop's kingdom votes. Players can be awarded fiefs and
   lobby lords before the vote. They are asked before they join a feud, when their realm elects its ruler, when rebels
-  offer their realm peace, and how to judge the houses they defeat.
+  offer their realm peace, and how to judge the houses they defeat. Made for Bellum 1.5.9, where they are also asked
+  before their own feud or conspiracy comes to a head, when a realm demands fiefs back after a civil war, and when one
+  offers to exchange prisoners. Its betrothals of children, marshal's campaigns, army orders and council tasks are not
+  available in co-op yet.
 - **Improved Garrisons**, **Modular Smithing 2**, **CoopMarriage**, **CoopModPatch** and art packs work. Frameworks
   are kept for Coop's join check.
 - **Europe 1100**'s own code still crashes the server.
@@ -1084,7 +1087,8 @@ On top of that channel each supported mod has its own layer:
   Votes Bellum adds reach players, and kingdoms players rule stay in step. A player's clan, a minor faction to the game,
   counts as a noble house in Bellum's code, and a fief their realm takes is deliberated before its vote. Bellum asks the
   player, not its AI, for a side in a claim feud, a vote for a sovereign, terms to end a civil war, and judgment on the
-  defeated. The parley, voted peace, treaty vote,
+  defeated; from 1.5.9 also for an ultimatum or feud petition of their own, fiefs demanded back, and a prisoner exchange.
+  Ticks and vote types that newer Bellum versions add are read from its code when the module installs. The parley, voted peace, treaty vote,
   kingdom founding and thread-safety fixes live in the standalone module `coop-compat/BellumCivileCoopCompat`, built
   to the community Coop Compat repo's rules: no dependency on ModderLords, Coop read by reflection, no messages of its
   own. When it is loaded, ModderLords.Compat leaves its own copy of those patches off (`StandaloneBellum`) and plugs

@@ -96,13 +96,15 @@
         "Bellum's Peace Parley is replaced by Coop's peace vote. Its minimum war length still applies, and players are told when it blocks a vote.",
         "A treaty Bellum drafts for a realm a player rules is put to that realm as a vote; if the ruler does not answer, Bellum's council decides.",
         "Bellum no longer creates empty kingdoms on a player's game (the black Kingdom screen), and votes no longer lock the ruler in the Kingdom screen.",
-        "Its prompts open one at a time and never during a battle."
+        "Its prompts open one at a time and never during a battle.",
+        "Made for Bellum Civile 1.5.9; 1.5.1 still works."
       ],
       "needsCompat": true,
       "since": "1.2.4",
       "setup": [],
       "limits": [
-        "Players cannot draft treaty terms themselves."
+        "Players cannot draft treaty terms themselves.",
+        "Bellum 1.5.9's betrothals of children, marshal's campaigns, army orders and council tasks are not available."
       ]
     },
     {

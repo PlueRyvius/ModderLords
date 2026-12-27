@@ -72,7 +72,7 @@ namespace BellumCivileCoopCompat
         }
 
         // The map-screen test reads a stand-in map on the server while it acts as a player, and the real screen otherwise.
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             foreach (var code in instructions)
             {

@@ -1,0 +1,26 @@
+{
+  // Bellum 1.5.9's exchange of prisoners: the envoy it sends waits for a player ruler's own answer (PlayerRulers). On the
+  // server Bellum's AI answered for the player. The vote before it: exchange-vote.
+  "api": 2,
+  "name": "prisoner-exchange",
+  "mode": "coop",
+  "description": "A realm offers a player ruler an exchange of prisoners: the player is asked, agrees, and the captives go home. Needs Bellum 1.5.9 or later.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.takeThrone", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.declareWar", "side": "server", "as": "foe", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.exchangeVote", "side": "server", "as": "x", "args": { "kingdom": "$foe.value", "target": "$realm.value", "carried": "yes" } },
+    { "id": "bellum.exchangeEnvoy", "side": "server" },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q" },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q.value", "kind": "$q.kind", "answer": "yes" } },
+    { "id": "bellum.freed", "side": "server", "args": { "a": "$x.ours", "b": "$x.theirs" } },
+    { "id": "bellum.freed", "side": "client:1", "args": { "a": "$x.ours", "b": "$x.theirs" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

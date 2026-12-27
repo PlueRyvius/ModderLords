@@ -102,7 +102,7 @@ public static class AgencySteps
             window.GetMethod("ExecuteCreate", Any)!.Invoke(vm, null);
             var types = (window.GetProperty("AvailableFactionTypes", Any)?.GetValue(vm) as IEnumerable)?.Cast<object>().ToList() ?? new List<object>();
             string Of(object o, string n) => o.GetType().GetProperty(n, Any)?.GetValue(o)?.ToString() ?? "";
-            ctx.Log("on offer: " + string.Join(", ", types.Select(t => Of(t, "ActionKind") + "/" + Of(t, "FactionType") + (Of(t, "IsEnabled") == "True" ? "" : " (off)"))));
+            ctx.Log("on offer: " + string.Join(", ", types.Select(t => Of(t, "ActionKind") + "/" + Of(t, "FactionType") + (Of(t, "IsEnabled") == "True" ? "" : " (off: " + ((t.GetType().GetProperty("Hint", Any)?.GetValue(t) as TaleWorlds.Core.ViewModelCollection.Information.HintViewModel)?.HintText?.ToString()) + ")"))));
             var pick = types.FirstOrDefault(t => Of(t, "ActionKind") == "FoundFaction" && Of(t, "IsEnabled") == "True" && (!ctx.HasArg("type") || Of(t, "FactionType") == ctx.Arg("type")))
                 ?? throw new StepFailedException("Bellum offers this player no faction to found");
             window.GetMethod("OnFactionTypeSelected", Any)!.Invoke(vm, new[] { pick });
@@ -232,11 +232,13 @@ public static class AgencySteps
     /// </summary>
     private static IEnumerable<StepWait?> PromptShown(StepContext ctx)
     {
-        // The first question this run has not used yet (it may have arrived before this step began).
+        // The first question this run has not used yet (it may have arrived before this step began), titled <c>title</c> when
+        // given: a suite before this one in the same world may have left others.
         var used = ctx.State.TryGetValue("bellum.prompts", out var u) && u is HashSet<string> set ? set : new HashSet<string>();
         ctx.State["bellum.prompts"] = used;
         string? prompt = null;
-        yield return ctx.Until(() => (prompt = Recent().Where(r => r.StartsWith("prompt ") || r.StartsWith("choose ")).FirstOrDefault(r => !used.Contains(r.Substring(7).Split('|')[0]))) != null,
+        yield return ctx.Until(() => (prompt = Recent().Where(r => r.StartsWith("prompt ") || r.StartsWith("choose ")).FirstOrDefault(r => !used.Contains(r.Substring(7).Split('|')[0])
+                && (!ctx.HasArg("title") || r.Substring(7).Split('|').ElementAtOrDefault(1) == ctx.Arg("title")))) != null,
             "a question from the server", TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 60)));
         var parts = prompt!.Substring(7).Split('|');
         used.Add(parts[0]);
@@ -245,12 +247,17 @@ public static class AgencySteps
         InformationManager.HideInquiry();
         ctx.Report("value", parts[0]);
         ctx.Report("title", parts.ElementAtOrDefault(1) ?? "");
+        ctx.Report("kind", prompt!.StartsWith("choose ") ? "list" : "question");
     }
 
     /// <summary>Player: answers question <c>id</c> yes or no (<c>answer</c>), or a list question "pick:N", as its buttons do.</summary>
     private static IEnumerable<StepWait?> AnswerPrompt(StepContext ctx)
     {
         var said = ctx.Arg("answer", "no");
+        // "first" or "second": Bellum's question with two answers, asked as a yes or no, or as a list on a side without
+        // its question window (kind, from bellum.promptShown).
+        if (said is "first" or "second")
+            said = ctx.Arg("kind") == "list" ? (said == "first" ? "pick:0" : "pick:1") : (said == "first" ? "yes" : "no");
         if (said.StartsWith("pick:"))
         {
             // A list question: the choices by place, as its buttons send them.

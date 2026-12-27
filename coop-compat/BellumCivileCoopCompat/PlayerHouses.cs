@@ -93,6 +93,11 @@ namespace BellumCivileCoopCompat
         {
             // Bellum 1.5.9 moved the "who takes a side by itself" test out of ResolveFeudCallsToArms.
             "BellumCivile.Behaviors.ClaimFeudBehavior::CanAnswerNpcFeudCall",
+            // 1.5.9 asks a player before their feud or conspiracy comes to a head (Escalations), and a player ruler before
+            // fiefs taken in another realm's civil war are given back or fought over (Restitution).
+            "BellumCivile.Behaviors.ClaimFeudBehavior::ProcessFullFeudPressure",
+            "BellumCivile.FactionObject::get_AwaitingPlayerEscalation",
+            "BellumCivile.Behaviors.CivilWarResolutionBehavior::IsPlayerRestitutionRuler",
         };
 
         /// <summary>
@@ -205,26 +210,34 @@ namespace BellumCivileCoopCompat
             for (var i = 0; i + 1 < list.Count; i++)
             {
                 if (!Is(list[i], PlayerClan) || !(whole || Near(list, i))) continue;
-                var compare = list[i + 1];
-                var op = compare.opcode;
-                var named = (compare.operand as MethodInfo)?.Name;
-                var house = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(PlayerHouses), nameof(IsHouse)));
-                CodeInstruction then;
-                if (op == OpCodes.Ceq || named == "op_Equality") then = new CodeInstruction(OpCodes.Nop);
-                else if (named == "op_Inequality") then = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(PlayerHouses), nameof(Not)));
-                else if (op == OpCodes.Beq || op == OpCodes.Beq_S) then = new CodeInstruction(OpCodes.Brtrue, compare.operand);
-                else if (op == OpCodes.Bne_Un || op == OpCodes.Bne_Un_S) then = new CodeInstruction(OpCodes.Brfalse, compare.operand);
-                else if (op == OpCodes.Cgt_Un) continue;   // Clan.PlayerClan != null
-                else continue;
-                house.labels.AddRange(list[i].labels);
-                house.blocks.AddRange(list[i].blocks);
-                then.labels.AddRange(compare.labels);
-                then.blocks.AddRange(compare.blocks);
-                list[i] = house;
-                list[i + 1] = then;
-                _count++;
+                if (Ask(list, i, AccessTools.Method(typeof(PlayerHouses), nameof(IsHouse)))) _count++;
             }
             return list;
+        }
+
+        /// <summary>
+        /// "x == [the player read at i]" becomes "test(x)", whichever way the comparison was compiled. False (nothing
+        /// changed) when what follows is not such a comparison, as in "Clan.PlayerClan != null".
+        /// </summary>
+        internal static bool Ask(List<CodeInstruction> list, int i, MethodInfo test)
+        {
+            var compare = list[i + 1];
+            var op = compare.opcode;
+            var named = (compare.operand as MethodInfo)?.Name;
+            var ask = new CodeInstruction(OpCodes.Call, test);
+            CodeInstruction then;
+            if (op == OpCodes.Ceq || named == "op_Equality") then = new CodeInstruction(OpCodes.Nop);
+            else if (named == "op_Inequality") then = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(PlayerHouses), nameof(Not)));
+            else if (op == OpCodes.Beq || op == OpCodes.Beq_S) then = new CodeInstruction(OpCodes.Brtrue, compare.operand);
+            else if (op == OpCodes.Bne_Un || op == OpCodes.Bne_Un_S) then = new CodeInstruction(OpCodes.Brfalse, compare.operand);
+            else return false;
+            ask.labels.AddRange(list[i].labels);
+            ask.blocks.AddRange(list[i].blocks);
+            then.labels.AddRange(compare.labels);
+            then.blocks.AddRange(compare.blocks);
+            list[i] = ask;
+            list[i + 1] = then;
+            return true;
         }
 
         private static bool Is(CodeInstruction code, MethodInfo method) => code.operand is MethodInfo called && called == method;

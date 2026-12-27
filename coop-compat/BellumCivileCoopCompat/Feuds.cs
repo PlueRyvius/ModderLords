@@ -134,8 +134,8 @@ namespace BellumCivileCoopCompat
             {
                 (_shownJudgments?.GetValue(behavior) as HashSet<string>)?.Remove(id);
                 _setState.Invoke(record, new[] { _petitionReady });
-                var resolveArgs = args.Length == 5 ? args : new[] { args[0], args[1], args[2], args[3], args[4] };
-                _resolve.Invoke(behavior, resolveArgs);
+                // Only the five that say which feud: any later one keeps its default, so Bellum's AI gives the judgment.
+                _resolve.Invoke(behavior, Reflect.Args(_resolve, args.Take(5).ToArray()));
             }
             catch (Exception ex) { SubModule.Log("Feuds: Bellum could not judge " + id + " for the ruler: " + ex.GetBaseException().Message); }
         }

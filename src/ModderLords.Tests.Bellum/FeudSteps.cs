@@ -120,7 +120,9 @@ public static class FeudSteps
             var targetTitle = titles.GetType().GetMethod("GetTitle", Any, null, new[] { typeof(string) }, null)?.Invoke(titles, new[] { Prop(record, "TargetTitleId") }) ?? title;
             var ready = Enum.Parse(FindType("BellumCivile.ClaimFeudState")!, "PetitionReady");
             record.GetType().GetMethod("SetState", Any)!.Invoke(record, new[] { ready });
-            resolve.Invoke(feuds, new[] { titles, record, claimant, holder, targetTitle });
+            // 1.5.9 added an optional judgment; without one the ruler gives it.
+            var given = new[] { titles, record, claimant, holder, targetTitle };
+            resolve.Invoke(feuds, resolve.GetParameters().Select((p, i) => i < given.Length ? given[i] : p.DefaultValue).ToArray());
             var id = (string)Prop(record, "RecordId")!;
             ctx.Log($"petition {id}: {Prop(record, "State")}, judgment {Prop(record, "Judgment")}");
             ctx.Report("value", id);
@@ -131,7 +133,7 @@ public static class FeudSteps
         throw new StepFailedException($"no lord of {kingdom.StringId} would feud with {holder.StringId} over {fief.StringId}");
     }
 
-    private static bool IsPlayerClan(Clan clan) =>
+    internal static bool IsPlayerClan(Clan clan) =>
         FindType("GameInterface.Services.Heroes.Extensions.HeroExtensions")?.GetMethod("IsPlayerHero", Any) is { } isPlayer
         && clan.Heroes.Any(h => isPlayer.Invoke(null, new object[] { h }) is true);
 

@@ -43,6 +43,7 @@ public static class Steps
         TalkSteps.Register();
         FiefSteps.Register();
         OutcomeSteps.Register();
+        EscalationSteps.Register();
         ArmySteps.Register();
         HostageSteps.Register();
         SubinfeudationSteps.Register();
@@ -222,7 +223,7 @@ public static class Steps
 
     /// <summary>
     /// Server: kingdom <c>kingdom</c> declares war on <c>target</c>, or on the largest lords' kingdom it is at peace
-    /// with. Reports the enemy's id.
+    /// with and Bellum lets it fight. Reports the enemy's id.
     /// </summary>
     private static IEnumerable<StepWait?> DeclareWar(StepContext ctx)
     {
@@ -230,11 +231,20 @@ public static class Steps
         var target = ctx.HasArg("target")
             ? KingdomById(ctx.Arg("target")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("target")}'")
             : Kingdom.All.Where(k => k != null && k != kingdom && !k.IsEliminated && k.RulingClan != null && !k.StringId.Contains("_rebels")
-                    && !HasPlayers(k) && !kingdom.IsAtWarWith(k))
+                    && !HasPlayers(k) && !kingdom.IsAtWarWith(k) && MayDeclareWar(kingdom, k))
                 .OrderByDescending(k => k.Clans.Count).FirstOrDefault() ?? throw new StepFailedException("no kingdom to declare war on");
         DeclareWarAction.ApplyByDefault(kingdom, target);
         yield return ctx.Until(() => kingdom.IsAtWarWith(target), $"{kingdom.StringId} to be at war with {target.StringId}", Sync);
         ctx.Report("value", target.StringId);
+    }
+
+    // Bellum turns down a war a client kingdom or its overlord may not start (ClientKingdomBehavior.CanDeclareWar).
+    private static bool MayDeclareWar(Kingdom kingdom, Kingdom target)
+    {
+        var type = FindType("BellumCivile.Behaviors.ClientKingdomBehavior");
+        var clients = type?.GetProperty("Instance", Any)?.GetValue(null);
+        var may = type?.GetMethod("CanDeclareWar", Any);
+        return clients == null || may == null || may.Invoke(clients, new object?[] { kingdom, target, null }) is true;
     }
 
     /// <summary>Server: gives a hero's clan <c>amount</c> influence (default 500).</summary>

@@ -5,6 +5,7 @@
   "api": 2,
   "name": "dialogue-lordship",
   "mode": "coop",
+  "world": "first",
   "description": "A player ruler talks to a landless vassal: grants him an estate, then takes it back; the server carries out both.",
   "steps": [
     {

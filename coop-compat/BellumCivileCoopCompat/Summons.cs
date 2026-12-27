@@ -110,10 +110,10 @@ namespace BellumCivileCoopCompat
             var friend = helper == null ? null : AccessTools.Method(helper, "CanAnswerAsPersonalFriend");
             if (refuse == null || friend == null)
                 return false;
-            var args = new object[] { sender.Clan, lord.Clan, null, null, null };
+            var args = Reflect.Args(refuse, sender.Clan, lord.Clan);
             if (!(refuse.Invoke(null, args) is true))
                 return false;
-            return !(friend.Invoke(null, new[] { sender, lord, args[2] }) is true);
+            return !(friend.Invoke(null, Reflect.Args(friend, sender, lord, args[2])) is true);
         }
     }
 }

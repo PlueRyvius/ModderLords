@@ -72,6 +72,16 @@ namespace BellumCivileCoopCompat
         };
 
         /// <summary>
+        /// The same in later Bellum versions only, so not reported when absent. 1.5.9: the usurpation its Hierarchy screen now
+        /// calls (it no longer goes through TryExecuteUsurpation), and resigning a council office.
+        /// </summary>
+        public static readonly (string Type, string Method)[] Later =
+        {
+            ("BellumCivile.FeudalTitlePlayerActionService", "TryExecuteUsurpationWithExpectedTenure"),
+            (B + "PrivyCouncilBehavior", "TryResignPlayerOffice"),
+        };
+
+        /// <summary>
         /// Calls a conversation goes on from: on the PC they answer "done", so the conversation takes its success line;
         /// the server's own answer follows (a notice when Bellum refuses there, and its state either way).
         /// </summary>
@@ -96,13 +106,15 @@ namespace BellumCivileCoopCompat
         public static void Install(Harmony harmony)
         {
             var missing = new List<string>();
-            foreach (var (typeName, name) in Targets)
+            foreach (var (typeName, name) in Targets.Concat(Later))
             {
                 var type = AccessTools.TypeByName(typeName);
                 var methods = type?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
                     .Where(m => m.Name == name && !m.IsAbstract && !m.IsGenericMethodDefinition).ToList() ?? new List<MethodInfo>();
                 // Overloads: the fullest one (Bellum's shorter overloads call it, so the call is caught there).
                 var method = methods.OrderByDescending(m => m.GetParameters().Length).FirstOrDefault();
+                if (method == null && Later.Contains((typeName, name)))
+                    continue;
                 if (method == null || method.GetParameters().Any(p => !p.IsOut && !Encodable(p.ParameterType)))
                 {
                     missing.Add(Short(typeName) + "." + name);
@@ -117,7 +129,7 @@ namespace BellumCivileCoopCompat
             }
             Agency.Handle("call", OnCall);
             SubModule.Log("Bellum actions: a player's titles, lordships, feud petitions, succession law and council dismissals are carried out by the server ("
-                + ByKey.Count + " of " + Targets.Length + ").");
+                + ByKey.Count + " of " + (Targets.Length + Later.Count(l => AccessTools.TypeByName(l.Type) is Type t && AccessTools.DeclaredMethod(t, l.Method) != null)) + ").");
             if (missing.Count > 0)
                 SubModule.Log("Bellum actions: not found in this Bellum version: " + string.Join(", ", missing));
         }
@@ -171,7 +183,7 @@ namespace BellumCivileCoopCompat
 
         private static bool Encodable(Type type) =>
             type == typeof(Clan) || type == typeof(Hero) || type == typeof(Kingdom) || type == typeof(Settlement) || type == typeof(string)
-            || type == typeof(bool) || type == typeof(int) || type == typeof(float) || type == typeof(double) || type.IsEnum || type.Name == "FeudalTitleRecord" || type.Name == "FactionObject"
+            || type == typeof(bool) || type == typeof(bool?) || type == typeof(int) || type == typeof(float) || type == typeof(double) || type.IsEnum || type.Name == "FeudalTitleRecord" || type.Name == "FactionObject"
             || type.Name == "PlayerMotion" || type.Name == "CourtAgendaRecord" || type.Name == "FeudalTitleFormationCandidate" || type.Name == "ReleaseOffer" || type == typeof(PolicyObject);
 
         private static string Encode(object value)
@@ -250,7 +262,7 @@ namespace BellumCivileCoopCompat
                 case 's': return Settlement.Find(body);
                 case 'x': return body;
                 case 'v':
-                    if (type == typeof(bool)) return body == "1";
+                    if (type == typeof(bool) || type == typeof(bool?)) return body == "1";
                     if (type == typeof(int)) return int.Parse(body, CultureInfo.InvariantCulture);
                     if (type == typeof(float)) return float.Parse(body, CultureInfo.InvariantCulture);
                     if (type == typeof(double)) return double.Parse(body, CultureInfo.InvariantCulture);
