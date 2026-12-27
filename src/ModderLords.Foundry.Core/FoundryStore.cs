@@ -55,6 +55,8 @@ public sealed class FoundryStore
     public string BackgroundPath(string id) => Path.Combine(ModDir(id), "background.json");
     public string BoardPath(string id) => Path.Combine(ModDir(id), "board.json");
     public string FeaturesPath(string id) => Path.Combine(ModDir(id), "features.json");
+    /// <summary>What each request for this mod used, written by the chat that did it: a list of entries.</summary>
+    public string UsagePath(string id) => Path.Combine(ModDir(id), "usage.json");
     public string CodeDir(string id) => Path.Combine(ModDir(id), "code");
     public string ModuleDir(string id) => Path.Combine(ModDir(id), "module");
 

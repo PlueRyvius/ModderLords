@@ -60,8 +60,21 @@ public static class Instructions
 
         """;
 
-    private static string Finish(FoundryStore store) => $$"""
+    private static string Finish(FoundryStore store, string mod, string kind) => $$"""
 
+
+        ## Usage
+
+        The user tracks how much AI usage each mod takes. Before you start, read your plan's weekly usage (percent used,
+        all models) if you have a tool that reports it, and read it again when the work is done. Then add one entry to
+        the list in `{{store.UsagePath(mod)}}` (start the file as `[]` if it isn't there):
+
+        ```json
+        { "request": "{REQUEST}", "kind": "{{kind}}", "day": "{{DateTime.Now:yyyy-MM-dd}}", "weekly_before": 25, "weekly_after": 27, "tokens": 2800000, "note": "" }
+        ```
+
+        `tokens` is what your helpers reported between them, plus your own if you can tell. Use `null` for anything you
+        can't read; never guess. Other work on the account moves the meter too: say so in `note` when you know of any.
 
         ## Reporting back
 
@@ -94,9 +107,19 @@ public static class Instructions
         A big mod may come as several modules. Read the ones it needs too, when they are installed, and say which module a
         finding is in.
 
-        Full is the goal, so size the work for everything the mod does. `huge` is for several mods' worth of work in one,
-        where most parts need their own compat; one mod with a lot to change is `large`. Say what the licence or page
-        allows. Don't state a cost or a time.
+        Full is the goal, so size the work for everything the mod does. Count the rows that need something done (every
+        pattern but `safe`), then:
+        - `small`: under 10. Rules or data only: nothing saved, no screens, no battle code.
+        - `medium`: 10 to 40. One feature area, with its own saved data and player actions.
+        - `large`: 40 to 100. Several feature areas.
+        - `huge`: over 100, or several parts that could each be a mod of their own, done part by part.
+
+        Move it up one size, once, if any of these is true: PCs have to agree in a shared battle (`battle` rows that
+        need work); it creates parties, clans or heroes during play; its code can't load on a dedicated server as built.
+        Say in `why` the count and which of these set the size. The bands are a first guess from three mods: say so in
+        `why` if the mod plainly belongs in another size.
+
+        Say what the licence or page allows. Don't state a cost or a time.
 
         ## What runs without a click
 
@@ -129,7 +152,7 @@ public static class Instructions
           "clear": [ { "parts": ["B1"], "why": "only draws an icon" } ]
         }
         ```
-        """ + Finish(store);
+        """ + Finish(store, mod.Id, "map");
 
     public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen, IReadOnlyList<BackgroundPart> recheck) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
         ## The job
@@ -165,7 +188,7 @@ public static class Instructions
         - In `areas`, put only the answers you would change, in full. `covers` and `clear` add to the first table's.
         - When several rows share a `where`, add `"row"` to the correction with that row's exact `what`.
         - A missing row may share a `where` with another row. For a data file, use the file name.
-        """ + Finish(store);
+        """ + Finish(store, mod.Id, "review");
 
     /// <summary>The public text for the donation board. It says less than the assessment on purpose.</summary>
     public static string Board(FoundryStore store, ModStatus mod, int rows, string coopVersion) => $$"""
@@ -226,5 +249,5 @@ public static class Instructions
         - other people's mods and patches, and anything about Coop's own bugs or its team;
         - a cost, a price, a time or a date it would be done by;
         - a promise that it will be built. Say "would" and "may", not "will".
-        """ + Finish(store);
+        """ + Finish(store, mod.Id, "board");
 }
