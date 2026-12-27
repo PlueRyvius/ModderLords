@@ -1,7 +1,8 @@
 <UserControl x:Class="ModderLords.App.LiveServersView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:l="clr-namespace:ModderLords.App.Localization">
+             xmlns:l="clr-namespace:ModderLords.App.Localization"
+             FontWeight="Normal">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <Style x:Key="HideWhenEmpty" TargetType="TextBlock">
