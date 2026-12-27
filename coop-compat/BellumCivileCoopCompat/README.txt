@@ -1,4 +1,4 @@
-Bellum Civile Coop Compat v1.13.2 (by ModderLords)
+Bellum Civile Coop Compat v1.15.0 (by ModderLords)
 
 Makes Bellum Civile work in Bannerlord Coop.
 
@@ -81,6 +81,9 @@ You still play Bellum
 
 Not in co-op yet
 - Writing a treaty's terms yourself in the parley screen.
+- What Bellum 1.5.9 added: betrothing children, a marshal's campaigns and
+  orders to armies, council tasks, offering your realm as a client kingdom,
+  and lobbying lords over a client kingdom or an exchange of prisoners.
 - Bellum's other dialogue lines (spymasters, exile asylum,
   mercenary bands and the like). They stay hidden on players' PCs.
 
@@ -100,6 +103,7 @@ questions don't reach you.
 ModderLords installs and orders this for you, and also tells your realm a
 treaty's terms in chat.
 
-Made for Bellum Civile 1.5.1 on game 1.5.7, with Bannerlord Coop 0.1.8.
+Made for Bellum Civile 1.5.9 on game 1.5.7, with Bannerlord Coop 0.1.9.
+Bellum 1.5.1 still works.
 Not for game 1.4.8: version 1.0.0 was for Bellum Civile 1.3.1 (game 1.4.8)
 and Coop 0.1.6.

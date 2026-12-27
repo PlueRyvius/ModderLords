@@ -55,6 +55,13 @@ public static class PlayersSteps
         if (clan.Kingdom != kingdom)
             ChangeKingdomAction.ApplyByJoinToKingdom(clan, kingdom, default, false);
         yield return ctx.Until(() => clan.Kingdom == kingdom, $"{clan.StringId} to join {kingdom.StringId}", Sync);
+        // A suite before this one in the same world may have left the player its throne: a vassal is wanted here.
+        if (kingdom.RulingClan == clan && kingdom.Clans.Where(k => k != clan && !k.IsEliminated && !k.IsMinorFaction && k.Leader?.IsAlive == true)
+                .OrderByDescending(k => k.Tier).ThenBy(k => k.StringId).FirstOrDefault() is { } heir)
+        {
+            ChangeRulingClanAction.Apply(kingdom, heir);
+            yield return ctx.Until(() => kingdom.RulingClan == heir, $"{heir.StringId} to rule {kingdom.StringId}", Sync);
+        }
         var fief = clan.Settlements.FirstOrDefault(s => s.IsCastle || s.IsTown)
             ?? kingdom.Settlements.Where(s => s.IsCastle && s.OwnerClan != kingdom.RulingClan).OrderBy(s => s.StringId).FirstOrDefault();
         if (fief != null && fief.OwnerClan != clan)

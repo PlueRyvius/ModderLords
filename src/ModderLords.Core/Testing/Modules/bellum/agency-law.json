@@ -96,7 +96,7 @@
       "id": "bellum.compat",
       "side": "server",
       "args": {
-        "expect": "(31 of 31)"
+        "expect": "are carried out by the server ("
       }
     },
     {

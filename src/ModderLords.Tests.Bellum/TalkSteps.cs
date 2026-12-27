@@ -259,7 +259,9 @@ public static class TalkSteps
         var other = data.OtherHero;
         note($"barter with {other?.StringId}: {string.Join(" | ", data.GetBarterables().Select(b => $"{b.GetType().Name} {b.OriginalOwner?.StringId} x{b.CurrentAmount}{(b.IsOffered ? " offered" : "")}"))}");
         var gold = data.GetBarterables().OfType<TaleWorlds.CampaignSystem.BarterSystem.Barterables.GoldBarterable>().FirstOrDefault(g => g.OriginalOwner == Hero.MainHero);
-        var amount = 0;
+        // Bellum 1.5.9 puts the dowry it agreed on the table itself, as gold: that is the price, and stays as it is.
+        var agreed = gold is { IsOffered: true } ? gold.CurrentAmount : 0;
+        var amount = agreed;
         if (!manager.IsOfferAcceptable(data, other, data.OtherParty))
         {
             if (gold == null) throw new StepFailedException("the barter wants more and offers the player no gold to give");
@@ -273,7 +275,7 @@ public static class TalkSteps
             }
         }
         // barterMargin (percent): more than the least accepted here, as the server may price the barter higher.
-        if (margin > 0 && gold != null)
+        if (margin > 0 && gold != null && agreed == 0)
         {
             amount = Math.Min(Hero.MainHero.Gold, Math.Max(amount, 1) * (100 + margin) / 100);
             gold.SetIsOffered(true);

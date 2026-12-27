@@ -172,7 +172,7 @@ namespace BellumCivileCoopCompat
         }
 
         // Bellum 1.5's own checks before its councils vote, in its order: repair the draft (which can cancel it), then a
-        // council-run white peace needs both sides tired of the war, then the terms must fit the war-score budget. Repairing
+        // council-run white peace (no player rules either realm) needs both sides tired of the war, then the terms must fit the war-score budget. Repairing
         // is what Bellum does first anyway, so doing it now changes nothing; the other two only read.
         private static bool WouldReachCouncils(object behavior, object war, object proposal, out string why)
         {
@@ -186,7 +186,7 @@ namespace BellumCivileCoopCompat
                     return false;
                 }
             }
-            if (Flag(proposal, BellumPeaceTargets.WhitePeaceOrEmpty) && !Flag(proposal, "IsForced") && !WhitePeaceStillWanted(war))
+            if (Flag(proposal, BellumPeaceTargets.WhitePeaceOrEmpty) && !Flag(proposal, "IsForced") && !TreatyDraftGate.PlayerRules(proposal) && !WhitePeaceStillWanted(war))
             {
                 why = "a white peace neither side is tired enough to take";
                 return false;

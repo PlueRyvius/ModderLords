@@ -120,7 +120,9 @@ public static class FeudSteps
             var targetTitle = titles.GetType().GetMethod("GetTitle", Any, null, new[] { typeof(string) }, null)?.Invoke(titles, new[] { Prop(record, "TargetTitleId") }) ?? title;
             var ready = Enum.Parse(FindType("BellumCivile.ClaimFeudState")!, "PetitionReady");
             record.GetType().GetMethod("SetState", Any)!.Invoke(record, new[] { ready });
-            resolve.Invoke(feuds, new[] { titles, record, claimant, holder, targetTitle });
+            // 1.5.9 added an optional judgment; without one the ruler gives it.
+            var given = new[] { titles, record, claimant, holder, targetTitle };
+            resolve.Invoke(feuds, resolve.GetParameters().Select((p, i) => i < given.Length ? given[i] : p.DefaultValue).ToArray());
             var id = (string)Prop(record, "RecordId")!;
             ctx.Log($"petition {id}: {Prop(record, "State")}, judgment {Prop(record, "Judgment")}");
             ctx.Report("value", id);

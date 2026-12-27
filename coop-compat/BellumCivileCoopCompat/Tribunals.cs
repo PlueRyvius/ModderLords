@@ -150,7 +150,7 @@ namespace BellumCivileCoopCompat
             _active.SetValue(__instance, open.Key);
         }
 
-        private static void ClearNotices()
+        internal static void ClearNotices()
         {
             var current = _outcomes?.GetValue(null, null);
             var pending = current == null ? null : AccessTools.Field(current.GetType(), "_pending")?.GetValue(current);

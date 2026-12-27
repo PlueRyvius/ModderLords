@@ -8,8 +8,8 @@ using TaleWorlds.MountAndBlade;
 
 namespace BellumCivileCoopCompat
 {
-    // Makes Bellum Civile safe in Bannerlord Coop (built against Bellum Civile 1.5.1 on game 1.5.7,
-    // with Coop 0.1.8 for 1.5.7; earlier it was 1.3.1 with Coop 0.1.6).
+    // Makes Bellum Civile safe in Bannerlord Coop (made for Bellum Civile 1.5.9 on game 1.5.7,
+    // with Coop 0.1.9; 1.5.1 still works. What only a later Bellum has is looked for quietly).
     //
     // How Coop works: the server runs the campaign. A player's PC asks the server through vanilla
     // paths (kingdom votes, proposals) and gets the results back. Bellum runs its politics on
@@ -65,7 +65,7 @@ namespace BellumCivileCoopCompat
                          ThreadSafety.Install, ClientKingdoms.Install, PeaceInCoop.Install, VotePeace.Install, TreatyVote.Install, InternalPeace.Install,
                          ServerDecides.Install, PlayerActions.Install, ServerScreens.Install, TreatyDraftGate.Install,
                          PlayersNotAi.Install, CrownAccession.Install, Agency.Install, PlayerHouses.Install, Feuds.Install, FiefVotes.Install, Prompts.Install, Calls.Install, StateMirror.Install, FactionActions.Install, RemoteCalls.Install, Bribes.Install, Ransoms.Install, Summons.Install, Hostages.Install, Subinfeudation.Install, Marriages.Install, Pollers.Install,
-                         Elections.Install, PeaceOffers.Install, Tribunals.Install,
+                         Elections.Install, PeaceOffers.Install, Tribunals.Install, PlayerRulers.Install, Escalations.Install, Restitution.Install,
                      })
             {
                 try { install(harmony); }

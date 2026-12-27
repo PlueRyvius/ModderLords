@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
+using TaleWorlds.CampaignSystem;
 
 namespace BellumCivileCoopCompat
 {
@@ -27,6 +29,9 @@ namespace BellumCivileCoopCompat
     // So on a player's PC: Bellum's ticks don't run, those leaks are shut, Coop's replays win, and
     // relations read as Coop sends them. What the player sees in Bellum's screens is the state they
     // got when they joined. The server's Bellum is untouched.
+    //
+    // Later Bellum versions add ticks (1.5.9 added seventeen). So besides the list below, the module reads what each of
+    // Bellum's behaviours listens to when it installs, and turns off every tick it finds there except Screens.
     internal static class ServerDecides
     {
         private const string B = "BellumCivile.Behaviors.";
@@ -95,6 +100,20 @@ namespace BellumCivileCoopCompat
             [B + "WarScoreBehavior"] = new[] { "OnDailyTick" },
         };
 
+        /// <summary>Ticks a player's PC keeps: they only draw, or write Bellum's own log, or another part has them (InternalPeace).</summary>
+        public static readonly HashSet<string> Screens = new HashSet<string>
+        {
+            "CourtPoliticalPositionBehavior.FlushTelemetry", "DiplomacyCompatibilityBehavior.OnTick", "InfluenceBudgetTelemetryBehavior.OnDailyTick",
+            "InternalPeaceSettlementBehavior.OnTick", "RealmLeadershipDiagnostics.OnHourlyTick", "RebellionSummaryBehavior.OnDailyTick",
+            "SuccessionYearlySummaryBehavior.OnDailyTick", "WarPeaceYearlySummaryBehavior.OnDailyTick", "WarScoreMapWidgetBehavior.TryAddMapView",
+        };
+
+        /// <summary>Listed ticks later Bellum versions dropped (1.5.9: the king's fury moved to the daily tick). Not reported when absent.</summary>
+        public static readonly HashSet<string> Earlier = new HashSet<string> { "FactionManagerBehavior.OnWeeklyTick" };
+
+        /// <summary>The ticks found by reading Bellum that the list doesn't have, "Type.Method".</summary>
+        public static readonly List<string> Found = new List<string>();
+
         /// <summary>Calls that reach the server from a player's PC (or make a clan only there). Refused there.</summary>
         public static readonly IReadOnlyList<(string Type, string Method)> Leaks = new[]
         {
@@ -158,7 +177,8 @@ namespace BellumCivileCoopCompat
             var ticks = 0;
             foreach (var kv in Ticks)
                 foreach (var name in kv.Value)
-                    ticks += Patch(harmony, kv.Key, name, nameof(Skip), voidOnly: true, missing);
+                    ticks += Patch(harmony, kv.Key, name, nameof(Skip), voidOnly: true, Earlier.Contains(Short(kv.Key) + "." + name) ? new List<string>() : missing);
+            ticks += PatchFound(harmony, missing);
             var leaks = Leaks.Sum(l => Patch(harmony, l.Type, l.Method, nameof(Refuse), voidOnly: false, missing));
             var replays = Replays.Sum(r => Patch(harmony, r.Type, r.Method, nameof(Allow), voidOnly: false, missing));
             var proposals = Proposals.Sum(p => Patch(harmony, p.Type, p.Method, nameof(Allow), voidOnly: false, missing));
@@ -167,8 +187,64 @@ namespace BellumCivileCoopCompat
             SubModule.Log("Server decides: on a player's PC Bellum's politics are the server's (" + ticks + " ticks off, " + leaks + " calls kept off the server, "
                 + replays + " client-kingdom rules let Coop's diplomacy through, " + proposals + " proposals sent to the server, relations "
                 + (relations ? "as Coop sends them" : "left to Bellum") + ").");
+            if (Found.Count > 0)
+                SubModule.Log("Server decides: also off there, read from this Bellum: " + string.Join(", ", Found) + ".");
             if (missing.Count > 0)
                 SubModule.Log("Server decides: not found in this Bellum version: " + string.Join(", ", missing));
+        }
+
+        // Every tick Bellum's behaviours listen to that the list above doesn't have.
+        private static int PatchFound(Harmony harmony, List<string> missing)
+        {
+            var bellum = AccessTools.TypeByName(BellumPeaceTargets.Treaty)?.Assembly;
+            if (bellum == null) return 0;
+            var listed = new HashSet<string>(Ticks.SelectMany(kv => kv.Value.Select(m => Short(kv.Key) + "." + m)));
+            var count = 0;
+            foreach (var tick in TicksOf(bellum))
+            {
+                var name = Short(tick.DeclaringType.FullName) + "." + tick.Name;
+                if (listed.Contains(name) || Screens.Contains(name) || Found.Contains(name)) continue;
+                try
+                {
+                    harmony.Patch(tick, prefix: new HarmonyMethod(typeof(ServerDecides), nameof(Skip)) { priority = Priority.First });
+                    Found.Add(name);
+                    count++;
+                }
+                catch (Exception ex) { missing.Add(name + " (" + ex.GetBaseException().Message + ")"); }
+            }
+            return count;
+        }
+
+        private static IEnumerable<MethodInfo> TicksOf(Assembly bellum)
+        {
+            Type[] types;
+            try { types = bellum.GetTypes(); }
+            catch (ReflectionTypeLoadException ex) { types = ex.Types.Where(t => t != null).ToArray(); }
+            foreach (var type in types.Where(t => typeof(CampaignBehaviorBase).IsAssignableFrom(t) && !t.IsAbstract && !t.ContainsGenericParameters))
+            {
+                var register = AccessTools.DeclaredMethod(type, "RegisterEvents", Type.EmptyTypes);
+                if (register == null) continue;
+                // CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, Handler): the event read, then the handler's address.
+                string heard = null;
+                foreach (var code in PatchProcessor.GetOriginalInstructions(register))
+                {
+                    if (!(code.operand is MethodInfo method)) continue;
+                    if (method.DeclaringType == typeof(CampaignEvents)) heard = method.Name;
+                    else if ((code.opcode == OpCodes.Ldftn || code.opcode == OpCodes.Ldvirtftn) && heard != null && heard.Contains("Tick"))
+                    {
+                        var tick = Behind(method, bellum);
+                        if (tick != null && tick.ReturnType == typeof(void)) yield return tick;
+                    }
+                }
+            }
+        }
+
+        // "_ => Process()": the one Bellum method the lambda calls, else the lambda itself.
+        private static MethodInfo Behind(MethodInfo handler, Assembly bellum)
+        {
+            if (!handler.Name.StartsWith("<", StringComparison.Ordinal)) return handler;
+            var called = PatchProcessor.GetOriginalInstructions(handler).Select(c => c.operand).OfType<MethodInfo>().Where(m => m.DeclaringType?.Assembly == bellum).ToList();
+            return called.Count == 1 && called[0].ReturnType == typeof(void) ? called[0] : handler;
         }
 
         private static int Patch(Harmony harmony, string typeName, string method, string prefix, bool voidOnly, List<string> missing)
