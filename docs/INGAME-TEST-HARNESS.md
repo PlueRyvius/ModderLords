@@ -466,6 +466,39 @@ ModderLords.Cli test --profile "My Host" --suite stash [--world NAME | --new-wor
 server's output (an unread output pipe stalls it) and ends when the server exits; Ctrl+C, or ending the CLI, stops
 the server too. `--keep-client` leaves the game open.
 
+### Several runs at once
+
+```powershell
+ModderLords.Cli test-lanes lanes.txt
+```
+
+Each line of the file is one lane: the arguments of a `test` command (Coop only). Empty lines and lines starting with
+`#` are skipped.
+
+```text
+--profile "Bellum" --minimized --modules bellum
+--profile "Retinues" --minimized --suite retinues/cost,retinues/recruit
+```
+
+- **A lane** is the CLI's `test` again with `MODDERLORDS_TEST_LANE` set (`TestLane`). It has a data folder of its own
+  (`<data>\lanes\N`: copies of the profile and the test worlds, its run folders, server view and `CoopData`), the join
+  port 4200 + 10 x N and the engine port 7210 + 10 x N. Its games log to `ModderLords.Compat-client-laneN.log`. It
+  watches and closes only the games it started, and only a crash of its own server or games ends it.
+- **The parent** (`TestLanes`) sets the game's settings files once, puts them and the intro video back after the last
+  game, prints each lane's launches and results, and ends with one line for all. Its exit code is the highest of the
+  lanes'. All of a lane's output is in `<data>\lanes\N\lane.log`. Ctrl+C closes every lane.
+- **One game starts at a time.** Every start writes its mods into the engine's one shader cache list, so a start keeps
+  a lock file (`<data>\lanes\game-start.lock`) for 20 s. Lanes with different mods make each other's games build
+  shaders again.
+- **Coop's terms:** Coop records the host's acceptance in the server's data folder, so each lane needs it once.
+  `test-lanes` starts nothing until it is there, and prints the folders and the commands. ModderLords never writes
+  or copies it.
+- **Shared still:** the installed mods, and the logs a mod itself writes under `ModLogs`. Two lanes of one mod write
+  the same mod log.
+- Up to four lanes; two have been tried. Allow about 5 GB of memory for each server and game pair.
+
+### One run
+
 1. The suite is loaded (built-in name, or a path to a `.json` file) and checked; a mistake stops here.
 2. With a world (`--world`, or the suite's `"world"`, which wins), `<data>\test-worlds\NAME.sav` (and its Coop session file) is
    copied over the server's `mltest-NAME` save (the last run's copy is deleted, not kept), and the server loads that.

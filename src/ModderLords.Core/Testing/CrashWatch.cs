@@ -68,7 +68,7 @@ public sealed class CrashWatch
         if (_sinceCheck.Elapsed < Every) return null;
         _sinceCheck.Restart();
 
-        if (Folders().FirstOrDefault(f => !_foldersBefore.Contains(f)) is { } folder)
+        if (Folders().FirstOrDefault(f => !_foldersBefore.Contains(f) && Ours(Directory.EnumerateFiles(f, "watchdog_log_*.txt").FirstOrDefault())) is { } folder)
         {
             Folder = folder;
             WatchdogLog = Directory.EnumerateFiles(folder, "watchdog_log_*.txt").FirstOrDefault();
@@ -119,6 +119,10 @@ public sealed class CrashWatch
     /// <summary>The sides that crashed since the watch started ("the server", "the game"), in the order their logs sort.</summary>
     public IReadOnlyList<string> CrashedSides() => NewCrashLogs().Select(Who).Distinct().ToList();
 
+    /// <summary>Not another test lane's crash: its watchdog log names a process this lane did not start.</summary>
+    private static bool Ours(string? watchdogLog) =>
+        !Launch.TestLane.Active || (watchdogLog is not null && int.TryParse(PidOf(watchdogLog), out var pid) && Launch.TestLane.Owns(pid));
+
     /// <summary>"the game crashed (MissingMethodException) during: Initializing new game begin...; logs: DIR".</summary>
     public static string Describe(string? watchdogLog, string? lastLine, string where, string who = "the game")
     {
@@ -127,7 +131,7 @@ public sealed class CrashWatch
     }
 
     private IEnumerable<string> NewCrashLogs() =>
-        WatchdogLogs().Where(f => !_crashedBefore.Contains(f) && Read(f)?.Contains(CrashLine, StringComparison.Ordinal) == true);
+        WatchdogLogs().Where(Ours).Where(f => !_crashedBefore.Contains(f) && Read(f)?.Contains(CrashLine, StringComparison.Ordinal) == true);
 
     private string Who(string? watchdogLog) =>
         (watchdogLog is null || PidOf(watchdogLog) is not { } pid ? null : WhoIs?.Invoke(pid)) ?? "the game";

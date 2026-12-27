@@ -14,7 +14,7 @@ public static class IntroVideo
 {
     public const string Suffix = ".modderlords-hidden";
 
-    public static string DefaultLedger => Path.Combine(Profiles.ProfileStore.RootDir, "hidden-intro-video.txt");
+    public static string DefaultLedger => Path.Combine(Profiles.ProfileStore.MainRootDir, "hidden-intro-video.txt");
 
     public static string VideoPath(string gameRoot) =>
         Path.Combine(GamePaths.ModulesDir(gameRoot), "Native", "Videos", "TWLogo_and_Partners.ivf");
@@ -45,6 +45,8 @@ public static class IntroVideo
     /// <summary>Puts back every video a launch hid. Callers check first that no game ModderLords started is running.</summary>
     public static void RestoreAll(string? ledger = null)
     {
+        // Every test lane's game uses the one video: the process that started the lanes puts it back after the last.
+        if (ledger is null && TestLane.Active) return;
         ledger ??= DefaultLedger;
         try
         {
@@ -76,8 +78,8 @@ public static class IntroVideo
         try
         {
             game.EnableRaisingEvents = true;
-            game.Exited += (_, _) => { if (!ClientLauncher.IsClientRunning()) RestoreAll(); };
-            if (game.HasExited && !ClientLauncher.IsClientRunning()) RestoreAll();
+            game.Exited += (_, _) => { if (!ClientLauncher.AnyClientRunning()) RestoreAll(); };
+            if (game.HasExited && !ClientLauncher.AnyClientRunning()) RestoreAll();
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
     }

@@ -75,6 +75,8 @@ public static class InGameTestRun
             say("[ModderLords] Bannerlord is already running; close it first.");
             return new InGameTestResult(2, [], [], "Bannerlord is already running; close it first.");
         }
+        // A lane's parent did the settings files and the pruning for every lane.
+        if (TestLane.Active) return await Run(options, say, cancel);
         // The game opens in a small window and keeps running unfocused, so the PC stays usable; the player's settings
         // files are put back byte for byte at the end, however the run ends.
         foreach (var note in TestRunRetention.Prune(Path.Combine(ProfileStore.RootDir, "tests"), DateTimeOffset.Now)) say("[ModderLords] " + note);
@@ -767,6 +769,13 @@ public static class InGameTestRun
             if (carry?.Config is { } config) say("[ModderLords] " + config.Restore());
         }
         if (profile.Server.Password.Length > 0) return Stop("This server has a password, and Coop's automatic join cannot send one. Clear it for the test.");
+        if (TestLane.Active)
+        {
+            // In memory only. Steam off: two servers of one account need not both list themselves.
+            profile.Server.JoinPort = TestLane.JoinPort(TestLane.Number);
+            profile.Server.EnginePort = TestLane.EnginePort(TestLane.Number);
+            profile.Server.Steam = false;
+        }
         var paths = options.Paths ?? LaunchSession.ResolvePaths(profile);
 
         // Every run starts from the same world, copied fresh over the last run's copy.
@@ -977,6 +986,7 @@ public static class InGameTestRun
         using var testLogWriter = new StreamWriter(Path.Combine(channel.Folder, "server-console.log")) { AutoFlush = true };
         using var server = EngineProcess.Start(serverPlan);
         engine = server;
+        if (server.ProcessId is { } serverPid) TestLane.Own(serverPid);
         server.LineReceived += line =>
         {
             runner.ServerLine(line.Text);
@@ -1119,7 +1129,7 @@ public static class InGameTestRun
     /// </summary>
     private static string? KeepExtraLog(string side, string folder)
     {
-        var name = "ModderLords.Compat-" + side.Replace(':', '-') + ".log";
+        var name = "ModderLords.Compat-" + side.Replace(':', '-') + TestLane.Suffix + ".log";
         var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Mount and Blade II Bannerlord", "Configs", "ModLogs", name);
         if (!File.Exists(log)) return null;
         try { File.Copy(log, Path.Combine(folder, name), overwrite: true); return Path.Combine(folder, name); }

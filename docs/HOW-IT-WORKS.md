@@ -1340,6 +1340,8 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
   world, and that result counts; the run names it at the end. A suite that needs a fresh world (a new player, two
   players, saving) restarts the server on a fresh copy, and the player's game, still open, goes back to the main menu
   and joins again. `--fresh-worlds` gives every suite its own.
+- **Several runs at once**: `test-lanes FILE` runs up to four Coop test runs side by side, each with a server, game,
+  profile, ports and data folder of its own, so different mods are tested at the same time.
 - **More than one player**: a Coop suite that names `client:2` (or higher) starts that many players' games on one PC.
   So they join as separate players, each extra game reports its own Coop player id. That patch is installed only when
   the test switch names client:2 or higher; normal play and hosting never install it.

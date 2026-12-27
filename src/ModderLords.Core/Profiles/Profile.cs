@@ -203,8 +203,9 @@ public static class ProfileStore
     /// ModderLords' data folder, <c>%LOCALAPPDATA%\ModderLords</c>. Everything the app keeps (profiles, the profile
     /// index, ui-state.json, overlays, test worlds, logs) is found from here.
     /// </summary>
-    public static string RootDir => RootDirOverride
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModderLords");
+    public static string RootDir => Launch.TestLane.Active && RootDirOverride is null ? Launch.TestLane.RootUnder(MainRootDir, Launch.TestLane.Number) : MainRootDir;
+    /// <summary>The data folder outside any test lane.</summary>
+    public static string MainRootDir => RootDirOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModderLords");
 
     /// <summary>Tests only: a data folder of their own, so a test run never touches the user's real profiles.</summary>
     internal static string? RootDirOverride { get; set; }

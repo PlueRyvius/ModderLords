@@ -56,7 +56,10 @@ public static class ClientLauncher
         ["TaleWorlds.MountAndBlade.Launcher", "Launcher.Native", "Bannerlord", "Bannerlord.Native"];
 
     /// <summary>True when a client or the TaleWorlds launcher is already up, so we don't start a second one.</summary>
-    public static bool IsClientRunning() => ClientProcessNames.Any(n => Process.GetProcessesByName(n).Length > 0);
+    public static bool IsClientRunning() => TestLane.Active ? TestLane.OwnGameRunning(ClientProcessNames) : AnyClientRunning();
+
+    /// <summary>The same for any game on this PC, another test lane's included: for files all of them share.</summary>
+    public static bool AnyClientRunning() => ClientProcessNames.Any(n => Process.GetProcessesByName(n).Length > 0);
 
     /// <summary>
     /// Starts the client detached: no job object (unlike the engine, it must survive closing the launcher),

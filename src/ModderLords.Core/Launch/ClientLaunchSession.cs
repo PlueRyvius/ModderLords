@@ -163,7 +163,10 @@ public static class ClientLaunchSession
     /// <see cref="GameWindowStart.Minimized"/> so the game never takes the player's focus or mouse. Applies to a launch
     /// without operation inputs (those need their own environment, so they start as before).
     /// </param>
-    public static System.Diagnostics.Process Start(ClientLaunchPlan plan, Action<string>? note = null, GameWindowStart window = GameWindowStart.Normal)
+    public static System.Diagnostics.Process Start(ClientLaunchPlan plan, Action<string>? note = null, GameWindowStart window = GameWindowStart.Normal) =>
+        TestLane.StartGame(() => StartNow(plan, note, window));
+
+    private static System.Diagnostics.Process StartNow(ClientLaunchPlan plan, Action<string>? note, GameWindowStart window)
     {
         if (plan.MissingModules.Count > 0)
             throw new InvalidOperationException("Missing selected mods: " + string.Join(", ", plan.MissingModules) +
@@ -208,7 +211,7 @@ public static class ClientLaunchSession
                 ? BackgroundLaunch.Start(psi.FileName, psi.WorkingDirectory, psi.ArgumentList, window)
                 : System.Diagnostics.Process.Start(psi) ?? throw new InvalidOperationException("Windows did not start " + plan.Exe);
         }
-        catch { if (!ClientLauncher.IsClientRunning()) IntroVideo.RestoreAll(); throw; }
+        catch { if (!ClientLauncher.AnyClientRunning()) IntroVideo.RestoreAll(); throw; }
         IntroVideo.RestoreWhenExited(game);
         if (plan.UsesIsolatedView) CarryBackWhenExited(game);
         return game;
@@ -224,7 +227,7 @@ public static class ClientLaunchSession
     /// </summary>
     public static void CarryBackSettings()
     {
-        if (ClientLauncher.IsClientRunning()) return;
+        if (ClientLauncher.AnyClientRunning()) return;
         try { ClientViewCopies.CarryBackAll(ViewsRoot); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

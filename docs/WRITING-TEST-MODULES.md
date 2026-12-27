@@ -77,6 +77,9 @@ ModderLords.Cli test --profile "My Host" --suite retinues/recruit,retinues/capta
   select (another tool's folder in the server's Modules folder, say) stops the run, naming it, instead of every join
   being refused.
 
+To test two mods at once, or one while another runs, put one run's arguments on each line of a file and use
+`test-lanes FILE` ("Several runs at once" in `INGAME-TEST-HARNESS.md`).
+
 ## 3. What a step can reach
 
 The agent runs on the game's main thread, every frame, inside the same process as the game and every mod. A step
