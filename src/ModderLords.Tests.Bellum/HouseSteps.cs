@@ -27,6 +27,7 @@ public static class HouseSteps
         InGameTests.Register("bellum.announce", StepSide.Server, Announce);
         InGameTests.Register("bellum.noNotice", StepSide.Client, NoNotice);
         InGameTests.Register("bellum.giveFief", StepSide.Server, GiveFief);
+        InGameTests.Register("bellum.ageWar", StepSide.Server, AgeWar);
         InGameTests.Register("bellum.proposeTerms", StepSide.Client, ProposeTerms);
         InGameTests.Register("bellum.marriageOffer", StepSide.Server, MarriageOffer);
         InGameTests.Register("bellum.acceptMarriage", StepSide.Client, AcceptMarriage);
@@ -105,6 +106,21 @@ public static class HouseSteps
         yield return ctx.Until(() => identify.Invoke(identify.IsStatic ? null : peace, args) is true, "this PC to know the war is an internal one", TimeSpan.FromSeconds(30));
         peace.GetType().GetMethod("Propose", Any)!.Invoke(peace, new[] { mine, enemy, args[2], ctx.Arg("concede", "") == "yes" ? enemy.StringId : "" });
         ctx.Report("value", (string)args[2]!);
+    }
+
+    /// <summary>
+    /// Server: the war between realms <c>a</c> and <c>b</c> began <c>days</c> ago. The game lets no kingdom propose peace to
+    /// an enemy that would lose by it in a war's first 150 days, whatever the terms.
+    /// </summary>
+    private static IEnumerable<StepWait?> AgeWar(StepContext ctx)
+    {
+        var a = KingdomById(ctx.Arg("a")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("a")}'");
+        var b = KingdomById(ctx.Arg("b")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("b")}'");
+        ctx.Assert(a.IsAtWarWith(b), "they are not at war");
+        var started = typeof(StanceLink).GetField("_warStartDate", Any) ?? throw new StepFailedException("the game has no StanceLink._warStartDate");
+        started.SetValue(a.GetStanceWith(b), CampaignTime.DaysFromNow(-ctx.ArgInt("days", 200)));
+        ctx.Report("value", a.GetStanceWith(b).WarStartDate.ElapsedDaysUntilNow.ToString("0"));
+        yield break;
     }
 
     // ---- marriages offered -----------------------------------------------------------------------------------------

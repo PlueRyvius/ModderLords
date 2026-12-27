@@ -75,6 +75,8 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.DynasticHeirBehavior::ResolveDynasticSuccessionCandidate",
             // Whose regency Bellum keeps up as a player's, not as a lord's (Regencies).
             "BellumCivile.Behaviors.RegencyBehavior::ValidateRegencies",
+            // Whose heir takes over only when their player says so: a lord's does the moment they are grown.
+            "BellumCivile.Behaviors.RegencyBehavior::OnHeroComesOfAge",
             // Whose councillors keep the work their ruler set.
             "BellumCivile.Behaviors.PrivyCouncilBehavior::TryReviewAiAssignment",
         };

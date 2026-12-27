@@ -17,6 +17,7 @@
     { "id": "bellum.stateRequest", "side": "client:1" },
     { "id": "bellum.proposeTerms", "side": "client:1", "args": { "enemy": "$war.rebels" } },
     { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "not yet willing to accept" } },
+    { "id": "bellum.ageWar", "side": "server", "args": { "a": "$war.rebels", "b": "$realm.value", "days": "200" } },
     { "id": "bellum.proposeTerms", "side": "client:1", "args": { "enemy": "$war.rebels", "concede": "yes" } },
     { "id": "bellum.carried", "side": "server", "args": { "expect": "InternalPeaceSettlementBehavior.Propose done" } },
     { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "Your council votes on terms" } },
