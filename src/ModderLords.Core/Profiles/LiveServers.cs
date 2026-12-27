@@ -187,12 +187,15 @@ public static class LiveServers
     // ---- comparing with what is installed ------------------------------------------------------------------------
 
     public static LiveServerCheck Check(LiveServer server, ModuleCatalog catalog, Profile? profile) => new(server,
-        VerifiedProfiles.Compare(server, id => Copies(id, catalog)).Select(ByBuild).ToList(), profile, server.WarSails && !catalog.Modules.Any(m => m.Id.Equals("NavalDLC", StringComparison.OrdinalIgnoreCase)));
+        VerifiedProfiles.Compare(server, id => Copies(id, catalog)).Select(ByRelease).ToList(), profile, server.WarSails && !catalog.Modules.Any(m => m.Id.Equals("NavalDLC", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
-    /// Several builds share this version and the server runs one of them, so only the copy from that release will do.
+    /// A release the list pins is where a mod comes from, even with the Workshop at the same version: Steam gives out only
+    /// its newest, which leaves players stuck when that moves ahead of the server. When several builds share the version,
+    /// only the copy from that release will do.
     /// </summary>
-    private static VerifiedModCheck ByBuild(VerifiedModCheck c) => !c.Mod.NamesABuild ? c
+    private static VerifiedModCheck ByRelease(VerifiedModCheck c) =>
+        !c.Mod.NamesABuild ? c with { Fetch = c.Fetch == VerifiedFetch.Workshop && c.Mod.GitHub is not null ? VerifiedFetch.GitHub : c.Fetch }
         : DownloadedMods.FromRelease(c.Mod) is { } copy ? new(c.Mod, VerifiedModState.Match, copy.Version, copy, VerifiedFetch.None)
         : c with { State = c.State == VerifiedModState.Missing ? c.State : VerifiedModState.Different, Copy = null, Fetch = VerifiedFetch.GitHub };
 

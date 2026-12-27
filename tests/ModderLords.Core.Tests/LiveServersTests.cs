@@ -147,6 +147,17 @@ public sealed class LiveServersTests : IDisposable
     }
 
     [Fact]
+    public void A_pinned_release_is_used_even_with_the_Workshop_at_that_version()
+    {
+        Module(Workshop, "Coop", "v0.1.9", "5");
+        Module(Workshop, "Smith", "v2.1.0", "6");   // Steam moved on before the server did
+        var server = Server(Coop + $$""", { "id": "Smith", "version": "v2.0.0", "workshopId": 6, "workshopVersion": "v2.0.0", "gitHub": { "repo": "PlueRyvius/Smith", "tag": "v2.0.0", "asset": "s.zip", "sha256": "{{new string('a', 64)}}" } }""");
+        var check = Check(server);
+        Assert.Equal(VerifiedFetch.GitHub, Assert.Single(check.ToGet).Fetch);
+        Assert.Empty(check.Ahead);
+    }
+
+    [Fact]
     public void Of_builds_that_share_a_version_only_the_servers_own_release_will_do()
     {
         string Build(int n) => $$"""{ "id": "Retinues", "version": "v2.0.0.16", "gitHub": { "repo": "PlueRyvius/bannerlord-retinues-coop", "tag": "v2.0.0.16-coop.{{n}}-pre", "asset": "r.zip", "sha256": "{{new string('a', 64)}}" } }""";
