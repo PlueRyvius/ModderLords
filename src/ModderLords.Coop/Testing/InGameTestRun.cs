@@ -51,6 +51,8 @@ public sealed record InGameTestOptions
     public string? PackageVersion { get; init; }
     /// <summary>Only check the package; start no game.</summary>
     public bool PackageCheckOnly { get; init; }
+    /// <summary>The mod under test and its unpacked copy, once <see cref="Package"/> is unpacked.</summary>
+    public (string ModId, string Folder)? PackagePin { get; init; }
 }
 
 /// <summary>How a run ended: the exit code the CLI returns, every launch's report and run folder, and why it stopped early.</summary>
@@ -286,7 +288,7 @@ public static class InGameTestRun
                 carry.NextName = composed.Name;
                 carry.MakeHero = true;
                 var heroRun = SuiteSelection.Compose("hero-world", [HeroSuite], SuiteSelection.CoopSetup) with { Loads = loads };
-                var made = await RunCoop(ProfileStore.Load(options.ProfileName)!, heroRun, options, say, cancel, null, carry);
+                var made = await RunCoop(LoadProfile(options), heroRun, options, say, cancel, null, carry);
                 carry.MakeHero = false;
                 carry.RejoinFailed = false;
                 if (carry.HeroWorld is null)
@@ -294,7 +296,7 @@ public static class InGameTestRun
                 if (cancel.IsCancellationRequested) break;
             }
             carry.UseHero = carry.HeroWorld is not null && OnHeroWorld(n);
-            var fresh = ProfileStore.Load(options.ProfileName)!;
+            var fresh = LoadProfile(options);
             var keptNow = new Dictionary<string, string>(StringComparer.Ordinal);
             carry.NextName = n + 1 < launches.Count ? (HeroFirst(n + 1) ? "hero-world" : LaunchName(n + 1)) : null;
             var rejoining = carry.Game is { HasExited: false };
@@ -305,7 +307,7 @@ public static class InGameTestRun
                 carry.RejoinFailed = false;
                 if (one.Folder is not null) say($"[ModderLords] the kept game did not rejoin (evidence: {one.Folder}); starting the game again for {launches[n][0].Name}");
                 keptNow.Clear();
-                one = await RunCoop(ProfileStore.Load(options.ProfileName)!, composed, launchOptions, say, cancel, keptNow, carry);
+                one = await RunCoop(LoadProfile(options), composed, launchOptions, say, cancel, keptNow, carry);
             }
             if (one.Report is not null)
             {
@@ -595,6 +597,28 @@ public static class InGameTestRun
     }
 
     /// <summary>
+    /// The run's profile as it is on disk, with the package under test pinned again: each Coop launch loads it anew, and
+    /// without the pin it would run the installed copy of the mod instead.
+    /// </summary>
+    private static Profile LoadProfile(InGameTestOptions options) => WithPackage(ProfileStore.Load(options.ProfileName)!, options);
+
+    /// <summary>The profile with the package under test in place of its own copy of that mod; unchanged without one.</summary>
+    public static Profile WithPackage(Profile profile, InGameTestOptions options)
+    {
+        if (options.PackagePin is { } pin) Pin(profile, pin.ModId, pin.Folder);
+        return profile;
+    }
+
+    /// <summary>Makes the profile load a mod from this folder, in memory: the profile on disk is not changed.</summary>
+    private static void Pin(Profile profile, string modId, string folder)
+    {
+        var mod = profile.Mods.FirstOrDefault(m => m.Id.Equals(modId, StringComparison.OrdinalIgnoreCase));
+        if (mod is null) profile.Mods.Add(mod = new ProfileMod { Id = modId, Role = ServerRole.AsShipped });
+        mod.Enabled = true;
+        mod.SourcePath = folder;
+    }
+
+    /// <summary>
     /// <c>--package</c>: checks the release zip; if it is fit to publish, unpacks it into
     /// %LOCALAPPDATA%\ModderLords\package-tests\&lt;Mod&gt;-&lt;version&gt;-&lt;hash&gt; and pins that copy in the profile, in memory.
     /// With no suite or modules named, the run then picks the test modules that require the mod. Null when ready; the
@@ -616,10 +640,8 @@ public static class InGameTestRun
         string folder;
         try { folder = PackageCheck.Unpack(zip, report.ModId!, parent); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return "could not unpack the release zip: " + ex.Message; }
-        var mod = profile.Mods.FirstOrDefault(m => m.Id.Equals(report.ModId, StringComparison.OrdinalIgnoreCase));
-        if (mod is null) profile.Mods.Add(mod = new ProfileMod { Id = report.ModId!, Role = ServerRole.AsShipped });
-        mod.Enabled = true;
-        mod.SourcePath = folder;   // in memory: the profile on disk is not changed
+        options = options with { PackagePin = (report.ModId!, folder) };
+        Pin(profile, report.ModId!, folder);
         say($"[ModderLords] package unpacked to {folder}; this run loads {report.ModId} from there");
         if (options.Suite is null && options.Modules is null)
         {
