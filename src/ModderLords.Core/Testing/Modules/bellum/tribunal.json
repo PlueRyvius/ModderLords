@@ -4,6 +4,7 @@
   "api": 2,
   "name": "tribunal",
   "mode": "coop",
+  "world": "first",
   "description": "A defeated house in the player's realm waits for the player's judgment; the player pardons it, and its leader lives.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },

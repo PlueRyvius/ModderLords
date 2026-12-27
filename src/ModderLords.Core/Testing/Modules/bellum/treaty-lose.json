@@ -6,6 +6,7 @@
   "api": 2,
   "name": "treaty-lose",
   "mode": "coop",
+  "world": "first",
   "description": "The player's realm is losing a long war: Bellum's treaty still reaches the realm as a peace vote, the ruler votes yes, and the war ends on both sides.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
