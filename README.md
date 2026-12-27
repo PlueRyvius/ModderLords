@@ -256,7 +256,8 @@ about the players' game, which is the copy the host is handing out.
 - **Server guards** (the bundled `DedicatedServer.ModderLordsCompat` module): single-player mods that open inquiries or
   screens on the headless server get their pop-ups answered and their screen pushes swallowed instead of crashing.
   Server-only; players need nothing extra.
-- **Server upkeep and house rules** (Host tab): scheduled restarts with a warning to players, pausing while someone
+- **Server upkeep and house rules** (Host tab): scheduled restarts with a warning to players, updating a running server
+  to your newest mods with one button, pausing while someone
   joins, and optional rules such as freezing offline players' gold and XP, stopping offline players' heroes (and, if you
   choose, their family, party or clan) from aging, or keeping AI kingdoms from declaring war on players. A returning
   player gets a "While you were away" list of what happened to their fiefs, kingdom, family and clan.
@@ -663,6 +664,10 @@ How the server runs once it is up. Everything here is saved with the profile.
   the Console and every player get a warning 10 minutes and 1 minute before. **Also export ModderLords.Compat to**
   keeps an up-to-date copy of the client module in a folder you choose (a shared Dropbox or OneDrive folder, say), so
   friends can copy it into their game.
+- **Update server**: restarts a running server with the newest mods and compat files on this PC. It shows what changes and
+  checks that the server can start with it, warns the players (now, or 1, 5 or 10 minutes ahead; **Cancel update** calls
+  it off), then saves, stops, backs the world up and starts it again. On a Linux machine it leaves the server's game
+  version alone, and keeps the old server until the new one is up.
 - **Campaign time**: pause the running server, and **Pause while a player is joining** holds it at Pause from the
   moment a player connects until they reach the map.
 - **Gameplay rules** (need Settings sync): freeze offline players' gold and XP; stop aging while offline (off, own

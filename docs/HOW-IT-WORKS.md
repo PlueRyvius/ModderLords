@@ -171,7 +171,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 | **Mods** | Every mod on this PC. Tick, order, pick a role (where a mod's code runs), see a compatibility verdict. Drop mod archives on the window to add them. [More](../README.md#mods) |
 | **Saves** | Pick the world to host (**Create new world** makes a new one), or import a world you started in the game. Shows how a save differs from your mods, and keeps automatic backups. [More](../README.md#saves-host-mode) |
 | **Server** | Server name, port, password, Steam visibility, autosave, world generation, the [compat files' version](#which-version-of-the-compat-files), crash-report sending, and the switches for the two ModderLords modules (Experimental compatibility is under Advanced). [More](../README.md#server-host-mode) |
-| **Host** | Running the server day to day: campaign time, scheduled restarts, gameplay rules and mod presets. [Below](#the-host-tab) |
+| **Host** | Running the server day to day: campaign time, scheduled restarts, updating a running server, gameplay rules and mod presets. [Below](#the-host-tab) |
 | **Gameplay** | Coop's own `mod-config.json`: difficulty, fast forward, cheats, and so on. [More](../README.md#gameplay-host-mode) |
 | **Mod settings** | Every mod's settings on the server, changed live or ahead of the next launch. [More](../README.md#mod-settings-host-side-live-or-offline) |
 | **Console** | The server's output, sorted and filterable, plus a box for server commands. [More](../README.md#console-host-mode) |
@@ -503,7 +503,7 @@ the warning. It isn't checked for a server on a Linux machine, whose saves are n
 
 ## The Host tab
 <!-- help-tab: Host -->
-<!-- help-keywords: pause, speed, time, restart, upkeep, gameplay rules, presets, freeze, protect kingdoms, perks, age, aging, old age, offline, away, while you were away, summary, news, rejoin -->
+<!-- help-keywords: pause, speed, time, restart, upkeep, update server, update mods, new version, warn players, cancel update, gameplay rules, presets, freeze, protect kingdoms, perks, age, aging, old age, offline, away, while you were away, summary, news, rejoin -->
 
 - **Where the server runs**: **This PC**, or a Linux machine you added with **Add Linux server…**. Saved with the
   profile; it cannot change while the server runs. It shows only once **Are you Cool?** is ticked at the bottom of the
@@ -515,6 +515,17 @@ the warning. It isn't checked for a server on a Linux machine, whose saves are n
 - **Server upkeep**: restart the server every N hours. The restart saves the campaign. Players are warned on screen
   10 minutes and 1 minute before. For a server on a Linux machine, the machine does the restarts itself, so they
   happen while ModderLords is closed too; the hours count from each start.
+- **Update server**: restarts a running server with the newest mods and compat files. The yellow bar that says mod
+  versions changed has the same button.
+  - It shows what changes first, and checks that the server can start with it. Your server is only stopped if it can.
+  - You choose when: now, or in 1, 5 or 10 minutes. Players are told on screen at once and again at 1 minute.
+    **Cancel update** calls it off, and tells the players. Messages to players need **Settings sync** (Server tab), as
+    a scheduled restart's do.
+  - The server then saves, stops, backs the world up and starts again. The line under the button says when it is back,
+    or why it is not.
+  - Players need the same versions as the server to join again.
+  - It updates to what is on this PC: Steam has to have downloaded a Workshop mod's new version, and other mods you
+    replace yourself.
 - **Also export ModderLords.Compat to**: a folder, such as shared Dropbox or OneDrive, that always gets an up-to-date
   copy of the player module for friends to copy into their game.
 - **Gameplay rules** (need Settings sync):
@@ -578,6 +589,10 @@ here.
 - **Bans** made on the **Characters** tab reach the machine at the next launch, and at once while ModderLords is open.
 - **Scheduled restarts** (**Restart every N hours**) are done by the machine, so they happen while ModderLords is
   closed too, with the same warnings to players. With ModderLords open, it reconnects once the server is back.
+- **Update server** sends the changed files and restarts the server there. It never changes the game version of the
+  server on the machine; if Coop on this PC is for another game version, it says so and changes nothing. **Stop**, then
+  **Launch server**, moves that server too. The server that ran before is kept on the machine until the new one is up. If
+  it does not come up, the Console says where the old one is.
 - **After a crash or a reboot** the machine starts the server again by itself, with ModderLords open or closed. After a
   crash it tries at most 3 times in 15 minutes, then leaves the server stopped. When the machine shuts down, the server
   saves the world first. A server you stopped with **Stop** stays stopped. A problem a new start cannot fix, such as
@@ -919,7 +934,22 @@ Before preparing, the Host tab's **New world** box (`NewWorldChoices`, `NewWorld
 the save name is empty or not on disk. `NewWorldChoices` is the decision without WPF: `Asks` (when it shows), `Problem` (what keeps
 Create disabled) and `ChangesFor` (the profile's save name and `GenerateWorldWithActiveMods`, and the `mod-config.json`
 keys to set through `ModConfig.Apply`, only keys the file has, plus `ServerChoices`, the Server tab settings it shows). It is skipped for the relaunch after accepting Coop's
-terms and for scheduled restarts. The CLI and the test harness don't show it.
+terms, for scheduled restarts and for **Update server**. The CLI and the test harness don't show it.
+
+**Update server** (`HostViewModel.Update.cs`, with `ServerUpdate` for the parts without WPF) is Stop and then the normal
+launch, so the save, the backup and the setup are the launch's own. What it adds comes before the stop:
+
+- It downloads the chosen compat versions and prepares a preview. `Prepared.Refusals` is everything a real launch would
+  refuse, so a problem is found while the server still runs.
+- It compares what runs with what would (`ServerRunInfo`: the running launch's on this PC, `run-info.json` on a Linux
+  machine) and shows that in `UpdateServerWindow`.
+- For a Linux machine it reads the version of TaleWorlds' server there and stops when Coop here is for another. The launch
+  then skips `provision.sh`, so steamcmd never runs in an update.
+- `RestartAsync` is shared with the scheduled restart. Nothing is asked until the server serves or has ended.
+- For a Live Server whose mods changed, the revision goes up by one between the stop and the start, and `LiveServerList`
+  writes the next list to `live-servers.next.json` in the data folder before the restart. It keeps what a person wrote
+  on the card, and the Console names each mod whose source it cannot tell. ModderLords publishes nothing: the maintainer
+  joins once, then puts the list on GitHub.
 
 `LaunchSession.Prepare` turns a profile into a launch plan:
 
@@ -1013,6 +1043,10 @@ server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|l
     from a timer whose `OnActiveSec` (hours, less 10 minutes) is a drop-in per profile. The server unit restarts the
     timer when it starts and stops it when it stops, so the hours count from each start. The app's own restart timer is
     off for a Linux server; when the server stops without Stop pressed, the app reconnects once it is running again.
+  - `assemble.sh` keeps the server folder it replaces as `servers/<profile>.old`, and that server's launch files, mod
+    list and Live Server mark in `/var/lib/modderlords/<profile>/previous`. Both go once the app sees the new one
+    serving (`ForgetPrevious`). When the last setup never served, the next one replaces that and leaves the kept folder
+    alone, so what is kept is always a server that worked. Nothing is put back by itself.
 - **Looking after itself.** The unit has `Restart=on-failure`: a crash is followed by a new start after 15 s, at most 3
   in 15 minutes. Exit codes that are a setup problem (`ServerSessionWatch.SetupExitCodes`) are left out with
   `RestartPreventExitStatus`; a test keeps the two in step. **Launch server** enables the unit, so it starts at boot, and

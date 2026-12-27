@@ -128,7 +128,12 @@
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <TextBlock Text="{Binding Host.DriftText}" TextWrapping="Wrap" />
+            <DockPanel>
+                <!-- Only while the server runs: before a launch there is nothing to update. -->
+                <Button DockPanel.Dock="Right" Content="{l:T 'Update server…'}" Command="{Binding Host.UpdateServerCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding Host.IsServing, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                <TextBlock Text="{Binding Host.DriftText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
         </Border>
 
         <!-- Coop banner: the Coop this profile loads was built for another game version (Bannerlord updated first),
@@ -756,6 +761,23 @@
                             </Grid>
                             <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,0,0,16"
                                        Text="{l:T 'Saved with the profile (Save, or Launch).'}" />
+
+                            <TextBlock Text="{l:T 'Update server'}" FontWeight="Bold" FontSize="14" Margin="0,0,0,6" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="{l:T 'Update server…'}" Command="{Binding UpdateServerCommand}"
+                                        ToolTip="{l:T 'Restarts the running server with the newest mods and compat files. Shows what changes first.'}" />
+                                <Button Content="{l:T 'Cancel update'}" Command="{Binding CancelUpdateCommand}" Margin="6,0,0,0"
+                                        Visibility="{Binding IsUpdateWaiting, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding UpdateStatus}" TextWrapping="Wrap" Margin="0,6,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Foreground="{DynamicResource MutedForeground}" TextWrapping="Wrap" Margin="0,4,0,16"
+                                       Text="{l:T 'For a running server whose mods or compat files changed. It shows what is new, warns the players, saves, backs the world up and restarts.'}" />
 
                             <TextBlock Text="{l:T 'Campaign time'}" FontWeight="Bold" FontSize="14" Margin="0,0,0,6" />
                             <StackPanel Orientation="Horizontal">

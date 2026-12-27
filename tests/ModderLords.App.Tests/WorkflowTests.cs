@@ -2460,6 +2460,12 @@ public class WorkflowTests
 
         vm.IsDirty = false;
         host.ServerLocationValue = name;
+        // The drop-down reports "nothing chosen" while its list is rebuilt; that is not the host picking This PC.
+        void Emptied(object? _, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) { if (host.ServerLocations.Count == 0) host.ServerLocationValue = null!; }
+        host.ServerLocations.CollectionChanged += Emptied;
+        host.RefreshServerLocations();
+        host.ServerLocations.CollectionChanged -= Emptied;
+        Assert.Equal(name, vm.Profile.Server.RemoteHost);
         Assert.Equal(name, vm.Profile.Server.RemoteHost);
         Assert.True(host.IsRemote);
         Assert.True(vm.IsDirty);

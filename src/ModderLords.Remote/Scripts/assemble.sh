@@ -5,6 +5,9 @@
 #   - the profile's mods, uploaded to /opt/modderlords/upload/mods/<id>, one id per line in <modsfile>.
 # Hard links, not copies: a rebuild takes seconds and no disk space. Run as root, with the profile's server stopped.
 #
+# The folder it replaces is kept as <profile>.old, with that server's launch files in /var/lib/modderlords/<profile>/previous,
+# until ModderLords sees the new one serving. A folder that never served does not replace a kept one that did.
+#
 # The real bin folder is named Win64_Shipping_Server, as on Windows, and Linux64_Shipping_Server links to it: mods
 # decide where they run from that name. Each module's bin/Linux64_Shipping_Server links to its Win64_Shipping_Server,
 # where the Linux engine looks for module assemblies.
@@ -46,8 +49,21 @@ mkdir -p "$DATA/logs/engine"; chown -R bannerlord:bannerlord "$DATA/logs"
 rm -rf "$NEW/bin/Win64_Shipping_Server/logs"
 ln -s "$DATA/logs/engine" "$NEW/bin/Win64_Shipping_Server/logs"
 
-rm -rf "$S.old"
-[ -d "$S" ] && mv "$S" "$S.old"
+# Its last run was after it was built, and reached serving. Without a marker it was built before there was one.
+served() { [ "$DATA/run.started" -nt "$S/.ml-assembled" ] && grep -q SERVING "$DATA/server.log" 2>/dev/null; }
+if [ -d "$S" ]; then
+  if [ -d "$S.old" ] && ! served; then
+    rm -rf "$S"
+    echo "STEP the last setup never served, so the server before it stays the one that is kept"
+  else
+    rm -rf "$S.old" "$DATA/previous"
+    mv "$S" "$S.old"
+    mkdir -p "$DATA/previous"
+    for f in launch.env launch.args run-info.json server-config.json live-server.json; do
+      if [ -f "$DATA/$f" ]; then cp -p "$DATA/$f" "$DATA/previous/$f"; fi
+    done
+  fi
+fi
+touch "$NEW/.ml-assembled"
 mv "$NEW" "$S"
-rm -rf "$S.old"
 echo "STEP assembled $(ls "$S/Modules" | wc -l) module(s)"

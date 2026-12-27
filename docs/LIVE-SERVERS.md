@@ -1,7 +1,7 @@
 # Live Servers
 
 Status: designed 2026-12-27 with the maintainer. **"A server that looks after itself", "Compat files as their
-own releases", "The Compat files choice" and "The Live Servers tab" are built** (no compat release is published and no server is listed yet); the rest is a plan, and each part starts on the maintainer's go-ahead.
+own releases", "The Compat files choice", "The Live Servers tab" and "Update server" are built.** No compat release is published and no server is listed yet. The rest is a plan, and each part starts on the maintainer's go-ahead.
 
 Test servers run by ModderLords that anyone can join from the app. Their mod list changes often, as patches are made,
 and what they log shows how those patches hold up in real play.
@@ -100,7 +100,11 @@ The server guards (`DedicatedServer.ModderLordsCompat`) stay with the app, so a 
   newest version, so there is nothing for the player to do.
 - `docs/HOW-IT-WORKS.md` and `README.md`.
 
-### 4. Update server
+### 4. Update server: built
+
+How it works: [HOW-IT-WORKS.md](HOW-IT-WORKS.md#the-host-tab). One thing differs from the plan below: the app does not open
+the `live-servers.json` change on GitHub. It writes the new list to `live-servers.next.json` in ModderLords' data folder
+before the restart, and the maintainer publishes it.
 
 - On the **Host** tab beside the scheduled restart, for every host. It warns the players, saves, backs the world up,
   updates the mods and compat files, restarts, and waits until the server is serving.
@@ -135,7 +139,7 @@ To switch a server on, once the workers are deployed (order in `worker/compat-in
 ModderLords.Cli remote live NAME --profile PROFILE --server lab-rat-1 --revision 1 --notice "Test server. Its logs, player names included, go to ModderLords."
 ```
 
-Run it again with the next `--revision` at each change. **Update server** will do that later.
+Run it again with the next `--revision` at each change. **Update server** on the Host tab does that by itself when the mods changed.
 
 ## Before a public listing
 

@@ -143,7 +143,7 @@ public partial class HostViewModel : ObservableObject
 
     [ObservableProperty] private bool _isRunning;
     /// <summary>The running server has printed SERVING (reset when it exits).</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SetTimeCommand))] private bool _isServing;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SetTimeCommand)), NotifyCanExecuteChangedFor(nameof(UpdateServerCommand))] private bool _isServing;
 
     /// <summary>Any thread: every line the running server prints, for listeners such as the smoke test.</summary>
     internal event Action<string>? ServerLineObserved { add => _server.LineObserved += value; remove => _server.LineObserved -= value; }
@@ -1637,6 +1637,9 @@ public partial class HostViewModel : ObservableObject
     {
         if (!value) TimeStatus = "";
         _warned10 = _warned1 = false;
+        if (value) ForgetPreviousServer();
+        // How the last update ended is old news once a server starts by any other way.
+        if (value && !IsUpdating) UpdateStatus = "";
         // A Linux server's restarts are the machine's own (restart.sh), so they happen while ModderLords is closed too.
         if (value && Profile.AutoRestartHours > 0 && _engine is LinuxServerHost)
         {
@@ -1650,9 +1653,11 @@ public partial class HostViewModel : ObservableObject
     }
 
     /// <summary>Says so in the Console and on every player's screen (needs Settings sync, which loads the compat module on clients).</summary>
-    private async Task WarnRestart(string when)
+    private Task WarnRestart(string when, string why = "") =>
+        Announce($"The server restarts{(why.Length > 0 ? " " + why : "")} in {when}. The campaign is saved first; rejoin once it is back.");
+
+    private async Task Announce(string text)
     {
-        var text = $"The server restarts in {when}. The campaign is saved first; rejoin once it is back.";
         AddLine(LogCategory.Warning, "[ModderLords] " + text);
         try { await SendServerCommandAsync("modderlords.announce - " + Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(text)).ToLowerInvariant()); }
         catch (Exception ex) { AddLine(LogCategory.Warning, "[ModderLords] could not warn players in game: " + ex.Message); }
@@ -1661,7 +1666,7 @@ public partial class HostViewModel : ObservableObject
     /// <summary>Every 30 s: warns before a scheduled restart, then stops the server and launches it again.</summary>
     private async Task CheckScheduledRestart()
     {
-        if (_restarting || _restartDueAt is not { } due || !IsServing) return;
+        if (_restarting || IsUpdating || _restartDueAt is not { } due || !IsServing) return;
         var left = due - DateTime.Now;
         if (left > TimeSpan.Zero)
         {
@@ -1669,19 +1674,7 @@ public partial class HostViewModel : ObservableObject
             else if (!_warned1 && left <= TimeSpan.FromMinutes(1)) { _warned1 = true; await WarnRestart("1 minute"); }
             return;
         }
-        _restarting = true;
-        try
-        {
-            AddLine(LogCategory.Milestone, "[ModderLords] scheduled restart: stopping the server");
-            await Stop();
-            // Launch's own await ends when the engine exits; wait for it to settle before launching again.
-            for (var i = 0; i < 120 && (IsRunning || _launching); i++) await Task.Delay(1000);
-            if (IsRunning || _launching) { AddLine(LogCategory.Error, "[ModderLords] scheduled restart: the server did not stop; not restarting"); return; }
-            AddLine(LogCategory.Milestone, "[ModderLords] scheduled restart: launching again");
-            // Not awaited: the launch task runs for as long as the server does.
-            if (LaunchCommand.CanExecute(null)) LaunchCommand.Execute(null);
-        }
-        finally { _restarting = false; }
+        await RestartAsync("scheduled restart");
     }
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
@@ -2342,6 +2335,8 @@ public partial class HostViewModel : ObservableObject
         get => Profile.Server.RemoteHost ?? "";
         set
         {
+            // Emptying the list makes the box report "nothing chosen", which is not the host picking This PC.
+            if (_refreshingLocations) return;
             var next = string.IsNullOrEmpty(value) ? null : value;
             if (next == Profile.Server.RemoteHost) return;
             Profile.Server.RemoteHost = next;
@@ -2407,13 +2402,22 @@ public partial class HostViewModel : ObservableObject
     /// <summary>This PC, then every Linux machine added on this PC (and the profile's, if it was removed since).</summary>
     internal void RefreshServerLocations()
     {
+        _refreshingLocations = true;
+        try { FillServerLocations(); }
+        finally { _refreshingLocations = false; }
+        RaiseServerLocation();
+    }
+
+    private bool _refreshingLocations;
+
+    private void FillServerLocations()
+    {
         ServerLocations.Clear();
         ServerLocations.Add(new ServerLocation(Loc.T("This PC"), ""));
         foreach (var h in RemoteHosts.All())
             ServerLocations.Add(new ServerLocation(Loc.F("Linux server: {0} ({1})", h.Name, h.Describe()), h.Name));
         if (Profile.Server.RemoteHost is { Length: > 0 } chosen && !ServerLocations.Any(l => l.Value.Equals(chosen, StringComparison.OrdinalIgnoreCase)))
             ServerLocations.Add(new ServerLocation(Loc.F("Linux server: {0} (not on this PC)", chosen), chosen));
-        RaiseServerLocation();
     }
 
     [RelayCommand]
@@ -2486,9 +2490,14 @@ public partial class HostViewModel : ObservableObject
         using var shell = RemoteShell.Connect(host);
         var setup = new LinuxServerSetup(shell, Say);
         var layout = RemoteLayout.For(profile.Name);
-        Say("setting up the machine (packages, steamcmd, TaleWorlds' Linux server); the first time downloads about 2 GB");
-        var stock = await setup.ProvisionAsync(cancel);
-        Say($"TaleWorlds' Linux server {stock ?? "(version unknown)"} is installed");
+        // An update leaves TaleWorlds' server as it is: steamcmd could move it to a newer game version.
+        var update = _linuxUpdate;
+        if (update is null)
+        {
+            Say("setting up the machine (packages, steamcmd, TaleWorlds' Linux server); the first time downloads about 2 GB");
+            var stock = await setup.ProvisionAsync(cancel);
+            Say($"TaleWorlds' Linux server {stock ?? "(version unknown)"} is installed");
+        }
         var hook = HookSetup.LocateHook() ?? throw new InvalidOperationException("ModderLords.Hook.dll is missing next to ModderLords; reinstall ModderLords.");
         await setup.UploadCoopAsync(prepared.Paths, hook, cancel);
         var modIds = await setup.UploadModsAsync(prepared, cancel);
@@ -2499,6 +2508,11 @@ public partial class HostViewModel : ObservableObject
             localLiveDir: profile.SettingsSync ? LiveProtocol.LiveDirFor(profile.Name) : null,
             localBans: LocalBansPath(profile),
             restoreVersion: restore?.SavePath);
+        if (update?.Mark is { } mark)
+        {
+            setup.SetLive(layout, mark, key: null);
+            Say($"Live Server {mark.Server} is at revision {mark.Revision}");
+        }
         if (restore is not null)
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
