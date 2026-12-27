@@ -94,6 +94,8 @@ public sealed class Profile
     /// the user's own instead.
     /// </summary>
     public string? VerifiedId { get; set; }
+    /// <summary>For the profile of a Live Server (<see cref="LiveServers"/>): the server's revision it was made or updated for.</summary>
+    public int? LiveRevision { get; set; }
     public string? DedicatedServerRoot { get; set; }
     public string? GameRoot { get; set; }
     public List<string> CustomModRoots { get; set; } = new();

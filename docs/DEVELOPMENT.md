@@ -138,7 +138,9 @@ to that file into `main` therefore reaches every install on its next start, with
 such a PR as you would a release. `verified-profiles.json` reaches installs the same way
 (`VerifiedProfilesRemote`, sharing `RemoteDataFile` with the compat database, and the same off switches). A
 `gitHub` release it names is downloaded by players who press **Get missing mods…**, so check its SHA-256 against the
-release asset (`gh release download`, `Get-FileHash`) before merging.
+release asset (`gh release download`, `Get-FileHash`) before merging. `live-servers.json` (`LiveServersRemote`) is fetched
+again each time the Live Servers tab opens or a Live Server's profile is played: merge a change to it only once the
+server runs what it says.
 
 What an install does with the file:
 

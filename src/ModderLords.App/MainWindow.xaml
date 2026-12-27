@@ -1297,6 +1297,11 @@
                     </Grid>
                 </DockPanel>
             </TabItem>
+            <!-- LIVE SERVERS: ModderLords' own test servers (LiveServersView). Both modes, while there is one. -->
+            <TabItem Header="{l:T 'Live Servers'}" DataContext="{Binding Live}" Visibility="{Binding ShowTab, Converter={StaticResource BoolToVis}}">
+                <app:LiveServersView xmlns:app="clr-namespace:ModderLords.App" />
+            </TabItem>
+
             <TabItem Header="{l:T 'Share'}">
                 <Grid>
                     <Grid.ColumnDefinitions>

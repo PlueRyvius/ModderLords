@@ -95,6 +95,12 @@ Press **Launch client** while the server runs. It matches your game's mod list t
 change before it makes one. The game opens at its main menu: choose **Join Co-op Sandbox**, then **Direct**, type the
 server's password and join. [More](#hosting)
 
+### Join one of ModderLords' own servers?
+<!-- help-keywords: live server, live servers, lab rat, test server, official server, public server, join -->
+
+Open the **Live Servers** tab, press **Get ready to join** on a server's card, then **Start the game**. The tab is there
+while a server is running. [More](#the-live-servers-tab)
+
 ### Get Bannerlord Coop?
 <!-- help-keywords: install coop, download coop, coop missing, nightly, server package, only the module, server only -->
 
@@ -172,6 +178,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 | **Characters** | Players, companions and fiefs on the running server: edit, export, import, kick, ban, give fiefs. [Below](#the-characters-tab) |
 | **Smoke test** | Checks on its own that this PC can join the server and stay on it. [More](../README.md#smoke-test-host-mode) |
 | **Tests** | Runs scripted checks inside a real game, single player or Coop, and says pass or fail per check. Pick the test modules you need. [More](../README.md#tests) |
+| **Live Servers** | ModderLords' own test servers, and getting this PC ready to join one. Shown while there is one. [Below](#the-live-servers-tab) |
 | **Share** | The exact mod list to send players (as a file, or as a short share code such as `ML-7KQ2XD`), and a check that a PC matches the server. [More](../README.md#share) |
 | **Performance** | Tick rate, frame times, CPU, memory and network, compared with this session's own normal range. [More](../README.md#performance) |
 | **Supported mods** | Which popular mods work in co-op, and how ModderLords supports each. [Below](#the-supported-mods-tab) |
@@ -624,6 +631,40 @@ outside the clan and the dead. Click anyone to open them. From there:
 
 The server checks every edit against the game's own limits before making it, and Coop's own sync carries the result
 to every player. Edits are refused while the hero is in a battle or a siege.
+
+## The Live Servers tab
+<!-- help-tab: Live Servers -->
+<!-- help-keywords: live server, live servers, lab rat, test server, public server, official server, get ready to join, update needed, you are ahead, direct ip, copy address, update and play -->
+
+Test servers run by ModderLords that anyone can join. Their mods change often, as patches are made, and what the servers
+log shows how those patches hold up in real play. **By joining one, you agree that its logs, player names included, are
+sent to ModderLords.** The tab is there while a server is listed.
+
+Each card shows what the server is for, what changed last, what to try, its mods and when its world was started.
+
+1. Press **Get ready to join**. ModderLords gets what is missing and makes a profile for that server, in the **Live
+   Servers** group of the Profiles window. Your other profiles stay as they are.
+   - ModderLords' own mods and compat files come from GitHub.
+   - Workshop mods come through the usual subscribe window. Steam may need a moment; press the button again after.
+   - A mod that is only on Nexus gets a link on the card. Download that version, drop the file on the window, and press
+     the button again.
+2. Press **Start the game**. It opens that profile and starts Bannerlord with the server's mods.
+3. In the game choose **Join Co-op Sandbox**, then **Direct IP**, and enter the address on the card (**Copy address**).
+
+| The card says | What it means |
+|---|---|
+| **Not set up** | You have no profile for this server yet. |
+| **Ready** | You have what the server runs. |
+| **Update needed** | The server moved on, or one of its mods changed on this PC. The card names what; press **Update**. |
+| **You are ahead** | Steam already gave you a newer version of a mod than the server runs. Steam gives out only the newest, so wait for the server. |
+| **Needs a newer ModderLords** | The server's compat files need a newer ModderLords. Press **Updates** at the top. |
+
+**Launch client** checks the server's list first when a Live Server's profile is open. If the server moved on, it offers
+to update before the game starts. If the list can't be read, the game starts as it is. When the server refuses you
+because it has just moved on, ModderLords updates the profile and restarts the game.
+
+The profile's mods stay the ones the server runs: changing them saves a profile of your own instead. With data
+downloads turned off, the tab says that it can't read the list.
 
 ## The Supported mods tab
 <!-- help-tab: Supported mods -->
@@ -1294,6 +1335,27 @@ or is older than it. A profile with no verifications is a draft, which only deve
   When that folder cannot be written (ModderLords in Program Files) or sits inside OneDrive (synced placeholders and
   sync locks stop the game loading DLLs), the store is `%LOCALAPPDATA%\ModderLords\mods`, where every copy lived
   before 1.15. Copies there are still read either way.
+
+## Live Servers in the app
+
+The list is `live-servers.json`, bundled (empty when no server runs) and fetched through the shared `RemoteDataFile`. A
+**Live Server is a verified profile with an address**: `LiveServer` derives from `VerifiedProfile`, and the same code
+compares, fetches, writes the profile and keeps its mods unchanged. [LIVE-SERVERS.md](LIVE-SERVERS.md) has the design.
+
+- **An entry** has the server's id, name, address, whether it has War Sails or a password, when its world was started, a
+  revision with its date, changes and things to try, and its mods in load order. A mod says where it comes from:
+  `gitHub`, `workshopId`, or `page` (Nexus only). A compat module takes only a version; `compat-releases.json` is what
+  vouches for it.
+- **An empty list is accepted**, which is how the only server is taken down. A server never goes back a revision from the
+  bundled file.
+- **The profile** has `VerifiedId` `live:<id>` and `LiveRevision`. Every mod but the compat modules is pinned to the folder
+  that was compared, and the compat versions are the profile's own **Compat files** choice. What the open profile hosts
+  is not copied into it.
+- **Launch client** plans a Live Server's profile as a player's, also on a PC that has the dedicated server installed.
+- **Looking again** happens when the tab opens, on **Get ready to join**, on **Start the game** and before the game starts,
+  where a network that hangs is given up after 10 seconds.
+- **Trying a server before it is listed:** name a list of your own in the environment variable `MODDERLORDS_LIVE_SERVERS`. It is
+  read in place of the bundled and downloaded ones.
 
 ## The support report
 
