@@ -7,7 +7,7 @@ export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 
 const LABEL = { funding: "Taking donations", in_progress: "In progress", released: "Released", hidden: "Hidden" };
 const AUTHOR_LABEL = { not_told: "Author not yet told", told: "Author told", agreed: "Author agreed", objected: "Author objected" };
-const SIZE_LABEL = { small: "Small", medium: "Medium", large: "Large" };
+const SIZE_LABEL = { small: "Small", medium: "Medium", large: "Large", huge: "Huge" };
 
 const CSS = `
 *{box-sizing:border-box}body{margin:0;background:#15171a;color:#e8e6e1;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -59,7 +59,7 @@ function shell(title, body, { turnstile = false } = {}) {
 <body><main class="wrap">${body}</main></body></html>`;
 }
 
-const SIZE_WORD = { small: "a small", medium: "a medium", large: "a large" };
+const SIZE_WORD = { small: "a small", medium: "a medium", large: "a large", huge: "a huge" };
 
 /** The "why it's this size" section of a card: closed until opened, and plain text throughout. */
 function whyBlock(m) {

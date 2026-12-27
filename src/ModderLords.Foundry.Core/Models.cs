@@ -72,7 +72,7 @@ public sealed class Cleared
 public sealed class Assessment
 {
     public string Summary { get; set; } = "";
-    /// <summary>record-only, small, medium or large.</summary>
+    /// <summary>record-only, small, medium, large or huge.</summary>
     public string Size { get; set; } = "";
     /// <summary>go, hold or no.</summary>
     public string Recommendation { get; set; } = "";

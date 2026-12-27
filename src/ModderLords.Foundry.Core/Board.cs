@@ -110,13 +110,13 @@ public sealed class Board(HttpClient http, Uri? board = null, Uri? suggestions =
     }
 
     /// <summary>Sets a mod's size, "why" text and feature list on the board; null leaves that one as it is. A mod the
-    /// board does not have is added hidden. <paramref name="size"/> other than small, medium or large is not sent.</summary>
+    /// board does not have is added hidden. <paramref name="size"/> other than small, medium, large or huge is not sent.</summary>
     public async Task<PublishResult> PublishAsync(string name, string? link, string? size, string? whyJson, IReadOnlyList<BoardFeature>? features, CancellationToken ct = default)
     {
         if (Key is not { } key) return new(false, false, "", NoKey);
         var body = new Dictionary<string, object?> { ["name"] = name };
         if (!string.IsNullOrWhiteSpace(link)) body["link"] = link;
-        if (size is "small" or "medium" or "large") body["size"] = size;
+        if (size is "small" or "medium" or "large" or "huge") body["size"] = size;
         if (whyJson != null) body["why"] = JsonSerializer.Deserialize<JsonElement>(whyJson);
         if (features != null) body["features"] = features;
         var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_board, "api/mod")) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };

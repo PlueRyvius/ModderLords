@@ -148,7 +148,7 @@ test("admin adds a mod, takes a payment, and promotes a request as hidden", asyn
   await post(env, "/admin/mod", { id: String(mod.id), name: "Diplomacy", size: "small", status: "funding", author_status: "objected", goal: "40", raised: "12.50", backers: "1" }, h);
   assert.equal(env.DB.raw.prepare("SELECT status FROM mods").get().status, "hidden");
   assert.ok(!(await (await get(env, "/")).text()).includes("Diplomacy"));
-  assert.equal((await post(env, "/admin/mod", { name: "Bad", size: "huge", status: "funding", goal: "1" }, h)).headers.get("Location"), "/admin?done=bad");
+  assert.equal((await post(env, "/admin/mod", { name: "Bad", size: "enormous", status: "funding", goal: "1" }, h)).headers.get("Location"), "/admin?done=bad");
 
   await post(env, "/request", { mod_name: "<b>Requested</b>" });
   const adminView = await (await get(env, "/admin", h)).text();
@@ -250,6 +250,17 @@ test("the why text keeps only its known fields and refuses what is not the Found
   assert.equal(cleanWhy(JSON.stringify({ why: "x", assessed: "yesterday", work: "no", off: [3, "  ok  "] })).value.assessed, null);
 });
 
+test("a huge mod is saved, labelled and published as huge", async () => {
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  const h = { Cookie: await login(env) };
+  assert.equal((await post(env, "/admin/mod", modFields({ name: "Huge Mod", size: "huge", why: JSON.stringify(WHY) }), h)).headers.get("Location"), "/admin?done=saved");
+  const page = await (await get(env, "/")).text();
+  assert.match(page, /Why it&#39;s a huge project/);
+  assert.match(page, /<div class="meta">Huge/);
+  assert.equal((await api(env, "/api/mod", { name: "Other Mod", size: "huge" })).status, 200);
+  assert.equal((await api(env, "/api/mod", { name: "Other Mod", size: "enormous" })).status, 400);
+});
+
 test("a mod's why section shows on the board, escaped, without the private fields; a mod without one has none", async () => {
   const env = envWith();
   const h = { Cookie: await login(env) };
@@ -309,7 +320,7 @@ test("the Foundry's door is shut without a key, and to the wrong one", async () 
   assert.equal((await api(env, "/api/requests", undefined, null)).status, 401);
   assert.equal((await api(env, "/api/requests", undefined, "wrong")).status, 401);
   assert.equal((await api(env, "/api/requests", undefined, TOKEN)).status, 401, "the admin token is not the key");
-  assert.equal((await api(env, "/api/mod", { name: "X", size: "huge" })).status, 400);
+  assert.equal((await api(env, "/api/mod", { name: "X", size: "enormous" })).status, 400);
   assert.equal((await api(env, "/api/elsewhere")).status, 404);
   assert.equal((await api(envWith({ FOUNDRY_KEY: "short" }), "/api/requests", undefined, "short")).status, 404, "a weak key is no key");
 });

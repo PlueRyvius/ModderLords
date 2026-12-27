@@ -31,7 +31,7 @@ public static class Patterns
 /// <summary>The gate between mapping and your decision. It proves the table is complete, not that it is right.</summary>
 public static class AssessmentCheck
 {
-    private static readonly string[] Sizes = ["record-only", "small", "medium", "large"];
+    private static readonly string[] Sizes = ["record-only", "small", "medium", "large", "huge"];
     private static readonly string[] Recommendations = ["go", "hold", "no"];
 
     public static IReadOnlyList<string> Problems(Assessment a)

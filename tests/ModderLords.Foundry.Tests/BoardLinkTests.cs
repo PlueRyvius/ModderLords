@@ -100,9 +100,9 @@ public sealed class BoardLinkTests : IDisposable
     [Fact]
     public async Task A_refused_publish_gives_the_boards_reason()
     {
-        var link = Link(_ => Json("""{ "error": "The size must be small, medium or large." }""", HttpStatusCode.BadRequest));
+        var link = Link(_ => Json("""{ "error": "The size must be small, medium, large or huge." }""", HttpStatusCode.BadRequest));
         var result = await link.PublishAsync("X", null, "large", null, null);
-        Assert.Equal((false, "The size must be small, medium or large."), (result.Ok, result.Problem));
+        Assert.Equal((false, "The size must be small, medium, large or huge."), (result.Ok, result.Problem));
     }
 
     [Fact]
