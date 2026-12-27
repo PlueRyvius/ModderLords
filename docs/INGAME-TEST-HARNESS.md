@@ -459,7 +459,7 @@ folders, three of them went into the server's list for a profile that had them o
 ## Running it
 
 ```powershell
-ModderLords.Cli test --profile "My Host" --suite stash [--world NAME | --new-world] [--keep-client] [--keep-server]
+ModderLords.Cli test --profile "My Host" --suite stash [--world NAME | --new-world] [--new-hero] [--keep-client] [--keep-server]
 ```
 
 `--keep-server` leaves the server running for a person to play on after the suites: the CLI stays, keeps reading the
@@ -531,8 +531,12 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   launch (`hero-world`: on the map, joined, paused, `game.whoAmI`) runs before the first of them. The server's shutdown
   save of it, with Coop's session file (which player plays which hero), is kept in that launch's run folder, and each
   of those launches starts its server on a fresh copy of the pair, so the kept game joins straight to the map as its
-  hero. The save is the run's only and is deleted when the run ends: a later run may load other mods, another Coop or
-  another game. A suite with `"newPlayer": true` (core, and the `session` suites, which check the join and the hero a
+  hero. A copy is kept for later runs (`<data>\hero-worlds`, `HeroWorldCache`) and used, by a run of one suite too,
+  while the game, ModderLords, the mods with their versions and order, the world's files and this PC's Steam accounts
+  are the ones it was made with. A mod rebuilt with the same version keeps it; `--new-hero` makes a new one, and so
+  does `--new-world`. A run of one or two launches that finds none makes its character as before and notes the ask;
+  the next such run makes the hero save, so a suite run over and over pays for it once. A launch from a kept save that
+  never reaches the map drops the save. A suite with `"newPlayer": true` (core, and the `session` suites, which check the join and the hero a
   player gets) and a suite with `"after"` start from their usual world. If no hero save is made, every launch starts
   from the plain world as before.
   **A new player is new (built 2026-12-20):** a launch with a `newPlayer` suite that starts from the run's world (the
