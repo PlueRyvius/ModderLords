@@ -312,3 +312,24 @@ test("with the INTAKE service binding, bundle calls go through it, not through a
     globalThis.fetch = realFetch;
   }
 });
+
+test("Live Servers have a section of their own, by revision, and are in no other count", async () => {
+  const db = d1();
+  add(db, {});
+  const crash = add(db, { sig: null }), desync = add(db, { kind: "desync", sig: "bbbbbbbbbbbbbbbb" }), old = add(db, { kind: "failed-start", sig: null });
+  const mark = db.raw.prepare("INSERT INTO live_reports VALUES (?, 'lab-rat-1', ?)");
+  mark.run(crash, 2); mark.run(desync, 2); mark.run(old, 1);
+  db.raw.prepare("UPDATE reports SET session_seconds = 1800 WHERE id IN (?, ?)").run(crash, desync);
+  db.raw.prepare("INSERT INTO live_sessions VALUES (?, 'lab-rat-1', 2, 3, 10800, 6)").run(day(0));
+  db.raw.prepare("INSERT INTO live_status VALUES ('lab-rat-1', 2, 'up', 4, ?)").run(new Date().toISOString().slice(0, 19) + "Z");
+  db.raw.prepare("INSERT INTO report_bundles VALUES ('av8h-kqz8-fqzq-mv7h', ?, ?, 2048, ?)").run(crash, day(0), day(0));
+
+  const d = await load(db, { days: 7, mod: null, sig: null }, NOW);
+  assert.equal(d.totals.events, 1, "only the host's");
+  const [s] = d.live;
+  assert.deepEqual([s.status.state, s.status.players], ["up", 4]);
+  assert.deepEqual(s.revisions.map((r) => [r.revision, r.hours.toFixed(1), r.faults, r.clean, r.perHour]), [[2, "4.0", 2, 3, 0.5], [1, "0.0", 1, 0, null]]);
+  const text = await (await get(env(db, { ADMIN_TOKEN: "x" }), "/", { Cookie: await cookie() })).text();
+  assert.match(text, /lab-rat-1: up, 4 playing/);
+  assert.match(text, /href="\/bundle\/av8h-kqz8-fqzq-mv7h"/, "a crash without a signature still leads to its logs");
+});

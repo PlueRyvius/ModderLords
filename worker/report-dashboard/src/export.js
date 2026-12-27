@@ -36,8 +36,10 @@ export async function handleExport(request, env) {
 
 export async function exportRows(db, after, limit, since) {
   const all = (sql, ...args) => db.prepare(sql).bind(...args).all().then((r) => r.results);
+  // Not the Live Servers' (live_reports): the bot works out crash rates, and their clean sessions are counted apart.
   const reports = await all(`SELECT id, received, kind, reason, sig_type, sig_frames, sig_hash, exit_code, session_seconds,
-      modderlords, coop, game, mod_set, mod_count FROM reports WHERE id > ? ORDER BY id LIMIT ?`, after, limit + 1);
+      modderlords, coop, game, mod_set, mod_count FROM reports r WHERE id > ?
+      AND NOT EXISTS (SELECT 1 FROM live_reports l WHERE l.report_id = r.id) ORDER BY id LIMIT ?`, after, limit + 1);
   const more = reports.length > limit;
   if (more) reports.pop();
   const last = reports.at(-1)?.id ?? after;

@@ -1238,6 +1238,9 @@ public partial class HostViewModel : ObservableObject
                     alreadySent: attach,
                     problem: m => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Warning, $"[ModderLords] {remote.Name}: mod settings and the ban list could not be synced ({m}); retrying")));
             }
+            // A Live Server's machine sends its own reports and logs; sent from here too, each would count twice.
+            _machineReports = remote is not null && await Task.Run(() => IsLiveServer(remote, launchProfile.Name));
+            if (_machineReports) AddLine(LogCategory.Tool, $"[ModderLords] this is a Live Server: {remote!.Name} sends its reports and crash logs itself");
             var reportWatch = _reportWatch = new ServerSessionWatch();
             var startedAt = _engine.StartedAt;
             // Reconnecting to a Linux server is the launch already in the history, not another one.
@@ -1356,8 +1359,10 @@ public partial class HostViewModel : ObservableObject
             _server.Detach();
             _liveSync?.Dispose(); _liveSync = null;
             _engine.Dispose(); _engine = null; _reportWatch = null;
-            // The machine restarts the server on schedule (restart.sh), so a stop nobody asked for here may be one.
-            if (remote is not null && !_stopRequested && launchProfile.AutoRestartHours > 0) _ = FollowRemoteRestartAsync(remote, launchProfile.Name);
+            _machineReports = false;
+            // The machine restarts the server on schedule (restart.sh) and after a crash (its systemd unit), so a stop
+            // nobody asked for here is usually followed by a start.
+            if (remote is not null && !_stopRequested) _ = FollowRemoteRestartAsync(remote, launchProfile.Name);
         }
         catch (Exception ex)
         {
@@ -1685,6 +1690,9 @@ public partial class HostViewModel : ObservableObject
     /// <summary>The host (or a scheduled restart) pressed Stop, so the exit that follows is not a crash.</summary>
     private volatile bool _stopRequested;
 
+    /// <summary>The server runs on a machine that sends its reports itself (a Live Server), so this app does not.</summary>
+    private volatile bool _machineReports;
+
     /// <summary>The running server's report watch, told when Stop is pressed so shutdown noise is not reported.</summary>
     private ServerSessionWatch? _reportWatch;
 
@@ -1706,7 +1714,7 @@ public partial class HostViewModel : ObservableObject
     /// </summary>
     internal Task? ReportSession(ServerSessionWatch watch, int exitCode, TimeSpan ran, LaunchSession.Prepared prepared, ServerLoadFailure? loadFailure = null)
     {
-        if (!Main.SendServerReports || SendServerReport is not { } send) return null;
+        if (_machineReports || !Main.SendServerReports || SendServerReport is not { } send) return null;
         ServerReport? report;
         try { report = watch.Finish(exitCode, _stopRequested, ran, ReportVersionsFor(prepared), ReportModsFor(prepared), loadFailure?.Failure.ExceptionType); }
         catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] crash report skipped: " + ex.Message); return null; }
@@ -1728,7 +1736,7 @@ public partial class HostViewModel : ObservableObject
     /// </summary>
     internal Task? ReportJoinRefused(IReadOnlyList<ReportedMismatch> mismatches, TimeSpan serverRan, LaunchSession.Prepared prepared)
     {
-        if (!Main.SendServerReports || SendServerReport is not { } send) return null;
+        if (_machineReports || !Main.SendServerReports || SendServerReport is not { } send) return null;
         if (_joinRefusalsSent.Count >= MaxJoinRefusalReports || !_joinRefusalsSent.Add(JoinRefusalWatch.Key(mismatches))) return null;
         ServerReport report;
         try { report = JoinRefusalWatch.Report(mismatches, serverRan, ReportVersionsFor(prepared), ReportModsFor(prepared)); }
@@ -1965,18 +1973,10 @@ public partial class HostViewModel : ObservableObject
     }
 
     /// <summary>ModderLords' version, and the Coop and game versions of the server package that ran.</summary>
-    private static ReportVersions ReportVersionsFor(LaunchSession.Prepared prepared)
-    {
-        var v = typeof(HostViewModel).Assembly.GetName().Version;
-        var root = prepared.Paths.DedicatedServerRoot;
-        return new ReportVersions(v is null ? null : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}",
-            ModderLords.Core.CoopDownload.CoopInstaller.ServerCoopVersion(root), CoopGameSupport.ServerGameVersion(root));
-    }
+    private static ReportVersions ReportVersionsFor(LaunchSession.Prepared prepared) => LinuxServerSetup.RunInfoFor(prepared).Versions;
 
     /// <summary>The modules the server ran, in load order, with the version of the copy that was chosen.</summary>
-    internal static IEnumerable<ReportedMod> ReportModsFor(LaunchSession.Prepared prepared) =>
-        prepared.Order.ModuleIds.Select(id => new ReportedMod(id,
-            (prepared.Selections.FirstOrDefault(s => s.Module.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Module ?? prepared.Catalog.Find(id))?.Version));
+    internal static IEnumerable<ReportedMod> ReportModsFor(LaunchSession.Prepared prepared) => LinuxServerSetup.RunInfoFor(prepared).Mods;
 
     /// <summary>Sends one command to the running server, echoed in the Console like a typed one (the smoke test uses it).</summary>
     internal async Task SendServerCommandAsync(string command)
@@ -2242,11 +2242,12 @@ public partial class HostViewModel : ObservableObject
 
     /// <summary>
     /// A Linux server stopped while this PC watched it and nobody pressed Stop here: a scheduled restart on the
-    /// machine does that. Reconnects once it is running again, for up to five minutes.
+    /// machine does that, and so does a crash, which the machine starts it again after. Reconnects once it is running
+    /// again, for up to five minutes.
     /// </summary>
     private async Task FollowRemoteRestartAsync(RemoteHost host, string profileName)
     {
-        AddLine(LogCategory.Tool, $"[ModderLords] the server on {host.Name} stopped; if this is its scheduled restart, ModderLords reconnects once it is back");
+        AddLine(LogCategory.Tool, $"[ModderLords] the server on {host.Name} stopped; the machine starts it again after a crash or for a scheduled restart, and ModderLords reconnects once it is back");
         for (var i = 0; i < 60; i++)
         {
             await Task.Delay(TimeSpan.FromSeconds(5));
@@ -2365,6 +2366,17 @@ public partial class HostViewModel : ObservableObject
         return RemoteHosts.Find(name) is { } host && host.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
             ? host
             : throw new InvalidOperationException(Loc.F("Not launched: the Linux machine {0} is not in this PC's list. Add it again on the Host tab, or pick This PC.", name));
+    }
+
+    /// <summary>False also when it cannot be told: a report too many is better than none.</summary>
+    private static bool IsLiveServer(RemoteHost host, string profileName)
+    {
+        try
+        {
+            using var shell = RemoteShell.Connect(host);
+            return new LinuxServerSetup(shell, _ => { }).IsLive(RemoteLayout.For(profileName));
+        }
+        catch (Exception) { return false; }
     }
 
     private static bool IsRemoteServerActive(RemoteHost host, string profileName)

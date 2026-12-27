@@ -2,12 +2,19 @@
 Description=Bannerlord Coop server (ModderLords profile %i)
 After=network-online.target
 Wants=network-online.target
+# A crash is followed by a new start, at most 3 times in 15 minutes (the first start counts too). Then it stays down,
+# which a Live Server's report service tells the maintainer.
+StartLimitIntervalSec=15min
+StartLimitBurst=4
+OnFailure=modderlords-report@%i.service
 
 [Service]
 Type=simple
 User=bannerlord
 Group=bannerlord
 EnvironmentFile=/var/lib/modderlords/%i/launch.env
+# Shown to each player who reaches the map, when the file is there (ModderLords.Compat reads it).
+Environment=MODDERLORDS_JOIN_NOTICE_FILE=/var/lib/modderlords/%i/join-notice.txt
 # A copy of the save as it is before this start (backup.sh); a failed copy never stops the server.
 ExecStartPre=-/opt/modderlords/backup.sh %i start
 ExecStart=/opt/modderlords/start.sh %i
@@ -18,10 +25,21 @@ ExecStopPost=-+/usr/bin/systemctl stop modderlords-restart@%i.timer
 ExecStartPost=-+/usr/bin/systemctl restart modderlords-backup@%i.timer
 ExecStopPost=-+/usr/bin/systemctl stop modderlords-backup@%i.timer
 ExecStopPost=-/opt/modderlords/backup.sh %i stopped
-# ModderLords asks the server to stop through its console first; this is the fallback.
+# Keeps this run's log and how it ended (finish.sh), then lets a Live Server report it. The report service does nothing
+# on any other server.
+ExecStopPost=-/opt/modderlords/finish.sh %i
+ExecStopPost=-+/usr/bin/systemctl start --no-block modderlords-report@%i.service
+# ModderLords asks the server to stop through its console first. For any other stop (the machine shutting down) stop.sh
+# asks; the signal is the fallback.
+ExecStop=-/opt/modderlords/stop.sh %i
 KillSignal=SIGINT
 TimeoutStopSec=90
-Restart=no
+# SIGINT and SIGTERM, as .NET ends on them: asked to stop, not a crash.
+SuccessExitStatus=130 143
+Restart=on-failure
+RestartSec=15
+# Setup problems a new start cannot fix (ServerSessionWatch.SetupExitCodes; a test keeps the two in step).
+RestartPreventExitStatus=4 6 9 10 11 12
 
 [Install]
 WantedBy=multi-user.target

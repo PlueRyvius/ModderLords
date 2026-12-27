@@ -33,6 +33,8 @@
     <ProjectReference Include="..\..\src\ModderLords.Operations\ModderLords.Operations.csproj" />
     <ProjectReference Include="..\..\src\ModderLords.Coop\ModderLords.Coop.csproj" />
     <ProjectReference Include="..\..\src\ModderLords.Remote\ModderLords.Remote.csproj" />
+    <!-- Compiles some of Core's own files in, so its types are kept apart under an alias. -->
+    <ProjectReference Include="..\..\src\ModderLords.ServerReporter\ModderLords.ServerReporter.csproj" Aliases="reporter" />
   </ItemGroup>
 
   <ItemGroup>

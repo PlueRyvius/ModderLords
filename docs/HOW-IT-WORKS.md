@@ -514,7 +514,7 @@ set. To fix it, set the role back, and load a save backup from before the change
 
 ### Hosting on a Linux machine
 <!-- help-tab: Host -->
-<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save -->
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save, crash, restarts itself, reboot, logs -->
 
 The server can run on a Linux machine instead of this PC: a rented VPS or a spare PC, so it stays up when your PC is
 off. It needs Ubuntu 22.04 or 24.04 or Debian 12 on a 64-bit Intel or AMD processor, and a login as root (or a user
@@ -545,6 +545,12 @@ here.
 - **Bans** made on the **Characters** tab reach the machine at the next launch, and at once while ModderLords is open.
 - **Scheduled restarts** (**Restart every N hours**) are done by the machine, so they happen while ModderLords is
   closed too, with the same warnings to players. With ModderLords open, it reconnects once the server is back.
+- **After a crash or a reboot** the machine starts the server again by itself, with ModderLords open or closed. After a
+  crash it tries at most 3 times in 15 minutes, then leaves the server stopped. When the machine shuts down, the server
+  saves the world first. A server you stopped with **Stop** stays stopped. A problem a new start cannot fix, such as
+  Coop's terms not accepted, is not retried.
+- **Logs.** The machine keeps the log of each run for 14 days (at most 4 GB in all), in
+  `/var/lib/modderlords/<profile>/logs/runs`.
 - **Save backups** are taken by the machine too: before each start, every hour while the server runs, and after it
   stops. Open a save on the **Saves** tab with **+** to see its versions on the machine, and pick one for the next
   launch to load; the save there is copied aside first. **Copy this version to this PC** puts the chosen version in
@@ -713,7 +719,8 @@ anonymous report (the mod list with versions, the versions of ModderLords, Coop 
 and methods; nothing personal), so we learn which mods break. A session that ends cleanly is counted too, so crashes
 become crash rates. Your own game crashing (started from ModderLords) and your server refusing a player whose mods
 differ are reported too, the latter with which mods and versions differed. After a crash it asks whether to send
-that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. The Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
+that crash's logs as well; nothing more goes without that Yes. The one exception is ModderLords' own test servers, the Live Servers: they send their
+logs after a crash by themselves, and those hold the names, Steam ids and addresses of the players on them. Untick **Send crash and desync reports** on the Server tab to stop it. The Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
 
 ### Share codes
 <!-- help-keywords: share code, code, ML-, mod list, friend, open a code, server address, direct ip, join address -->
@@ -790,6 +797,7 @@ The "Mod change detected" box stays away there too (v1.5.7 changed the file it r
 | `ModderLords.Coop` | Hosting: finding the server, preparing a launch, running and watching the engine, server and gameplay config, saves. |
 | `ModderLords.App` | The WPF desktop app. `ModderLords.Cli` is the same engine from a command line. |
 | `ModderLords.Remote` | A profile's server on a Linux machine, over SSH ([below](#a-server-on-a-linux-machine)). |
+| `ModderLords.ServerReporter` | A Live Server's own reports: a small program `ModderLords.Remote` carries and puts on the Linux machine ([below](#a-server-on-a-linux-machine)). |
 | `ModderLords.Hook` | A startup hook loaded into the server engine that finds mods' DLLs. It patches nothing. |
 | `ModderLords.Compat` | The server guards module, id `DedicatedServer.ModderLordsCompat` (net472, server only). Not the `ModderLords.Compat` module the next two rows build. |
 | `ModderLords.CompatSync` | The `ModderLords.Compat` module's entry point. It references nothing of Coop's. |
@@ -880,7 +888,7 @@ an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_d
 ### A server on a Linux machine
 
 `ModderLords.Remote` sets up and runs a profile's server on a Linux machine over SSH, from the Host tab (**Where the
-server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|logs|send`.
+server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|logs|send|live`.
 
 - **Access.** `remote add` uses the password once, to install an SSH key that ModderLords makes. The key is kept in
   `remote\` under the profiles folder, encrypted for the Windows user. The machine's host key is trusted on first use
@@ -935,6 +943,28 @@ server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|l
     from a timer whose `OnActiveSec` (hours, less 10 minutes) is a drop-in per profile. The server unit restarts the
     timer when it starts and stops it when it stops, so the hours count from each start. The app's own restart timer is
     off for a Linux server; when the server stops without Stop pressed, the app reconnects once it is running again.
+- **Looking after itself.** The unit has `Restart=on-failure`: a crash is followed by a new start after 15 s, at most 3
+  in 15 minutes. Exit codes that are a setup problem (`ServerSessionWatch.SetupExitCodes`) are left out with
+  `RestartPreventExitStatus`; a test keeps the two in step. **Launch server** enables the unit, so it starts at boot, and
+  **Stop** disables it.
+  - `stop.sh` (`ExecStop`) asks the server to stop through its console, so a shutdown of the machine saves the world.
+  - Every stop somebody asked for puts the line `[ModderLords] stop requested` in the log, so it does not count as a crash
+    whatever code the server ends with. A `stop` typed in the Host console does not add it, and leaves the unit enabled.
+  - `finish.sh` (`ExecStopPost`) keeps each run in `logs/runs`: the log (a hard link, so nothing is copied), what ran
+    (`run-info.json`, written at each setup) and how it ended. `start.sh` does the same for a run the machine took down.
+- **Live Servers** are ModderLords' own test servers ([LIVE-SERVERS.md](LIVE-SERVERS.md)). `remote live` marks one with its
+  name and a revision, and asks for the report server's key, which stays on the machine in
+  `/etc/modderlords/live/<profile>.json`, readable by root only. No other server has that file, and without it the report
+  service does not run, so an ordinary Linux server sends nothing by itself.
+  - `modderlords-report@<profile>` runs after each stop and every 2 minutes, on the server's own .NET. It compiles in
+    the app's code for reading a log and sending a report, so both judge a run alike.
+  - It sends each finished run as the report the app would send, plus the server's name and the revision that ran. After a
+    crash or failed start it also sends the logs, once per error and revision. Names, Steam ids and addresses stay in
+    them; passwords and keys are removed. What could not be sent is tried again for 2 days.
+  - It also sends whether the server is up and how many are playing, never who. The app sends no reports for a Live
+    Server, or each run would count twice.
+  - `--notice TEXT` is shown to each player as they reach the map: `ModderLords.Compat` reads the file named in
+    `MODDERLORDS_JOIN_NOTICE_FILE` when a player's game asks for its away summary, which it does once per join.
   - Coop's terms: a refusal on the box offers the same terms window; the relaunch writes `DS_ACCEPT_EULA` into the
     box's launch environment.
 - **Joining.** There is no Steam lobby on Linux, so players join by address (Direct IP). The Share tab's list carries
