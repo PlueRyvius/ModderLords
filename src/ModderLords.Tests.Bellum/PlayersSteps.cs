@@ -237,7 +237,7 @@ public static class PlayersSteps
         var line = FindType("BellumCivile.HereditaryRealmSuccession")?.GetMethods(Any).FirstOrDefault(m => m.Name == "GetLine");
         var laws = FindType("BellumCivile.SuccessionLawHelper")?.GetMethod("GetLawsForKingdom", Any);
         var instance = accession.GetProperty("Instance", Any)?.GetValue(null);
-        var realm = Kingdom.All.Where(k => k != null && !k.IsEliminated && !HasPlayers(k) && k.Leader != null && k.Leader.IsAlive && k.Clans.Count >= 2
+        var realm = Kingdom.All.Where(k => k != null && !k.IsEliminated && !k.Clans.Any(FeudSteps.IsPlayerClan) && k.Leader != null && k.Leader.IsAlive && k.Clans.Count >= 2
                 && k.Leader.PartyBelongedTo?.MapEvent == null && k.Leader.PartyBelongedTo?.SiegeEvent == null
                 && !k.UnresolvedDecisions.OfType<KingSelectionKingdomDecision>().Any()
                 && (hereditary == null || hereditary.Invoke(hereditary.IsStatic ? null : instance, new object[] { k }) is true))

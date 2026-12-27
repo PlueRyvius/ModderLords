@@ -133,7 +133,7 @@ public static class FeudSteps
         throw new StepFailedException($"no lord of {kingdom.StringId} would feud with {holder.StringId} over {fief.StringId}");
     }
 
-    private static bool IsPlayerClan(Clan clan) =>
+    internal static bool IsPlayerClan(Clan clan) =>
         FindType("GameInterface.Services.Heroes.Extensions.HeroExtensions")?.GetMethod("IsPlayerHero", Any) is { } isPlayer
         && clan.Heroes.Any(h => isPlayer.Invoke(null, new object[] { h }) is true);
 

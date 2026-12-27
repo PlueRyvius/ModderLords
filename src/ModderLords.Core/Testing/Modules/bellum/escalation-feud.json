@@ -4,6 +4,7 @@
   "api": 2,
   "name": "escalation-feud",
   "mode": "coop",
+  "world": "first",
   "description": "A player's feud comes to a head: the player is asked and sets it aside. Needs Bellum 1.5.9 or later.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },

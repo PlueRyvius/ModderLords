@@ -103,6 +103,11 @@ namespace BellumCivileCoopCompat
             public object[] Args;
         }
 
+        // Not a bare count: a player who left with a question open and joined after the server restarted could otherwise
+        // answer this run's question of the same number.
+        private static readonly string Run = Guid.NewGuid().ToString("N").Substring(0, 6);
+        private static string NextId() => "p" + (++_next) + "-" + Run;
+
         public static string Summary() => _asked > 0 ? "; questions put to players " + _asked + " (answered " + _answered + ", timed out " + _fallback + ")" : "";
 
         /// <summary>The prompts still waiting for an answer, for tests: "id kind hero".</summary>
@@ -254,7 +259,7 @@ namespace BellumCivileCoopCompat
                 return false;
             var pending = new Pending
             {
-                Id = "p" + (++_next), Hero = frame.Hero, Site = frame.Site, Data = data,
+                Id = NextId(), Hero = frame.Hero, Site = frame.Site, Data = data,
                 Expires = DateTime.UtcNow.AddSeconds(AnswerSeconds),
             };
             lock (Open) Open[pending.Id] = pending;
@@ -279,7 +284,7 @@ namespace BellumCivileCoopCompat
                 return false;
             var pending = new Pending
             {
-                Id = "p" + (++_next), Hero = frame.Hero, Site = frame.Site, Choice = data, Instance = frame.Instance, Args = frame.Args,
+                Id = NextId(), Hero = frame.Hero, Site = frame.Site, Choice = data, Instance = frame.Instance, Args = frame.Args,
                 Expires = DateTime.UtcNow.AddSeconds(AnswerSeconds),
             };
             lock (Open) Open[pending.Id] = pending;

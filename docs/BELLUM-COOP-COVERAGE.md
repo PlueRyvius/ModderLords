@@ -84,6 +84,9 @@ from the Bellum it finds, and what only a later version has is looked for quietl
 - **Calls by reflection** (`Reflect.Args`): 1.5.9 added optional arguments to `ResolvePetition` and `ShouldRefuseCallToArms`,
   which broke a player's army summons and the AI's judgment of a feud a player ruler left unanswered. Compare the
   signatures too when Bellum updates: the module's log only shows that a method exists.
+- **Realms that ended** (`EndedRealms`): players' PCs kept realms the server had ended, because Coop did not send that
+  change. The server now sends the list when one ends and with each day's state.
+- **Questions** (`Prompts`): their numbers are now unique to a server run, so an old window can't answer a new question.
 - **Votes** (`DecisionSync.All`): every decision type Bellum has is registered with Coop. 1.5.9 added a client kingdom's
   motion and a prisoner exchange. A PC can't check those against its own old state, so there the server's word stands.
 - **Treaty draft gate**: the test moved to `CouncilProspect`. **Marriages**: Bellum now agrees the dowry in the

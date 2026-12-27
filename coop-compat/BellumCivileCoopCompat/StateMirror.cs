@@ -120,6 +120,7 @@ namespace BellumCivileCoopCompat
 
         private static void SendAll(Hero hero)
         {
+            EndedRealms.SendTo(hero);
             foreach (var name in Behaviours)
             {
                 var behaviour = Behaviour(name);
