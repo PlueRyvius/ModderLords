@@ -282,6 +282,20 @@ public class TestPlanTests
     }
 
     [Fact]
+    public void A_suite_that_must_go_first_starts_a_shared_world_and_the_others_follow()
+    {
+        TestPlan First(string name) => CoopSuite(name) with { World = TestPlan.FirstInWorld };
+        IReadOnlyList<TestPlan> suites = [CoopSuite("a"), First("p"), CoopSuite("b"), First("q"), CoopSuite("c")];
+        Assert.Equal([["p", "a", "c"], ["q", "b"]], Names(SuiteSelection.CoopLaunches(SuiteSelection.ShareWorlds(suites))));
+        // No world goes over the limit, and one with no first suite is made when the others need it.
+        Assert.Equal([["p", "b"], ["q", "c"], ["a"]], Names(SuiteSelection.CoopLaunches(SuiteSelection.ShareWorlds(suites, perWorld: 2))));
+        Assert.Null(First("p").NamedWorld);
+        // It gets the run's hero save like any suite, and failing first on a shared world still reruns it alone.
+        var launch = SuiteSelection.ShareWorlds([First("p"), CoopSuite("a")]);
+        Assert.Equal([["p"]], Names(SuiteSelection.Reruns(launch, Report(("p", StepOutcome.Fail), ("a", StepOutcome.Pass)))));
+    }
+
+    [Fact]
     public void Between_suites_on_one_world_the_run_tidies_both_sides()
     {
         var plan = SuiteSelection.Compose("selected-2", SuiteSelection.ShareWorlds([CoopSuite("a"), CoopSuite("b")]), SuiteSelection.CoopSetup);

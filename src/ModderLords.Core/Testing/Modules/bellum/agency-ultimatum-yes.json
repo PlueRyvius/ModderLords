@@ -4,6 +4,7 @@
   "api": 2,
   "name": "agency-ultimatum-yes",
   "mode": "coop",
+  "world": "first",
   "description": "The player accepts an Abdication ultimatum to their realm: Bellum's acceptance runs as the player and the crown passes from their clan, on both sides.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },

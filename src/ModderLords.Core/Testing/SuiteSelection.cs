@@ -216,9 +216,28 @@ public static class SuiteSelection
         // A suite already sharing the world of the one before it stays with it.
         bool Groups(int i) => rest[i].CanShare && (i + 1 == rest.Count || !rest[i + 1].SharesWorld);
         var grouped = rest.Where((_, i) => Groups(i)).GroupBy(s => s.Module, StringComparer.Ordinal)
-            .SelectMany(module => module.Chunk(perWorld))
+            .SelectMany(module => Worlds(module.ToList(), perWorld))
             .SelectMany(world => world.Select((s, i) => i == 0 ? s : s with { World = TestPlan.SharedWorld }));
         return [.. suites.Take(riding), .. grouped, .. rest.Where((_, i) => !Groups(i))];
+    }
+
+    /// <summary>
+    /// One module's sharing suites split into worlds of at most <paramref name="perWorld"/>. Each suite that must go
+    /// first (<see cref="TestPlan.GoesFirst"/>) starts a world, and the others follow in even groups, in their order.
+    /// </summary>
+    private static IEnumerable<IReadOnlyList<TestPlan>> Worlds(IReadOnlyList<TestPlan> suites, int perWorld)
+    {
+        var first = suites.Where(s => s.GoesFirst).ToList();
+        if (first.Count == 0) return suites.Chunk(perWorld);
+        var others = suites.Where(s => !s.GoesFirst).ToList();
+        var count = Math.Max(first.Count, (suites.Count + perWorld - 1) / perWorld);
+        var worlds = Enumerable.Range(0, count).Select(i => new List<TestPlan>(first.Skip(i).Take(1))).ToList();
+        foreach (var suite in others)
+        {
+            // The emptiest world takes the next suite, so no launch is much longer than another.
+            worlds.MinBy(w => w.Count)!.Add(suite);
+        }
+        return worlds.Where(w => w.Count > 0);
     }
 
     /// <summary>

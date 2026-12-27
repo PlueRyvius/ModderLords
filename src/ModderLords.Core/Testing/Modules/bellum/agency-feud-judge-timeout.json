@@ -4,6 +4,7 @@
   "api": 2,
   "name": "agency-feud-judge-timeout",
   "mode": "coop",
+  "world": "first",
   "description": "A claim feud before a player ruler goes unjudged: after the answer window Bellum's AI judges it, as for a lord ruler.",
   "steps": [
     {

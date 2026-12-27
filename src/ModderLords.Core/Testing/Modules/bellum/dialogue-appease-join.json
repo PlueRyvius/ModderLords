@@ -5,6 +5,7 @@
   "api": 2,
   "name": "dialogue-appease-join",
   "mode": "coop",
+  "world": "first",
   "description": "A rebel faction's leader buys a lord's house into the faction: the server makes the deal and takes the player's gold.",
   "steps": [
     {

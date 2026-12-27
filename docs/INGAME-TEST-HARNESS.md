@@ -129,6 +129,7 @@ src/ModderLords.Tests.Taom/                    (taom's steps: references TAOM.dl
   "continuity": false,             // true allows a save and reload (game.save, game.toMainMenu, game.loadSave)
   "world": "auto",                 // auto (default): a fresh copy of the cached world for this mod set (in Coop,
                                    // suites that can share one do: "Shared worlds"); fresh: never shared;
+                                   // first: shares, but starts the world (Coop), so nothing ran on it before;
                                    // shared: the previous suite's world, no reset; upgrade: each kept
                                    // upgrade world in turn (decision 27); or a named test world
   "manual": false,                 // true: runs only when named (--suite), e.g. a suite that keeps an upgrade world
@@ -510,6 +511,7 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   with `world 1: core, parity, ... (shared)`, one line per world.
 - **Shared worlds (Coop, built 2026-12-23):** `SuiteSelection.ShareWorlds` groups the suites that can share a world
   (`TestPlan.CanShare`), by module, up to 8 to a launch, after core's launch and before the suites that keep their own.
+  Each `"world": "first"` suite starts a world of its own, and the others are spread over those worlds.
   Between two suites `game.tidy` runs on the server and `client:1`: it undoes what step code gave
   `StepContext.OnSuiteEnd`, and fails if the player is not on the map. A suite that fails in a group is added to the
   end of the run, alone in a fresh world (`Reruns`); suites that never ran because the game stopped are grouped again.

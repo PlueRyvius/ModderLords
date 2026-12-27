@@ -295,6 +295,8 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
 
   New players, two players, save and reload, `coop.rejoin`, and a suite with its own world keep one each without
   asking. Say `"world": "fresh"` for a suite that changes the world for good (a kingdom founded, a preset picked).
+  Say `"world": "first"` when it only needs to come before others (it needs a lord with no feud, a realm with no
+  faction): it starts a world, and suites that do not mind follow it, so it costs no rerun.
   A suite that fails in a shared world runs again alone in a fresh one, and that result counts. The run's last lines
   name it: find out why, since it is either a bug that shows only in a used world or a suite to mark or fix. A crash,
   a hang, or an error the closing check finds still fails the run.
