@@ -1,3 +1,5 @@
+using ModderLords.Coop.Testing;
+using ModderLords.Core.Profiles;
 using ModderLords.Core.Testing;
 using ModderLords.Testing;
 using Xunit;
@@ -1278,6 +1280,23 @@ public sealed class TestSequencerTests : IDisposable
         stop.Cancel();
         await game;
         return report;
+    }
+
+    [Fact]
+    public void A_profile_loaded_again_for_a_launch_still_gets_the_package_under_test()
+    {
+        var options = new InGameTestOptions { ProfileName = "p", PackagePin = ("Bellum.Compat", @"C:\unpacked\Bellum.Compat") };
+        // Two launches, each with the profile as it is on disk.
+        for (var launch = 0; launch < 2; launch++)
+        {
+            var profile = new Profile { Name = "p", Mods = [new ProfileMod { Id = "bellum.compat", Enabled = false, SourcePath = @"C:\game\Modules\Bellum.Compat" }, new ProfileMod { Id = "Other", SourcePath = "other" }] };
+            InGameTestRun.WithPackage(profile, options);
+            Assert.Equal(@"C:\unpacked\Bellum.Compat", profile.Mods[0].SourcePath);
+            Assert.True(profile.Mods[0].Enabled);
+            Assert.Equal("other", profile.Mods[1].SourcePath);
+        }
+        var plain = new Profile { Name = "p", Mods = [new ProfileMod { Id = "Bellum.Compat", SourcePath = "installed" }] };
+        Assert.Equal("installed", InGameTestRun.WithPackage(plain, options with { PackagePin = null }).Mods[0].SourcePath);
     }
 
     private static IEnumerable<StepWait?> Do(Action action) { action(); yield break; }
