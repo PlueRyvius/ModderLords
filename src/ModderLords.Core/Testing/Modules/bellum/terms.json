@@ -3,7 +3,7 @@
   "api": 2,
   "name": "terms",
   "mode": "coop",
-  "description": "A player who rules offers rebels a white peace: their council votes on it, they hear the terms, and the war ends.",
+  "description": "A player who rules offers rebels a white peace and hears why it is refused, then concedes: their council votes, they hear the terms, and the war ends.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
     { "id": "bellum.agency", "side": "server" },
@@ -16,6 +16,8 @@
     { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "1" } },
     { "id": "bellum.stateRequest", "side": "client:1" },
     { "id": "bellum.proposeTerms", "side": "client:1", "args": { "enemy": "$war.rebels" } },
+    { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "not yet willing to accept" } },
+    { "id": "bellum.proposeTerms", "side": "client:1", "args": { "enemy": "$war.rebels", "concede": "yes" } },
     { "id": "bellum.carried", "side": "server", "args": { "expect": "InternalPeaceSettlementBehavior.Propose done" } },
     { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "Your council votes on terms" } },
     { "id": "bellum.voteForPeace", "side": "client:1", "args": { "enemy": "$war.rebels" } },

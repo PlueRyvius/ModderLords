@@ -262,6 +262,7 @@ namespace BellumCivileCoopCompat
                     if (_approve.Invoke(behavior, new object[] { __1 }) is true && _commit.Invoke(behavior, new object[] { __1 }) is true)
                     {
                         _opened++;
+                        Owed.Add(__1);
                         SubModule.Log("Regencies: " + __0.StringId + " goes on as " + __1.StringId + (Record(__0.Clan) is object record ? ", regent for " + News.Get(record, "WardHeroId") : "") + ".");
                     }
                     else SubModule.Log("Regencies: Bellum did not take " + __1.StringId + " as regent after " + __0.StringId + ".");
@@ -343,6 +344,9 @@ namespace BellumCivileCoopCompat
 
         // ---- server: the heir comes of age ----
 
+        /// <summary>Players' new heroes whose PC is still to be sent the state.</summary>
+        private static readonly HashSet<Hero> Owed = new HashSet<Hero>();
+
         /// <summary>Every few seconds, on both sides (a player's PC only hooks nothing: Coop's types may load late).</summary>
         public static void Tick()
         {
@@ -353,6 +357,13 @@ namespace BellumCivileCoopCompat
                 Prepared.Remove(hero);
                 Told.Remove(hero);
             }
+            // Whom a player has just gone on as: their PC gets Bellum's state now, not with the next game day's.
+            foreach (var hero in Owed.Where(h => Coop.IsConnectedPlayer(h)).ToList())
+            {
+                Owed.Remove(hero);
+                StateMirror.SendTo(hero);
+            }
+            Owed.RemoveWhere(h => !h.IsAlive);
             foreach (var hero in News.Everyone().ToList())
             {
                 var record = Record(hero.Clan);
@@ -403,6 +414,7 @@ namespace BellumCivileCoopCompat
             using (Prompts.Enter(ward, "the end of a regency"))
                 _validatePlayer.Invoke(behavior, new[] { record, ward, (object)regent });
             _ended++;
+            Owed.Add(ward);
             return Done(Record(ward.Clan) == null ? "ended" : "the record stayed");
         }
     }

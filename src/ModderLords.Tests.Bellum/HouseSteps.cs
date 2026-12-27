@@ -92,8 +92,8 @@ public static class HouseSteps
     // ---- terms -----------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Player: puts a white peace with realm <c>enemy</c>, the other side of their realm's civil war, to their council, as
-    /// the choice of terms on the kingdom screen does.
+    /// Player: puts terms with realm <c>enemy</c>, the other side of their realm's civil war, to their council, as the
+    /// choice of terms on the kingdom screen does: a white peace, or with <c>concede</c> "yes" the enemy's victory.
     /// </summary>
     private static IEnumerable<StepWait?> ProposeTerms(StepContext ctx)
     {
@@ -103,7 +103,7 @@ public static class HouseSteps
         var identify = peace.GetType().GetMethods(Any).FirstOrDefault(m => m.Name == "TryIdentify" && m.GetParameters().Length == 4) ?? throw new StepFailedException("Bellum has no TryIdentify");
         var args = new object?[] { mine, enemy, null, null };
         yield return ctx.Until(() => identify.Invoke(identify.IsStatic ? null : peace, args) is true, "this PC to know the war is an internal one", TimeSpan.FromSeconds(30));
-        peace.GetType().GetMethod("Propose", Any)!.Invoke(peace, new[] { mine, enemy, args[2], "" });
+        peace.GetType().GetMethod("Propose", Any)!.Invoke(peace, new[] { mine, enemy, args[2], ctx.Arg("concede", "") == "yes" ? enemy.StringId : "" });
         ctx.Report("value", (string)args[2]!);
     }
 
