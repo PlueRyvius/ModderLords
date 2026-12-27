@@ -992,7 +992,7 @@ public partial class MainViewModel : ObservableObject
         var isOpen = name.Equals(Profile.Name, StringComparison.OrdinalIgnoreCase);
         if (isOpen && Host?.IsRunning == true) return Loc.T("Stop the server before deleting this profile.");
         string? junctionError = null;
-        try { new OverlayApplier().RemoveAll(ProfileStore.OverlayDirFor(name)); }
+        try { new OverlayApplier().RemoveAll(ProfileStore.OverlayDirFor(name)); CompatHostCopy.Remove(name); }
         catch (Exception ex) { junctionError = ex.Message; }
         string? movedTo;
         try { movedTo = ProfileStore.Delete(name); }
@@ -1446,6 +1446,11 @@ public partial class MainViewModel : ObservableObject
         var outcome = await Task.Run(() => verified.RefreshAsync(http, bundled.Problems.Count > 0 ? null : file));
         if (outcome is { Outcome: CompatDbRemoteOutcome.Rejected, AlreadyReported: false })
             Messages.Add($"verified profiles: the downloaded file was not used ({outcome.Reason}); keeping the one in use");
+
+        // And the list of compat releases, which is read again at every launch.
+        var releases = await Task.Run(() => CompatReleasesRemote.Default.RefreshAsync(http, CompatReleases.ReadBundled(CompatReleases.BundledPath)));
+        if (releases is { Outcome: CompatDbRemoteOutcome.Rejected, AlreadyReported: false })
+            Messages.Add($"compat releases: the downloaded list was not used ({releases.Reason}); keeping the one in use");
     }
 
     // ---- public crash counts (advisory notes on the Mods tab) ---------------------------------------------
@@ -2916,10 +2921,14 @@ public partial class MainViewModel : ObservableObject
         string Bundled(string id) => (id.Equals(LaunchSession.SyncModuleId, StringComparison.OrdinalIgnoreCase)
             ? LaunchSession.LocateSyncModule() : LaunchSession.LocateCompanion(id))?.Version!;
         var what = string.Join(", ", note.Modules.Select(m => $"{m.Id} (server {m.Server}, this game {m.Client ?? "none"})"));
-        var action = ClientUpdateRequest.Decide(note, Bundled);
+        var action = ClientUpdateRequest.Decide(note, Bundled, Profile.CompatVersionOf);
         Log(LogCategory.Tool, $"[ModderLords] Coop refused the join over {what}.");
         switch (action)
         {
+            case ClientUpdateRequest.Action.ChosenVersion:
+                Status = Loc.F("This profile uses its own version of ModderLords' module, and the server runs another: {0}. Use the server's version in this profile.", what);
+                Log(LogCategory.Warning, "[ModderLords] " + Status);
+                return;
             case ClientUpdateRequest.Action.ServerOlder:
                 Status = Loc.T("The server runs an older ModderLords than you. Ask the host to update ModderLords.");
                 Log(LogCategory.Warning, "[ModderLords] " + Status);

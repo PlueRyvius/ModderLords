@@ -1,7 +1,7 @@
 # Live Servers
 
-Status: designed 2026-12-27 with the maintainer. **"A server that looks after itself" is built** (it goes first, the
-maintainer's choice); the rest is a plan, and each part starts on the maintainer's go-ahead.
+Status: designed 2026-12-27 with the maintainer. **"A server that looks after itself" and "Compat files as their
+own releases" are built** (no compat release is published yet); the rest is a plan, and each part starts on the maintainer's go-ahead.
 
 Test servers run by ModderLords that anyone can join from the app. Their mod list changes often, as patches are made,
 and what they log shows how those patches hold up in real play.
@@ -47,7 +47,11 @@ not touched.
 Five in all, the last one below built first. Each is made from fresh `origin/main` after the one before it has merged,
 and none is stacked. Reviewed on 2026-12-27 for faults and for improvements; the results are worked in below.
 
-### 1. Compat files as their own releases
+### 1. Compat files as their own releases: built
+
+How it works: [HOW-IT-WORKS.md](HOW-IT-WORKS.md#compat-files-on-their-own). How to make one: [RELEASING.md](RELEASING.md#compat-files-on-their-own).
+The repository for them, `PlueRyvius/ModderLords-Compat`, does not exist until the maintainer publishes the first one.
+What was planned:
 
 The modules, each with its own version: `ModderLords.Compat`, `BellumCivile.CoopCompat` and `BetterEconomy.CoopCompat`.
 The server guards (`DedicatedServer.ModderLordsCompat`) stay with the app, so a fix to them needs an app release.

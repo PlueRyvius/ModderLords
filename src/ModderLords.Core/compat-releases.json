@@ -1,0 +1,7 @@
+// Releases of ModderLords' compat files on their own (docs/LIVE-SERVERS.md; how to make one: docs/RELEASING.md).
+// This file alone vouches for a version: the app gets nothing that is not listed here, pinned by its SHA-256.
+// Append only. A listed version never changes or disappears; to pull one back, set "withdrawn" to the reason.
+{
+  "schemaVersion": 1,
+  "releases": []
+}

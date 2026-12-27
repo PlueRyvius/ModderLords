@@ -163,21 +163,22 @@ public static class VerifiedProfiles
             {
                 if (string.IsNullOrWhiteSpace(m.Id) || string.IsNullOrWhiteSpace(m.Version))
                     throw new InvalidDataException($"{p.Id}: a mod has no id or version");
-                if (m.GitHub is { } gh) CheckRelease(p.Id, m, gh);
+                if (m.GitHub is { } gh) CheckRelease(p.Id, m.Id, gh);
             }
         }
         return file;
     }
 
-    private static void CheckRelease(string profile, VerifiedMod mod, GitHubRelease gh)
+    /// <summary>Refuses a release that is not one of <see cref="GitHubOwners"/>' or is not pinned by its hash.</summary>
+    internal static void CheckRelease(string where, string mod, GitHubRelease gh)
     {
         var parts = gh.Repo.Split('/');
         if (parts.Length != 2 || !GitHubOwners.Contains(parts[0], StringComparer.OrdinalIgnoreCase) || parts[1].Length == 0)
-            throw new InvalidDataException($"{profile}: {mod.Id} downloads from {gh.Repo}, which is not an allowed GitHub account");
+            throw new InvalidDataException($"{where}: {mod} downloads from {gh.Repo}, which is not an allowed GitHub account");
         if (gh.Tag.Length == 0 || !gh.Asset.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || gh.Asset.Contains('/') || gh.Asset.Contains('\\'))
-            throw new InvalidDataException($"{profile}: {mod.Id} names no release tag or zip");
+            throw new InvalidDataException($"{where}: {mod} names no release tag or zip");
         if (gh.Sha256.Length != 64 || !gh.Sha256.All(Uri.IsHexDigit))
-            throw new InvalidDataException($"{profile}: {mod.Id}'s release is not pinned by a SHA-256");
+            throw new InvalidDataException($"{where}: {mod}'s release is not pinned by a SHA-256");
     }
 
     /// <summary>The newest date any verification or report carries, for "is this file behind the bundled one".</summary>

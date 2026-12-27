@@ -871,7 +871,8 @@ terms and for scheduled restarts. The CLI and the test harness don't show it.
    which passes its War Sails check, and the creation hook then starts a new game instead and saves it under the real
    name. The scratch save is deleted afterwards. No name made Coop fall back to `saveauto1` and check that save's War
    Sails instead; the real name made Coop create it from the template first, so the hook refused to overwrite it.
-5. **Write the recipe** (below) into the bundled `ModderLords.Compat`.
+5. **Write the recipe** (below) into the bundled `ModderLords.Compat`, or into the server's own copy of a chosen release
+   ([Compat files on their own](#compat-files-on-their-own)).
 6. **Start the engine** with `ModderLords.Hook` as a .NET startup hook. The engine looks up every DLL by bare name, so
    the hook resolves each mod's own libraries, and the client-only UI assemblies some mods reference.
 
@@ -988,7 +989,8 @@ game's `InformationManager.DisplayMessageInternal` and `OnShowInquiry` events (n
 `ModderLords.Compat` or a bundled co-op compat module, it writes `ModLogs\ModderLords.update-request-client.json`
 with the game's pid and each module's server and client version. ModderLords watches for that file while a game it
 started runs (`ClientUpdateRequest`). Then it reinstalls and restarts the game, or updates itself and restarts with
-`--play`, which starts the game once the window is up.
+`--play`, which starts the game once the window is up. When the profile chose a version of the module itself, it only
+says so: a restart would load that version again.
 
 Inside the adapter:
 
@@ -1037,7 +1039,7 @@ logic). If that runs on every player's PC as well as the server, the world drift
 mod, which of those should run only on the server.
 
 1. At launch, ModderLords reads each mod's DLLs, without running them (an IL metadata scan), and lists its behaviours.
-2. It writes them to `recipes.json` in the bundled `ModderLords.Compat`.
+2. It writes them to `recipes.json` in the `ModderLords.Compat` the server runs.
 3. A joining player's game asks the server for the recipe before its campaign loads.
 4. `BehaviorGate`, a Harmony prefix, stops those behaviours registering on the player's game. Mission behaviours of a
    gated type are dropped there too.
@@ -1449,10 +1451,31 @@ the notes at launch.
 ## Releases and updates
 
 `scripts/package-release.ps1` builds the self-contained app, the hook, both in-game modules, the standalone co-op compat
-modules, test modules' step DLLs, and the compatibility and verified-profiles databases into one zip. It refuses to package if the version numbers disagree, or if the in-game module's code changed without a version
+modules, test modules' step DLLs, the compatibility and verified-profiles databases and the list of compat releases into one zip. It refuses to package if the version numbers disagree, or if the code of a module players install changed without a version
 bump. That bump is what makes installed launchers update players' copies. The app checks GitHub's latest release at
 start, downloads the zip on request, checks its SHA-256 against GitHub's digest, and swaps itself in place, keeping
 the old files in `.previous`. [RELEASING.md](RELEASING.md) has the steps.
+
+### Compat files on their own
+
+The modules players install (`ModderLords.Compat`, `BellumCivile.CoopCompat`, `BetterEconomy.CoopCompat`) can also be
+released one at a time, in the PlueRyvius/ModderLords-Compat repository. `compat-releases.json` lists each release: version,
+file, SHA-256, the ModderLords versions it works with, and whether it is a test build or withdrawn. It is bundled and
+fetched between releases like the compatibility database. A downloaded list is refused if it drops a release this
+ModderLords already knows, changes its SHA-256, or takes back a withdrawal.
+
+- **The app has no control for this yet.** `ModderLords.Cli compat list`, `compat get` and `compat use` work with them. The
+  Live Servers tab and a choice on the Server tab come later ([LIVE-SERVERS.md](LIVE-SERVERS.md)).
+- **Where they are kept:** `%LOCALAPPDATA%\ModderLords\compat-releases\<Id>\<version>\<Id>`, apart from the mod store. A
+  file that does not match its listed SHA-256 is refused, also one given by hand.
+- **A profile chooses a version** in `CompatVersions`. With no choice, it uses the copy that came with ModderLords. A choice
+  that is not on this PC, or does not work with this ModderLords, stops the launch: another version in its place would get
+  players refused without a reason they can see. A withdrawn one still starts, with a warning.
+- **The game** loads the chosen folder through its private view, so the copy in the game's Modules folder, which every
+  profile shares, stays as it is. **Launch client** uses the versions the server runs.
+- **The server** runs its own copy, `%LOCALAPPDATA%\ModderLords\compat-host\<profile>\ModderLords.Compat`, because
+  `recipes.json` is written beside the module. In the shared folder, this PC's game would read one server's recipe while
+  playing on another.
 
 **Coop itself** is offered the same way (`CoopInstaller` and `CoopPackageDownloader` in Core). The app reads the
 latest release of Bannerlord-Coop-Team/BannerlordCoop on GitHub and its `manifest.json`, which names the client zip
