@@ -27,7 +27,8 @@ namespace BellumCivileCoopCompat
 
         private static readonly MethodInfo PlayerClan = AccessTools.PropertyGetter(typeof(Clan), nameof(Clan.PlayerClan));
         private static readonly MethodInfo KingdomOf = AccessTools.PropertyGetter(typeof(Clan), nameof(Clan.Kingdom));
-        private static CodeInstruction[] _realm;
+        // Per method: Harmony runs the transpiler again whenever another part of the module patches the same method.
+        private static readonly Dictionary<MethodBase, CodeInstruction[]> Realms = new Dictionary<MethodBase, CodeInstruction[]>();
         private static int _count, _opened;
 
         public static string Summary() => _opened > 0 ? "; fief deliberations opened for players' realms " + _opened : "";
@@ -63,14 +64,15 @@ namespace BellumCivileCoopCompat
         {
             if (method == null) { missing.Add(name); return; }
             _count = 0;
-            _realm = new[] { argument, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(FiefVotes), helper)) };
+            Realms[method] = new[] { argument, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(FiefVotes), helper)) };
             harmony.Patch(method, transpiler: new HarmonyMethod(typeof(FiefVotes), nameof(Transpiler)));
             if (_count != 1) missing.Add("the player's kingdom in " + name + " (found " + _count + ")");
         }
 
         // Clan.PlayerClan.Kingdom  ->  the realm in question, when a player's clan is in it
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
         {
+            var realm = Realms[__originalMethod];
             var list = instructions.ToList();
             for (var i = 0; i < list.Count; i++)
             {
@@ -78,11 +80,11 @@ namespace BellumCivileCoopCompat
                     && list[i + 1].operand is MethodInfo kingdom && kingdom == KingdomOf && list[i + 1].labels.Count == 0)
                 {
                     _count++;
-                    var argument = new CodeInstruction(_realm[0]);
+                    var argument = new CodeInstruction(realm[0]);
                     argument.labels.AddRange(list[i].labels);
                     argument.blocks.AddRange(list[i].blocks);
                     yield return argument;
-                    yield return new CodeInstruction(_realm[1]);
+                    yield return new CodeInstruction(realm[1]);
                     i++;
                     continue;
                 }

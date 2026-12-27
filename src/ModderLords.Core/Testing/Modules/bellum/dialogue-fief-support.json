@@ -6,7 +6,7 @@
   "name": "dialogue-fief-support",
   "mode": "coop",
   "world": "shared",
-  "description": "A player vassal takes a castle: the realm deliberates on it, a lord sells the player his vote for their own claim, and the player's house is on the ballot.",
+  "description": "A player vassal takes a castle: the realm deliberates on it, a lord sells the player his vote for their own claim, and that vote counts for the player's house.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
     { "id": "bellum.agency", "side": "server" },
@@ -32,8 +32,7 @@
     { "id": "bellum.carried", "side": "server", "args": { "expect": "FiefDeliberationBehavior.SetBribedCandidateVote done" } },
     { "id": "bellum.fiefPledge", "side": "server", "args": { "heroName": "$me.heroName", "heroId": "$lord.value", "kingdom": "$q.value", "fief": "$fief.value" } },
     { "id": "bellum.fiefDue", "side": "server", "args": { "kingdom": "$q.value", "fief": "$fief.value" } },
-    { "id": "bellum.passDays", "side": "server", "args": { "days": "1" } },
-    { "id": "bellum.fiefBallot", "side": "server", "args": { "heroName": "$me.heroName", "kingdom": "$q.value", "fief": "$fief.value" } },
+    { "id": "bellum.fiefBallot", "side": "server", "timeoutSeconds": 120, "args": { "play": "true", "waitSeconds": "90", "pledgedBy": "$lord.value", "heroName": "$me.heroName", "kingdom": "$q.value", "fief": "$fief.value" } },
     { "id": "bellum.setRelation", "side": "server", "args": { "heroName": "$me.heroName", "b": "$lord.value", "value": "$lordRelation.before" } },
     { "id": "bellum.compat", "side": "server" },
     { "id": "bellum.compat", "side": "client:1" },

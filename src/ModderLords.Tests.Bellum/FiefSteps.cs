@@ -103,22 +103,71 @@ public static class FiefSteps
     private static SettlementClaimantDecision? Open(Kingdom realm, Settlement fief) =>
         realm.UnresolvedDecisions.OfType<SettlementClaimantDecision>().FirstOrDefault(d => d.Settlement == fief);
 
+    // Each house's nominee as Bellum counts them ("voter>nominee score reasons"): the three most named make the ballot.
+    private static string Nominations(Kingdom realm, Settlement fief)
+    {
+        var behavior = Behavior();
+        T? Field<T>(string name) where T : class => behavior.GetType().GetField(name, Any)?.GetValue(behavior) as T;
+        var prefix = realm.StringId + "|" + fief.StringId + "|";
+        var scores = Field<IDictionary<string, float>>("_fiefNominationScores");
+        var reasons = Field<IDictionary<string, string>>("_fiefNominationReasons");
+        return string.Join("; ", (Field<IDictionary<string, string>>("_fiefNomineeByVoter") ?? new Dictionary<string, string>()).Where(kv => kv.Key.StartsWith(prefix))
+            .OrderBy(kv => kv.Value).Select(kv => $"{kv.Key.Substring(prefix.Length)}>{kv.Value} {(scores != null && scores.TryGetValue(kv.Key, out var n) ? n : 0f):0} {(reasons != null && reasons.TryGetValue(kv.Key, out var why) ? why : "")}"));
+    }
+
+    // Where the vote went: still pending, awarded already, or dropped by Bellum, whose log says why (kept as evidence).
+    private static string WhyNoVote(StepContext ctx, Kingdom realm, Settlement fief)
+    {
+        FindType("BellumCivile.BellumCivileLogger")?.GetMethod("Flush", Any)?.Invoke(null, null);
+        var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Mount and Blade II Bannerlord", "Configs", "ModLogs");
+        var log = System.IO.Directory.Exists(folder) ? new System.IO.DirectoryInfo(folder).GetFiles("BellumCivile*.log").OrderByDescending(f => f.LastWriteTimeUtc).Take(2) : Enumerable.Empty<System.IO.FileInfo>();
+        var lines = new List<string>();
+        foreach (var file in log)
+            try
+            {
+                using var reader = new System.IO.StreamReader(new System.IO.FileStream(file.FullName, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete));
+                while (reader.ReadLine() is { } line) if (line.Contains(fief.StringId)) lines.Add(line);
+            }
+            catch (System.IO.IOException ex) { lines.Add(file.Name + ": " + ex.Message); }
+        ctx.Dump("bellum-fief-log", string.Join(Environment.NewLine, lines.Skip(Math.Max(0, lines.Count - 60))));
+        return $"{(Pending(realm, fief) ? "still deliberated" : "no longer deliberated")}, owner {fief.OwnerClan?.StringId} of {fief.OwnerClan?.Kingdom?.StringId}, unassigned {fief.Town?.IsOwnerUnassigned}, "
+            + $"{realm.UnresolvedDecisions.Count} votes open, the game's own player clan {Clan.PlayerClan?.StringId}; Bellum: {lines.LastOrDefault() ?? "nothing"}";
+    }
+
     /// <summary>
     /// Either side: waits for the vote on <c>fief</c> in <c>kingdom</c>, and fails unless player <c>heroName</c>'s house is on its
-    /// ballot (the three houses the game puts to the vote). Reports the ballot.
+    /// ballot (the three houses most named by the realm's lords). With <c>pledgedBy</c> (a lord's id) it fails instead unless
+    /// that house's pledge counts for the player. <c>play</c>: let time run until the vote opens (server). Reports the ballot.
     /// </summary>
     private static IEnumerable<StepWait?> FiefBallot(StepContext ctx)
     {
         var realm = Realm(ctx);
         var fief = Fief(ctx);
         var mine = HeroNames.Single(ctx.Arg("heroName")).Clan;
-        yield return ctx.Until(() => Open(realm, fief) != null, $"the vote on {fief.StringId}", TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 60)));
+        // Under the step's own limit, so that a vote that never comes is explained below.
+        var seconds = ctx.ArgInt("waitSeconds", 45);
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        // Bellum opens a due vote at the next daily tick; Coop then gives players a minute to vote, so time stops at once.
+        var play = ctx.Arg("play", "false") == "true";
+        if (play) SetTime(ctx, play: true, fast: true);
+        try { yield return ctx.Until(() => Open(realm, fief) != null || DateTime.UtcNow > until, $"the vote on {fief.StringId}", TimeSpan.FromSeconds(seconds + 10)); }
+        finally { if (play) SetTime(ctx, play: false); }
+        if (Open(realm, fief) == null) throw new StepFailedException($"no vote on {fief.StringId}: {WhyNoVote(ctx, realm, fief)}");
         var decision = Open(realm, fief)!;
         var all = new TaleWorlds.Library.MBList<DecisionOutcome>();
         foreach (var outcome in decision.DetermineInitialCandidates()) all.Add(outcome);
         var ballot = decision.NarrowDownCandidates(all, 3).OfType<SettlementClaimantDecision.ClanAsDecisionOutcome>().Select(o => o.Clan).ToList();
         ctx.Log($"on the ballot for {fief.StringId}: {string.Join(", ", ballot.Select(c => c.StringId))} (of {all.Count})");
-        ctx.Assert(ballot.Contains(mine), $"{mine.StringId} is not on the ballot for {fief.StringId}: {string.Join(", ", ballot.Select(c => c.StringId))}");
+        var named = Nominations(realm, fief);
+        ctx.Log("nominations: " + named);
+        // One bought vote is one nomination: it need not carry the house onto a ballot of three, but it must be counted.
+        if (ctx.Arg("pledgedBy", "") is { Length: > 0 } lord)
+        {
+            var voter = Hero.FindFirst(h => h.StringId == lord)?.Clan ?? throw new StepFailedException($"no lord '{lord}' with a house");
+            ctx.Assert(all.OfType<SettlementClaimantDecision.ClanAsDecisionOutcome>().Any(o => o.Clan == mine), $"{mine.StringId} cannot claim {fief.StringId}");
+            ctx.Assert(named.Contains($"{voter.StringId}>{mine.StringId} "), $"{voter.StringId}'s pledge to {mine.StringId} was not counted (nominations: {named})");
+        }
+        else ctx.Assert(ballot.Contains(mine), $"{mine.StringId} is not on the ballot for {fief.StringId}: {string.Join(", ", ballot.Select(c => c.StringId))} (nominations: {named})");
         ctx.Report("value", string.Join(",", ballot.Select(c => c.StringId)));
     }
 }

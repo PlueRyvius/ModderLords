@@ -121,7 +121,6 @@ namespace BellumCivileCoopCompat
         private static readonly MethodInfo PlayerClan = AccessTools.PropertyGetter(typeof(Clan), nameof(Clan.PlayerClan));
         private static readonly MethodInfo Minor = AccessTools.PropertyGetter(typeof(Clan), nameof(Clan.IsMinorFaction));
         private static int _count;
-        private static bool _whole;
 
         public static void Install(Harmony harmony)
         {
@@ -136,7 +135,6 @@ namespace BellumCivileCoopCompat
                 try
                 {
                     _count = 0;
-                    _whole = Whole.Contains(name) || Asked(name);
                     harmony.Patch(method, transpiler: new HarmonyMethod(typeof(PlayerHouses), nameof(Transpiler)));
                     if (_count > 0) Rewritten[name] = (Rewritten.TryGetValue(name, out var n) ? n : 0) + _count;
                 }
@@ -197,13 +195,16 @@ namespace BellumCivileCoopCompat
             return player && minor;
         }
 
-        // x == Clan.PlayerClan  ->  IsHouse(x), where IsMinorFaction is read close by.
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        // x == Clan.PlayerClan  ->  IsHouse(x), where IsMinorFaction is read close by. Harmony runs this again whenever
+        // another part of the module patches the same method, so what to rewrite comes from the method alone.
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
         {
+            var name = __originalMethod.DeclaringType.FullName + "::" + __originalMethod.Name;
+            var whole = Whole.Contains(name) || Asked(name);
             var list = instructions.ToList();
             for (var i = 0; i + 1 < list.Count; i++)
             {
-                if (!Is(list[i], PlayerClan) || !(_whole || Near(list, i))) continue;
+                if (!Is(list[i], PlayerClan) || !(whole || Near(list, i))) continue;
                 var compare = list[i + 1];
                 var op = compare.opcode;
                 var named = (compare.operand as MethodInfo)?.Name;
