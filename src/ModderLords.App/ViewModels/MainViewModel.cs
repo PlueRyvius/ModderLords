@@ -3034,6 +3034,9 @@ public partial class MainViewModel : ObservableObject
             // The game sits on Coop's refusal pop-up: no campaign is open on a client, so nothing is lost.
             game.Kill();
             await game.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            // Windows still lists it for a few seconds while it frees the game's memory, and the launch that follows
+            // would stop at "already running".
+            for (var i = 0; i < 40 && ClientLauncher.IsClientRunning(); i++) await Task.Delay(500);
         }
         catch (Exception) { }
     }

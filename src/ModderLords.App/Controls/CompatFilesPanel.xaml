@@ -8,12 +8,16 @@
         <ItemsControl ItemsSource="{Binding CompatChoices}" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <UniformGrid Columns="2" Margin="0,2">
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding Module}" VerticalAlignment="Center" />
-                        <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Value}"
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Value}"
                                   AutomationProperties.Name="{Binding Module}"
                                   ToolTip="{l:T 'The version of ModderLords\&#x27; own module this server runs. Every player needs the same one: ModderLords gets it for them when they start the game from it. Players who copy the module by hand need that exact version.'}" />
-                    </UniformGrid>
+                    </Grid>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
