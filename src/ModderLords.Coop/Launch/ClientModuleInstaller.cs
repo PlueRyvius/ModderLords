@@ -144,13 +144,13 @@ public static class ClientModuleInstaller
     }
 
     /// <summary>
-    /// Also copies the bundled module to <c>&lt;folder&gt;\ModderLords.Compat</c>, e.g. a shared folder friends install
+    /// Also copies the module, in the version the profile's server uses, to <c>&lt;folder&gt;\ModderLords.Compat</c>, e.g. a shared folder friends install
     /// from. Replaced only when its files differ. Null when there is nothing to report (no folder set, already current).
     /// </summary>
-    public static string? Export(string? folder)
+    public static string? Export(Profile profile)
     {
-        if (string.IsNullOrWhiteSpace(folder)) return null;
-        if (LaunchSession.LocateSyncModule() is not { } bundled) return null;
+        if (profile.CompatExportFolder is not { } folder || string.IsNullOrWhiteSpace(folder)) return null;
+        if (LaunchSession.LocateFor(profile, LaunchSession.SyncModuleId) is not { } bundled) return null;
         var target = Path.Combine(folder.Trim(), LaunchSession.SyncModuleId);
         try
         {

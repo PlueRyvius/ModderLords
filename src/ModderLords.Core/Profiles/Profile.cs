@@ -104,7 +104,7 @@ public sealed class Profile
     /// <summary>Also load the shared ModderLords.Compat module (settings sync). Players must install it too; it is part of the handshake.</summary>
     public bool SettingsSync { get; set; } = false;
     /// <summary>
-    /// Compat modules this profile uses in a version of their own (docs/LIVE-SERVERS.md), by module id: "v0.1.71".
+    /// Compat modules this profile uses in a version of their own (docs/LIVE-SERVERS.md), by module id: "v0.1.71", or "newest".
     /// Null, or a module not named, is the copy that came with ModderLords. Read with <see cref="CompatVersionOf"/>.
     /// </summary>
     public Dictionary<string, string>? CompatVersions { get; set; }

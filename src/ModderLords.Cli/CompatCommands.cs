@@ -10,7 +10,7 @@ using ModderLords.Coop.Launch;
 internal static class CompatCommands
 {
     public const string Usage =
-        "          compat list [--refresh] | get MODULE VERSION [--zip PATH] | use MODULE VERSION|bundled --profile NAME   (compat files in a version of their own; VERSION can be \"newest\")";
+        "          compat list [--refresh] | get MODULE VERSION [--zip PATH] | use MODULE VERSION|newest|bundled --profile NAME   (compat files in a version of their own)";
 
     public static async Task<int> RunAsync(string[] args, Dictionary<string, string> opts)
     {
@@ -42,6 +42,13 @@ internal static class CompatCommands
             if (args[i] != "--refresh") i++;
         }
         return words;
+    }
+
+    /// <summary>Before a launch: gets the versions the profile chose, as the app does.</summary>
+    public static async Task DownloadChosenAsync(Profile profile)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(1) };
+        foreach (var m in await CompatReleaseStore.DownloadChosenAsync(profile, http, refresh: true)) Console.WriteLine("[ModderLords] " + m);
     }
 
     private static async Task<int> ListAsync(bool refresh)
@@ -95,6 +102,7 @@ internal static class CompatCommands
         var module = CompatReleases.Modules.FirstOrDefault(m => m.Equals(words[1], StringComparison.OrdinalIgnoreCase))
             ?? throw new ArgumentException($"{words[1]} is not a module that is released on its own ({string.Join(", ", CompatReleases.Modules)})");
         if (words[2].Equals("bundled", StringComparison.OrdinalIgnoreCase)) profile.UseCompatVersion(module, null);
+        else if (words[2].Equals(CompatReleaseStore.Newest, StringComparison.OrdinalIgnoreCase)) profile.UseCompatVersion(module, CompatReleaseStore.Newest);
         else
         {
             var release = Release(words);

@@ -30,7 +30,7 @@ public sealed class LaunchSession
     /// Optional bundle root used by diagnostics to run the shared launch code with a packaged release's hook and
     /// compatibility modules. Normal app and CLI launches leave this null, which keeps the existing AppContext lookup.
     /// </summary>
-    public static string? BundledRoot { get; set; }
+    public static string? BundledRoot { get => CompatReleaseStore.BundledRoot; set => CompatReleaseStore.BundledRoot = value; }
 
     public sealed record Prepared(
         ServerPaths Paths,
@@ -151,12 +151,17 @@ public sealed class LaunchSession
     /// <summary>The shared client+server sync module, shipped under compat\ next to the executable (players install a copy).</summary>
     public static DiscoveredModule? LocateSyncModule() => LocateBundled(SyncModuleId);
 
-    private static DiscoveredModule? LocateBundled(string id)
-    {
-        var dir = Path.Combine(BundledRoot ?? AppContext.BaseDirectory, "compat", id);
-        if (!File.Exists(Path.Combine(dir, "SubModule.xml"))) return null;
-        return ModuleCatalog.TryParse(dir, ModuleSourceKind.Custom, out _);
-    }
+    private static DiscoveredModule? LocateBundled(string id) => CompatReleaseStore.Bundled(id);
+
+    /// <summary>
+    /// ModderLords' own modules this launch would run older than the save was last played with, by the versions the game
+    /// writes in the save. They keep data in the world, which an older version may not read.
+    /// </summary>
+    public static IReadOnlyList<(string Module, string Save, string Launch)> OlderThanSave(Profile profile, SaveHeader? save) =>
+        save is null ? [] : CompatReleases.Modules
+            .Select(id => (Module: id, Save: save.ModuleVersions.FirstOrDefault(v => v.Key.Equals(id, StringComparison.OrdinalIgnoreCase)).Value, Launch: LocateFor(profile, id)?.Version))
+            .Where(v => v.Save is { Length: > 0 } && v.Launch is not null && SaveHeaderReader.CompareVersions(v.Launch, v.Save) < 0)
+            .Select(v => (v.Module, v.Save, v.Launch!)).ToList();
 
     /// <summary>Adds the bundled compat modules to the selections when the profile asks for them and they are installed.</summary>
     public static IReadOnlyList<ModSelection> WithCompat(Profile profile, IReadOnlyList<ModSelection> selections, List<string> messages,

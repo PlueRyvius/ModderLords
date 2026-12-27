@@ -99,6 +99,7 @@ internal static class RemoteCommands
         }
 
         Console.WriteLine("[remote] preparing the profile on this PC, as a Windows launch would");
+        await CompatCommands.DownloadChosenAsync(profile);
         var prepared = LaunchSession.Prepare(profile);
         foreach (var m in prepared.Messages) Console.WriteLine("[ModderLords] " + m);
         var hook = HookSetup.LocateHook() ?? throw new InvalidOperationException("ModderLords.Hook.dll is missing next to the CLI");
