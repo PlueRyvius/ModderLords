@@ -151,13 +151,39 @@ test("admin adds a mod, takes a payment, and promotes a request as hidden", asyn
   assert.equal((await post(env, "/admin/mod", { name: "Bad", size: "enormous", status: "funding", goal: "1" }, h)).headers.get("Location"), "/admin?done=bad");
 
   await post(env, "/request", { mod_name: "<b>Requested</b>" });
-  const adminView = await (await get(env, "/admin", h)).text();
+  const adminView = await (await get(env, "/admin?tab=requests", h)).text();
   assert.ok(adminView.includes("&lt;b&gt;Requested"));
+  assert.ok(!(await (await get(env, "/admin", h)).text()).includes("&lt;b&gt;Requested"), "requests have their own tab");
   const req = env.DB.raw.prepare("SELECT id FROM requests").get();
   await post(env, `/admin/request/${req.id}/promote`, {}, h);
   const promoted = env.DB.raw.prepare("SELECT * FROM mods WHERE name = '<b>Requested</b>'").get();
   assert.equal(promoted.status, "hidden");
   assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM requests").get().n, 0);
+});
+
+test("the admin page has tabs, a list of mods and one mod open at a time, and returns to the mod it changed", async () => {
+  const env = envWith();
+  const h = { Cookie: await login(env) };
+  await post(env, "/admin/mod", { name: "First <i>Mod</i>", size: "small", status: "funding", author_status: "told", goal: "40", raised: "10", backers: "1" }, h);
+  await post(env, "/admin/mod", { name: "Second Mod", size: "huge", status: "hidden", author_status: "not_told", goal: "0", raised: "0", backers: "0" }, h);
+  const [a, b] = env.DB.raw.prepare("SELECT id, name FROM mods ORDER BY id").all();
+  const first = await (await get(env, "/admin", h)).text();
+  assert.match(first, /Mods \(2\)/);
+  assert.match(first, /Requests \(0\)/);
+  assert.equal(first.split('name="amount"').length - 1, 1, "one mod is open, not all of them");
+  assert.ok(!first.includes("<script"), "the admin page runs no script");
+  assert.ok(first.includes("First &lt;i&gt;Mod&lt;/i&gt;") && !first.includes("<i>Mod</i>"), "names are escaped in the list and the detail");
+  const second = await (await get(env, `/admin?mod=${b.id}`, h)).text();
+  assert.ok(second.includes(`action="/admin/mod/${b.id}/payment"`) && !second.includes(`action="/admin/mod/${a.id}/payment"`));
+  assert.match(second, /Huge · hidden · no target/);
+  const adding = await (await get(env, "/admin?mod=new", h)).text();
+  assert.ok(adding.includes("Add a mod</h2>") && !adding.includes('name="amount"'));
+  assert.ok((await (await get(env, "/admin?mod=999", h)).text()).includes('name="amount"'), "an unknown mod falls back to the first");
+  assert.equal((await post(env, `/admin/mod/${b.id}/payment`, { amount: "5" }, h)).headers.get("Location"), `/admin?done=paid&mod=${b.id}`);
+  assert.equal((await post(env, "/admin/mod", { id: String(b.id), name: "Second Mod", size: "huge", status: "hidden", author_status: "not_told", goal: "0", raised: "5", backers: "1" }, h)).headers.get("Location"), `/admin?done=saved&mod=${b.id}`);
+  await post(env, "/request", { mod_name: "Asked For" });
+  const req = env.DB.raw.prepare("SELECT id FROM requests").get();
+  assert.equal((await post(env, `/admin/request/${req.id}/delete`, {}, h)).headers.get("Location"), "/admin?tab=requests&done=deleted");
 });
 
 test("modKey reads Nexus and Workshop links the way the app does", async () => {
