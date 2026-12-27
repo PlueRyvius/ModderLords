@@ -117,7 +117,12 @@ public partial class HostViewModel
         if (await RestartAsync("update"))
         {
             UpdateStatus = changes.Count == 0 ? Loc.T("The server is back.") : Loc.F("Updated. The server is back with {0} change(s).", changes.Count);
-            if (list is not null) UpdateStatus += " " + Loc.F("Join it once to check, then publish the new list: {0}", list);
+            if (list is not null)
+            {
+                UpdateStatus += " " + Loc.F("Join it once to check, then publish the new list: {0}", list.Path);
+                // Said now: the launch emptied the Console.
+                foreach (var problem in list.Problems) AddLine(LogCategory.Warning, "[ModderLords] the new list: " + problem);
+            }
         }
         else
         {
@@ -200,8 +205,10 @@ public partial class HostViewModel
         finally { _restarting = false; UpdateServerCommand.NotifyCanExecuteChanged(); }
     }
 
-    /// <summary>Writes the next live-servers.json beside the profiles and returns where, or null when it could not.</summary>
-    private string? WriteLiveList(LiveServerMark mark, Profile profile, LaunchSession.Prepared next, ServerRunInfo info, IReadOnlyList<string> changes, RemoteHost remote)
+    private sealed record LiveListFile(string Path, IReadOnlyList<string> Problems);
+
+    /// <summary>Writes the next live-servers.json beside the profiles; null when it could not.</summary>
+    private LiveListFile? WriteLiveList(LiveServerMark mark, Profile profile, LaunchSession.Prepared next, ServerRunInfo info, IReadOnlyList<string> changes, RemoteHost remote)
     {
         try
         {
@@ -214,8 +221,7 @@ public partial class HostViewModel
             var path = Path.Combine(ProfileStore.RootDir, "live-servers.next.json");
             File.WriteAllText(path, made.Json);
             AddLine(LogCategory.Tool, $"[ModderLords] the list of Live Servers for revision {mark.Revision} is in {path}; nothing is published");
-            foreach (var problem in made.Problems) AddLine(LogCategory.Warning, "[ModderLords] the new list: " + problem);
-            return path;
+            return new LiveListFile(path, made.Problems);
         }
         catch (Exception ex) { AddLine(LogCategory.Warning, "[ModderLords] the new list of Live Servers could not be made: " + ex.Message); return null; }
     }
