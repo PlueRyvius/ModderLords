@@ -656,7 +656,8 @@ How the server runs once it is up. Everything here is saved with the profile.
   The server keeps running when ModderLords closes, and ModderLords reconnects to it when it opens. Players join by
   address (Direct IP), so the Steam settings are hidden for it. Mod settings, gameplay rules and bans reach it as they do
   a server on this PC, and the machine does the scheduled restarts and save backups itself, so they happen while
-  ModderLords is closed. The Saves tab lists the backups there, and can copy one to this PC.
+  ModderLords is closed. It also starts the server again after a crash (at most 3 times in 15 minutes) or a reboot, and
+  keeps each run's log for 14 days. The Saves tab lists the backups there, and can copy one to this PC.
 - **Server upkeep**: **Restart every N hours** stops the server (the stop saves the campaign) and launches it again;
   the Console and every player get a warning 10 minutes and 1 minute before. **Also export ModderLords.Compat to**
   keeps an up-to-date copy of the client module in a folder you choose (a shared Dropbox or OneDrive folder, say), so
@@ -893,7 +894,11 @@ world step gave up on, sends nothing.
 the logs for this crash too?_ Only **Send the logs** uploads them: the same redacted ZIP that **I have a problem…** makes (see
 [Reporting a problem](#troubleshooting)), never with a save, at most 10 MB. It goes to the ModderLords maintainer only, is not
 public, and is deleted after 30 days. **No** sends nothing more, and the question is asked again only for the next
-crash. Logs are never sent without that Yes, whatever the checkbox says.
+crash. Your logs are never sent without that Yes, whatever the checkbox says.
+
+**Live Servers are the exception.** These are test servers ModderLords itself runs. After a crash they send their own logs
+without asking, and those logs keep the names, Steam ids and addresses of the players who were on. Only the maintainer
+can read them, and they are deleted after 30 days like any others. No server you host does this.
 
 **Crash notes on the Mods tab (Host mode).** Every few hours ModderLords downloads the past week's crash counts from
 the same report server: per mod version, in how many different mod sets it crashed, how many crashes that was, the

@@ -172,7 +172,14 @@ on the Server tab (`src/reports.js`; the app side is `src/ModderLords.Core/Repor
 | `POST /reports/bundles` | Logs on their own, from Report a problem's **Send to ModderLords**. Same rules; `201 { "id" }`, the id the player quotes in an issue. |
 | `GET /reports/bundles` | Maintainer only (`Authorization: Bearer <ADMIN_TOKEN>`): the stored ZIPs, newest first, each with its report's kind, signature, versions and mod set. `?sig=<hash>` for one error signature. Also deletes ZIPs past 30 days and ids whose logs never came. |
 | `GET /reports/<id>/bundle` | Maintainer only: downloads one ZIP. |
+| `POST /reports/live` | A Live Server's status: `{ server, revision, state, players? }`, `state` one of `up`, `starting`, `restarting`, `stopped`, `down`. Needs the Live Servers' key. Going to `down` posts one line to Discord. |
+| `GET /reports/live` | Every Live Server's last status, for anyone. How many are playing, never who. `unknown` after 10 minutes of silence. |
 
+- **Live Servers** (`src/live.js`, `docs/LIVE-SERVERS.md`) are ModderLords' own test servers. Their reports carry
+  `live: { server, revision }`, which is refused (`403`) without the `X-Live-Server-Key` header matching the
+  `LIVE_SERVER_KEY` secret. They are marked in `live_reports`, and their clean sessions go in `live_sessions`, so
+  `/reports/summary` and `/reports/public` count neither. They have a rate limit of their own. Their logs hold players'
+  names, Steam ids and addresses.
 - Nothing about the sender is stored: not the IP, not its hash. The rate limits (10 an hour and 40 a day per sender,
   5,000 a day in all) count the salted IP hash in KV, which expires on its own. A report keeps the day it arrived,
   and so do its logs; logs sent on their own keep the time too, for the Discord flag and the dashboard.
@@ -191,6 +198,15 @@ The file is safe to run again; that is also how new tables are added to a databa
 ```bash
 npx wrangler d1 execute modderlords-suggestions --remote --file reports-schema.sql
 ```
+
+For Live Servers, set their key (at least 24 characters, or it is refused):
+
+```bash
+npx wrangler secret put LIVE_SERVER_KEY
+```
+
+Order matters when the schema changed: run the schema file first, then deploy this worker, then the dashboard. Both
+query the new tables.
 
 The logs go in an R2 bucket (binding `BUNDLES`), which must exist before the worker is deployed with it. The
 lifecycle rule deletes each ZIP 30 days after it arrived; the admin list deletes any it finds older than that too.

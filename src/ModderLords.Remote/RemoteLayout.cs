@@ -15,6 +15,11 @@ public sealed record RemoteLayout(string Profile)
     public const string StartScript = Root + "/start.sh";
     public const string RestartScript = Root + "/restart.sh";
     public const string BackupScript = Root + "/backup.sh";
+    public const string StopScript = Root + "/stop.sh";
+    public const string FinishScript = Root + "/finish.sh";
+    public const string ReportScript = Root + "/report.sh";
+    /// <summary>The program that sends a Live Server's reports, run by <see cref="ReportScript"/>.</summary>
+    public const string Reporter = Root + "/reporter";
     public const string User = "bannerlord";
 
     public string Server => $"{Root}/servers/{Profile}";
@@ -38,6 +43,18 @@ public sealed record RemoteLayout(string Profile)
     /// <summary>The save backups of one world, as backup.sh names them (see SaveBackups for the Windows side).</summary>
     public string BackupsFor(string saveName) => $"{Data}/ModderLords/save-backups/{saveName}";
     public string BackupTimer => $"modderlords-backup@{Profile}.timer";
+
+    /// <summary>What the server runs, for its reports (<see cref="ModderLords.Core.Reports.ServerRunInfo"/>).</summary>
+    public string RunInfo => $"{Data}/run-info.json";
+    /// <summary>A Live Server's name and revision, for its reports. No secret in it.</summary>
+    public string LiveServerFile => $"{Data}/live-server.json";
+    /// <summary>What each player is told when they reach the map.</summary>
+    public string JoinNotice => $"{Data}/join-notice.txt";
+    /// <summary>What makes this a Live Server: its key and where to report. Root's alone; the server cannot read it.</summary>
+    public string LiveKey => $"{LiveKeyDir}/{Profile}.json";
+    public const string LiveKeyDir = "/etc/modderlords/live";
+    public string ReportTimer => $"modderlords-report@{Profile}.timer";
+    public string ReportService => $"modderlords-report@{Profile}.service";
 
     public static RemoteLayout For(string profileName) => new(RemoteHosts.Slug(profileName));
 }

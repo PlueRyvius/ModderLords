@@ -1,5 +1,7 @@
 using ModderLords.Coop.Launch;
 using ModderLords.Coop.Linux;
+using ModderLords.Core.Launch;
+using ModderLords.Core.Reports;
 
 namespace ModderLords.Remote;
 
@@ -97,7 +99,9 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
         int joinPort, CancellationToken cancel = default, int restartHours = 0, string? localLiveDir = null, string? localBans = null,
         string? restoreVersion = null)
     {
-        if (IsActive(layout)) { progress("stopping the running server first"); await StopAsync(layout, TimeSpan.FromSeconds(60)); }
+        if (IsActive(layout)) progress("stopping the running server first");
+        // Also when it is not running: it may be waiting to start again after a crash.
+        await StopAsync(layout, TimeSpan.FromSeconds(60));
 
         var modsFile = $"/tmp/modderlords-mods-{Guid.NewGuid():N}";
         shell.WriteText(modsFile, string.Join("\n", modIds) + "\n");
@@ -122,6 +126,7 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
             if (CopyIfPresent(Path.Combine(prepared.Paths.SavesDir, save + ".sav"), $"{data}/Game Saves/{save}.sav", overwrite: false))
                 progress($"world {save}: sent from this PC");
         }
+        shell.WriteText(layout.RunInfo, RunInfoFor(prepared).ToJson() + "\n");
         shell.WriteText(layout.SaveNameFile, (prepared.Plan.SaveName ?? "") + "\n");
         shell.WriteText(RemoteLayout.BackupScript, Scripts.Read("backup.sh"));
         Must(shell.Run($"chmod 755 {RemoteLayout.BackupScript}"), "install the save backups");
@@ -142,6 +147,7 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
         shell.WriteText("/etc/systemd/system/modderlords-backup@.service", Scripts.Read("modderlords-backup@.service"));
         shell.WriteText("/etc/systemd/system/modderlords-backup@.timer", Scripts.Read("modderlords-backup@.timer"));
         InstallRestarts(layout, restartHours);
+        InstallReporter();
         Must(shell.Run($"chmod 755 {RemoteLayout.StartScript} {RemoteLayout.RestartScript} && systemctl daemon-reload"), "install the service");
         if (restartHours > 0) progress($"scheduled restarts: every {restartHours} h, done on the machine, so also while ModderLords is closed");
         // Opened only where a firewall is already on; one that is off is left off.
@@ -185,24 +191,113 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
 
     public bool IsActive(RemoteLayout layout) => shell.Run($"systemctl is-active --quiet {layout.Unit}").Ok;
 
-    public RemoteResult Start(RemoteLayout layout) => shell.Run($"systemctl start {layout.Unit}");
+    /// <summary>
+    /// Starts the server, and has the machine start it again after a reboot until <see cref="StopAsync"/>. A start asked
+    /// for here is not one of the few systemd allows after crashes, so their count begins again.
+    /// </summary>
+    public RemoteResult Start(RemoteLayout layout) =>
+        shell.Run($"systemctl reset-failed {layout.Unit} 2>/dev/null; systemctl enable --quiet {layout.Unit}; systemctl start {layout.Unit}");
 
     /// <summary>Asks the server to stop through its console, as a local stop does; systemd stops it if it does not.</summary>
     public async Task StopAsync(RemoteLayout layout, TimeSpan graceful)
     {
-        if (!IsActive(layout)) return;
-        Send(layout, "stop");
-        var until = DateTime.UtcNow + graceful;
-        while (DateTime.UtcNow < until && IsActive(layout)) await Task.Delay(1000);
-        if (IsActive(layout)) shell.Run($"systemctl stop {layout.Unit}", TimeSpan.FromMinutes(2));
+        if (IsActive(layout))
+        {
+            Send(layout, "stop");
+            var until = DateTime.UtcNow + graceful;
+            while (DateTime.UtcNow < until && IsActive(layout)) await Task.Delay(1000);
+        }
+        // Always: a server that ended with an error is about to be started again by systemd, and one that is down must
+        // stay down when the machine reboots.
+        shell.Run($"systemctl disable --quiet {layout.Unit} 2>/dev/null; systemctl stop {layout.Unit} 2>/dev/null", TimeSpan.FromMinutes(3));
     }
 
     /// <summary>One console command, written into the server's console FIFO.</summary>
     public RemoteResult Send(RemoteLayout layout, string command)
     {
         if (command.Contains('\n')) throw new ArgumentException("One command per call.");
+        // So the run's log says it was asked to stop, and what it logs while stopping is not taken for a fault.
+        if (command.Trim().Equals("stop", StringComparison.OrdinalIgnoreCase))
+            shell.Run($"test -f {Q(layout.Log)} && echo {Q(StopLine)} >> {Q(layout.Log)}");
         return shell.Run($"test -p {Q(layout.Console)} && timeout 5 sh -c 'printf \"%s\\n\" \"$1\" > \"$2\"' _ {Q(command)} {Q(layout.Console)}");
     }
+
+    /// <summary>Marks an asked-for stop in the server's log; the reporter reads it (RunFolder.StopLine there).</summary>
+    public const string StopLine = "[ModderLords] stop requested";
+
+    // ---- a Live Server (docs/LIVE-SERVERS.md) ------------------------------------------------------------
+
+    /// <summary>What the server runs: its mods in load order, and ModderLords', Coop's and the game's versions.</summary>
+    public static ServerRunInfo RunInfoFor(LaunchSession.Prepared prepared)
+    {
+        var v = typeof(LaunchSession).Assembly.GetName().Version;
+        var root = prepared.Paths.DedicatedServerRoot;
+        return new ServerRunInfo(
+            new ReportVersions(v is null ? null : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}",
+                ModderLords.Core.CoopDownload.CoopInstaller.ServerCoopVersion(root), CoopGameSupport.ServerGameVersion(root)),
+            prepared.Order.ModuleIds.Select(id => new ReportedMod(id,
+                (prepared.Selections.FirstOrDefault(s => s.Module.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Module ?? prepared.Catalog.Find(id))?.Version)).ToList());
+    }
+
+    /// <summary>
+    /// The scripts that keep each run's log, and the reporter with its service and timer. On every server, but the
+    /// service does nothing until <see cref="SetLive"/> gives the profile a key.
+    /// </summary>
+    public void InstallReporter()
+    {
+        shell.WriteText(RemoteLayout.StopScript, Scripts.Read("stop.sh"));
+        shell.WriteText(RemoteLayout.FinishScript, Scripts.Read("finish.sh"));
+        shell.WriteText(RemoteLayout.ReportScript, Scripts.Read("report.sh"));
+        shell.WriteText("/etc/systemd/system/modderlords-report@.service", Scripts.Read("modderlords-report@.service"));
+        shell.WriteText("/etc/systemd/system/modderlords-report@.timer", Scripts.Read("modderlords-report@.timer"));
+        Must(shell.Run($"mkdir -p {RemoteLayout.Reporter}"), "create the reporter's folder");
+        foreach (var name in Scripts.ReporterFiles)
+        {
+            using var file = Scripts.OpenReporterFile(name);
+            shell.Upload(file, $"{RemoteLayout.Reporter}/{name}");
+        }
+        Must(shell.Run($"chmod 755 {RemoteLayout.StopScript} {RemoteLayout.FinishScript} {RemoteLayout.ReportScript} && systemctl daemon-reload"), "install the reporter");
+    }
+
+    /// <summary>
+    /// Whether the machine sends this server's reports itself, so the app must not send them a second time.
+    /// </summary>
+    public bool IsLive(RemoteLayout layout) => shell.Run($"test -f {Q(layout.LiveKey)}").Ok;
+
+    /// <summary>
+    /// Makes the profile's server a Live Server, or changes its revision or notice: from now on the machine reports its
+    /// runs, crash logs included, and whether it is up.
+    /// </summary>
+    /// <param name="key">The report server's key for Live Servers. Null keeps the one already there.</param>
+    /// <param name="endpoint">Another report server, for testing. Null for ModderLords' own.</param>
+    /// <param name="notice">What players are told when they reach the map. Null keeps what is there; empty removes it.</param>
+    public void SetLive(RemoteLayout layout, LiveServerMark mark, string? key, string? endpoint = null, string? notice = null)
+    {
+        if (!IsLiveServerName(mark.Server)) throw new ArgumentException("A Live Server's name is 1 to 40 lowercase letters, digits and dashes.");
+        if (mark.Revision is < 1 or > MaxRevision) throw new ArgumentException($"The revision is a number from 1 to {MaxRevision}.");
+        if (key is null && !IsLive(layout)) throw new ArgumentException("This server has no Live Server key yet.");
+        if (!shell.Run($"test -d {Q(layout.Data)}").Ok) throw new InvalidOperationException("This profile's server is not set up on that machine yet: run remote setup first.");
+        InstallReporter();
+        shell.WriteText(layout.LiveServerFile, System.Text.Json.JsonSerializer.Serialize(mark) + "\n");
+        if (notice is { Length: > 0 }) shell.WriteText(layout.JoinNotice, notice.Trim() + "\n");
+        else if (notice is not null) shell.Run($"rm -f {Q(layout.JoinNotice)}");
+        Must(shell.Run($"chown -f {RemoteLayout.User}:{RemoteLayout.User} {Q(layout.LiveServerFile)} {Q(layout.JoinNotice)}; mkdir -p {RemoteLayout.LiveKeyDir} && chmod 700 {RemoteLayout.LiveKeyDir}"), "create the key's folder");
+        if (key is not null)
+        {
+            shell.WriteText(layout.LiveKey, System.Text.Json.JsonSerializer.Serialize(endpoint is null
+                ? new Dictionary<string, string> { ["key"] = key } : new Dictionary<string, string> { ["key"] = key, ["endpoint"] = endpoint }) + "\n");
+            Must(shell.Run($"chmod 600 {Q(layout.LiveKey)}"), "protect the key");
+        }
+        Must(shell.Run($"systemctl enable --now --quiet {layout.ReportTimer}"), "start the regular reports");
+    }
+
+    /// <summary>An ordinary server again: nothing more is sent, and the key is deleted.</summary>
+    public void SetNotLive(RemoteLayout layout) =>
+        Must(shell.Run($"systemctl disable --now --quiet {layout.ReportTimer} 2>/dev/null; rm -f {Q(layout.LiveKey)} {Q(layout.LiveServerFile)} {Q(layout.JoinNotice)}"), "stop the reports");
+
+    /// <summary>The worker's own rule (live.js).</summary>
+    public static bool IsLiveServerName(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, "^[a-z0-9][a-z0-9-]{0,39}$");
+    public const int MaxRevision = 1_000_000;
 
     private static string Q(string value) => RemoteShell.Quote(value);
 

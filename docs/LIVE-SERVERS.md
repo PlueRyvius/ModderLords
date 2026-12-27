@@ -1,7 +1,7 @@
 # Live Servers
 
-Status: **plan, designed 2026-12-27 with the maintainer. Nothing is built.** Building starts on the maintainer's
-go-ahead.
+Status: designed 2026-12-27 with the maintainer. **"A server that looks after itself" is built** (it goes first, the
+maintainer's choice); the rest is a plan, and each part starts on the maintainer's go-ahead.
 
 Test servers run by ModderLords that anyone can join from the app. Their mod list changes often, as patches are made,
 and what they log shows how those patches hold up in real play.
@@ -44,8 +44,8 @@ not touched.
 
 ## Pull requests
 
-Five, each from fresh `origin/main` after the one before it has merged. None is stacked. Reviewed on 2026-12-27 for faults
-and for improvements; the results are worked in below.
+Five in all, the last one below built first. Each is made from fresh `origin/main` after the one before it has merged,
+and none is stacked. Reviewed on 2026-12-27 for faults and for improvements; the results are worked in below.
 
 ### 1. Compat files as their own releases
 
@@ -113,28 +113,25 @@ The server guards (`DedicatedServer.ModderLordsCompat`) stay with the app, so a 
 - Serving is not proof that people can join. For a Live Server, join once with the smoke test (`--join-host`) before merging.
 - `docs/HOW-IT-WORKS.md` and `README.md`.
 
-### 5. A server that looks after itself
+### A server that looks after itself: built, and first
 
-For the Linux machine, while the app is closed:
+For the Linux machine, while the app is closed. How it works is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md#a-server-on-a-linux-machine).
 
-- **Restart after a crash**, at most 3 times in 15 minutes, then stay down and alert the maintainer. Not for setup exits,
-  which a retry cannot fix. Start again when the machine reboots. Today a crash or a reboot leaves the server down.
-- **Keep each run's log**, pruned by age. Today only one older log is kept, so a second restart erases the crash.
-- **Send the existing reports, and the logs after a crash without asking**, written in C# on the code the app uses
-  (`ServerSessionWatch`, `ServerReportClient`). One upload per error, because the intake takes 6 a day.
-- **The server's logs are kept whole**: player and character names, Steam ids and addresses stay in, as any online game's
-  server would have them, so a problem can be traced to the player and moment it happened. Only passwords and keys are
-  removed. The logs go to the maintainer alone, as crash logs do today, and nothing public shows who played.
-- **Tell players who never saw the card** (they typed the address into Coop): show the notice in the game on joining, with
-  the revision and what to try.
-- Reports carry the server and its revision, so the dashboard can show each revision beside the one before, per hour played.
-  They stay out of the public crash notes, **clean sessions included**, or the public rates would be wrong the other way.
-- It says whether the server is up and how many are playing, which the tab then shows.
-- The marker and the status need a secret, so nobody else can send them. The worker is deployed first, on the maintainer's
-  word: it refuses fields it does not know.
-- A player's own game behaves as it does today: an anonymous crash report, and logs only after a Yes.
-- `docs/HOW-IT-WORKS.md`, the worker's README, and `README.md`, which promises that logs are never sent without a Yes. Say
-  there that Live Servers are the exception.
+- Every Linux server: starts again after a crash (3 times in 15 minutes) and after a reboot, saves the world when the
+  machine shuts down, and keeps each run's log for 14 days.
+- A Live Server also sends its own reports, its logs after a crash, and whether it is up and how many are playing. Reports
+  carry its name and revision, and stay out of every count about other people's servers.
+- Its logs keep names, Steam ids and addresses (decision 10). They go to the maintainer alone.
+- Players are shown a notice on reaching the map, for those who never saw the card.
+- A player's own game behaves as before: an anonymous crash report, and logs only after a Yes.
+
+To switch a server on, once the workers are deployed (order in `worker/compat-intake/README.md`):
+
+```powershell
+ModderLords.Cli remote live NAME --profile PROFILE --server lab-rat-1 --revision 1 --notice "Test server. Its logs, player names included, go to ModderLords."
+```
+
+Run it again with the next `--revision` at each change. **Update server** will do that later.
 
 ## Before a public listing
 
@@ -145,7 +142,7 @@ For the Linux machine, while the app is closed:
 - [ ] A clear yes from the Retinues author to offering the Coop fork in the app. The upstream repository has no licence file.
 - [ ] A restore of a world from a backup, tried once.
 
-- [ ] A crash and a reboot both bring the server back by themselves.
+- [x] A crash and a reboot both bring the server back by themselves (tried on the test machine, 2026-12-27).
 
 ## Open questions
 
@@ -155,13 +152,9 @@ For the Linux machine, while the app is closed:
 3. **Password.** Proposed: one during the invited stage, none once public.
 4. **Linux hosting in the app** stays hidden and out of release notes. Does a public Live Server change that?
 
-5. **Order.** Pull request 5 could go first. A private server can run today: invited players can get the mod list and address
-   from a share code. The logging would then be in place from the first session, and real use would inform the rest.
-
 ## Assumptions not tested
 
 - A profile can load `ModderLords.Compat` from the mod store on both the player's and the server's side.
-- The reporting code, support zip included, can run on the Linux machine.
 - A small VPS is fast enough for the campaign server.
 
 ## Later

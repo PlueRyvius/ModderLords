@@ -1,0 +1,11 @@
+[Unit]
+Description=Regular reports of a ModderLords Live Server (profile %i)
+
+# Runs whether or not the server does: it says the server is down, and sends again what could not be sent.
+[Timer]
+OnActiveSec=30s
+OnUnitActiveSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

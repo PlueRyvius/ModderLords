@@ -199,4 +199,11 @@ public static class Scripts
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd().Replace("\r\n", "\n");
     }
+
+    /// <summary>The Live Server reporter's files (src/ModderLords.ServerReporter), as built.</summary>
+    public static IReadOnlyList<string> ReporterFiles { get; } = ["ModderLords.ServerReporter.dll", "ModderLords.ServerReporter.runtimeconfig.json"];
+
+    public static Stream OpenReporterFile(string name) =>
+        typeof(Scripts).Assembly.GetManifestResourceStream("ModderLords.Remote.Reporter." + name)
+        ?? throw new InvalidOperationException("Missing embedded reporter file " + name);
 }

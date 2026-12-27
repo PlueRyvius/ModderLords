@@ -88,3 +88,29 @@ CREATE TABLE IF NOT EXISTS report_mismatches (
   PRIMARY KEY (report_id, position)
 );
 CREATE INDEX IF NOT EXISTS report_mismatches_mod ON report_mismatches(mod_id);
+
+-- Live Servers (src/live.js, docs/LIVE-SERVERS.md), the test servers ModderLords runs itself. Their mods change to try
+-- patches out, so their reports are marked here and left out of every count about hosts' servers, and their clean
+-- sessions are counted here instead of in clean_sessions. Safe to run again.
+CREATE TABLE IF NOT EXISTS live_reports (
+  report_id INTEGER PRIMARY KEY REFERENCES reports(id),
+  server TEXT NOT NULL,            -- e.g. lab-rat-1
+  revision INTEGER NOT NULL        -- goes up with each update of the server's mods
+);
+CREATE INDEX IF NOT EXISTS live_reports_server ON live_reports(server, revision);
+CREATE TABLE IF NOT EXISTS live_sessions (
+  day TEXT NOT NULL,               -- YYYY-MM-DD
+  server TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  sessions INTEGER NOT NULL,       -- clean ones
+  seconds INTEGER NOT NULL,        -- all of them together
+  peak_players INTEGER,
+  PRIMARY KEY (day, server, revision)
+);
+CREATE TABLE IF NOT EXISTS live_status (
+  server TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL,
+  state TEXT NOT NULL,             -- up, starting, restarting, stopped or down
+  players INTEGER,                 -- how many are playing, when the server says; never who
+  updated TEXT NOT NULL            -- YYYY-MM-DDTHH:MM:SSZ
+);

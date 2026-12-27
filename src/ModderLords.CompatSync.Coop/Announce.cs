@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using Common;
 using Common.Messaging;
 using Common.Network;
+using LiteNetLib;
 using ModderLords.CompatSync;
 using ModderLords.CompatSync.Coop;
 using ModderLords.CompatSync.Coop.Admin;
@@ -46,6 +49,29 @@ namespace Coop.Core.Server.Services.ModderLordsCompat.Handlers
         }
 
         public void Send(string text) => network.SendAll(new NetworkAnnouncement { Text = text, ProtocolVersion = ProtocolVersion });
+
+        /// <summary>
+        /// The file whose text each player is shown when they reach the map: set by the server's unit on a Linux machine,
+        /// and there only on a Live Server (docs/LIVE-SERVERS.md). Read at each join, so changing it needs no restart.
+        /// </summary>
+        public const string JoinNoticeFileVariable = "MODDERLORDS_JOIN_NOTICE_FILE";
+
+        private const int JoinNoticeMaxLength = 500;
+
+        /// <summary>Shows one player the join notice, when the server has one. Called once their game is on the map.</summary>
+        public void Welcome(NetPeer peer)
+        {
+            try
+            {
+                if (Environment.GetEnvironmentVariable(JoinNoticeFileVariable) is not { Length: > 0 } file || !File.Exists(file)) return;
+                var text = File.ReadAllText(file).Trim();
+                if (text.Length == 0) return;
+                if (text.Length > JoinNoticeMaxLength) text = text.Substring(0, JoinNoticeMaxLength);
+                network.Send(peer, new NetworkAnnouncement { Text = text, ProtocolVersion = ProtocolVersion });
+                Log.Info("join notice sent to a player");
+            }
+            catch (Exception ex) { Log.Warn("join notice not sent: " + ex.Message); }
+        }
 
         public void Dispose()
         {
