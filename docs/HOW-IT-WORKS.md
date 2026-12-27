@@ -164,7 +164,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 |---|---|
 | **Mods** | Every mod on this PC. Tick, order, pick a role (where a mod's code runs), see a compatibility verdict. Drop mod archives on the window to add them. [More](../README.md#mods) |
 | **Saves** | Pick the world to host (**Create new world** makes a new one), or import a world you started in the game. Shows how a save differs from your mods, and keeps automatic backups. [More](../README.md#saves-host-mode) |
-| **Server** | Server name, port, password, Steam visibility, autosave, world generation, crash-report sending, and the switches for the two ModderLords modules (Experimental compatibility is under Advanced). [More](../README.md#server-host-mode) |
+| **Server** | Server name, port, password, Steam visibility, autosave, world generation, the [compat files' version](#which-version-of-the-compat-files), crash-report sending, and the switches for the two ModderLords modules (Experimental compatibility is under Advanced). [More](../README.md#server-host-mode) |
 | **Host** | Running the server day to day: campaign time, scheduled restarts, gameplay rules and mod presets. [Below](#the-host-tab) |
 | **Gameplay** | Coop's own `mod-config.json`: difficulty, fast forward, cheats, and so on. [More](../README.md#gameplay-host-mode) |
 | **Mod settings** | Every mod's settings on the server, changed live or ahead of the next launch. [More](../README.md#mod-settings-host-side-live-or-offline) |
@@ -443,15 +443,19 @@ Two small in-game modules ship with ModderLords:
   by hand.
 
   A player's copy only updates when they start the game from ModderLords (Play or Launch client). Their ModderLords
-  must also be the same version as the host's: a newer ModderLords ships a newer ModderLords Compat, and Coop refuses
+  must also have the host's version of ModderLords Compat: a newer ModderLords ships a newer one, and Coop refuses
   the join when the versions differ.
 
-  **Updates itself to join.** When Coop refuses a game started from ModderLords because the server has a newer
-  ModderLords Compat (or co-op compat module), ModderLords closes the game, installs the server's version and starts
-  the game again. If this ModderLords does not have that version yet, it updates itself to the latest release first,
-  then starts the game. Join the server again from the game's server list. If the server's copy is older, nothing
-  changes, and the status bar says the host should update. The host's Console also says which copy differed.
-  Dropping the player's logs onto ModderLords says the same.
+  **Updates itself to join.** When Coop refuses a game started from ModderLords because the server has another version of
+  ModderLords Compat (or of a co-op compat module), ModderLords closes the game, gets the server's version, newer or
+  older, and starts the game again. Join the server again from the game's server list. The profile remembers that
+  version, so the next start is not refused; it shows under
+  [Compat files](#which-version-of-the-compat-files) on the **Server** tab.
+  - If that version was not released on its own, ModderLords updates itself to the latest release when the server's is
+    newer. When it is older, nothing changes, and the status bar says the host should update.
+  - While you host from the same profile, your game follows your own server, so the choice is not changed.
+  - The game must have ModderLords Compat already: without it, nothing tells ModderLords what the server wants.
+  - The host's Console also says which copy differed. Dropping the player's logs onto ModderLords says the same.
 
 When a player makes a new character on a server that is already running, ModderLords Compat runs the setup steps
 mods declare for a new player on the server too, once, using the server's settings. Before, a player who joined a
@@ -467,6 +471,28 @@ its mod: Coop can then refuse players even though their mods match, with a messa
 decision type … but the server does not", and the world is saved without the mod's own data. ModderLords warns about it
 in the Console when the server starts, and again when a player is refused over it, naming the mod and the role to
 set. To fix it, set the role back, and load a save backup from before the change.
+
+### Which version of the compat files?
+<!-- help-tab: Server -->
+<!-- help-keywords: compat files, compat version, newest, older version, go back, roll back, downgrade, bundled, version differs, refused, test build, withdrawn -->
+
+Fixes to ModderLords Compat and the co-op compat modules can come out between ModderLords versions. **Compat files** on
+the **Server** tab picks the version this profile uses, one box per module. A co-op compat module is listed when its mod
+is ticked.
+
+- **The one that came with ModderLords** is the default. Leave it there unless you need something else: players who start
+  the game outside ModderLords can't get another version by themselves, and Coop would refuse them.
+- **Newest** follows the releases: each server start gets the newest one that isn't a test build. Without a
+  connection, the server starts with the newest one already on this PC, and the Console says so.
+- **A version** stays on that one, to try a fix or to go back to the last good one. If it can't be downloaded, the
+  server doesn't start, because with another version players would be refused.
+
+A change applies at the next server start. Players who start the game from ModderLords get the server's version by
+themselves. **Also export ModderLords.Compat to** on the Host tab copies the chosen version too.
+
+**Going back a version:** the module keeps data in the world. When the save was last played with a newer version than
+this launch would use, ModderLords asks before it starts the server. A scheduled restart doesn't ask; the Console has
+the warning. It isn't checked for a server on a Linux machine, whose saves are not on this PC.
 
 ## The Host tab
 <!-- help-tab: Host -->
@@ -1464,13 +1490,20 @@ file, SHA-256, the ModderLords versions it works with, and whether it is a test 
 fetched between releases like the compatibility database. A downloaded list is refused if it drops a release this
 ModderLords already knows, changes its SHA-256, or takes back a withdrawal.
 
-- **The app has no control for this yet.** `ModderLords.Cli compat list`, `compat get` and `compat use` work with them. The
-  Live Servers tab and a choice on the Server tab come later ([LIVE-SERVERS.md](LIVE-SERVERS.md)).
+- **Choosing:** **Compat files** on the Server tab, or `ModderLords.Cli compat list`, `compat get` and `compat use`. The Live
+  Servers tab comes later ([LIVE-SERVERS.md](LIVE-SERVERS.md)).
 - **Where they are kept:** `%LOCALAPPDATA%\ModderLords\compat-releases\<Id>\<version>\<Id>`, apart from the mod store. A
   file that does not match its listed SHA-256 is refused, also one given by hand.
-- **A profile chooses a version** in `CompatVersions`. With no choice, it uses the copy that came with ModderLords. A choice
-  that is not on this PC, or does not work with this ModderLords, stops the launch: another version in its place would get
-  players refused without a reason they can see. A withdrawn one still starts, with a warning.
+- **A profile chooses a version**, or `newest`, in `CompatVersions`. With no choice, it uses the copy that came with
+  ModderLords. `CompatReleaseStore.DownloadChosenAsync` gets what is missing before each launch. A chosen version that is
+  still not on this PC, or does not work with this ModderLords, stops the launch: another version in its place would get
+  players refused without a reason they can see. A withdrawn one still starts, with a warning. `newest` never stops it: it
+  falls back to the newest one here.
+- **A refused join** (`ClientUpdateRequest.Switch`) sets the player's choice to the server's version, when it is listed
+  and works with this ModderLords. A choice that already equals the server's version is not tried again, so the game
+  cannot restart in a loop.
+- **Older than the save:** `LaunchSession.OlderThanSave` compares the versions the game wrote in the save's header with the
+  ones the launch would use.
 - **The game** loads the chosen folder through its private view, so the copy in the game's Modules folder, which every
   profile shares, stays as it is. **Launch client** uses the versions the server runs.
 - **The server** runs its own copy, `%LOCALAPPDATA%\ModderLords\compat-host\<profile>\ModderLords.Compat`, because

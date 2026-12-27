@@ -1,7 +1,7 @@
 # Live Servers
 
-Status: designed 2026-12-27 with the maintainer. **"A server that looks after itself" and "Compat files as their
-own releases" are built** (no compat release is published yet); the rest is a plan, and each part starts on the maintainer's go-ahead.
+Status: designed 2026-12-27 with the maintainer. **"A server that looks after itself", "Compat files as their
+own releases" and "The Compat files choice" are built** (no compat release is published yet); the rest is a plan, and each part starts on the maintainer's go-ahead.
 
 Test servers run by ModderLords that anyone can join from the app. Their mod list changes often, as patches are made,
 and what they log shows how those patches hold up in real play.
@@ -70,7 +70,7 @@ The server guards (`DedicatedServer.ModderLordsCompat`) stay with the app, so a 
 - **Releases go in a repository of their own.** The app updater reads this one's `releases/latest`, so a compat release here
   could hide app updates.
 
-### 2. The Compat files choice, for every host
+### 2. The Compat files choice, for every host: built
 
 - **Server** tab, **Compat files**, saved with the profile:
   - **The one that came with ModderLords**: the default, and what happens today;
@@ -82,8 +82,8 @@ The server guards (`DedicatedServer.ModderLordsCompat`) stay with the app, so a 
   the next launch is not refused again.
   - It needs `ModderLords.Compat` in the player's game, which leaves the note. In 29 of the 44 reported mismatches over
     it, the player did not have it at all (2026-12-03 to 12-27).
-- The compat version is recorded for each save, and hosting it with an older one warns first: the module keeps data in the
-  world.
+- The game records the compat version in each save, and hosting it with an older one warns first: the module keeps data
+  in the world.
 - `docs/HOW-IT-WORKS.md` and `README.md`.
 
 ### 3. The Live Servers tab

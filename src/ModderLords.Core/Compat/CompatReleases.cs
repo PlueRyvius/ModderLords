@@ -209,13 +209,17 @@ public static class CompatReleaseStore
     public static string Root => Path.Combine(ProfileStore.RootDir, "compat-releases");
 
     /// <summary>The unpacked copy of a version, or null when it is not on this PC.</summary>
-    public static DiscoveredModule? Installed(string module, string version)
+    public static DiscoveredModule? Installed(string module, string version) =>
+        Installed(module).FirstOrDefault(m => SaveHeaderReader.VersionsEqual(m.Version, version));
+
+    /// <summary>Every release of a module on this PC.</summary>
+    public static IReadOnlyList<DiscoveredModule> Installed(string module)
     {
         var dir = Path.Combine(Root, DownloadedMods.Safe(module));
-        if (!Directory.Exists(dir)) return null;
+        if (!Directory.Exists(dir)) return [];
         return Directory.EnumerateDirectories(dir).Where(v => !Path.GetFileName(v).StartsWith('.'))
             .Select(v => ModuleCatalog.TryParse(Path.Combine(v, DownloadedMods.Safe(module)), ModuleSourceKind.Custom, out _))
-            .FirstOrDefault(m => m is not null && m.Id.Equals(module, StringComparison.OrdinalIgnoreCase) && SaveHeaderReader.VersionsEqual(m.Version, version));
+            .OfType<DiscoveredModule>().Where(m => m.Id.Equals(module, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     public static bool Holds(string folder) => Path.GetFullPath(folder).StartsWith(Path.GetFullPath(Root).TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
@@ -233,6 +237,62 @@ public static class CompatReleaseStore
             ?? await DownloadedMods.InstallAsync(new VerifiedMod { Id = release.Module, Version = release.Version, GitHub = release.GitHub }, http, progress, ct, Root, localZip);
     }
 
+    /// <summary>The choice that follows the releases: whatever is newest when the server or game starts.</summary>
+    public const string Newest = "newest";
+
+    /// <summary>The folder that holds compat\, when it is not the exe's own (the CLI's --bundle-root).</summary>
+    public static string? BundledRoot { get; set; }
+
+    /// <summary>The copy that came with ModderLords, or null when this build carries none.</summary>
+    public static DiscoveredModule? Bundled(string module)
+    {
+        var dir = Path.Combine(BundledRoot ?? AppContext.BaseDirectory, "compat", module);
+        return File.Exists(Path.Combine(dir, "SubModule.xml")) ? ModuleCatalog.TryParse(dir, ModuleSourceKind.Custom, out _) : null;
+    }
+
+    /// <summary>The release Newest means now, or null when the copy that came with ModderLords is at least as new.</summary>
+    public static CompatRelease? NewestFor(string module, CompatReleasesFile index) =>
+        index.Newest(module, CompatReleases.Running) is { } r && SaveHeaderReader.CompareVersions(r.Version, Bundled(module)?.Version) > 0 ? r : null;
+
+    /// <summary>The releases a profile's choices need that are not on this PC and can be downloaded.</summary>
+    public static IReadOnlyList<CompatRelease> Missing(Profile profile)
+    {
+        if (profile.CompatVersions is null) return [];
+        var index = CompatReleases.Current;
+        return CompatReleases.Modules.Select(m => profile.CompatVersionOf(m) switch
+            {
+                null => null,
+                Newest => NewestFor(m, index),
+                var version => index.Find(m, version),
+            })
+            .OfType<CompatRelease>().Where(r => r.Problem(CompatReleases.Running) is null && Installed(r.Module, r.Version) is null).ToList();
+    }
+
+    /// <summary>
+    /// Before a launch: downloads what the profile's choices need. Never throws for a failed download; it is in the
+    /// messages, and <see cref="Chosen"/> then decides whether the launch can go on without it.
+    /// </summary>
+    /// <param name="refresh">Read the list of releases from the repository first (a server start; the app also does it at its own start).</param>
+    public static async Task<IReadOnlyList<string>> DownloadChosenAsync(Profile profile, HttpClient http, bool refresh, CancellationToken ct = default)
+    {
+        var messages = new List<string>();
+        if (profile.CompatVersions is null) return messages;
+        if (refresh) await CompatReleasesRemote.Default.RefreshAsync(http, CompatReleases.ReadBundled(CompatReleases.BundledPath), ct);
+        foreach (var r in Missing(profile))
+        {
+            try
+            {
+                await InstallAsync(r, http, ct: ct);
+                messages.Add($"downloaded {r.Module} {r.Version}");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                messages.Add($"WARNING could not download {r.Module} {r.Version}: {ex.Message}");
+            }
+        }
+        return messages;
+    }
+
     /// <summary>
     /// The copy a profile's choice (<see cref="Profile.CompatVersions"/>) loads: null with no problem when it uses the
     /// one that came with ModderLords, null with one when its choice cannot be used here.
@@ -242,13 +302,26 @@ public static class CompatReleaseStore
     {
         problem = note = null;
         if (profile.CompatVersionOf(module) is not { } version) return null;
-        var release = CompatReleases.Current.Find(module, version);
+        var index = CompatReleases.Current;
+        if (version == Newest)
+        {
+            // Without a connection: the newest one already here, so a server that ran yesterday starts today.
+            var wanted = NewestFor(module, index);
+            var best = index.Releases.Where(r => r.Module.Equals(module, StringComparison.OrdinalIgnoreCase) && !r.Test && r.Problem(CompatReleases.Running) is null
+                    && SaveHeaderReader.CompareVersions(r.Version, Bundled(module)?.Version) > 0)
+                .OrderByDescending(r => r.Version, Comparer<string>.Create(SaveHeaderReader.CompareVersions))
+                .Select(r => Installed(module, r.Version)).FirstOrDefault(m => m is not null);
+            if (wanted is not null && !SaveHeaderReader.VersionsEqual(best?.Version, wanted.Version))
+                note = $"{module} {wanted.Version} is the newest and is not on this PC yet; without it, {best?.Version ?? Bundled(module)?.Version ?? "none"} is used";
+            return best;
+        }
+        var release = index.Find(module, version);
         // One that no longer works with this ModderLords cannot be used; a withdrawn one still can, since a world may
         // be running on it, but the host has to hear about it.
         if (release is not null && !release.Fits(CompatReleases.Running)) { problem = (release.Withdrawn is null ? release.Problem(CompatReleases.Running) : $"{module} {version} does not work with this ModderLords") + ". Choose another version for this profile."; return null; }
         if (Installed(module, version) is not { } copy)
         {
-            problem = $"This profile uses {module} {version}, which is not on this PC. Get it first, or choose another version for this profile.";
+            problem = $"This profile uses {module} {version}, which is not on this PC. ModderLords downloads it at launch. If that failed, check your internet connection or choose another version for this profile.";
             return null;
         }
         if (release?.Withdrawn is { } why) note = $"WARNING {module} {version} was withdrawn: {why}. Choose another version for this profile.";

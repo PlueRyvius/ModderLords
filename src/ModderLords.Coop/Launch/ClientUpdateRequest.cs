@@ -50,6 +50,29 @@ public static class ClientUpdateRequest
     }
 
     /// <summary>
+    /// The versions to put in the player's profile so the join works: module to the server's version, or to null for the
+    /// one that came with ModderLords. Null when that cannot fix it (a version this PC cannot get, or one the profile is
+    /// on already), or when nothing has to be chosen; <see cref="Decide"/> then says what to do.
+    /// </summary>
+    /// <param name="canGet">Whether a version is a listed release that this ModderLords can use.</param>
+    public static IReadOnlyDictionary<string, string?>? Switch(Note note, Func<string, string?> bundledVersion, Func<string, string?> chosenVersion,
+        Func<string, string, bool> canGet)
+    {
+        var switches = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in note.Modules.Where(m => m.Client is null || !SaveHeaderReader.VersionsEqual(m.Server, m.Client)))
+        {
+            var chosen = chosenVersion(m.Id);
+            if (chosen is not null && SaveHeaderReader.VersionsEqual(chosen, m.Server)) return null;
+            // The game's own copy is brought up to the one ModderLords carries, never down to it.
+            var bundled = SaveHeaderReader.VersionsEqual(bundledVersion(m.Id), m.Server)
+                && (chosen is not null || m.Client is null || SaveHeaderReader.CompareVersions(m.Client, m.Server) < 0);
+            if (!bundled && !canGet(m.Id, m.Server)) return null;
+            switches[m.Id] = bundled ? null : m.Server;
+        }
+        return switches.Any(s => s.Value is not null || chosenVersion(s.Key) is not null) ? switches : null;
+    }
+
+    /// <summary>
     /// What to do, given the version of each module this ModderLords carries (null when it carries none). Any module
     /// the server has newer than this ModderLords means an update; else any it has newer than the game means a reinstall.
     /// </summary>

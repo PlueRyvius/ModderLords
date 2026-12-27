@@ -246,6 +246,101 @@ public sealed class CompatReleasesTests : IDisposable
         Assert.NotNull(CompatReleaseStore.Installed(Sync, "v0.2.0"));
     }
 
+    // ---- newest -------------------------------------------------------------------------------------------------
+
+    /// <summary>Serves a release's own zip for its download address, and nothing else.</summary>
+    private sealed class Hub(params (string Zip, CompatRelease Release)[] releases) : HttpMessageHandler
+    {
+        public int Downloads;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var hit = releases.FirstOrDefault(r => request.RequestUri!.ToString().EndsWith($"/{r.Release.GitHub.Tag}/a.zip"));
+            if (hit.Zip is null) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            Downloads++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(File.ReadAllBytes(hit.Zip)) });
+        }
+    }
+
+    private (string Zip, CompatRelease Release) Listed(string version, bool test = false)
+    {
+        var p = Package(version);
+        p.Release.GitHub.Tag = version;
+        p.Release.Test = test;
+        CompatReleases.Override!.Releases.Add(p.Release);
+        return p;
+    }
+
+    [Fact]
+    public async Task Newest_follows_the_releases_and_never_takes_a_test_build()
+    {
+        var hub = new Hub(Listed("v900.0.1"), Listed("v900.0.2"), Listed("v900.0.3", test: true));
+        var profile = Choosing(CompatReleaseStore.Newest);
+        Assert.Equal("v900.0.2", Assert.Single(CompatReleaseStore.Missing(profile)).Version);
+        var messages = await CompatReleaseStore.DownloadChosenAsync(profile, new HttpClient(hub), refresh: false);
+        Assert.Contains("downloaded", Assert.Single(messages));
+        Assert.Equal("v900.0.2", LaunchSession.LocateFor(profile, Sync)!.Version);
+        Assert.Empty(await CompatReleaseStore.DownloadChosenAsync(profile, new HttpClient(hub), refresh: false));
+        Assert.Equal(1, hub.Downloads);
+        Assert.Equal(CompatReleaseStore.Newest, profile.CompatVersionOf(Sync));   // it keeps following
+    }
+
+    [Fact]
+    public async Task Newest_without_a_connection_uses_the_newest_one_already_here_and_says_so()
+    {
+        var first = Listed("v900.0.1");
+        var profile = Choosing(CompatReleaseStore.Newest);
+        await CompatReleaseStore.DownloadChosenAsync(profile, new HttpClient(new Hub(first)), refresh: false);
+        Listed("v900.0.2");
+        Assert.StartsWith("WARNING", Assert.Single(await CompatReleaseStore.DownloadChosenAsync(profile, new HttpClient(new Hub()), refresh: false)));
+        Assert.Equal("v900.0.1", CompatReleaseStore.Chosen(profile, Sync, out var problem, out var note)!.Version);
+        Assert.Null(problem);
+        Assert.Contains("v900.0.2 is the newest", note);
+        // Withdrawn since: not used, even though it is here.
+        first.Release.Withdrawn = "loses saves";
+        Assert.Null(CompatReleaseStore.Chosen(profile, Sync, out problem, out _));
+        Assert.Null(problem);
+    }
+
+    [Fact]
+    public void Newest_is_the_one_that_came_with_ModderLords_when_no_release_is_newer()
+    {
+        CompatReleaseStore.BundledRoot = Path.Combine(_root, "app");
+        try
+        {
+            Module(Path.Combine(_root, "app", "compat", Sync), Sync, "v0.1.70");
+            Listed("v0.1.69");
+            var profile = Choosing(CompatReleaseStore.Newest);
+            Assert.Empty(CompatReleaseStore.Missing(profile));
+            Assert.Null(CompatReleaseStore.Chosen(profile, Sync, out var problem, out var note));
+            Assert.Null(problem);
+            Assert.Null(note);
+            Assert.Equal("v0.1.70", LaunchSession.LocateFor(profile, Sync)!.Version);
+        }
+        finally { CompatReleaseStore.BundledRoot = null; }
+    }
+
+    [Fact]
+    public async Task A_save_played_with_newer_compat_files_is_noticed_and_an_equal_or_older_one_is_not()
+    {
+        var profile = await HostOn("v0.2.0");
+        Core.Saves.SaveHeader Save(string v) => new("w.sav", [Sync], new Dictionary<string, string> { [Sync] = v }, "", "", "", 0, DateTime.UtcNow, 1);
+        var older = Assert.Single(LaunchSession.OlderThanSave(profile, Save("v0.2.1.0")));
+        Assert.Equal((Sync, "v0.2.1.0", "v0.2.0"), older);
+        Assert.Empty(LaunchSession.OlderThanSave(profile, Save("v0.2.0.0")));
+        Assert.Empty(LaunchSession.OlderThanSave(profile, Save("v0.1.9.0")));
+        Assert.Empty(LaunchSession.OlderThanSave(profile, null));
+    }
+
+    [Fact]
+    public async Task The_shared_folder_gets_the_version_the_server_uses()
+    {
+        var profile = await HostOn("v0.2.0");
+        profile.CompatExportFolder = Path.Combine(_root, "shared");
+        Assert.Contains("v0.2.0", ClientModuleInstaller.Export(profile));
+        Assert.Null(ClientModuleInstaller.Export(profile));
+        Assert.Equal("v0.2.0", File.ReadAllText(Path.Combine(_root, "shared", Sync, "bin", "Win64_Shipping_Client", "code.dll")));
+    }
+
     // ---- the player's game ---------------------------------------------------------------------------------------
 
     private Profile Player(string? version)

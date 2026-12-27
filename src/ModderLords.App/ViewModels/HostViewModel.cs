@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ModderLords.Core.Compat;
 using ModderLords.Core.Export;
 using ModderLords.Core.Launch;
 using ModderLords.Coop.Launch;
@@ -195,6 +196,7 @@ public partial class HostViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Profile));
         RefreshServerLocations();
+        RefreshCompatChoices();
         _ = ReattachIfRunningAsync();
         LiveSettings.Log ??= s => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, "[ModderLords] " + s));
         try { LiveSettings.OnProfileSelected(Profile.Name); }
@@ -1076,6 +1078,18 @@ public partial class HostViewModel : ObservableObject
                 return launchProfile;
             }
 
+            if (!attach)
+            {
+                await DownloadCompatChoicesAsync(launchProfile);
+                // Not again after Coop's terms were accepted. A Linux machine's saves are not on this PC to look at.
+                if (!eulaAccepted && remote is null && !await ConfirmOlderCompat(launchProfile))
+                {
+                    Status = Loc.T("Not launched.");
+                    IsRunning = false;
+                    return launchProfile;
+                }
+            }
+
             Status = Loc.T("Preparing…");
             var prepared = await Task.Run(() => LaunchSession.Prepare(launchProfile, allowWorldCreation: autoCreateWorld, experimentalCompat: experimentalCompat));
             if (eulaAccepted) prepared = CoopEula.Accepting(prepared);
@@ -1467,7 +1481,7 @@ public partial class HostViewModel : ObservableObject
         if (!serverRequiresIt && !ClientProfile.SettingsSync && !alreadyThere) return;
 
         var r = ClientModuleInstaller.Ensure(gameRoot);
-        if (ClientModuleInstaller.Export(ClientProfile.CompatExportFolder) is { } exported) AddLine(LogCategory.Tool, "[ModderLords] " + exported);
+        if (ClientModuleInstaller.Export(ClientProfile) is { } exported) AddLine(LogCategory.Tool, "[ModderLords] " + exported);
         switch (r.Outcome)
         {
             case ClientModuleInstaller.InstallOutcome.Installed:
@@ -1570,7 +1584,7 @@ public partial class HostViewModel : ObservableObject
         Profile.CompatExportFolder = folder;
         OnPropertyChanged(nameof(Profile));
         ProfileStore.Save(Profile);
-        if (ClientModuleInstaller.Export(folder) is { } exported) AddLine(LogCategory.Tool, "[ModderLords] " + exported);
+        if (ClientModuleInstaller.Export(Profile) is { } exported) AddLine(LogCategory.Tool, "[ModderLords] " + exported);
         Status = folder.Length == 0 ? Loc.T("ModderLords.Compat export turned off.") : Loc.T("ModderLords.Compat is exported to ") + folder;
     }
 
@@ -2260,6 +2274,59 @@ public partial class HostViewModel : ObservableObject
             await LaunchFlow(newWorld: false, attach: true);
             return;
         }
+    }
+
+    // ---- compat files --------------------------------------------------------------------------------------
+
+    /// <summary>A row per module of ModderLords' own that this profile's server runs; see <see cref="CompatChoice"/>.</summary>
+    public ObservableCollection<CompatChoice> CompatChoices { get; } = new();
+
+    /// <summary>
+    /// ModderLords.Compat always; a mod's co-op compat module when the mod is ticked, or the profile has a version of it
+    /// chosen. Called when a profile opens, when the Server tab is shown and when a newer list of releases came in.
+    /// </summary>
+    internal void RefreshCompatChoices()
+    {
+        var index = CompatReleases.Current;
+        var ticked = Main.Mods.Where(r => r.Enabled).Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var companions = LaunchSession.CompanionModules.Where(c => ticked.Contains(c.Key) || Profile.CompatVersionOf(c.Value) is not null).Select(c => c.Value);
+        CompatChoices.Clear();
+        foreach (var id in companions.Prepend(LaunchSession.SyncModuleId))
+            CompatChoices.Add(new CompatChoice(Profile, id, index, () => { Main.IsDirty = true; InvalidatePreview(); }));
+    }
+
+    /// <summary>Downloads the versions the profile chose, and says in the Console what it got or could not get.</summary>
+    private async Task DownloadCompatChoicesAsync(Profile launchProfile)
+    {
+        if (launchProfile.CompatVersions is null) return;
+        Status = Loc.T("Getting the compat files…");
+        foreach (var m in await Task.Run(() => CompatReleaseStore.DownloadChosenAsync(launchProfile, CompatHttp, refresh: true)))
+            AddLine(m.StartsWith("WARNING", StringComparison.Ordinal) ? LogCategory.Warning : LogCategory.Tool, "[ModderLords] " + m);
+        RefreshCompatChoices();
+    }
+
+    internal static readonly System.Net.Http.HttpClient CompatHttp = new() { Timeout = TimeSpan.FromMinutes(1) };
+
+    /// <summary>
+    /// Asks before a world is loaded with older compat files than it was last saved with. True to go on. A scheduled
+    /// restart is not asked (nobody may be there); it goes on, and the Console has the warning.
+    /// </summary>
+    private async Task<bool> ConfirmOlderCompat(Profile launchProfile)
+    {
+        if (string.IsNullOrWhiteSpace(launchProfile.SaveName)) return true;
+        var older = await Task.Run(() =>
+        {
+            var path = SavePreparer.SavePath(LaunchSession.ResolvePaths(launchProfile), launchProfile.SaveName);
+            return LaunchSession.OlderThanSave(launchProfile, File.Exists(path) ? SaveHeaderReader.TryRead(path, out _) : null);
+        });
+        if (older.Count == 0) return true;
+        var list = string.Join("\n", older.Select(o => Loc.F("  {0}: the save has {1}, this launch uses {2}", o.Module, o.Save, o.Launch)));
+        AddLine(LogCategory.Warning, $"[ModderLords] the save '{launchProfile.SaveName}' was last played with newer compat files: "
+            + string.Join(", ", older.Select(o => $"{o.Module} {o.Save} (this launch uses {o.Launch})")));
+        if (_restarting) return true;
+        return MessageBox.Show(
+            Loc.F("The save '{0}' was last played with newer compat files than this launch uses:\n\n{1}\n\nThey keep data in the world, and an older version may not read it. You can choose the version under Compat files on the Server tab.\n\nLaunch anyway?", launchProfile.SaveName, list),
+            Loc.T("Compat files"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
     }
 
     // ---- where the server runs ---------------------------------------------------------------------------

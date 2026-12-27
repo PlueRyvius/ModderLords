@@ -450,6 +450,7 @@ switch (cmd)
         if (ModderLords.Core.Launch.ClientLauncher.IsClientRunning()) { Console.Error.WriteLine("Bannerlord is already running; close it first."); return 2; }
         if (profile.Server.Password.Length > 0) { Console.Error.WriteLine("This server has a password, and Coop's automatic join cannot send one. Clear it for the test."); return 2; }
 
+        await CompatCommands.DownloadChosenAsync(profile);
         var prepared = LaunchSession.Prepare(profile);
         foreach (var m in prepared.Messages) Console.WriteLine("[ModderLords] " + m);
         // Installed before the client plan, as the app does: the plan compares the client's copy with the server's, so a
