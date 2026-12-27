@@ -58,7 +58,7 @@ public sealed record SmokeOptions
 
     public string CoopClientLog => Path.Combine(ClientLauncher.ClientBin(GameRoot), "Coop_client.log");
     public string CompatClientLog { get; init; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Mount and Blade II Bannerlord", "Configs", "ModLogs", "ModderLords.Compat-client.log");
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Mount and Blade II Bannerlord", "Configs", "ModLogs", "ModderLords.Compat-client" + TestLane.Suffix + ".log");
     public string EngineLogsDir { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Mount and Blade II Bannerlord", "logs");
     public string CrashesDir { get; init; } = Path.Combine(
@@ -183,7 +183,7 @@ public sealed class SmokeRunner
         {
             await Delay(1000, cancel);
             var now = DateTimeOffset.Now;
-            foreach (var line in coopLog.ReadNew()) Locked(() => _observer.ObserveCoopClient(line, now));
+            foreach (var line in CoopLines(coopLog, client.Id)) Locked(() => _observer.ObserveCoopClient(line, now));
             foreach (var line in compatLog.ReadNew()) Locked(() => _observer.ObserveCompatClient(line, now));
             Locked(() => _observer.Tick(now));
             var stage = Locked(() => _observer.Stage);
@@ -307,7 +307,7 @@ public sealed class SmokeRunner
         else if (!client.HasExited) notes.Add("The game was left running (as asked, or for the next suite); engine_config.txt stays read-only until it closes (Coop's auto-join does that).");
         if (client.HasExited) notes.Add(config.Restore());
         await Task.Delay(1500, CancellationToken.None);
-        foreach (var line in coopLog.ReadNew()) Locked(() => _observer.ObserveCoopClient(line, DateTimeOffset.Now));
+        foreach (var line in CoopLines(coopLog, client.Id)) Locked(() => _observer.ObserveCoopClient(line, DateTimeOffset.Now));
         foreach (var line in compatLog.ReadNew()) Locked(() => _observer.ObserveCompatClient(line, DateTimeOffset.Now));
 
         var engineErrorsFile = Path.Combine(_options.EngineLogsDir, $"rgl_log_errors_{client.Id}.txt");
@@ -390,8 +390,40 @@ public sealed class SmokeRunner
         catch (UnauthorizedAccessException) { return -1; }
     }
 
+    private LogTail? _ownCoopLog;
+    private int _ownCoopPid, _lineOwner;
+
+    /// <summary>
+    /// The game's new Coop log lines. In a test lane another lane's game may hold Coop_client.log: Coop then logs this
+    /// one to Coop_client_&lt;pid&gt;.log, and lines in the shared name are taken only when they carry this game's pid.
+    /// </summary>
+    private IEnumerable<string> CoopLines(LogTail shared, int pid)
+    {
+        if (!TestLane.Active) return shared.ReadNew();
+        if (_ownCoopPid != pid)
+        {
+            _ownCoopPid = pid;
+            _ownCoopLog = new LogTail(Path.Combine(ClientLauncher.ClientBin(_options.GameRoot), $"Coop_client_{pid}.log"), fromStart: !_options.ClientAlreadyRunning);
+        }
+        var mine = LinesOf(shared.ReadNew(), pid, ref _lineOwner);
+        return mine.Concat(_ownCoopLog!.ReadNew());
+    }
+
+    /// <summary>The lines a process wrote. A line with no "[(pid)" of its own belongs to the one before it.</summary>
+    internal static List<string> LinesOf(IEnumerable<string> lines, int pid, ref int owner)
+    {
+        var mine = new List<string>();
+        foreach (var line in lines)
+        {
+            if (line.StartsWith("[(", StringComparison.Ordinal) && line.IndexOf(')') is > 2 and var end && int.TryParse(line[2..end], out var by)) owner = by;
+            if (owner == pid) mine.Add(line);
+        }
+        return mine;
+    }
+
     private static Process? Relaunched(DateTimeOffset since)
     {
+        if (TestLane.Active) return null;   // the newest game may be another lane's
         foreach (var p in Process.GetProcessesByName("Bannerlord"))
         {
             try { if (!p.HasExited && p.StartTime >= since.LocalDateTime.AddSeconds(-1)) return p; }

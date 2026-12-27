@@ -37,6 +37,11 @@ public sealed class LaunchPlan
     /// <summary>Save to auto-load via /coopsave. Null = whatever server-config.json says.</summary>
     public string? SaveName { get; init; }
     public string? Password { get; init; }
+    /// <summary>
+    /// Leave the save and password to server-config.json. A test lane needs it: with /coopsave Coop's server listens on
+    /// UDP 4200 whatever port the file says.
+    /// </summary>
+    public bool ServeFromConfigFile { get; init; }
     public ServerVisibility? Visibility { get; init; }
     public IReadOnlyDictionary<string, string> ExtraEnvironment { get; init; } = new Dictionary<string, string>();
 
@@ -49,6 +54,7 @@ public sealed class LaunchPlan
         Region = Region,
         SaveName = SaveName,
         Password = Password,
+        ServeFromConfigFile = ServeFromConfigFile,
         Visibility = Visibility,
         ExtraEnvironment = new Dictionary<string, string>(ExtraEnvironment, StringComparer.OrdinalIgnoreCase) { [name] = value },
     };
@@ -58,8 +64,8 @@ public sealed class LaunchPlan
     public IReadOnlyList<string> Arguments()
     {
         var args = new List<string> { "TaleWorlds.Starter.DotNetCore.dll", ModuleToken, "/dedicatedcustomserver", EnginePort.ToString(), Region, "0" };
-        if (SaveName is not null) { args.Add("/coopsave"); args.Add(SaveName); }
-        if (!string.IsNullOrEmpty(Password)) { args.Add("/cooppassword"); args.Add(Password); }
+        if (SaveName is not null && !ServeFromConfigFile) { args.Add("/coopsave"); args.Add(SaveName); }
+        if (!string.IsNullOrEmpty(Password) && !ServeFromConfigFile) { args.Add("/cooppassword"); args.Add(Password); }
         if (Visibility is { } v)
         {
             args.Add("/coopvisibility");

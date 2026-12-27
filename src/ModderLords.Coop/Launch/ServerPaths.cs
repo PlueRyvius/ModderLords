@@ -84,7 +84,7 @@ public sealed record ServerPaths(string DedicatedServerRoot, string DataDir, str
 
     public static ServerPaths Create(string dedicatedServerRoot, string? dataDir = null, string? coopDataDir = null)
     {
-        coopDataDir ??= DefaultCoopDataDir();
+        coopDataDir ??= TestLane.Active ? Path.Combine(ProfileStore.RootDir, "CoopData") : DefaultCoopDataDir();
         dataDir ??= Path.Combine(coopDataDir, "DedicatedServer");
         return new ServerPaths(Path.GetFullPath(dedicatedServerRoot), Path.GetFullPath(dataDir), Path.GetFullPath(coopDataDir));
     }

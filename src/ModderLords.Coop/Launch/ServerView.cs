@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
+using ModderLords.Core.Launch;
 using ModderLords.Core.Overlay;
 using ModderLords.Core.Profiles;
 
@@ -22,7 +23,7 @@ public static class ServerView
 
     /// <summary>The paths to launch with: unchanged, or pointing at a view when the server's drive needs one.</summary>
     public static ServerPaths For(ServerPaths paths) => For(paths, ProfileStore.ServerViewsDir,
-        Environment.GetEnvironmentVariable(ForceVariable) == "1");
+        TestLane.Active || Environment.GetEnvironmentVariable(ForceVariable) == "1");
 
     /// <summary>As above, with the views folder and the override supplied (tests).</summary>
     public static ServerPaths For(ServerPaths paths, string viewsDir, bool force)
@@ -36,7 +37,7 @@ public static class ServerView
     {
         if (paths.ViewRoot is not { } view) return null;
         var why = Junction.SupportedAt(paths.StockModulesRoot)
-            ? $"{ForceVariable} is set"
+            ? TestLane.Active ? $"this is test lane {TestLane.Number}" : $"{ForceVariable} is set"
             : $"the dedicated server is on a drive that cannot hold links ({DriveLabel(paths.DedicatedServerRoot)})";
         return $"{why}, so the server runs from a private view at {view}. Nothing is copied and the installation is not changed.";
     }

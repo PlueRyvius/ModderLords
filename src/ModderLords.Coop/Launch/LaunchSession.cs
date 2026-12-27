@@ -654,6 +654,7 @@ public sealed class LaunchSession
             SaveName = string.IsNullOrWhiteSpace(profile.SaveName) ? null : profile.SaveName,
             Password = string.IsNullOrEmpty(profile.Server.Password) ? null : profile.Server.Password,
             Visibility = profile.Server.Visibility,
+            ServeFromConfigFile = TestLane.Active,
             ExtraEnvironment = extraEnv,
         };
         return new Prepared(paths, catalog, selections, order, overlayPlan, plan, messages) { OperationPlan = operationPlan, ClientOptional = clientOptional };

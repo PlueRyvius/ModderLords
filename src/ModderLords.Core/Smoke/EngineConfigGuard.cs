@@ -31,6 +31,7 @@ public sealed class EngineConfigGuard
     /// <summary>Writes the original back with its original attributes. Returns what was done, for the report.</summary>
     public string Restore()
     {
+        if (Launch.TestLane.Active) return Name + ": left to the run that started the lanes";
         try
         {
             if (_content is null)

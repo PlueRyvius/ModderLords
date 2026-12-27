@@ -24,6 +24,7 @@ using ModderLords.Coop.Config;
 //   smoke    --profile NAME [--save NAME] [--steady SECONDS] [--no-time] [--keep-client] [--keep-server]
 //   smoke    --attach --server-log PATH [--server-commands PATH] (--profile-file PATH | --profile NAME) [--join-host H] [--join-port N] [--steady SECONDS] [--no-time] [--keep-client]
 //   test     --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--new-hero] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check
+//   test-lanes FILE   (several Coop test runs at once, each with its own server and game; one run's test arguments per line)
 //   authority --mod ID [--all] [--json] [--out PATH]
 //   trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]
 //   triage   BUNDLE.zip|FOLDER [--json]
@@ -31,7 +32,7 @@ using ModderLords.Coop.Config;
 
 var opts = ParseArgs(args);
 // A game started by an earlier command (launch exits at once) has its intro video put back once no game is running.
-if (!ClientLauncher.IsClientRunning()) IntroVideo.RestoreAll();
+if (!ClientLauncher.AnyClientRunning()) IntroVideo.RestoreAll();
 ClientLaunchSession.CarryBackSettings();
 // Diagnostics can run the shared launch path with the exact hook/compat payload from a packaged release. Normal
 // launches leave this unset and continue resolving modules beside the current executable.
@@ -50,6 +51,7 @@ if (!opts.TryGetValue("cmd", out var cmd))
     Console.WriteLine("          play --profile NAME|--profile-file PATH [--dry-run]   (start the player's own game with a profile's mods)");
     Console.WriteLine("          smoke --profile NAME [--save NAME] [--steady SECONDS] [--keep-client] [--keep-server]   (start the server, join it with this PC's game, report)");
     Console.WriteLine("          test --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--new-hero] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check   (run in-game checks on server + this PC's game; docs/INGAME-TEST-HARNESS.md)");
+    Console.WriteLine("          test-lanes FILE   (several Coop test runs at once; one run's test arguments per line of FILE)");
     Console.WriteLine("          analyze --profile NAME [--root DedicatedServer] [--json] [--cache-dir PATH]   (read-only operation analysis)");
     Console.WriteLine("          launch --create-world NAME [--create-world-timeout S] [--data-dir PATH] [--world-log PATH] [--bundle-root PATH]   (generate, save, exit)");
     Console.WriteLine("          saves | import-save --from NAME|PATH [--as NAME] [--overwrite] [--takeover [STEAMID]]   (seed the server with a world the real game built)");
@@ -77,6 +79,18 @@ if (cmd == "triage")
 }
 
 // A server on another machine: resolves the local Coop package itself, through the profile.
+if (cmd == "test-lanes")
+{
+    var lanesFile = args.SkipWhile(a => a != "test-lanes").Skip(1).FirstOrDefault(a => !a.StartsWith("--"));
+    if (lanesFile is null || !File.Exists(lanesFile))
+    {
+        Console.Error.WriteLine("test-lanes FILE   (several Coop test runs at once; one run's test arguments per line of FILE)");
+        return 2;
+    }
+    using var lanesCancel = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; lanesCancel.Cancel(); };
+    return await ModderLords.Coop.Testing.TestLanes.RunAsync(Environment.ProcessPath!, File.ReadAllLines(lanesFile), Console.WriteLine, lanesCancel.Token);
+}
 if (cmd == "remote") return await RemoteCommands.RunAsync(args, opts);
 
 // The player-side launch needs no dedicated server at all, so it runs before the server package is resolved.

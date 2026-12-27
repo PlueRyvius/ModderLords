@@ -217,14 +217,18 @@ public static class Log
 
     private static string ResolveSide()
     {
-        if (Directory.GetCurrentDirectory().EndsWith("Win64_Shipping_Server", StringComparison.OrdinalIgnoreCase)) return "server";
+        if (Directory.GetCurrentDirectory().EndsWith("Win64_Shipping_Server", StringComparison.OrdinalIgnoreCase)) return "server" + Lane(Environment.GetEnvironmentVariable(ModderLords.Testing.TestRunSwitch.Variable) != null);
         try
         {
             var slot = ModderLords.Testing.TestRunSwitch.From(Environment.GetCommandLineArgs(), null, isServer: false)?.ClientSlot ?? 0;
-            return slot >= 2 ? "client-" + slot : "client";
+            return (slot >= 2 ? "client-" + slot : "client") + Lane(slot > 0);
         }
         catch { return "client"; }
     }
+
+    /// <summary>"-laneN" in one of several test runs at once (the launcher's test-lanes), so each keeps its own log.</summary>
+    private static string Lane(bool testRun) =>
+        testRun && int.TryParse(Environment.GetEnvironmentVariable("MODDERLORDS_TEST_LANE"), out var n) && n > 0 ? "-lane" + n : "";
 
     /// <summary>The last lines written, oldest first, for the test step game.sawLog.</summary>
     private static readonly System.Collections.Generic.Queue<string> Recent = new System.Collections.Generic.Queue<string>();
