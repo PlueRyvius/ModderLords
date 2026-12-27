@@ -4,6 +4,7 @@
   "api": 2,
   "name": "agency-timeout",
   "mode": "coop",
+  "world": "first",
   "description": "An ultimatum to the player's realm goes unanswered: after the answer window the server refuses it for the player, who keeps the crown.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
