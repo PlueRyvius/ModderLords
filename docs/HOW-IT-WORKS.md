@@ -1389,6 +1389,12 @@ compares, fetches, writes the profile and keeps its mods unchanged. [LIVE-SERVER
 - **The profile** has `VerifiedId` `live:<id>` and `LiveRevision`. Every mod but the compat modules is pinned to the folder
   that was compared, and the compat versions are the profile's own **Compat files** choice. What the open profile hosts
   is not copied into it.
+- **GitHub before the Workshop.** A Live Server's mod with a pinned release is downloaded from there even when the Workshop
+  has the same version: Steam gives out only its newest, which strands players when it moves ahead of the server.
+- **Builds that share a version.** When a mod's GitHub tag is more than its version (`v2.0.0.16-coop.10-pre` for v2.0.0.16,
+  `VerifiedMod.NamesABuild`), only the copy downloaded from that release counts, kept in a folder named after the tag.
+  Other mods go by version, from wherever the copy came. On the host's side `run-info.json` has a fingerprint of each mod
+  (`Builds`), so Update server sees a new build of the same version as a change.
 - **Launch client** plans a Live Server's profile as a player's, also on a PC that has the dedicated server installed.
 - **Looking again** happens when the tab opens, on **Get ready to join**, on **Start the game** and before the game starts,
   where a network that hangs is given up after 10 seconds.

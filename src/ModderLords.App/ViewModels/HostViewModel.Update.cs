@@ -43,6 +43,8 @@ public partial class HostViewModel
     private bool _isUpdateWaiting;
 
     private CancellationTokenSource? _updateWait;
+    /// <summary>What this PC's running server was started with, read at the launch: its files may be replaced since.</summary>
+    private Task<ServerRunInfo>? _runningInfo;
 
     /// <summary>What the launch of an update does differently on a Linux machine; null for any other launch.</summary>
     private sealed record LinuxUpdate(LiveServerMark? Mark);
@@ -83,7 +85,7 @@ public partial class HostViewModel
         var next = await Task.Run(() => LaunchSession.Prepare(profile, applySideEffects: false, experimentalCompat: experimentalCompat));
         var remote = RemoteHostOf(profile);
         if (next.Refusals.Count > 0) { UpdateStatus = Loc.F("Not updated: {0}", string.Join(Environment.NewLine, next.Refusals)); return; }
-        var nextInfo = ServerUpdate.RunInfoFor(next);
+        var nextInfo = await Task.Run(() => ServerUpdate.RunInfoFor(next));
 
         MachineState? machine = null;
         if (remote is not null)
@@ -99,7 +101,7 @@ public partial class HostViewModel
         }
         else if (!await ConfirmOlderCompat(profile)) { UpdateStatus = Loc.T("Not updated."); return; }
 
-        var running = machine is not null ? machine.Runs : _runningPrepared is { } p ? ServerUpdate.RunInfoFor(p) : null;
+        var running = machine is not null ? machine.Runs : _runningInfo is { } info ? await info : null;
         var changes = running is null ? [] : ServerUpdate.Changes(running, nextInfo);
         // A restart with the same files is no new revision.
         var mark = machine?.Mark is { } m && changes.Count > 0 ? m with { Revision = m.Revision + 1 } : null;
@@ -107,7 +109,7 @@ public partial class HostViewModel
         if (AskUpdate(new UpdateQuestion(changes.Select(Describe).ToList(), Characters.Players.Count(r => r.Player.Online), mark,
                 running?.Mods.Any(m => m.Id.Equals(LaunchSession.SyncModuleId, StringComparison.OrdinalIgnoreCase)) ?? profile.SettingsSync)) is not { } answer) return;
 
-        var list = mark is null ? null : WriteLiveList(mark, profile, next, nextInfo, answer.LiveChanges, remote!);
+        var list = mark is null ? null : WriteLiveList(mark, profile, next, nextInfo, changes, answer.LiveChanges, remote!);
 
         if (!await WarnAndWait(answer.Wait)) return;
 
@@ -145,7 +147,8 @@ public partial class HostViewModel
             : null;
 
     internal static string Describe(ServerUpdate.Change c) =>
-        c.From is null ? Loc.F("{0} {1} is new", c.Mod, c.To!) : c.To is null ? Loc.F("{0} goes", c.Mod) : Loc.F("{0} {1} → {2}", c.Mod, c.From, c.To);
+        c.From is null ? Loc.F("{0} {1} is new", c.Mod, c.To!) : c.To is null ? Loc.F("{0} goes", c.Mod)
+        : c.IsRebuild ? Loc.F("{0} {1}: another build of the same version", c.Mod, c.To) : Loc.F("{0} {1} → {2}", c.Mod, c.From, c.To);
 
     /// <summary>Tells the players, and waits. False when it was called off, or the server stopped by itself.</summary>
     private async Task<bool> WarnAndWait(TimeSpan wait)
@@ -208,14 +211,16 @@ public partial class HostViewModel
     private sealed record LiveListFile(string Path, IReadOnlyList<string> Problems);
 
     /// <summary>Writes the next live-servers.json beside the profiles; null when it could not.</summary>
-    private LiveListFile? WriteLiveList(LiveServerMark mark, Profile profile, LaunchSession.Prepared next, ServerRunInfo info, IReadOnlyList<string> changes, RemoteHost remote)
+    private LiveListFile? WriteLiveList(LiveServerMark mark, Profile profile, LaunchSession.Prepared next, ServerRunInfo info, IReadOnlyList<ServerUpdate.Change> changes,
+        IReadOnlyList<string> notes, RemoteHost remote)
     {
         try
         {
             var downloaded = next.Modules.ForPlayers.Where(s => DownloadedMods.IsDownloaded(s.Module.FolderPath)).Select(s => s.Module.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var made = LiveServerList.Make(LiveServers.Current,
-                new LiveServerList.Update(mark.Server, mark.Revision, DateOnly.FromDateTime(DateTime.Now), changes,
-                    $"{remote.Address}:{profile.Server.JoinPort}", info.Versions.Game, LaunchSession.WarSailsOn(next.Paths), !string.IsNullOrEmpty(profile.Server.Password), downloaded),
+                new LiveServerList.Update(mark.Server, mark.Revision, DateOnly.FromDateTime(DateTime.Now), notes,
+                    $"{remote.Address}:{profile.Server.JoinPort}", info.Versions.Game, LaunchSession.WarSailsOn(next.Paths), !string.IsNullOrEmpty(profile.Server.Password), downloaded,
+                    changes.Where(c => c.IsRebuild).Select(c => c.Mod).ToHashSet(StringComparer.OrdinalIgnoreCase)),
                 ModListFile.From(next.Modules, profile),
                 VerifiedProfiles.Current.Profiles.SelectMany(p => p.Mods).ToList());
             var path = Path.Combine(ProfileStore.RootDir, "live-servers.next.json");
