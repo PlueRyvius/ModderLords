@@ -201,15 +201,17 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
     /// <summary>Asks the server to stop through its console, as a local stop does; systemd stops it if it does not.</summary>
     public async Task StopAsync(RemoteLayout layout, TimeSpan graceful)
     {
+        // First: whoever watches the server closes this connection as soon as it exits, so nothing after the wait is sure
+        // to run, and a stopped server must stay stopped when the machine reboots.
+        shell.Run($"systemctl disable --quiet {layout.Unit} 2>/dev/null");
         if (IsActive(layout))
         {
             Send(layout, "stop");
             var until = DateTime.UtcNow + graceful;
             while (DateTime.UtcNow < until && IsActive(layout)) await Task.Delay(1000);
         }
-        // Always: a server that ended with an error is about to be started again by systemd, and one that is down must
-        // stay down when the machine reboots.
-        shell.Run($"systemctl disable --quiet {layout.Unit} 2>/dev/null; systemctl stop {layout.Unit} 2>/dev/null", TimeSpan.FromMinutes(3));
+        // Always: a server that ended with an error is about to be started again by systemd.
+        shell.Run($"systemctl stop {layout.Unit} 2>/dev/null", TimeSpan.FromMinutes(3));
     }
 
     /// <summary>One console command, written into the server's console FIFO.</summary>
