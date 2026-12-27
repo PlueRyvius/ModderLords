@@ -23,8 +23,13 @@ sleep 60
 systemctl is-active --quiet "$UNIT" || exit 0
 
 echo "[ModderLords] scheduled restart: stopping the server"
+# So the run's log says it was asked to stop, and what it logs while stopping is not taken for a fault.
+echo "[ModderLords] stop requested" >> "/var/lib/modderlords/$P/server.log"
 say "stop"
 for _ in $(seq 90); do systemctl is-active --quiet "$UNIT" || break; sleep 1; done
-systemctl is-active --quiet "$UNIT" && systemctl stop "$UNIT"
+# Also when it has stopped: if it ended with an error, systemd is about to start it by itself.
+systemctl stop "$UNIT"
 echo "[ModderLords] scheduled restart: starting the server again"
+# A scheduled start is not one of the few allowed after crashes.
+systemctl reset-failed "$UNIT" 2>/dev/null
 systemctl start "$UNIT"

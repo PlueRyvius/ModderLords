@@ -1,0 +1,25 @@
+{
+  // A player who won a civil war judges the defeated (Tribunals). On the server Bellum's AI rolled the verdicts in the
+  // player's name, executions included.
+  "api": 2,
+  "name": "tribunal",
+  "mode": "coop",
+  "world": "first",
+  "description": "A defeated house in the player's realm waits for the player's judgment; the player pardons it, and its leader lives.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.makeRuler", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.addVassals", "side": "server", "args": { "kingdom": "$realm.value", "count": "2" } },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.tribunal", "side": "server", "as": "house", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q", "args": { "title": "Post-War Judgment" } },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q.value", "answer": "pick:0" } },
+    { "id": "bellum.judged", "side": "server", "args": { "clan": "$house.value", "leader": "$house.leader", "expect": "alive" } },
+    { "id": "bellum.compat", "side": "server", "args": { "expect": "answered Pardon to judgment on a defeated house" } },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

@@ -15,6 +15,8 @@ const slot = (kind, kinds) => {
   const extra = kinds.filter((k) => !KIND_ORDER.includes(k));
   return Math.min(8, KIND_ORDER.length + 1 + extra.indexOf(kind));
 };
+/** When logs were sent: "2026-12-25 22:27 UTC", or the day alone where only that is kept. */
+const sentAt = (s) => typeof s === "string" ? s.replace(/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d).*$/, "$1 $2 UTC") : s;
 const n = (x) => Number(x || 0).toLocaleString("en-US");
 const pct = (r) => (r == null ? "" : `${(r * 100).toFixed(r < 0.1 ? 1 : 0)}%`);
 
@@ -131,6 +133,25 @@ function fold(items, keep, wrap = (x) => x) {
 }
 const kb = (b) => `${n(Math.max(1, Math.round(b / 1024)))} KB`;
 
+/** ModderLords' own test servers: whether each is up, its revisions side by side, and its crash logs. */
+function liveSection(servers, filter, opts) {
+  if (!servers.length) return "";
+  const of = (r, kind) => `<td class="num">${r.kinds[kind] ? n(r.kinds[kind]) : ""}</td>`;
+  return `<h2 id="live">Live Servers</h2><p class="muted small">ModderLords' own test servers, counted here and nowhere else on this page. Their logs hold players' names, Steam ids and addresses: keep them private.</p>
+${servers.map((s) => {
+    const st = s.status;
+    const now = st ? `${esc(st.state)}${st.players != null ? `, ${n(st.players)} playing` : ""} <span class="muted small">revision ${n(st.revision)}, last heard ${esc(sentAt(st.updated))}</span>` : '<span class="muted">no status yet</span>';
+    const rows = s.revisions.map((r) => `<tr><td>${n(r.revision)}</td><td>${esc(r.first)}</td><td class="num">${r.hours.toFixed(1)}</td><td class="num">${n(r.clean)}</td>
+${of(r, "crash")}${of(r, "failed-start")}${of(r, "desync")}${of(r, "join-refused")}<td class="num">${r.perHour == null ? "" : r.perHour.toFixed(2)}</td><td class="num">${r.peak == null ? "" : n(r.peak)}</td>
+<td class="wrap small">${r.errors.map((e) => `<code>${esc(e.type)}</code>${e.frame ? ` in <code>${esc(e.frame)}</code>` : ""} <span class="muted">\u00d7${n(e.n)}</span>`).join("<br>")}</td></tr>`).join("");
+    const logs = s.logs.length ? `<details><summary>Logs (${s.logs.length})</summary><div class="scroll"><table><tr><th>Sent</th><th>Revision</th><th>What</th><th>Logs</th></tr>
+${s.logs.map((b) => `<tr><td>${esc(sentAt(b.uploaded))}</td><td>${n(b.revision)}</td><td>${esc(label(b.kind))}${b.reason ? ` <span class="muted small">${esc(b.reason)}</span>` : ""}</td>
+<td>${opts.bundles ? `<a href="/bundle/${esc(b.id)}">Download</a>` : '<span class="muted">needs ADMIN_TOKEN</span>'} <span class="muted small">${kb(b.bytes)}</span></td></tr>`).join("")}</table></div></details>` : "";
+    return `<div class="card"><h3>${esc(s.name)}: ${now}</h3>${rows ? `<div class="scroll"><table><tr><th>Revision</th><th>Since</th><th class="num">Hours</th><th class="num">Clean</th><th class="num">Crashes</th><th class="num">Failed starts</th>
+<th class="num">Desyncs</th><th class="num">Refused joins</th><th class="num">Problems per hour</th><th class="num">Most players</th><th>Errors</th></tr>${rows}</table></div>` : ""}${logs}</div>`;
+  }).join("")}`;
+}
+
 export function dashboardPage(d, opts = {}) {
   const { filter, kinds, hasClean } = d;
   const k = kinds.length ? kinds : ["crash"];
@@ -176,6 +197,8 @@ ${s.mods?.length ? `<p class="small">Mods in these reports: ${s.mods.map((m) => 
 ${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${esc(x.id)}</a></td><td>${x.server ? esc(x.server) : '<span class="muted">not running</span>'}</td>
 <td>${x.client ? esc(x.client) : '<span class="muted">not running</span>'}</td><td class="num">${n(x.n)}</td></tr>`).join("")}</table></div>` : "";
 
+  const live = liveSection(d.live ?? [], filter, opts);
+
   const problems = d.problems ?? [];
   // Sends that hosted or joined the same Steam lobby are from the same server run: a player's and the host's.
   const lobbyOf = (b, side) => { const c = b.summary?.[side]; return typeof c === "string" && /^[0-9a-f]{12}$/.test(c) ? c : null; };
@@ -203,7 +226,7 @@ ${d.mismatches.map((x) => `<tr><td><a href="${href(filter, { mod: x.id })}">${es
     // What is different from the last launch that worked (launch-changes.txt): a heading line, then "- change" lines.
     const since = Array.isArray(s.since) && s.since.length
       ? `<div class="small">${s.since.filter((l) => typeof l === "string").map((l) => l.startsWith("- ") ? `&bull; ${esc(l.slice(2))}` : `<b>${esc(l)}</b>`).join("<br>")}</div>` : "";
-    return `<tr id="send-${esc(b.id)}"><td>${esc(b.uploaded)}</td><td><code>${esc(b.id)}</code><br><span class="muted small">${kb(b.bytes)}</span></td>
+    return `<tr id="send-${esc(b.id)}"><td>${esc(sentAt(b.uploaded))}</td><td><code>${esc(b.id)}</code><br><span class="muted small">${kb(b.bytes)}</span></td>
 <td class="wrap small">${said}${setup || '<span class="muted">No summary (sent before summaries)</span>'}${what ? `<br><span class="muted">${what}</span>` : ""}${since}${chose}${linked}</td>
 <td>${opts.bundles ? `<a href="/bundle/${esc(b.id)}">Download</a>` : '<span class="muted">needs ADMIN_TOKEN</span>'}</td></tr>`;
   });
@@ -219,7 +242,7 @@ ${problems.length ? fold(problemRows, 10, (rows) => `<div class="scroll"><table>
   const exitSection = exitList.length ? `<h2 id="exits">Exit codes</h2><p class="muted small">How crashes, failed starts and game crashes ended. A code with no stack trace means the log bundle is the only lead.</p>
 ${fold(exitList, 8, (rows) => `<div class="scroll"><table><tr><th>Code</th><th>What it means</th>${kindHeads(exitKinds)}</tr>${rows}</table></div>`)}` : "";
 
-  const jump = [filter.mod || filter.sig ? null : ["problems", "Report a problem"], ["time", "Over time"], exitList.length ? ["exits", "Exit codes"] : null, ["signatures", "Signatures"], ["mods", "Mods"],
+  const jump = [live ? ["live", "Live Servers"] : null, filter.mod || filter.sig ? null : ["problems", "Report a problem"], ["time", "Over time"], exitList.length ? ["exits", "Exit codes"] : null, ["signatures", "Signatures"], ["mods", "Mods"],
     ["sets", "Mod sets"], d.mismatches?.length ? ["joins", "Refused joins"] : null, ["versions", "Versions"]]
     .filter(Boolean).map(([id, t]) => `<a href="#${id}">${t}</a>`).join("");
 
@@ -228,6 +251,7 @@ ${fold(exitList, 8, (rows) => `<div class="scroll"><table><tr><th>Code</th><th>W
 <p class="muted small">From ${esc(d.since)}${filter.mod ? `, reports with ${esc(filter.mod)}` : ""}${filter.sig ? ", one signature" : ""}. Days are UTC, as the reports store them.</p>
 <div class="tiles">${tiles}</div>
 <nav class="bar jump">${jump}</nav>
+${live}
 ${problemSection}
 <h2 id="time">Over time</h2>${legend(k)}${dailyChart(d.daily, k)}
 <details><summary class="small">As a table</summary><div class="scroll"><table><tr><th>Day</th>${kindHeads(k)}${hasClean ? '<th class="num">Clean</th>' : ""}</tr>
@@ -250,7 +274,7 @@ export function bundlesPage(sig, bundles, problem) {
   const rows = (bundles ?? []).map((b) => {
     const id = String(b.id ?? "");
     const r = b.report && typeof b.report === "object" ? b.report : {};
-    const facts = [b.uploaded, typeof b.bytes === "number" ? `${Math.max(1, Math.round(b.bytes / 1024))} KB` : null, r.kind,
+    const facts = [sentAt(b.uploaded), typeof b.bytes === "number" ? `${Math.max(1, Math.round(b.bytes / 1024))} KB` : null, r.kind,
       r.signature?.type, r.versions?.modderLords && `ModderLords ${r.versions.modderLords}`, r.versions?.coop && `Coop ${r.versions.coop}`,
       typeof r.mods === "number" ? `${r.mods} mods` : null].filter((x) => typeof x === "string" && x).map(esc).join(" · ");
     return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? `<li><a href="/bundle/${esc(id)}">Bundle ${esc(id)}</a> <span class="muted small">${facts}</span></li>` : "";

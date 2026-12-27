@@ -3,13 +3,17 @@
   // except the player's own realm, whose player decides. On a dedicated server the player's realm was judged as a
   // lord's, by Bellum's AI reading of the player's own hero, which refuses to lose: the treaty never reached the player.
   // The module's draft gate leaves that realm to its player (TreatyDraftGate). Fails without it at bellum.queueTreaty.
+  // The realm needs something to lose: from a landless, poor one a winner can demand nothing, and takes no free peace.
   "api": 2,
   "name": "treaty-lose",
   "mode": "coop",
+  "world": "first",
   "description": "The player's realm is losing a long war: Bellum's treaty still reaches the realm as a peace vote, the ruler votes yes, and the war ends on both sides.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
     { "id": "bellum.makeRuler", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "clan.giveTown", "side": "server", "args": { "heroName": "$me.heroName" } },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": "2000000" } },
     { "id": "bellum.declareWar", "side": "server", "as": "enemy", "args": { "kingdom": "$realm.value" } },
     { "id": "bellum.war", "side": "client:1", "args": { "a": "$realm.value", "b": "$enemy.value", "expect": "war" } },
     { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 480, "args": { "days": "1" } },

@@ -628,6 +628,7 @@ a backup of the previous file under `config-backups`; the rest change how the la
 | Autosave minutes | 5 | How often the server autosaves. `0` disables it — don't, unless you are testing. |
 | **Server guards** (Compat module) | **on** | Loads the launcher's `DedicatedServer.ModderLordsCompat` module, which answers inquiries and swallows screen pushes so single-player mods do not crash the headless host. Server-side only; players need nothing. Leave it on — turn it off only to prove a crash is not caused by the guards. |
 | **Settings sync** (ModderLords.Compat) | **off** | Pushes the server's MCM settings to joining players, and enables the [Mod settings](#mod-settings-host-side-live-or-offline) tab. It adds the shared `ModderLords.Compat` module to the server **and to the player mod list**, so every player must install and enable it — see [Settings sync](#settings-sync-optional-players-install-one-extra-mod). Turn it on when you want mod settings decided by the host rather than by each player's local file. |
+| **Compat files** | the one that came with ModderLords | Which version of `ModderLords.Compat`, and of the co-op compat module of a mod you ticked, this profile uses: the one that came with ModderLords, **Newest**, or a version. Versions are downloaded when the server starts. See [which version of the compat files](docs/HOW-IT-WORKS.md#which-version-of-the-compat-files). |
 | **Generate a new world with the active mods** | **off** | Also set by the **New world** box that a launch shows before making a new save. Only applies when a **new** save has to be made. On, the launcher runs the engine once with your mods loaded and generates the campaign from them; off, it copies the vanilla `default_new_game.sav`, which lists only Native, SandBoxCore, Sandbox and Coop — so the world will not contain your mods, and the launch says so. An existing save is always loaded untouched, whatever this is set to. Generating costs one extra engine run before the server starts (up to 15 minutes with heavy mods). |
 | **Bannerlord.Harmony / ButterLib / MBOptionScreen role** | **Client only** (`DependencyOnly`) | The launcher refuses to start if any of these is set to Server + Client (`Run`) or Mod decides (`AsShipped`). They are client-side infrastructure and need Mono.Cecil and the MonoMod assemblies, which the DedicatedServer package does not ship; the engine dies during assembly load about five seconds in. If you need a mod whose setup runs through Harmony at campaign creation, build that campaign in the real game and bring it over with **Import a world from the game** on the Saves tab. |
 | **Warn if loading stalls** (seconds) | empty (5 minutes) | How long the launch console waits with no loading progress before saying so. `0` turns the warning off. Heavy mods can legitimately load for a very long time — TAOM's authors quote up to two hours — so raise it or set `0` for those rather than being nagged. |
@@ -656,7 +657,8 @@ How the server runs once it is up. Everything here is saved with the profile.
   The server keeps running when ModderLords closes, and ModderLords reconnects to it when it opens. Players join by
   address (Direct IP), so the Steam settings are hidden for it. Mod settings, gameplay rules and bans reach it as they do
   a server on this PC, and the machine does the scheduled restarts and save backups itself, so they happen while
-  ModderLords is closed. The Saves tab lists the backups there, and can copy one to this PC.
+  ModderLords is closed. It also starts the server again after a crash (at most 3 times in 15 minutes) or a reboot, and
+  keeps each run's log for 14 days. The Saves tab lists the backups there, and can copy one to this PC.
 - **Server upkeep**: **Restart every N hours** stops the server (the stop saves the campaign) and launches it again;
   the Console and every player get a warning 10 minutes and 1 minute before. **Also export ModderLords.Compat to**
   keeps an up-to-date copy of the client module in a folder you choose (a shared Dropbox or OneDrive folder, say), so
@@ -893,7 +895,11 @@ world step gave up on, sends nothing.
 the logs for this crash too?_ Only **Send the logs** uploads them: the same redacted ZIP that **I have a problem…** makes (see
 [Reporting a problem](#troubleshooting)), never with a save, at most 10 MB. It goes to the ModderLords maintainer only, is not
 public, and is deleted after 30 days. **No** sends nothing more, and the question is asked again only for the next
-crash. Logs are never sent without that Yes, whatever the checkbox says.
+crash. Your logs are never sent without that Yes, whatever the checkbox says.
+
+**Live Servers are the exception.** These are test servers ModderLords itself runs. After a crash they send their own logs
+without asking, and those logs keep the names, Steam ids and addresses of the players who were on. Only the maintainer
+can read them, and they are deleted after 30 days like any others. No server you host does this.
 
 **Crash notes on the Mods tab (Host mode).** Every few hours ModderLords downloads the past week's crash counts from
 the same report server: per mod version, in how many different mod sets it crashed, how many crashes that was, the
@@ -1019,8 +1025,8 @@ refused launch or a mod left off the server), then creates a redacted support ZI
 the form. Nothing is uploaded automatically. GitHub issues and attachments are public, so review the ZIP before
 posting it. Saves are never included unless you choose one, are packaged separately, and cannot be captured while
 the server is running. **Send to ModderLords** instead uploads the same redacted ZIP, never a save, to the
-ModderLords maintainer only; it is not public and is deleted after 30 days. You get an id (such as
-`7k2m-q9xd-0hfa-3wvz`, also copied to the clipboard) to quote in a GitHub issue.
+ModderLords maintainer only; it is not public, is stored with the time it was sent, and is
+deleted after 30 days. You get an id (such as `7k2m-q9xd-0hfa-3wvz`, also copied to the clipboard) to quote in a GitHub issue.
 
 ---
 

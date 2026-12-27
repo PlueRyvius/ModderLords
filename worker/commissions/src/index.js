@@ -8,6 +8,7 @@
 //   TURNSTILE_SECRET    secret: Turnstile's server key
 //   ADMIN_TOKEN         secret: what the maintainer types to sign in (24 characters or more)
 //   IP_SALT             secret: salts the rate-limit hash, so no IP is stored
+//   FOUNDRY_KEY         secret, optional: lets the maintainer's Foundry app read requests and publish (api.js)
 //
 // SECURITY. Every POST must come from this site (Origin check) and the admin cookie is SameSite=Strict, so other sites
 // cannot drive the admin forms. Every value shown is escaped (page.js) and every SQL value bound (data.js). Requests
@@ -17,6 +18,7 @@ import { signedIn, sessionCookie, clearCookie, same, weakToken } from "./auth.js
 import * as data from "./data.js";
 import { boardPage, loginPage, notSetUpPage, adminPage } from "./page.js";
 import { flagDiscord, plain } from "./notify.js";
+import { handleApi } from "./api.js";
 
 const BASE = {
   "Referrer-Policy": "same-origin",
@@ -131,7 +133,7 @@ async function handleAdmin(request, env, url) {
 
   if (path === "/admin" && !post) {
     const [mods, requests] = await Promise.all([data.allMods(env.DB), data.allRequests(env.DB)]);
-    return admin(200, adminPage(mods, requests, DONE[url.searchParams.get("done")]));
+    return admin(200, adminPage(mods, requests, DONE[url.searchParams.get("done")], { tab: url.searchParams.get("tab") ?? "mods", modId: url.searchParams.get("mod") ?? undefined }));
   }
   if (!post) return admin(405, "Use POST.", { Allow: "POST" });
   const form = await request.formData().catch(() => null);
@@ -142,22 +144,22 @@ async function handleAdmin(request, env, url) {
     if (!mod) return redirect("/admin?done=bad");
     if (mod.error) return redirect("/admin?done=why");
     await data.saveMod(env.DB, mod);
-    return redirect("/admin?done=saved");
+    return redirect(`/admin?done=saved${mod.id ? `&mod=${mod.id}` : ""}`);
   }
   let m;
   if ((m = path.match(/^\/admin\/mod\/(\d{1,9})\/payment$/))) {
     const cents = data.parseMoney(form.get("amount") ?? "");
-    if (!cents) return redirect("/admin?done=bad");
+    if (!cents) return redirect(`/admin?done=bad&mod=${Number(m[1])}`);
     await data.addPayment(env.DB, Number(m[1]), cents, form.get("new_backer") === "1");
-    return redirect("/admin?done=paid");
+    return redirect(`/admin?done=paid&mod=${Number(m[1])}`);
   }
   if ((m = path.match(/^\/admin\/mod\/(\d{1,9})\/delete$/))) {
     await data.deleteMod(env.DB, Number(m[1]));
     return redirect("/admin?done=deleted");
   }
   if ((m = path.match(/^\/admin\/request\/(\d{1,9})\/(promote|delete)$/))) {
-    if (m[2] === "delete") { await data.deleteRequest(env.DB, Number(m[1])); return redirect("/admin?done=deleted"); }
-    return redirect(`/admin?done=${(await data.promoteRequest(env.DB, Number(m[1]))) ? "promoted" : "bad"}`);
+    if (m[2] === "delete") { await data.deleteRequest(env.DB, Number(m[1])); return redirect("/admin?tab=requests&done=deleted"); }
+    return redirect(`/admin?tab=requests&done=${(await data.promoteRequest(env.DB, Number(m[1]))) ? "promoted" : "bad"}`);
   }
   return admin(404, "Not found.");
 }
@@ -167,6 +169,7 @@ export default {
     const url = new URL(request.url);
     if (!env.DB) return new Response("The DB database is not bound.", { status: 503 });
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return handleAdmin(request, env, url);
+    if (url.pathname.startsWith("/api/")) return handleApi(request, env, url);
 
     if (url.pathname === "/request") {
       if (request.method !== "POST") return redirect("/#request");

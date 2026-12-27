@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../src/index.js";
-import { parseMoney, cleanLink, money, cleanWhy } from "../src/data.js";
+import { parseMoney, cleanLink, money, cleanWhy, cleanFeatures } from "../src/data.js";
 
 // A D1 database over Node's own SQLite with the board's schema.
 function d1() {
@@ -148,16 +148,42 @@ test("admin adds a mod, takes a payment, and promotes a request as hidden", asyn
   await post(env, "/admin/mod", { id: String(mod.id), name: "Diplomacy", size: "small", status: "funding", author_status: "objected", goal: "40", raised: "12.50", backers: "1" }, h);
   assert.equal(env.DB.raw.prepare("SELECT status FROM mods").get().status, "hidden");
   assert.ok(!(await (await get(env, "/")).text()).includes("Diplomacy"));
-  assert.equal((await post(env, "/admin/mod", { name: "Bad", size: "huge", status: "funding", goal: "1" }, h)).headers.get("Location"), "/admin?done=bad");
+  assert.equal((await post(env, "/admin/mod", { name: "Bad", size: "enormous", status: "funding", goal: "1" }, h)).headers.get("Location"), "/admin?done=bad");
 
   await post(env, "/request", { mod_name: "<b>Requested</b>" });
-  const adminView = await (await get(env, "/admin", h)).text();
+  const adminView = await (await get(env, "/admin?tab=requests", h)).text();
   assert.ok(adminView.includes("&lt;b&gt;Requested"));
+  assert.ok(!(await (await get(env, "/admin", h)).text()).includes("&lt;b&gt;Requested"), "requests have their own tab");
   const req = env.DB.raw.prepare("SELECT id FROM requests").get();
   await post(env, `/admin/request/${req.id}/promote`, {}, h);
   const promoted = env.DB.raw.prepare("SELECT * FROM mods WHERE name = '<b>Requested</b>'").get();
   assert.equal(promoted.status, "hidden");
   assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM requests").get().n, 0);
+});
+
+test("the admin page has tabs, a list of mods and one mod open at a time, and returns to the mod it changed", async () => {
+  const env = envWith();
+  const h = { Cookie: await login(env) };
+  await post(env, "/admin/mod", { name: "First <i>Mod</i>", size: "small", status: "funding", author_status: "told", goal: "40", raised: "10", backers: "1" }, h);
+  await post(env, "/admin/mod", { name: "Second Mod", size: "huge", status: "hidden", author_status: "not_told", goal: "0", raised: "0", backers: "0" }, h);
+  const [a, b] = env.DB.raw.prepare("SELECT id, name FROM mods ORDER BY id").all();
+  const first = await (await get(env, "/admin", h)).text();
+  assert.match(first, /Mods \(2\)/);
+  assert.match(first, /Requests \(0\)/);
+  assert.equal(first.split('name="amount"').length - 1, 1, "one mod is open, not all of them");
+  assert.ok(!first.includes("<script"), "the admin page runs no script");
+  assert.ok(first.includes("First &lt;i&gt;Mod&lt;/i&gt;") && !first.includes("<i>Mod</i>"), "names are escaped in the list and the detail");
+  const second = await (await get(env, `/admin?mod=${b.id}`, h)).text();
+  assert.ok(second.includes(`action="/admin/mod/${b.id}/payment"`) && !second.includes(`action="/admin/mod/${a.id}/payment"`));
+  assert.match(second, /Huge · hidden · no target/);
+  const adding = await (await get(env, "/admin?mod=new", h)).text();
+  assert.ok(adding.includes("Add a mod</h2>") && !adding.includes('name="amount"'));
+  assert.ok((await (await get(env, "/admin?mod=999", h)).text()).includes('name="amount"'), "an unknown mod falls back to the first");
+  assert.equal((await post(env, `/admin/mod/${b.id}/payment`, { amount: "5" }, h)).headers.get("Location"), `/admin?done=paid&mod=${b.id}`);
+  assert.equal((await post(env, "/admin/mod", { id: String(b.id), name: "Second Mod", size: "huge", status: "hidden", author_status: "not_told", goal: "0", raised: "5", backers: "1" }, h)).headers.get("Location"), `/admin?done=saved&mod=${b.id}`);
+  await post(env, "/request", { mod_name: "Asked For" });
+  const req = env.DB.raw.prepare("SELECT id FROM requests").get();
+  assert.equal((await post(env, `/admin/request/${req.id}/delete`, {}, h)).headers.get("Location"), "/admin?tab=requests&done=deleted");
 });
 
 test("modKey reads Nexus and Workshop links the way the app does", async () => {
@@ -250,6 +276,17 @@ test("the why text keeps only its known fields and refuses what is not the Found
   assert.equal(cleanWhy(JSON.stringify({ why: "x", assessed: "yesterday", work: "no", off: [3, "  ok  "] })).value.assessed, null);
 });
 
+test("a huge mod is saved, labelled and published as huge", async () => {
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  const h = { Cookie: await login(env) };
+  assert.equal((await post(env, "/admin/mod", modFields({ name: "Huge Mod", size: "huge", why: JSON.stringify(WHY) }), h)).headers.get("Location"), "/admin?done=saved");
+  const page = await (await get(env, "/")).text();
+  assert.match(page, /Why it&#39;s a huge project/);
+  assert.match(page, /<div class="meta">Huge/);
+  assert.equal((await api(env, "/api/mod", { name: "Other Mod", size: "huge" })).status, 200);
+  assert.equal((await api(env, "/api/mod", { name: "Other Mod", size: "enormous" })).status, 400);
+});
+
 test("a mod's why section shows on the board, escaped, without the private fields; a mod without one has none", async () => {
   const env = envWith();
   const h = { Cookie: await login(env) };
@@ -278,4 +315,92 @@ test("a bad why text saves nothing and says so; an empty one clears it", async (
   assert.match(await (await get(env, "/admin", h)).text(), /&quot;why&quot;:&quot;Most of it runs/, "the saved text is back in the form to edit");
   await post(env, "/admin/mod", modFields({ id: String(id), why: "" }), h);
   assert.equal(env.DB.raw.prepare("SELECT why FROM mods").get().why, null);
+});
+
+test("the board says donations pay for AI usage and that a target is a best guess", async () => {
+  const env = envWith();
+  const h = { Cookie: await login(env) };
+  await post(env, "/admin/mod", modFields({ name: "With Target", goal: "40" }), h);
+  await post(env, "/admin/mod", modFields({ name: "No Target" }), h);
+  const page = await (await get(env, "/")).text();
+  assert.match(page, /Donations pay for the AI usage/);
+  assert.match(page, /not a price and not a guarantee/);
+  assert.match(page, /the rest goes toward the next mod/);
+  assert.equal(page.split("Target: a best guess at the AI usage").length - 1, 1, "only a mod with a target carries the line");
+});
+
+const KEY = "a-test-foundry-key-that-is-long-enough";
+const api = (env, path, body, key = KEY) => worker.fetch(new Request(ORIGIN + path, {
+  method: body === undefined ? "GET" : "POST", body: body === undefined ? undefined : JSON.stringify(body),
+  headers: key ? { Authorization: `Bearer ${key}` } : {},
+}), env);
+const FEATURES = [
+  { label: "Runs on a server", state: "working", count: 4 },
+  { label: "Guard <b>parties</b>", state: "in_progress", count: 5, fix: "private fix note" },
+  { label: "Guards joining your battle", state: "off", note: "Not tested in a Coop battle yet" },
+];
+
+test("the Foundry's door is shut without a key, and to the wrong one", async () => {
+  assert.equal((await api(envWith(), "/api/requests")).status, 404, "no key set: the path does not exist");
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  assert.equal((await api(env, "/api/requests", undefined, null)).status, 401);
+  assert.equal((await api(env, "/api/requests", undefined, "wrong")).status, 401);
+  assert.equal((await api(env, "/api/requests", undefined, TOKEN)).status, 401, "the admin token is not the key");
+  assert.equal((await api(env, "/api/mod", { name: "X", size: "enormous" })).status, 400);
+  assert.equal((await api(env, "/api/elsewhere")).status, 404);
+  assert.equal((await api(envWith({ FOUNDRY_KEY: "short" }), "/api/requests", undefined, "short")).status, 404, "a weak key is no key");
+});
+
+test("the Foundry reads what was asked for, one line per mod, without what senders wrote about themselves", async () => {
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  const nexus = "https://www.nexusmods.com/mountandblade2bannerlord/mods/10493";
+  await post(env, "/request", { mod_name: "Proven Steel", link: nexus, details: "secret details", contact: "me@example.com" });
+  await post(env, "/request", { mod_name: "proven steel!!", link: nexus + "?tab=files" }, { "CF-Connecting-IP": "5.6.7.8" });
+  await post(env, "/request", { mod_name: "Other Mod" }, { "CF-Connecting-IP": "9.9.9.9" });
+  const res = await api(env, "/api/requests");
+  const text = await res.text();
+  const body = JSON.parse(text);
+  assert.equal(body.requests.length, 2);
+  assert.equal(body.requests.find((r) => r.link?.includes("10493")).count, 2);
+  assert.ok(!text.includes("secret details") && !text.includes("me@example.com"));
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+});
+
+test("publishing adds an unknown mod hidden, and changes only size, why and features on a known one", async () => {
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  const link = "https://www.nexusmods.com/mountandblade2bannerlord/mods/10493";
+  const first = await (await api(env, "/api/mod", { name: "Proven Steel", link, size: "large", why: WHY, features: FEATURES })).json();
+  assert.deepEqual([first.status, first.created], ["hidden", true]);
+  assert.ok(!(await (await get(env, "/")).text()).includes("Proven Steel"), "a published mod is not public until the maintainer says so");
+
+  const h = { Cookie: await login(env) };
+  await post(env, "/admin/mod", modFields({ id: String(first.id), name: "Proven Steel", link, size: "large", goal: "40", raised: "25", backers: "2", why: JSON.stringify(WHY) }), h);
+  const again = await (await api(env, "/api/mod", { name: "renamed in the Foundry", link: link + "?tab=posts", size: "medium", features: FEATURES.slice(0, 1) })).json();
+  assert.deepEqual([again.id, again.status, again.created], [first.id, "funding", false]);
+  const row = env.DB.raw.prepare("SELECT * FROM mods").all();
+  assert.equal(row.length, 1);
+  assert.deepEqual([row[0].name, row[0].size, row[0].raised_cents, row[0].backers, row[0].goal_cents, row[0].status], ["Proven Steel", "medium", 2500, 2, 4000, "funding"]);
+  assert.ok(row[0].why, "a why that was not sent is kept");
+  assert.equal(JSON.parse(row[0].features).length, 1);
+  await post(env, "/admin/mod", modFields({ id: String(first.id), name: "Proven Steel", link }), h);
+  assert.ok(env.DB.raw.prepare("SELECT features FROM mods").get().features, "saving the admin form keeps the feature list");
+});
+
+test("a published feature list shows on the card, escaped, with its progress and without private fields", async () => {
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  const { id } = await (await api(env, "/api/mod", { name: "Proven Steel", size: "large", features: FEATURES })).json();
+  await post(env, "/admin/mod", modFields({ id: String(id), name: "Proven Steel" }), { Cookie: await login(env) });
+  const page = await (await get(env, "/")).text();
+  assert.ok(page.includes("<b>4 of 10</b> features working in Coop"));
+  assert.ok(page.includes("Guard &lt;b&gt;parties&lt;/b&gt;") && page.includes("Not tested in a Coop battle yet"));
+  assert.ok(page.includes('class="st off">Off for now'));
+  assert.ok(!page.includes("private fix note") && !page.includes("<script"));
+});
+
+test("a feature list the board does not understand is refused whole", () => {
+  assert.ok(cleanFeatures([{ label: "x", state: "done" }]).error);
+  assert.ok(cleanFeatures([{ state: "working" }]).error);
+  assert.ok(cleanFeatures("nope").error);
+  assert.ok(cleanFeatures(Array.from({ length: 31 }, () => ({ label: "x", state: "working" }))).error);
+  assert.deepEqual(cleanFeatures([{ label: " x ", state: "working", count: -2 }]).value, [{ label: "x", state: "working", count: 1, note: null }]);
 });

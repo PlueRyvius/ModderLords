@@ -36,6 +36,8 @@ namespace BellumCivileCoopCompat
 
             /// <summary>Player agency puts this decision to the player when they are connected: then it is not kept from them.</summary>
             public bool Asked { get; }
+            /// <summary>When this holds for whoever it is about, the decision is Bellum carrying out something else, not its AI choosing for them.</summary>
+            public Func<object, bool> Unless { get; set; }
 
             public string Type { get; }
             public string Method { get; }
@@ -85,7 +87,7 @@ namespace BellumCivileCoopCompat
             new Target(B + "RegencyBehavior", "CanUseRegency", "clan", Answer.False, "a regent over a player's clan"),
             new Target(B + "PartitionSuccessionBehavior", "CanPartitionClan", "clan", Answer.False, "a player's clan partitioned"),
             new Target(B + "CrownAccessionBehavior", "Capture", "victim.Clan", Answer.Skip, "a player ruler's crown passed by Bellum law"),
-            new Target(F + "HereditaryRealmSuccession", "CanConsiderClan", "clan", Answer.False, "a player's clan drawn into a crown line"),
+            new Target(F + "HereditaryRealmSuccession", "CanConsiderClan", "clan", Answer.False, "a player's clan drawn into a crown line") { Unless = Elections.Crowning },
             new Target(F + "SuccessionChallengeSchedule", "IsDue", "realmId", Answer.False, "a succession challenge against a player ruler", Whose.Ruled),
             new Target(B + "SuccessionChallengeBehavior", "Available", "hero.Clan", Answer.False, "a player's relative made a challenger"),
             new Target(B + "ElectiveContestBehavior", "Capture", "ballot.Realm", Answer.Skip, "a disputed election decided for players"),
@@ -207,6 +209,8 @@ namespace BellumCivileCoopCompat
                 return false;
             if (target.Asked && who is Kingdom realm && Prompts.CanAsk(realm.RulingClan?.Leader))
                 return false;   // the connected player is asked instead (Prompts)
+            if (target.Unless != null && target.Unless(who))
+                return false;
             var key = Short(target);
             bool first;
             lock (Kept)

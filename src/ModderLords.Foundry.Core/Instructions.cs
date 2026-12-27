@@ -60,8 +60,21 @@ public static class Instructions
 
         """;
 
-    private static string Finish(FoundryStore store) => $$"""
+    private static string Finish(FoundryStore store, string mod, string kind) => $$"""
 
+
+        ## Usage
+
+        The user tracks how much AI usage each mod takes. Before you start, read your plan's weekly usage (percent used,
+        all models) if you have a tool that reports it, and read it again when the work is done. Then add one entry to
+        the list in `{{store.UsagePath(mod)}}` (start the file as `[]` if it isn't there):
+
+        ```json
+        { "request": "{REQUEST}", "kind": "{{kind}}", "day": "{{DateTime.Now:yyyy-MM-dd}}", "weekly_before": 25, "weekly_after": 27, "tokens": 2800000, "note": "" }
+        ```
+
+        `tokens` is what your helpers reported between them, plus your own if you can tell. Use `null` for anything you
+        can't read; never guess. Other work on the account moves the meter too: say so in `note` when you know of any.
 
         ## Reporting back
 
@@ -94,8 +107,19 @@ public static class Instructions
         A big mod may come as several modules. Read the ones it needs too, when they are installed, and say which module a
         finding is in.
 
-        Full is the goal, so size the work for everything the mod does. Say what the licence or page allows. Don't state a
-        cost or a time.
+        Full is the goal, so size the work for everything the mod does. Count the rows that need something done (every
+        pattern but `safe`), then:
+        - `small`: under 10. Rules or data only: nothing saved, no screens, no battle code.
+        - `medium`: 10 to 40. One feature area, with its own saved data and player actions.
+        - `large`: 40 to 100. Several feature areas.
+        - `huge`: over 100, or several parts that could each be a mod of their own, done part by part.
+
+        Move it up one size, once, if any of these is true: PCs have to agree in a shared battle (`battle` rows that
+        need work); it creates parties, clans or heroes during play; its code can't load on a dedicated server as built.
+        Say in `why` the count and which of these set the size. The bands are a first guess from three mods: say so in
+        `why` if the mod plainly belongs in another size.
+
+        Say what the licence or page allows. Don't state a cost or a time.
 
         ## What runs without a click
 
@@ -112,7 +136,7 @@ public static class Instructions
         ```json
         {
           "summary": "two or three sentences on what the mod does",
-          "size": "record-only | small | medium | large",
+          "size": "record-only | small | medium | large | huge",
           "recommendation": "go | hold | no",
           "why": "the reason, in a sentence or two",
           "permission": "what the licence or author allows, or that none was found",
@@ -128,7 +152,7 @@ public static class Instructions
           "clear": [ { "parts": ["B1"], "why": "only draws an icon" } ]
         }
         ```
-        """ + Finish(store);
+        """ + Finish(store, mod.Id, "map");
 
     public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen, IReadOnlyList<BackgroundPart> recheck) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
         ## The job
@@ -164,7 +188,7 @@ public static class Instructions
         - In `areas`, put only the answers you would change, in full. `covers` and `clear` add to the first table's.
         - When several rows share a `where`, add `"row"` to the correction with that row's exact `what`.
         - A missing row may share a `where` with another row. For a data file, use the file name.
-        """ + Finish(store);
+        """ + Finish(store, mod.Id, "review");
 
     /// <summary>The public text for the donation board. It says less than the assessment on purpose.</summary>
     public static string Board(FoundryStore store, ModStatus mod, int rows, string coopVersion) => $$"""
@@ -175,8 +199,8 @@ public static class Instructions
 
         ## The job
 
-        The donation board lists mods that people would like to play in Bannerlord Coop, each marked as a small, medium
-        or large job. Write the short text that tells a visitor why this one is its size. Take it from
+        The donation board lists mods that people would like to play in Bannerlord Coop, each marked as a small, medium,
+        large or huge job. Write the short text that tells a visitor why this one is its size. Take it from
         `{{store.AssessmentPath(mod.Id)}}`, which is already checked: read nothing else, and don't go back to the mod's
         code. The user reads and edits your text, then pastes it into the board themselves. Send it nowhere.
 
@@ -188,7 +212,7 @@ public static class Instructions
         ```json
         {
           "does": "one or two sentences: what the mod adds to the game",
-          "why": "two to four sentences: what has to be made to work with several players and a server, and what makes that small, medium or large",
+          "why": "two to four sentences: what has to be made to work with several players and a server, and what makes that small, medium, large or huge",
           "work": [ { "label": "player actions to send through the server", "count": 9 } ],
           "off": [ "a feature that may be switched off in Coop, and the reason in a few words" ],
           "assessed": "{{DateTime.Now:yyyy-MM-dd}}",
@@ -196,6 +220,22 @@ public static class Instructions
           "coop_version": "{{coopVersion}}"
         }
         ```
+
+        Also write `{{store.FeaturesPath(mod.Id)}}`, the list the user ticks off as the work gets done and the board
+        shows as progress:
+
+        ```json
+        [ { "label": "Creating guard, recruiter and transfer parties", "rows": [8, 4, 21], "state": "not_started", "note": "" } ]
+        ```
+
+        - A feature is something a player would notice working or not working: "Settings follow the host", not a
+          piece of plumbing. Aim for six to fifteen, each a few words (at most {{Feature.MaxLabel}} characters).
+        - `rows` are the table's rows it stands for, counted from 1 in the table's own order. Every row that needs
+          something done goes in exactly one feature; rows that need nothing are left out.
+        - `state` is `not_started`, or `off` for a feature the table says would be turned off or can't be done yet,
+          with the reason in `note` in a few plain words (at most {{Feature.MaxNote}} characters). Leave `note` empty otherwise.
+        - If the file is already there, keep the `state` and `note` of every feature you keep: the user set them.
+        - The same rules as the text: everyday words, and nothing from the private list below.
 
         - `work`: sort the table's {{rows}} rows into three to six groups a player would understand, biggest first. Leave
           out rows that need nothing done. Each row is counted once, so the counts can't add up to more than {{rows}}.
@@ -209,5 +249,5 @@ public static class Instructions
         - other people's mods and patches, and anything about Coop's own bugs or its team;
         - a cost, a price, a time or a date it would be done by;
         - a promise that it will be built. Say "would" and "may", not "will".
-        """ + Finish(store);
+        """ + Finish(store, mod.Id, "board");
 }

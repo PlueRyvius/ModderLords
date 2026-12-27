@@ -144,13 +144,13 @@ public static class ClientModuleInstaller
     }
 
     /// <summary>
-    /// Also copies the bundled module to <c>&lt;folder&gt;\ModderLords.Compat</c>, e.g. a shared folder friends install
+    /// Also copies the module, in the version the profile's server uses, to <c>&lt;folder&gt;\ModderLords.Compat</c>, e.g. a shared folder friends install
     /// from. Replaced only when its files differ. Null when there is nothing to report (no folder set, already current).
     /// </summary>
-    public static string? Export(string? folder)
+    public static string? Export(Profile profile)
     {
-        if (string.IsNullOrWhiteSpace(folder)) return null;
-        if (LaunchSession.LocateSyncModule() is not { } bundled) return null;
+        if (profile.CompatExportFolder is not { } folder || string.IsNullOrWhiteSpace(folder)) return null;
+        if (LaunchSession.LocateFor(profile, LaunchSession.SyncModuleId) is not { } bundled) return null;
         var target = Path.Combine(folder.Trim(), LaunchSession.SyncModuleId);
         try
         {
@@ -166,7 +166,7 @@ public static class ClientModuleInstaller
     /// True when the installed copy holds exactly the bundled files, byte for byte. Host-only files are ignored on
     /// both sides; any other extra or missing file counts as a difference, since a stale DLL is itself a problem.
     /// </summary>
-    private static bool SameContent(string bundledDir, string installedDir)
+    internal static bool SameContent(string bundledDir, string installedDir)
     {
         string[] Files(string dir) => Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
             .Where(f => !HostOnlyFiles.Contains(Path.GetFileName(f)))
@@ -188,7 +188,7 @@ public static class ClientModuleInstaller
         catch (Exception) { return false; }
     }
 
-    private static void CopyDirectory(string source, string destination)
+    internal static void CopyDirectory(string source, string destination)
     {
         Directory.CreateDirectory(destination);
         foreach (var dir in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))

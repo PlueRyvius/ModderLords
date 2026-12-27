@@ -585,7 +585,7 @@ public partial class MainViewModel : ObservableObject
                 Log(LogCategory.Tool, "[ModderLords] " + r.Message);
             else if (r.Outcome is ClientModuleInstaller.InstallOutcome.Failed)
                 Log(LogCategory.Warning, "[ModderLords] " + r.Message);
-            if (await Task.Run(() => ClientModuleInstaller.Export(profile.CompatExportFolder)) is { } exported)
+            if (await Task.Run(() => ClientModuleInstaller.Export(profile)) is { } exported)
                 Log(LogCategory.Tool, "[ModderLords] " + exported);
             LogCompanionInstalls(await Task.Run(() => InstallCompanionModules(profile)));
         }
@@ -992,7 +992,7 @@ public partial class MainViewModel : ObservableObject
         var isOpen = name.Equals(Profile.Name, StringComparison.OrdinalIgnoreCase);
         if (isOpen && Host?.IsRunning == true) return Loc.T("Stop the server before deleting this profile.");
         string? junctionError = null;
-        try { new OverlayApplier().RemoveAll(ProfileStore.OverlayDirFor(name)); }
+        try { new OverlayApplier().RemoveAll(ProfileStore.OverlayDirFor(name)); CompatHostCopy.Remove(name); }
         catch (Exception ex) { junctionError = ex.Message; }
         string? movedTo;
         try { movedTo = ProfileStore.Delete(name); }
@@ -1055,8 +1055,16 @@ public partial class MainViewModel : ObservableObject
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The on-disk version of each module in <see cref="InstalledClientSide"/>, for the mod-list sync's version check.</summary>
-    internal IReadOnlyDictionary<string, IReadOnlyList<string>> InstalledClientVersions() =>
-        LauncherDataSync.ClientSideVersions(_preview?.Catalog.Modules ?? []);
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> InstalledClientVersions()
+    {
+        // With the releases of ModderLords' own modules on this PC: Launch client loads the one the server runs from there,
+        // whatever version the game's Modules folder has.
+        var have = LauncherDataSync.ClientSideVersions(_preview?.Catalog.Modules ?? []).ToDictionary(v => v.Key, v => v.Value, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in CompatReleases.Modules)
+            if (CompatReleaseStore.Installed(id).Select(m => m.Version).OfType<string>().ToList() is { Count: > 0 } releases)
+                have[id] = [.. have.GetValueOrDefault(id) ?? [], .. releases];
+        return have;
+    }
 
     internal IReadOnlySet<string> OfficialSelection()
     {
@@ -1446,6 +1454,12 @@ public partial class MainViewModel : ObservableObject
         var outcome = await Task.Run(() => verified.RefreshAsync(http, bundled.Problems.Count > 0 ? null : file));
         if (outcome is { Outcome: CompatDbRemoteOutcome.Rejected, AlreadyReported: false })
             Messages.Add($"verified profiles: the downloaded file was not used ({outcome.Reason}); keeping the one in use");
+
+        // And the list of compat releases, which is read again at every launch.
+        var releases = await Task.Run(() => CompatReleasesRemote.Default.RefreshAsync(http, CompatReleases.ReadBundled(CompatReleases.BundledPath)));
+        if (releases is { Outcome: CompatDbRemoteOutcome.Rejected, AlreadyReported: false })
+            Messages.Add($"compat releases: the downloaded list was not used ({releases.Reason}); keeping the one in use");
+        Host?.RefreshCompatChoices();
     }
 
     // ---- public crash counts (advisory notes on the Mods tab) ---------------------------------------------
@@ -2824,7 +2838,7 @@ public partial class MainViewModel : ObservableObject
     /// report an error instead of silently falling back to an unrelated launcher selection.
     /// </summary>
     [RelayCommand]
-    private void LaunchClient()
+    private async Task LaunchClient()
     {
         var clientLog = BeginClientLaunchLog();
         try
@@ -2840,6 +2854,8 @@ public partial class MainViewModel : ObservableObject
             // there is nothing to match, and the game starts with the profile's own mods, as in Player mode.
             if (HostsAServer)
             {
+                // Its own server's versions are on this PC once it ran; a refused join elsewhere may have chosen another.
+                if (!Host!.IsRunning) await DownloadCompatChoicesAsync(clientLog);
                 if (!Host!.SyncLauncherData()) return;
                 var client = Host.PrepareClientLaunch();
                 AppendClientLaunchLog(clientLog, client.Plan.Describe());
@@ -2860,6 +2876,7 @@ public partial class MainViewModel : ObservableObject
             IsDirty = false;
             // Before Prepare, so a compat module installed now is found rather than reported missing.
             LogCompanionInstalls(InstallCompanionModules(Profile));
+            await DownloadCompatChoicesAsync(clientLog);
             var prepared = ClientLaunchSession.Prepare(Profile);
 
             foreach (var m in prepared.Messages) Log(LogCategory.Tool, "[ModderLords] " + m);
@@ -2879,6 +2896,19 @@ public partial class MainViewModel : ObservableObject
             Log(LogCategory.Error, "[ModderLords] Play: " + ex);
             AppendClientLaunchLog(clientLog, "FAILED\n" + ex);
         }
+    }
+
+    /// <summary>Before the game starts: the versions of ModderLords' modules this profile chose, or a refused join chose for it.</summary>
+    private async Task DownloadCompatChoicesAsync(string? clientLog)
+    {
+        if (CompatReleaseStore.Missing(Profile).Count == 0) return;
+        Status = Loc.T("Getting the compat files…");
+        foreach (var m in await CompatReleaseStore.DownloadChosenAsync(ProfileStore.Snapshot(Profile), HostViewModel.CompatHttp, refresh: false))
+        {
+            Log(m.StartsWith("WARNING", StringComparison.Ordinal) ? LogCategory.Warning : LogCategory.Tool, "[ModderLords] " + m);
+            AppendClientLaunchLog(clientLog, m);
+        }
+        Host?.InvalidatePreview();
     }
 
     // ---- the player's game refused over ModderLords' own module ------------------------------------------
@@ -2916,10 +2946,37 @@ public partial class MainViewModel : ObservableObject
         string Bundled(string id) => (id.Equals(LaunchSession.SyncModuleId, StringComparison.OrdinalIgnoreCase)
             ? LaunchSession.LocateSyncModule() : LaunchSession.LocateCompanion(id))?.Version!;
         var what = string.Join(", ", note.Modules.Select(m => $"{m.Id} (server {m.Server}, this game {m.Client ?? "none"})"));
-        var action = ClientUpdateRequest.Decide(note, Bundled);
+        var action = ClientUpdateRequest.Decide(note, Bundled, Profile.CompatVersionOf);
         Log(LogCategory.Tool, $"[ModderLords] Coop refused the join over {what}.");
+        // While this profile's own server runs, its game follows that server, and the choice is that server's.
+        if (Host?.IsRunning != true && await SwitchesForAsync(note, Bundled) is { } switches)
+        {
+            Status = Loc.T("Restarting Bannerlord with the server's version of ModderLords' module…");
+            await CloseGameAsync(game);
+            foreach (var (id, version) in switches)
+            {
+                Profile.UseCompatVersion(id, version);
+                Log(LogCategory.Tool, $"[ModderLords] this profile now uses {id} {version ?? Bundled(id) + ", which came with ModderLords"}, as that server does.");
+            }
+            // Only the choice: other edits the user has not saved yet stay unsaved.
+            if (ProfileStore.Load(Profile.Name) is { } saved)
+            {
+                foreach (var (id, version) in switches) saved.UseCompatVersion(id, version);
+                ProfileStore.Save(saved);
+            }
+            Host?.InvalidatePreview();
+            Host?.RefreshCompatChoices();
+            var gameRoot = ClientLauncher.ResolveGameRoot(Profile);
+            await Task.Run(() => { ClientModuleInstaller.Ensure(gameRoot); ClientModuleInstaller.EnsureCompanions(switches.Keys, gameRoot); });
+            await LaunchClient();
+            return;
+        }
         switch (action)
         {
+            case ClientUpdateRequest.Action.ChosenVersion:
+                Status = Loc.F("This profile uses its own version of ModderLords' module, and the server runs another: {0}. Use the server's version in this profile.", what);
+                Log(LogCategory.Warning, "[ModderLords] " + Status);
+                return;
             case ClientUpdateRequest.Action.ServerOlder:
                 Status = Loc.T("The server runs an older ModderLords than you. Ask the host to update ModderLords.");
                 Log(LogCategory.Warning, "[ModderLords] " + Status);
@@ -2932,7 +2989,7 @@ public partial class MainViewModel : ObservableObject
                 var installs = await Task.Run(() => new[] { ClientModuleInstaller.Ensure(root) }
                     .Concat(ClientModuleInstaller.EnsureCompanions(note.Modules.Select(m => m.Id), root)).ToList());
                 foreach (var r in installs) Log(r.Outcome == ClientModuleInstaller.InstallOutcome.Failed ? LogCategory.Warning : LogCategory.Tool, "[ModderLords] " + r.Message);
-                LaunchClient();
+                await LaunchClient();
                 return;
             case ClientUpdateRequest.Action.UpdateModderLords:
                 var release = await UpdateViewModel.FindNewerAsync();
@@ -2951,6 +3008,24 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// <see cref="ClientUpdateRequest.Switch"/> against the list of releases, which is read again first when the server's
+    /// version is not in it: a server may run a release that is newer than this app's start.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, string?>?> SwitchesForAsync(ClientUpdateRequest.Note note, Func<string, string?> bundled)
+    {
+        IReadOnlyDictionary<string, string?>? Try()
+        {
+            var index = CompatReleases.Current;
+            return ClientUpdateRequest.Switch(note, bundled, Profile.CompatVersionOf,
+                (id, version) => index.Find(id, version) is { } r && r.Problem(CompatReleases.Running) is null);
+        }
+        if (Try() is { } known) return known;
+        try { await CompatReleasesRemote.Default.RefreshAsync(HostViewModel.CompatHttp, CompatReleases.ReadBundled(CompatReleases.BundledPath)); }
+        catch (Exception) { return null; }
+        return Try();
+    }
+
     private static async Task CloseGameAsync(System.Diagnostics.Process game)
     {
         try
@@ -2959,6 +3034,9 @@ public partial class MainViewModel : ObservableObject
             // The game sits on Coop's refusal pop-up: no campaign is open on a client, so nothing is lost.
             game.Kill();
             await game.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            // Windows still lists it for a few seconds while it frees the game's memory, and the launch that follows
+            // would stop at "already running".
+            for (var i = 0; i < 40 && ClientLauncher.IsClientRunning(); i++) await Task.Delay(500);
         }
         catch (Exception) { }
     }
@@ -2967,7 +3045,7 @@ public partial class MainViewModel : ObservableObject
     internal void PlayAfterUpdate()
     {
         Log(LogCategory.Tool, "[ModderLords] Updated to join the server; starting Bannerlord.");
-        LaunchClient();
+        _ = LaunchClient();
     }
 
     // ---- the player's game crashing --------------------------------------------------------------------

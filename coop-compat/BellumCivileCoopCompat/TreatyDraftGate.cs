@@ -16,14 +16,25 @@ namespace BellumCivileCoopCompat
     // that hero would refuse (a losing war it would rather fight on, a tribute that would burden the house) never reached
     // the player, and TreatyVote never put it to their vote.
     //
+    // Bellum 1.5.9 moved the test into CouncilProspect(realm, ...), which reads Clan.PlayerClan once: the realm is ready when
+    // the player rules it, and may go forward when the player's own vote could still carry it.
+    //
     // Here, in that one check, a realm a connected player rules counts as the player's. The draft then goes forward, and
     // TreatyVote puts it to the realm as a kingdom vote: the player decides, as in single player.
+    //
+    // Bellum also drops a white peace unless both realms are tired of the war, except when the player rules one of them
+    // (TryValidateCouncilControlledWhitePeace): that player decides. 1.5.9 drafts one more often, as a player ruler counts
+    // as willing to hear any draft. On the server a realm a connected player rules counts as the player's there too.
     internal static class TreatyDraftGate
     {
+        public const string WhitePeace = "TryValidateCouncilControlledWhitePeace";
+
         public const string Check = "CanSubmitAutomaticDraft";
 
         private static readonly MethodInfo PlayerClanGetter = AccessTools.PropertyGetter(typeof(Clan), nameof(Clan.PlayerClan));
         private static readonly MethodInfo RulingClanGetter = AccessTools.PropertyGetter(typeof(Kingdom), nameof(Kingdom.RulingClan));
+        public const string Prospect = "CouncilProspect";
+
         private static int _replaced, _asked;
 
         public static int Asked => _asked;
@@ -44,6 +55,18 @@ namespace BellumCivileCoopCompat
                 harmony.Patch(method, transpiler: new HarmonyMethod(typeof(TreatyDraftGate), nameof(Transpiler)));
                 total += _replaced;
             }
+            foreach (var method in treaty == null ? new List<MethodInfo>() : AccessTools.GetDeclaredMethods(treaty)
+                         .Where(m => m.Name == Prospect && m.GetParameters().FirstOrDefault()?.ParameterType == typeof(Kingdom)).ToList())
+            {
+                _replaced = 0;
+                harmony.Patch(method, transpiler: new HarmonyMethod(typeof(TreatyDraftGate), nameof(ProspectTranspiler)));
+                total += _replaced;
+            }
+            var white = treaty == null ? null : AccessTools.DeclaredMethod(treaty, WhitePeace);
+            if (white == null || white.GetParameters().ElementAtOrDefault(1)?.Name != "proposal" || white.GetParameters().ElementAtOrDefault(2)?.Name != "report")
+                SubModule.Log("Treaty draft gate: Bellum's white peace check not found; one offered to a realm a player rules may never reach that player.");
+            else
+                harmony.Patch(white, postfix: new HarmonyMethod(typeof(TreatyDraftGate), nameof(WhitePeacePostfix)));
             if (total == 0)
                 SubModule.Log("Treaty draft gate: Bellum's pre-check of a treaty has changed shape (" + methods.Count + " methods, no player test found); a treaty a player's hero would refuse may never reach their vote.");
             else
@@ -71,6 +94,45 @@ namespace BellumCivileCoopCompat
                 previous = code;
                 yield return code;
             }
+        }
+
+        // Clan.PlayerClan  ->  PlayerIn(realm)
+        private static IEnumerable<CodeInstruction> ProspectTranspiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            foreach (var code in instructions)
+            {
+                if (!(code.operand is MethodInfo called && called == PlayerClanGetter)) { yield return code; continue; }
+                _replaced++;
+                var realm = new CodeInstruction(__originalMethod.IsStatic ? OpCodes.Ldarg_0 : OpCodes.Ldarg_1);
+                realm.labels.AddRange(code.labels);
+                realm.blocks.AddRange(code.blocks);
+                yield return realm;
+                yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(TreatyDraftGate), nameof(PlayerIn)));
+            }
+        }
+
+        private static void WhitePeacePostfix(object proposal, ref string report, ref bool __result)
+        {
+            if (__result || !PlayerRules(proposal)) return;
+            __result = true;
+            report = string.Empty;
+        }
+
+        /// <summary>Server: whether a connected player rules one of the two realms of a treaty.</summary>
+        public static bool PlayerRules(object proposal)
+        {
+            if (!Coop.OnServer || proposal == null) return false;
+            var ids = new[] { "WinnerKingdomId", "LoserKingdomId" }.Select(n => AccessTools.Property(proposal.GetType(), n)?.GetValue(proposal, null) as string).ToList();
+            return Kingdom.All.Any(k => k != null && !k.IsEliminated && ids.Contains(k.StringId) && Coop.IsConnectedPlayer(k.RulingClan?.Leader));
+        }
+
+        /// <summary>The connected player whose word counts in that realm: its ruler, else the one with the most influence there.</summary>
+        private static Clan PlayerIn(Kingdom realm)
+        {
+            if (!Coop.OnServer || realm == null) return Clan.PlayerClan;
+            var ruling = PlayerClanFor(realm.RulingClan);
+            if (ruling != null && ReferenceEquals(ruling, realm.RulingClan)) return ruling;
+            return realm.Clans.Where(c => Coop.IsConnectedPlayer(c.Leader) && !c.IsUnderMercenaryService).OrderByDescending(c => c.Influence).FirstOrDefault() ?? Clan.PlayerClan;
         }
 
         /// <summary>The ruling clan itself when a connected player leads it (on the server), else the game's player clan.</summary>

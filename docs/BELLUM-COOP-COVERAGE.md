@@ -1,6 +1,6 @@
-# Bellum Civile 1.5.1 in Coop: what runs where, and what the compat module does about it
+# Bellum Civile in Coop: what runs where, and what the compat module does about it
 
-Survey of Bellum Civile 1.5.1 (game v1.5.7) against the Bannerlord Coop nightly for 1.5.7, for the standalone compat
+Survey of Bellum Civile 1.5.1 (game v1.5.7; for 1.5.9 see "Bellum 1.5.9") against the Bannerlord Coop nightly for 1.5.7, for the standalone compat
 module `coop-compat/BellumCivileCoopCompat` and the `bellum` in-game test module. Written 2026-11-23 from a read of
 the decompiles; nothing here has been run in a game yet unless a suite is named. Points still to check in game are in
 "Open questions".
@@ -31,6 +31,9 @@ anything Bellum would ask the player becomes a prompt to that player in the agen
 | 4d | Treaty hostages (`HostagePactBehavior` lines shown, its pacts mirrored): a player ruler's early release or execution of a hostage in their keeping goes to the server, which queues Bellum's judgment as the player (the player rules the receiving house, the pact holds, an execution is allowed) and resolves it at once as the player: the release of both houses' hostages, or the execution, with Bellum's relations and honor; Bellum's map-screen check on resolving passes for that call, as a dedicated server has no map screen (`Hostages`) | 1.11.0 | `dialogue-hostage-pact` |
 | 4d | Companion vassal houses (`CompanionSubinfeudationBehavior` lines shown): a player vassal's grant of a barony to a companion, named on the PC, goes to the server with the companion, the barony and the name; the server builds Bellum's grant again as the player (the player holds the barony and a title above it, the gold and influence) and runs Bellum's `TryCreateVassalClan` there: the new house, the barony and its title, the price; what Bellum refuses reaches the player as a notice (`Subinfeudation`) | 1.12.0 | `dialogue-companion-vassal` |
 | 4d | Marriage proposals (`SpecificMarriageProposalBehavior` lines shown, vanilla's generic proposal hidden again as in single player): Coop concludes the marriage barter on its server with a MarriageBarterable of its own, which Bellum gave default terms; the PC now sends Bellum's terms when the barter opens (the couple, the house chosen), and the server binds them to Coop's MarriageBarterable for that player and couple, so Bellum's price, checks and household apply there; on the server every player's house keeps a household as the player's own does (`HouseholdMembership.Supports`), so a player's companion may marry. Known gap: Bellum's relations (`DynamicRelationBehavior`) are not mirrored, so the server's price can be higher than the PC's; Coop then refuses the offer and the player offers again (`Marriages`) | 1.13.0 | `dialogue-marriage` |
+| fix | Players' clans are noble houses to Bellum everywhere (`PlayerHouses`), and a fief a player's realm takes is deliberated before its vote (`FiefVotes`) | 1.13.2 | `fief-king`, `dialogue-fief-support` |
+| fix | Decisions Bellum took for players on the server: a side in a claim feud (`PlayerHouses.Always`), a vote for a sovereign and the crown it wins (`Elections`), terms that end a civil war (`PeaceOffers`), judgment on the defeated (`Tribunals`) | 1.13.2 | `feud-side`, `election`, `civil-war-terms`, `tribunal` |
+| 1.5.9 | Bellum 1.5.9: its new ticks, votes, treaty check, dowries and calls, and the questions it now asks (`Restitution`, `Escalations`, `PlayerRulers`) | 1.15.0 | `restitution`, `escalation-conspiracy`, `escalation-feud`, `prisoner-exchange`, `exchange-vote` |
 | later | The rest of Bellum's dialogue lines (survey in the side notes, S4-dialogue.md): 4d the ones needing their own server command (spymasters, exile asylum, mercenary bands); the peace parley UI (stage 0) | | |
 
 Stage 3c notes (defaults, reversible): an unanswered civil-war call, treason appeal, feud support call or title
@@ -41,6 +44,62 @@ of it first and asked, as Bellum does for the player. X4 no longer keeps a playe
 (`IsValidFeudClan`): a lord may press a claim on a player's fief, and the ruling comes to the player. Not staged in a suite: the succession opportunity (it needs a
 ruler's death with a strong player-led faction waiting) and the feud support call and title demand; their patches are
 checked at install (the module logs "not found" otherwise, which `bellum.compat` fails on).
+
+**A player's clan is a "minor faction".** The game marks every player's clan so, and Bellum leaves minor factions out
+except `Clan.PlayerClan`, on the server a placeholder. Until 1.13.2 only claim feuds knew better (`IsValidFeudClan`), so no
+player could be awarded a fief or vote on one, a player king included. The older adapter in ModderLords.CompatSync.Coop
+had the fix for Bellum 1.3.1, from a list of methods, and does not run on 1.5.1. `PlayerHouses` reads Bellum's code at
+install instead: it rewrites every player test close to an `IsMinorFaction` read, plus a short list where the two stand
+apart (`Whole`), and reports a missing one of the tests fief votes stand on (`Required`). What Bellum's AI may not do to
+a player is still `PlayersNotAi`'s. One test is left alone (`Kept`): `HouseholdMembership.Supports`. With it,
+`LordshipBehavior` would grant out a player's vacant villages, hire commanders with their gold and retire companions who
+have no estate, since it tells the player apart by `Clan.PlayerClan` alone.
+
+**Deliberation of a fief** opened only for `Clan.PlayerClan`'s kingdom, so a player's realm voted at once and the lobbying
+lines of stage 4b never showed. `FiefVotes` opens it for any realm a player's clan is in, tells the players and sends
+them the state at once.
+
+**Decisions Bellum took for players.** Where Bellum tells the player apart by `Clan.PlayerClan` alone, the server took a
+real player for a lord. `PlayerHouses.Always` rewrites whole the methods where that did harm, and three parts ask the player:
+
+- *Claim feuds:* no player is put on a side unasked. The call for supporters (`Feuds`) is the only way in.
+- *Elections:* each connected player votes, and the crown waits for them. Unanswered: the support they gave stands. A
+  player who wins is crowned; before, `PlayersNotAi` made them "unavailable" and the crown went to an emergency vote.
+- *Civil-war terms:* put to the player who rules the realm. Unanswered: the war goes on. While that ruler is away the
+  envoy waits until the offer runs out.
+- *Judgment on the defeated:* the winning player gets one house at a time. Unanswered: "Decide later", asked again the
+  next day. Bellum's notice of the war's outcome is dropped on the server, where it would hold judgments back for ever.
+
+Still open: an elective realm a player rules never holds its mandate election (`PlayersNotAi` skips its court); a feud
+already saved with a drafted player on a side keeps them; a treaty vote can spend a player's influence; a child heir's
+regency, a rebel's crown while its player is away, and hostages' fates are still settled without the player.
+
+## Bellum 1.5.9
+
+The module is made for 1.5.9 since 1.15.0, and still works on 1.5.1. Newer versions will come, so what it can it reads
+from the Bellum it finds, and what only a later version has is looked for quietly:
+
+- **Ticks** (`ServerDecides.PatchFound`): besides the list, every tick a Bellum behaviour listens to is turned off on
+  players' PCs, except those that only draw or log (`Screens`). The log names the ones found this way (16 in 1.5.9).
+- **Calls by reflection** (`Reflect.Args`): 1.5.9 added optional arguments to `ResolvePetition` and `ShouldRefuseCallToArms`,
+  which broke a player's army summons and the AI's judgment of a feud a player ruler left unanswered. Compare the
+  signatures too when Bellum updates: the module's log only shows that a method exists.
+- **Realms that ended** (`EndedRealms`): players' PCs kept realms the server had ended, because Coop did not send that
+  change. The server now sends the list when one ends and with each day's state.
+- **Questions** (`Prompts`): their numbers are now unique to a server run, so an old window can't answer a new question.
+- **Votes** (`DecisionSync.All`): every decision type Bellum has is registered with Coop. 1.5.9 added a client kingdom's
+  motion and a prisoner exchange. A PC can't check those against its own old state, so there the server's word stands.
+- **Treaty draft gate**: the test moved to `CouncilProspect`. **Marriages**: Bellum now agrees the dowry in the
+  conversation, so the server is told the sum, checks it against Bellum's own, and prices the barter by it.
+- **Fiefs demanded back after a civil war** (`Restitution`), **a conspiracy or feud that comes to a head**
+  (`Escalations`), **an exchange of prisoners or a client kingdom's union** (`PlayerRulers`): Bellum asks "the player",
+  and on the server its AI answered for real ones. Now each goes to the player it concerns. Unanswered or away: the
+  matter waits and they are asked again. An unanswered exchange is refused.
+- **Calls** (`RemoteCalls.Later`): seizing a title from the Hierarchy, and resigning a council office.
+
+Not offered in co-op yet: betrothals of children (the lord asks to wait until both are of age), a marshal's campaigns,
+orders to armies (`RoyalArmyOrdersMixin`), council tasks, offering one's realm as a client kingdom (`bc_submit_`), and
+lobbying over a client kingdom or an exchange (`bc_client_lobby`). A player judged by "the king's fury" gets no warning first.
 
 Stage 1 notes: Bellum's dialogue lines and buttons are off on players' PCs, not routed, until stage 3. Bellum's own
 inquiries are not suppressed generically (its diplomacy action menu wraps vanilla's war and peace proposals), but the
@@ -55,6 +114,9 @@ except the player's own realm, whose player decides. On a dedicated server a pla
 refuses to lose a war or pay a tribute. `TreatyDraftGate` treats a realm a connected player rules as the player's in
 that check, so the draft goes forward and TreatyVote puts it to the player. `treaty-lose` fails without it (Bellum's
 log: "Automatic treaty deferred before submission ... loser=reject by sole ruler assessment").
+Bellum also drops a white peace unless both realms are tired of the war, except when the player rules one of them; since
+1.15.0 a realm a connected player rules counts there too. 1.5.9 made that matter: a player ruler counts as willing to
+hear any draft, so a draft with no terms is now often the one it picks.
 
 ## How Coop treats a mod like Bellum
 

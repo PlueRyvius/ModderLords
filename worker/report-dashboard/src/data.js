@@ -87,7 +87,8 @@ export function kindsOf(items) {
 export async function load(db, filter, now = Date.now()) {
   const since = sinceDay(filter.days, now);
   // Every query reads reports r in the window, narrowed to one mod or one signature when asked.
-  let where = "r.received >= ?";
+  // ModderLords' own Live Servers are counted apart (liveServers): their mods change to try patches out.
+  let where = "r.received >= ? AND NOT EXISTS (SELECT 1 FROM live_reports l WHERE l.report_id = r.id)";
   const args = [since];
   if (filter.mod) { where += " AND r.id IN (SELECT report_id FROM report_mods WHERE mod_id = ?)"; args.push(filter.mod); }
   if (filter.sig) { where += " AND r.sig_hash = ?"; args.push(filter.sig); }
@@ -218,18 +219,82 @@ export async function load(db, filter, now = Date.now()) {
     for (const s of modSets) s.list = listed.results.filter((r) => r.id === s.sample).map((r) => ({ id: r.mod_id, version: r.version }));
   }
 
+  const live = filter.mod || filter.sig ? [] : await liveServers(db, since);
+
   // Clean sessions store an unknown version as '', reports as NULL: both are the same key here.
   const versions = (rows, clean) => withClean(pivot(rows, (r) => r.v ?? "").map((v) => ({ ...v, version: v.row.v || null })),
     cleanMap(clean, (r) => r.v ?? ""), (k) => empty(k, { version: k || null })).sort(byEvents);
   const allItems = [totals, ...modVersions];
   return {
-    filter, since, hasClean, totals, daily, problems, exitCodes,
+    filter, since, hasClean, totals, daily, problems, exitCodes, live,
     kinds: kindsOf(allItems.concat(daily, signatures)),
     modVersions: modVersions.slice(0, 100), mods: mods.slice(0, 40),
     signatures, types, modSets,
     versions: { modderLords: versions(mlRows, cleanMl), coop: versions(coopRows, cleanCoop), game: versions(gameRows, cleanGame) },
     mismatches: mismatchRows.map((x) => ({ id: x.id, server: x.server, client: x.client, n: Number(x.n) || 0 })),
   };
+}
+
+/** A server not heard from for this long is not known to be up (the intake's SILENT_AFTER_SECONDS). */
+const SILENT_AFTER_MS = 10 * 60 * 1000;
+
+/**
+ * Each Live Server (worker/compat-intake/src/live.js): its last status, and its revisions, newest first, with what went
+ * wrong per hour the server ran, so one can be read beside the one before. A refused join is a player's, not a run.
+ */
+export async function liveServers(db, since, now = Date.now()) {
+  const all = (sql, ...args) => db.prepare(sql).bind(...args).all().then((r) => r.results);
+  const [status, reports, clean, sigs, logs] = await Promise.all([
+    all("SELECT server, revision, state, players, updated FROM live_status"),
+    all(`SELECT l.server, l.revision, r.kind, COUNT(*) AS n, SUM(r.session_seconds) AS seconds, MIN(r.received) AS first
+         FROM live_reports l JOIN reports r ON r.id = l.report_id WHERE r.received >= ? GROUP BY l.server, l.revision, r.kind`, since),
+    all(`SELECT server, revision, SUM(sessions) AS n, SUM(seconds) AS seconds, MAX(peak_players) AS peak, MIN(day) AS first
+         FROM live_sessions WHERE day >= ? GROUP BY server, revision`, since),
+    all(`SELECT l.server, l.revision, r.sig_hash AS sig, r.sig_type AS type, r.sig_frames AS frames, COUNT(*) AS n
+         FROM live_reports l JOIN reports r ON r.id = l.report_id WHERE r.received >= ? AND r.sig_hash IS NOT NULL
+         GROUP BY l.server, l.revision, r.sig_hash ORDER BY n DESC`, since),
+    // By report, not by signature: a crash in the engine itself has none.
+    all(`SELECT l.server, l.revision, b.id, b.uploaded, b.bytes, r.kind, r.reason FROM live_reports l JOIN reports r ON r.id = l.report_id
+         JOIN report_bundles b ON b.report_id = r.id WHERE r.received >= ? AND b.bytes IS NOT NULL ORDER BY r.id DESC LIMIT 50`, since),
+  ]);
+  const servers = new Map();
+  const server = (name) => servers.get(name) ?? servers.set(name, { name, status: null, revisions: new Map(), logs: [] }).get(name);
+  const revision = (row) => {
+    const list = server(row.server).revisions;
+    const r = list.get(row.revision) ?? { revision: row.revision, first: row.first, kinds: {}, clean: 0, seconds: 0, peak: null, errors: [] };
+    if (row.first && row.first < r.first) r.first = row.first;
+    list.set(row.revision, r);
+    return r;
+  };
+  for (const s of status) {
+    const silent = now - Date.parse(s.updated) > SILENT_AFTER_MS;
+    server(s.server).status = { revision: s.revision, state: silent ? "unknown" : s.state, players: silent ? null : s.players, updated: s.updated };
+  }
+  for (const row of reports) {
+    const r = revision(row);
+    r.kinds[row.kind] = Number(row.n) || 0;
+    if (row.kind !== "join-refused") r.seconds += Number(row.seconds) || 0;
+  }
+  for (const row of clean) {
+    const r = revision(row);
+    r.clean = Number(row.n) || 0;
+    r.seconds += Number(row.seconds) || 0;
+    r.peak = row.peak;
+  }
+  for (const s of sigs) {
+    const r = revision(s);
+    if (r.errors.length < 5) r.errors.push({ sig: s.sig, type: s.type, frame: safeFrames(s.frames)[0] ?? null, n: Number(s.n) || 0 });
+  }
+  for (const b of logs) server(b.server).logs.push({ id: b.id, revision: b.revision, uploaded: b.uploaded, bytes: Number(b.bytes) || 0, kind: b.kind, reason: b.reason });
+  return [...servers.values()].sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({
+    ...s,
+    revisions: [...s.revisions.values()].sort((a, b) => b.revision - a.revision).map((r) => {
+      const hours = r.seconds / 3600;
+      const faults = (r.kinds.crash ?? 0) + (r.kinds["failed-start"] ?? 0) + (r.kinds.desync ?? 0);
+      // Under an hour says nothing about a rate.
+      return { ...r, hours, faults, perHour: hours >= 1 ? faults / hours : null };
+    }),
+  }));
 }
 
 /** A bundle's summary as the intake stored it, or null. */

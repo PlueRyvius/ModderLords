@@ -1,0 +1,24 @@
+{
+  // Since Bellum 1.5.9 a player says when their conspiracy issues its ultimatum (Escalations). On the server it was issued
+  // for them, which could start their civil war.
+  "api": 2,
+  "name": "escalation-conspiracy",
+  "mode": "coop",
+  "description": "A player's conspiracy comes to a head: the player is asked, abandons it, and stays in the realm. Needs Bellum 1.5.9 or later.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.factionIn", "side": "server", "as": "f", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.conspiracy", "side": "server", "as": "c", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value", "leader": "$f.leader" } },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q" },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q.value", "kind": "$q.kind", "answer": "second" } },
+    { "id": "bellum.conspiracyGone", "side": "server", "args": { "kingdom": "$realm.value", "clan": "$c.value" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

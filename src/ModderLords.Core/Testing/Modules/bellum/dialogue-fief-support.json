@@ -1,0 +1,42 @@
+{
+  // A player vassal takes a castle for their realm and bribes a lord to back their own claim to it (PlayerHouses, FiefVotes,
+  // and stage 4b's lobbying lines). Reported by a player: two years without land, and no line to ask a lord for support.
+  // The lines need a deliberation, which Bellum opened only for the realm of the server's placeholder player.
+  "api": 2,
+  "name": "dialogue-fief-support",
+  "mode": "coop",
+  "world": "shared",
+  "description": "A player vassal takes a castle: the realm deliberates on it, a lord sells the player his vote for their own claim, and that vote counts for the player's house.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "q", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.FiefNominationHelper", "method": "IsValidCandidate", "args": "playerClan|playerRealm|null", "expect": "True" } },
+    { "id": "bellum.ask", "side": "server", "args": { "heroName": "$me.heroName", "type": "BellumCivile.FiefNominationHelper", "method": "IsValidVoter", "args": "playerClan|playerRealm", "expect": "True" } },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": "300000" } },
+    { "id": "bellum.captureFief", "side": "server", "as": "fief", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.fiefDeliberation", "side": "server", "args": { "kingdom": "$q.value", "fief": "$fief.value" } },
+    { "id": "bellum.fiefDeliberation", "side": "client:1", "args": { "kingdom": "$q.value", "fief": "$fief.value" } },
+    { "id": "bellum.bribableLord", "side": "server", "as": "lord", "args": { "heroName": "$me.heroName", "kingdom": "$q.value" } },
+    { "id": "bellum.setRelation", "side": "server", "as": "lordRelation", "args": { "heroName": "$me.heroName", "b": "$lord.value", "value": "20" } },
+    {
+      "id": "bellum.talk",
+      "side": "client:1",
+      "args": {
+        "heroId": "$lord.value",
+        "barter": "accept",
+        "path": "main_option_discussions_3|fief_deliberation_topic|fief_query_slot_0|fief_query_push_player|fief_query_try_bribe|fief_sway_barter_start"
+      }
+    },
+    { "id": "bellum.carried", "side": "server", "args": { "expect": "FiefDeliberationBehavior.SetBribedCandidateVote done" } },
+    { "id": "bellum.fiefPledge", "side": "server", "args": { "heroName": "$me.heroName", "heroId": "$lord.value", "kingdom": "$q.value", "fief": "$fief.value" } },
+    { "id": "bellum.fiefDue", "side": "server", "args": { "kingdom": "$q.value", "fief": "$fief.value" } },
+    { "id": "bellum.fiefBallot", "side": "server", "timeoutSeconds": 120, "args": { "play": "true", "waitSeconds": "90", "pledgedBy": "$lord.value", "heroName": "$me.heroName", "kingdom": "$q.value", "fief": "$fief.value" } },
+    { "id": "bellum.setRelation", "side": "server", "args": { "heroName": "$me.heroName", "b": "$lord.value", "value": "$lordRelation.before" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

@@ -419,6 +419,8 @@ public partial class MainWindow : Window
         if (_restoring || !ReferenceEquals(e.OriginalSource, Tabs)) return;
         if (Tabs.SelectedItem is not TabItem { Header: string header }) return;
         _ui.SelectedTab = header;
+        // Mods may have been ticked since: a mod's co-op compat module gets a row there.
+        if (header == Loc.T("Server")) ViewModel.Host?.RefreshCompatChoices();
         UiStateStore.Save(_ui);
     }
 

@@ -28,7 +28,8 @@ public sealed record ServerReport(
     [property: JsonPropertyName("versions")] ReportVersions Versions,
     [property: JsonPropertyName("mods")] IReadOnlyList<ReportedMod> Mods,
     [property: JsonPropertyName("peakPlayers"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PeakPlayers = null,
-    [property: JsonPropertyName("mismatches"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ReportedMismatch>? Mismatches = null)
+    [property: JsonPropertyName("mismatches"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ReportedMismatch>? Mismatches = null,
+    [property: JsonPropertyName("live"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LiveServerMark? Live = null)
 {
     public const int CurrentSchema = 1;
     public const string Crash = "crash";
@@ -63,6 +64,14 @@ public sealed record ServerReport(
     public const int MaxMods = 400, MaxFrames = 5, MaxIdLength = 100, MaxVersionLength = 40, MaxTypeLength = 120, MaxFrameLength = 200, MaxPeakPlayers = 1000,
         MaxMismatches = 50;
 }
+
+/// <summary>
+/// Which Live Server a report is from, and the revision of its mods. Only such a server sends it, and the worker takes
+/// it only with that server's key. No host's or player's report ever has one.
+/// </summary>
+public sealed record LiveServerMark(
+    [property: JsonPropertyName("server")] string Server,
+    [property: JsonPropertyName("revision")] int Revision);
 
 /// <summary>
 /// One mod Coop's join check found different: its id, the server's version and the player's. A version is null when

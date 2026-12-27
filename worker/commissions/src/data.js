@@ -2,7 +2,7 @@
 
 export const STATUSES = ["funding", "in_progress", "released", "hidden"];
 export const PUBLIC_STATUSES = ["funding", "in_progress", "released"];
-export const SIZES = ["small", "medium", "large"];
+export const SIZES = ["small", "medium", "large", "huge"];
 export const AUTHOR_STATUSES = ["not_told", "told", "agreed", "objected"];
 
 
@@ -50,6 +50,34 @@ export function cleanWhy(text) {
   const off = (Array.isArray(o.off) ? o.off : []).slice(0, WHY.offs).map((x) => clean(x, WHY.off)).filter(Boolean);
   const assessed = typeof o.assessed === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.assessed) ? o.assessed : null;
   return { value: { does: clean(o.does, WHY.does), why, work, off, assessed, mod_version: clean(o.mod_version, WHY.version), coop_version: clean(o.coop_version, WHY.version) } };
+}
+
+export const FEATURE_STATES = ["working", "in_progress", "off", "blocked", "not_started"];
+const FEATURES = { max: 30, label: 80, note: 120 };
+
+/**
+ * A mod's public feature list, as the Foundry publishes it: [{ "label", "state", "count", "note" }]. `count` is how
+ * many things the feature stands for (1 when left out) and `note` a few public words, such as why one is off.
+ * Returns { value } with only the known fields, or { error }. Everything in it is shown as text.
+ */
+export function cleanFeatures(list) {
+  if (typeof list === "string") { try { list = JSON.parse(list); } catch { return { error: "The feature list is not valid JSON." }; } }
+  if (list === null) return { value: [] };
+  if (!Array.isArray(list)) return { error: "The feature list must be a list." };
+  if (list.length > FEATURES.max) return { error: `The feature list has more than ${FEATURES.max} lines.` };
+  const value = [];
+  for (const f of list) {
+    const label = clean(f?.label, FEATURES.label);
+    if (!label || !FEATURE_STATES.includes(f?.state)) return { error: "Every feature needs a label and a state the board knows." };
+    value.push({ label, state: f.state, count: Number.isInteger(f.count) && f.count > 0 && f.count < 1000 ? f.count : 1, note: clean(f.note, FEATURES.note) });
+  }
+  return { value };
+}
+
+/** A stored feature list, or [] when there is none or it cannot be read. */
+export function readFeatures(stored) {
+  if (!stored) return [];
+  return cleanFeatures(stored).value ?? [];
 }
 
 /** A stored "why" as an object, or null when there is none or it cannot be read. */
@@ -104,7 +132,7 @@ const now = () => new Date().toISOString();
 
 export async function publicMods(db) {
   const { results } = await db.prepare(
-    `SELECT id, name, link, size, goal_cents, raised_cents, backers, status, note, release_link, why FROM mods
+    `SELECT id, name, link, size, goal_cents, raised_cents, backers, status, note, release_link, why, features FROM mods
      WHERE status IN ('funding', 'in_progress', 'released')
      ORDER BY CASE status WHEN 'funding' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END, updated DESC`).all();
   return results;
@@ -118,6 +146,38 @@ export async function allMods(db) {
 export async function allRequests(db) {
   const { results } = await db.prepare("SELECT * FROM requests ORDER BY received DESC LIMIT 200").all();
   return results;
+}
+
+/**
+ * What people asked for, one line per mod: the same Nexus or Workshop mod, else the same name ignoring case. Only the
+ * name, link, how many asked and when; never what a sender wrote about themselves.
+ */
+export async function requestSummary(db) {
+  const { results } = await db.prepare("SELECT mod_name, link, received FROM requests ORDER BY received DESC LIMIT 500").all();
+  const byKey = new Map();
+  for (const r of results) {
+    const key = modKey(r.link) ?? `name:${r.mod_name.toLowerCase()}`;
+    const seen = byKey.get(key);
+    if (seen) { seen.count++; seen.link ??= r.link; }
+    else byKey.set(key, { name: r.mod_name, link: r.link, count: 1, latest: r.received });
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * The Foundry publishes a mod: the one with the same Nexus or Workshop link, else the same name, gets the new size,
+ * "why" and feature list (only those given). A mod the board does not have is added hidden. Nothing else is touched.
+ */
+export async function publishMod(db, c) {
+  const found = findMod(await allMods(db), c);
+  if (!found) {
+    const res = await db.prepare(`INSERT INTO mods (name, link, size, goal_cents, status, why, features, updated) VALUES (?, ?, ?, 0, 'hidden', ?, ?, ?)`)
+      .bind(c.name, c.link, c.size ?? "medium", c.why ?? null, c.features ?? null, now()).run();
+    return { id: Number(res.meta?.last_row_id ?? res.lastInsertRowid ?? 0), status: "hidden", created: true };
+  }
+  await db.prepare("UPDATE mods SET size = ?, why = ?, features = ?, updated = ? WHERE id = ?")
+    .bind(c.size ?? found.size, c.why !== undefined ? c.why : found.why, c.features !== undefined ? c.features : found.features, now(), found.id).run();
+  return { id: found.id, status: found.status, created: false };
 }
 
 export async function addRequest(db, r) {

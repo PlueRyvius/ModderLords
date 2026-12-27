@@ -286,17 +286,22 @@ test("logs a person sends are flagged in Discord without what they wrote; a cras
     });
 
     const { id } = await (await upload(e, "/reports/bundles", bundle("Host", "1.26.2"))).json();
-    assert.equal(only(sent).content, `Problem report from a host on ModderLords 1.26.2: \`${id}\`, with a description ${link}`);
+    const stored = (key) => e.REPORTS.raw.prepare("SELECT uploaded FROM report_bundles WHERE id = ?").get(key).uploaded;
+    const at = (key) => `sent <t:${Date.parse(stored(key)) / 1000}:f>`;
+    assert.match(stored(id), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    assert.ok(Math.abs(Date.now() - Date.parse(stored(id))) < 60_000);
+    assert.equal(only(sent).content, `Problem report from a host on ModderLords 1.26.2: \`${id}\`, ${at(id)}, with a description ${link}`);
     assert.deepEqual(sent[0].allowed_mentions, { parse: [] });
 
     // What the ZIP says about itself is a stranger's text too.
     const odd = await (await upload(e, "/reports/bundles", bundle("@everyone", "1.0 @here"), { ip: "2.2.2.2" })).json();
-    assert.equal(sent[1].content, `Problem report from someone: \`${odd.id}\`, with a description ${link}`);
+    assert.equal(sent[1].content, `Problem report from someone: \`${odd.id}\`, ${at(odd.id)}, with a description ${link}`);
     const bare = await (await upload(e, "/reports/bundles", zip(), { ip: "3.3.3.3" })).json();
-    assert.equal(sent[2].content, `Problem report from someone: \`${bare.id}\` ${link}`);
+    assert.equal(sent[2].content, `Problem report from someone: \`${bare.id}\`, ${at(bare.id)} ${link}`);
 
     const crash = await (await post(e, report())).json();
     assert.equal((await upload(e, `/reports/${crash.id}/bundle`, bundle("Host", "1.26.2"), { ip: "4.4.4.4" })).status, 201);
+    assert.match(stored(crash.id), /^\d{4}-\d\d-\d\d$/, "a crash's logs keep only the day, like its report");
     assert.equal((await upload(e, "/reports/bundles", new Uint8Array(100), { ip: "5.5.5.5" })).status, 400);
     assert.equal((await upload(env(), "/reports/bundles", zip())).status, 201);
     assert.equal(sent.length, 3, "not for a crash's logs, a refused upload or without the secret");
@@ -511,4 +516,83 @@ test("a ZIP sent on its own gets a summary read from it, deleted with it; one th
   e.REPORTS.raw.prepare("UPDATE report_bundles SET uploaded = '2000-01-01'").run();
   await admin(e, "/reports/bundles");
   assert.equal(e.REPORTS.raw.prepare("SELECT COUNT(*) AS n FROM bundle_summaries").get().n, 0);
+});
+
+// ---- Live Servers ----------------------------------------------------------------------------------------
+
+const LIVE_KEY = "a-live-server-key-that-is-long-enough";
+const liveEnv = (seen) => ({ ...env(seen), LIVE_SERVER_KEY: LIVE_KEY });
+const live = { server: "lab-rat-1", revision: 3 };
+const liveSend = (e, path, body, key = LIVE_KEY, ip = "9.9.9.9") => worker.fetch(new Request(`https://w.example${path}`, {
+  method: "POST", body: JSON.stringify(body),
+  headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip, ...(key ? { "X-Live-Server-Key": key } : {}) },
+}), e);
+
+test("a report that says it is from a Live Server needs the key, and the key must be set", async () => {
+  const e = liveEnv();
+  assert.equal((await liveSend(e, "/reports", report({ live }), null)).status, 403);
+  assert.equal((await liveSend(e, "/reports", report({ live }), "wrong")).status, 403);
+  assert.equal((await liveSend(env(), "/reports", report({ live }))).status, 403, "no secret on the worker");
+  assert.equal((await liveSend({ ...env(), LIVE_SERVER_KEY: "short" }, "/reports", report({ live }), "short")).status, 403);
+  assert.equal(e.REPORTS.raw.prepare("SELECT COUNT(*) AS n FROM reports").get().n, 0);
+  const ok = await liveSend(e, "/reports", report({ live }));
+  assert.equal(ok.status, 201);
+  assert.ok((await ok.json()).id, "it can take logs");
+  assert.deepEqual({ ...e.REPORTS.raw.prepare("SELECT server, revision FROM live_reports").get() }, live);
+  for (const bad of [{ server: "Lab Rat" }, { revision: 0 }, { revision: "3" }, { player: "x" }])
+    assert.equal((await liveSend(e, "/reports", report({ live: { ...live, ...bad } }))).status, 422);
+});
+
+test("a Live Server's reports and clean sessions are in none of the counts about hosts' servers", async () => {
+  const e = liveEnv();
+  await post(e, report());
+  const before = [await summary(e, "?all=1"), await (await worker.fetch(new Request("https://w.example/reports/public"), e)).json()];
+  const clean = { kind: "clean", reason: null, signature: null, exitCode: 0, sessionSeconds: 3600, peakPlayers: 4 };
+  await liveSend(e, "/reports", report({ live }));
+  await liveSend(e, "/reports", report({ live, kind: "failed-start" }));
+  await liveSend(e, "/reports", report({ live, kind: "join-refused", signature: null, mismatches: [{ id: "Diplomacy", server: "v1", client: null }] }));
+  await liveSend(e, "/reports", report({ live, ...clean }));
+  await liveSend(e, "/reports", report({ live, ...clean, peakPlayers: 7 }));
+  const after = [await summary(e, "?all=1"), await (await worker.fetch(new Request("https://w.example/reports/public"), e)).json()];
+  assert.deepEqual(after, before);
+  assert.deepEqual({ ...e.REPORTS.raw.prepare("SELECT server, revision, sessions, seconds, peak_players FROM live_sessions").get() },
+    { ...live, sessions: 2, seconds: 7200, peak_players: 7 });
+});
+
+test("a Live Server has limits of its own, apart from other senders at its address", async () => {
+  const e = liveEnv();
+  for (let i = 0; i < 10; i++) assert.equal((await post(e, report(), "9.9.9.9")).status, 201);
+  assert.equal((await post(e, report(), "9.9.9.9")).status, 429);
+  assert.equal((await liveSend(e, "/reports", report({ live }))).status, 201);
+});
+
+test("a Live Server's status needs the key to send, shows anyone counts only, and goes unknown when it falls silent", async () => {
+  const e = liveEnv();
+  const status = { ...live, state: "up", players: 3 };
+  const shown = async () => (await (await worker.fetch(new Request("https://w.example/reports/live"), e)).json()).servers;
+  assert.deepEqual(await shown(), []);
+  assert.equal((await liveSend(e, "/reports/live", status, null)).status, 403);
+  assert.equal((await liveSend(e, "/reports/live", { ...status, state: "on fire" })).status, 422);
+  assert.equal((await liveSend(e, "/reports/live", { ...status, names: ["x"] })).status, 422);
+  assert.equal((await liveSend(e, "/reports/live", status)).status, 200);
+  const [one] = await shown();
+  assert.deepEqual([one.server, one.revision, one.state, one.players], ["lab-rat-1", 3, "up", 3]);
+  await liveSend(e, "/reports/live", { ...live, state: "stopped" });
+  assert.equal((await shown())[0].players, null);
+  e.REPORTS.raw.prepare("UPDATE live_status SET state = 'up', updated = '2026-01-01T00:00:00Z'").run();
+  assert.equal((await shown())[0].state, "unknown");
+});
+
+test("the maintainer is told once when a Live Server goes down", async () => {
+  const said = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (_, init) => { said.push(JSON.parse(init.body).content); return new Response("", { status: 204 }); };
+  try {
+    const e = { ...liveEnv(), DISCORD_WEBHOOK_URL: "https://discord.com/api/webhooks/123/abc-DEF_1" };
+    for (const state of ["up", "restarting", "down", "down", "up", "down"]) await liveSend(e, "/reports/live", { ...live, state });
+    assert.equal(said.length, 2);
+    assert.match(said[0], /lab-rat-1.*revision 3.*down/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

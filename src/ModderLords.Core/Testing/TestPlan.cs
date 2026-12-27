@@ -68,6 +68,11 @@ public sealed record TestPlan
     /// <summary>The suite asks for a world no other suite has touched, so a Coop run never groups it (<see cref="CanShare"/>).</summary>
     public const string FreshWorld = "fresh";
     /// <summary>
+    /// The suite shares a world but must be the first on it: it needs something earlier suites use up (a lord with no
+    /// feud, a realm with no faction). Suites that do not mind follow it (<see cref="SuiteSelection.ShareWorlds"/>).
+    /// </summary>
+    public const string FirstInWorld = "first";
+    /// <summary>
     /// The world value that runs a suite once on each kept upgrade world of the mods it requires (decision 27):
     /// <c>test-worlds\upgrade-&lt;ModId&gt;-&lt;version&gt;.sav</c>, a save made on that released version.
     /// </summary>
@@ -92,16 +97,18 @@ public sealed record TestPlan
     public bool Continuity { get; init; }
     /// <summary>The suite opted in to running on the previous suite's world (decision 19).</summary>
     public bool SharesWorld => World == SharedWorld;
+    /// <summary>The suite must be the first on a world others may use after it.</summary>
+    public bool GoesFirst => World == FirstInWorld;
     /// <summary>The suite runs on each kept upgrade world (decision 27); the run expands it, one copy per world.</summary>
     public bool OnUpgradeWorlds => World == UpgradeWorld;
     /// <summary>A test world under test-worlds the suite loads, copied fresh; null for the run's own world.</summary>
-    public string? NamedWorld => World is null or SharedWorld or FreshWorld or UpgradeWorld ? null : World;
+    public string? NamedWorld => World is null or SharedWorld or FreshWorld or FirstInWorld or UpgradeWorld ? null : World;
     /// <summary>
     /// Whether a Coop run may put this suite in a world other suites use too (<see cref="SuiteSelection.ShareWorlds"/>):
     /// one player, already in the world, who stays in it. A suite that checks the join, a new character, a save or two
     /// players, or that names its world (<c>"world": "fresh"</c> included), keeps its own.
     /// </summary>
-    public bool CanShare => Mode == SuiteMode.Coop && World is null && After is null && !NewPlayer && !Takeover && !Continuity
+    public bool CanShare => Mode == SuiteMode.Coop && (World is null || GoesFirst) && After is null && !NewPlayer && !Takeover && !Continuity
         && Clients <= 1 && !Steps.Any(s => s.Id is "coop.saveWorld" or "coop.leave" or "coop.rejoin");
     /// <summary>Runs only when named (<c>--suite</c>): it makes something, such as an upgrade world, rather than checking.</summary>
     public bool Manual { get; init; }
@@ -296,7 +303,7 @@ public sealed record TestPlan
                     throw new FormatException($"{step.Describe()}: argument {key} reads suite \"{r.Step[..r.Step.IndexOf('/')]}\", but only the suite named in \"after\" can be read");
 
         var takeover = root["takeover"]?.GetValue<bool>() ?? false;
-        if (takeover && (mode != SuiteMode.Coop || world is null or SharedWorld or FreshWorld or UpgradeWorld))
+        if (takeover && (mode != SuiteMode.Coop || world is null or SharedWorld or FreshWorld or FirstInWorld or UpgradeWorld))
             throw new FormatException("a suite with \"takeover\" is a coop suite with a world of its own (a kept single-player save)");
 
         return new TestPlan

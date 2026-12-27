@@ -164,7 +164,7 @@ Use the globe list at the bottom right. It takes effect when ModderLords restart
 |---|---|
 | **Mods** | Every mod on this PC. Tick, order, pick a role (where a mod's code runs), see a compatibility verdict. Drop mod archives on the window to add them. [More](../README.md#mods) |
 | **Saves** | Pick the world to host (**Create new world** makes a new one), or import a world you started in the game. Shows how a save differs from your mods, and keeps automatic backups. [More](../README.md#saves-host-mode) |
-| **Server** | Server name, port, password, Steam visibility, autosave, world generation, crash-report sending, and the switches for the two ModderLords modules (Experimental compatibility is under Advanced). [More](../README.md#server-host-mode) |
+| **Server** | Server name, port, password, Steam visibility, autosave, world generation, the [compat files' version](#which-version-of-the-compat-files), crash-report sending, and the switches for the two ModderLords modules (Experimental compatibility is under Advanced). [More](../README.md#server-host-mode) |
 | **Host** | Running the server day to day: campaign time, scheduled restarts, gameplay rules and mod presets. [Below](#the-host-tab) |
 | **Gameplay** | Coop's own `mod-config.json`: difficulty, fast forward, cheats, and so on. [More](../README.md#gameplay-host-mode) |
 | **Mod settings** | Every mod's settings on the server, changed live or ahead of the next launch. [More](../README.md#mod-settings-host-side-live-or-offline) |
@@ -447,15 +447,19 @@ Two small in-game modules ship with ModderLords:
   by hand.
 
   A player's copy only updates when they start the game from ModderLords (Play or Launch client). Their ModderLords
-  must also be the same version as the host's: a newer ModderLords ships a newer ModderLords Compat, and Coop refuses
+  must also have the host's version of ModderLords Compat: a newer ModderLords ships a newer one, and Coop refuses
   the join when the versions differ.
 
-  **Updates itself to join.** When Coop refuses a game started from ModderLords because the server has a newer
-  ModderLords Compat (or co-op compat module), ModderLords closes the game, installs the server's version and starts
-  the game again. If this ModderLords does not have that version yet, it updates itself to the latest release first,
-  then starts the game. Join the server again from the game's server list. If the server's copy is older, nothing
-  changes, and the status bar says the host should update. The host's Console also says which copy differed.
-  Dropping the player's logs onto ModderLords says the same.
+  **Updates itself to join.** When Coop refuses a game started from ModderLords because the server has another version of
+  ModderLords Compat (or of a co-op compat module), ModderLords closes the game, gets the server's version, newer or
+  older, and starts the game again. Join the server again from the game's server list. The profile remembers that
+  version, so the next start is not refused; it shows under
+  [Compat files](#which-version-of-the-compat-files) on the **Server** tab.
+  - If that version was not released on its own, ModderLords updates itself to the latest release when the server's is
+    newer. When it is older, nothing changes, and the status bar says the host should update.
+  - While you host from the same profile, your game follows your own server, so the choice is not changed.
+  - The game must have ModderLords Compat already: without it, nothing tells ModderLords what the server wants.
+  - The host's Console also says which copy differed. Dropping the player's logs onto ModderLords says the same.
 
 When a player makes a new character on a server that is already running, ModderLords Compat runs the setup steps
 mods declare for a new player on the server too, once, using the server's settings. Before, a player who joined a
@@ -471,6 +475,28 @@ its mod: Coop can then refuse players even though their mods match, with a messa
 decision type … but the server does not", and the world is saved without the mod's own data. ModderLords warns about it
 in the Console when the server starts, and again when a player is refused over it, naming the mod and the role to
 set. To fix it, set the role back, and load a save backup from before the change.
+
+### Which version of the compat files?
+<!-- help-tab: Server -->
+<!-- help-keywords: compat files, compat version, newest, older version, go back, roll back, downgrade, bundled, version differs, refused, test build, withdrawn -->
+
+Fixes to ModderLords Compat and the co-op compat modules can come out between ModderLords versions. **Compat files** on
+the **Server** tab picks the version this profile uses, one box per module. A co-op compat module is listed when its mod
+is ticked.
+
+- **The one that came with ModderLords** is the default. Leave it there unless you need something else: players who start
+  the game outside ModderLords can't get another version by themselves, and Coop would refuse them.
+- **Newest** follows the releases: each server start gets the newest one that isn't a test build. Without a
+  connection, the server starts with the newest one already on this PC, and the Console says so.
+- **A version** stays on that one, to try a fix or to go back to the last good one. If it can't be downloaded, the
+  server doesn't start, because with another version players would be refused.
+
+A change applies at the next server start. Players who start the game from ModderLords get the server's version by
+themselves. **Also export ModderLords.Compat to** on the Host tab copies the chosen version too.
+
+**Going back a version:** the module keeps data in the world. When the save was last played with a newer version than
+this launch would use, ModderLords asks before it starts the server. A scheduled restart doesn't ask; the Console has
+the warning. It isn't checked for a server on a Linux machine, whose saves are not on this PC.
 
 ## The Host tab
 <!-- help-tab: Host -->
@@ -518,7 +544,7 @@ set. To fix it, set the role back, and load a save backup from before the change
 
 ### Hosting on a Linux machine
 <!-- help-tab: Host -->
-<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save -->
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save, crash, restarts itself, reboot, logs -->
 
 The server can run on a Linux machine instead of this PC: a rented VPS or a spare PC, so it stays up when your PC is
 off. It needs Ubuntu 22.04 or 24.04 or Debian 12 on a 64-bit Intel or AMD processor, and a login as root (or a user
@@ -549,6 +575,12 @@ here.
 - **Bans** made on the **Characters** tab reach the machine at the next launch, and at once while ModderLords is open.
 - **Scheduled restarts** (**Restart every N hours**) are done by the machine, so they happen while ModderLords is
   closed too, with the same warnings to players. With ModderLords open, it reconnects once the server is back.
+- **After a crash or a reboot** the machine starts the server again by itself, with ModderLords open or closed. After a
+  crash it tries at most 3 times in 15 minutes, then leaves the server stopped. When the machine shuts down, the server
+  saves the world first. A server you stopped with **Stop** stays stopped. A problem a new start cannot fix, such as
+  Coop's terms not accepted, is not retried.
+- **Logs.** The machine keeps the log of each run for 14 days (at most 4 GB in all), in
+  `/var/lib/modderlords/<profile>/logs/runs`.
 - **Save backups** are taken by the machine too: before each start, every hour while the server runs, and after it
   stops. Open a save on the **Saves** tab with **+** to see its versions on the machine, and pick one for the next
   launch to load; the save there is copied aside first. **Copy this version to this PC** puts the chosen version in
@@ -610,7 +642,12 @@ read, and stays that way. The highlights:
   each player.
 - **Bannerlord Living Economy**: the server runs the economy; each player's towns, gold and menu actions are their own.
 - **Fourberie**: each player runs their own criminal empire; a few of its fights are not available in co-op.
-- **Bellum Civile**: its votes, peace and treaties go through Coop's kingdom votes.
+- **Bellum Civile**: its votes, peace and treaties go through Coop's kingdom votes. Players can be awarded fiefs and
+  lobby lords before the vote. They are asked before they join a feud, when their realm elects its ruler, when rebels
+  offer their realm peace, and how to judge the houses they defeat. Made for Bellum 1.5.9, where they are also asked
+  before their own feud or conspiracy comes to a head, when a realm demands fiefs back after a civil war, and when one
+  offers to exchange prisoners. Its betrothals of children, marshal's campaigns, army orders and council tasks are not
+  available in co-op yet.
 - **Improved Garrisons**, **Modular Smithing 2**, **CoopMarriage**, **CoopModPatch** and art packs work. Frameworks
   are kept for Coop's join check.
 - **Europe 1100**'s own code still crashes the server.
@@ -712,7 +749,8 @@ anonymous report (the mod list with versions, the versions of ModderLords, Coop 
 and methods; nothing personal), so we learn which mods break. A session that ends cleanly is counted too, so crashes
 become crash rates. Your own game crashing (started from ModderLords) and your server refusing a player whose mods
 differ are reported too, the latter with which mods and versions differed. After a crash it asks whether to send
-that crash's logs as well; nothing more goes without that Yes. Untick **Send crash and desync reports** on the Server tab to stop it. The Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
+that crash's logs as well; nothing more goes without that Yes. The one exception is ModderLords' own test servers, the Live Servers: they send their
+logs after a crash by themselves, and those hold the names, Steam ids and addresses of the players on them. Untick **Send crash and desync reports** on the Server tab to stop it. The Mods tab notes mods, and whole mod sets, that crashed in several mod sets this week; advisory only. [What is sent](#crash-and-desync-reports)
 
 ### Share codes
 <!-- help-keywords: share code, code, ML-, mod list, friend, open a code, server address, direct ip, join address -->
@@ -789,6 +827,7 @@ The "Mod change detected" box stays away there too (v1.5.7 changed the file it r
 | `ModderLords.Coop` | Hosting: finding the server, preparing a launch, running and watching the engine, server and gameplay config, saves. |
 | `ModderLords.App` | The WPF desktop app. `ModderLords.Cli` is the same engine from a command line. |
 | `ModderLords.Remote` | A profile's server on a Linux machine, over SSH ([below](#a-server-on-a-linux-machine)). |
+| `ModderLords.ServerReporter` | A Live Server's own reports: a small program `ModderLords.Remote` carries and puts on the Linux machine ([below](#a-server-on-a-linux-machine)). |
 | `ModderLords.Hook` | A startup hook loaded into the server engine that finds mods' DLLs. It patches nothing. |
 | `ModderLords.Compat` | The server guards module, id `DedicatedServer.ModderLordsCompat` (net472, server only). Not the `ModderLords.Compat` module the next two rows build. |
 | `ModderLords.CompatSync` | The `ModderLords.Compat` module's entry point. It references nothing of Coop's. |
@@ -866,7 +905,8 @@ terms and for scheduled restarts. The CLI and the test harness don't show it.
    which passes its War Sails check, and the creation hook then starts a new game instead and saves it under the real
    name. The scratch save is deleted afterwards. No name made Coop fall back to `saveauto1` and check that save's War
    Sails instead; the real name made Coop create it from the template first, so the hook refused to overwrite it.
-5. **Write the recipe** (below) into the bundled `ModderLords.Compat`.
+5. **Write the recipe** (below) into the bundled `ModderLords.Compat`, or into the server's own copy of a chosen release
+   ([Compat files on their own](#compat-files-on-their-own)).
 6. **Start the engine** with `ModderLords.Hook` as a .NET startup hook. The engine looks up every DLL by bare name, so
    the hook resolves each mod's own libraries, and the client-only UI assemblies some mods reference.
 
@@ -883,7 +923,7 @@ an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_d
 ### A server on a Linux machine
 
 `ModderLords.Remote` sets up and runs a profile's server on a Linux machine over SSH, from the Host tab (**Where the
-server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|logs|send`.
+server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|logs|send|live`.
 
 - **Access.** `remote add` uses the password once, to install an SSH key that ModderLords makes. The key is kept in
   `remote\` under the profiles folder, encrypted for the Windows user. The machine's host key is trusted on first use
@@ -938,6 +978,28 @@ server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|l
     from a timer whose `OnActiveSec` (hours, less 10 minutes) is a drop-in per profile. The server unit restarts the
     timer when it starts and stops it when it stops, so the hours count from each start. The app's own restart timer is
     off for a Linux server; when the server stops without Stop pressed, the app reconnects once it is running again.
+- **Looking after itself.** The unit has `Restart=on-failure`: a crash is followed by a new start after 15 s, at most 3
+  in 15 minutes. Exit codes that are a setup problem (`ServerSessionWatch.SetupExitCodes`) are left out with
+  `RestartPreventExitStatus`; a test keeps the two in step. **Launch server** enables the unit, so it starts at boot, and
+  **Stop** disables it.
+  - `stop.sh` (`ExecStop`) asks the server to stop through its console, so a shutdown of the machine saves the world.
+  - Every stop somebody asked for puts the line `[ModderLords] stop requested` in the log, so it does not count as a crash
+    whatever code the server ends with. A `stop` typed in the Host console does not add it, and leaves the unit enabled.
+  - `finish.sh` (`ExecStopPost`) keeps each run in `logs/runs`: the log (a hard link, so nothing is copied), what ran
+    (`run-info.json`, written at each setup) and how it ended. `start.sh` does the same for a run the machine took down.
+- **Live Servers** are ModderLords' own test servers ([LIVE-SERVERS.md](LIVE-SERVERS.md)). `remote live` marks one with its
+  name and a revision, and asks for the report server's key, which stays on the machine in
+  `/etc/modderlords/live/<profile>.json`, readable by root only. No other server has that file, and without it the report
+  service does not run, so an ordinary Linux server sends nothing by itself.
+  - `modderlords-report@<profile>` runs after each stop and every 2 minutes, on the server's own .NET. It compiles in
+    the app's code for reading a log and sending a report, so both judge a run alike.
+  - It sends each finished run as the report the app would send, plus the server's name and the revision that ran. After a
+    crash or failed start it also sends the logs, once per error and revision. Names, Steam ids and addresses stay in
+    them; passwords and keys are removed. What could not be sent is tried again for 2 days.
+  - It also sends whether the server is up and how many are playing, never who. The app sends no reports for a Live
+    Server, or each run would count twice.
+  - `--notice TEXT` is shown to each player as they reach the map: `ModderLords.Compat` reads the file named in
+    `MODDERLORDS_JOIN_NOTICE_FILE` when a player's game asks for its away summary, which it does once per join.
   - Coop's terms: a refusal on the box offers the same terms window; the relaunch writes `DS_ACCEPT_EULA` into the
     box's launch environment.
 - **Joining.** There is no Steam lobby on Linux, so players join by address (Direct IP). The Share tab's list carries
@@ -961,7 +1023,8 @@ game's `InformationManager.DisplayMessageInternal` and `OnShowInquiry` events (n
 `ModderLords.Compat` or a bundled co-op compat module, it writes `ModLogs\ModderLords.update-request-client.json`
 with the game's pid and each module's server and client version. ModderLords watches for that file while a game it
 started runs (`ClientUpdateRequest`). Then it reinstalls and restarts the game, or updates itself and restarts with
-`--play`, which starts the game once the window is up.
+`--play`, which starts the game once the window is up. When the profile chose a version of the module itself, it only
+says so: a restart would load that version again.
 
 Inside the adapter:
 
@@ -1010,7 +1073,7 @@ logic). If that runs on every player's PC as well as the server, the world drift
 mod, which of those should run only on the server.
 
 1. At launch, ModderLords reads each mod's DLLs, without running them (an IL metadata scan), and lists its behaviours.
-2. It writes them to `recipes.json` in the bundled `ModderLords.Compat`.
+2. It writes them to `recipes.json` in the `ModderLords.Compat` the server runs.
 3. A joining player's game asks the server for the recipe before its campaign loads.
 4. `BehaviorGate`, a Harmony prefix, stops those behaviours registering on the player's game. Mission behaviours of a
    gated type are dropped there too.
@@ -1087,7 +1150,11 @@ On top of that channel each supported mod has its own layer:
 - **Fourberie**: each player's books, crimes, prompts and effects run on the server as that player and are mirrored
   back to them.
 - **Bellum Civile**: Peace Parley is replaced by Coop's peace vote, and a treaty for a player's realm becomes a vote.
-  Votes Bellum adds reach players, and kingdoms players rule stay in step. The parley, voted peace, treaty vote,
+  Votes Bellum adds reach players, and kingdoms players rule stay in step. A player's clan, a minor faction to the game,
+  counts as a noble house in Bellum's code, and a fief their realm takes is deliberated before its vote. Bellum asks the
+  player, not its AI, for a side in a claim feud, a vote for a sovereign, terms to end a civil war, and judgment on the
+  defeated; from 1.5.9 also for an ultimatum or feud petition of their own, fiefs demanded back, and a prisoner exchange.
+  Ticks and vote types that newer Bellum versions add are read from its code when the module installs. The parley, voted peace, treaty vote,
   kingdom founding and thread-safety fixes live in the standalone module `coop-compat/BellumCivileCoopCompat`, built
   to the community Coop Compat repo's rules: no dependency on ModderLords, Coop read by reflection, no messages of its
   own. When it is loaded, ModderLords.Compat leaves its own copy of those patches off (`StandaloneBellum`) and plugs
@@ -1256,7 +1323,8 @@ one, and goes in a second zip. Nothing is uploaded unless you say so: you attach
 or press **Send to ModderLords**, which builds the same zip without a save, held under 10 MB, and posts it to the
 worker's `POST /reports/bundles` (`SupportUpload`, `ServerReportClient.UploadBundleAsync`). The worker keeps it in R2
 for 30 days, where only the maintainer can read it, and answers with an id to quote in an issue. It also tells the
-maintainer's Discord channel the id, host or player, and the ModderLords version, never what was written. The crash banner's
+maintainer's Discord channel the id, host or player, the ModderLords version and when it was sent, never what was
+written. That time is kept with the zip; a crash report's logs keep only the day, like the report. The crash banner's
 **Send the logs** uploads the same zip for one crash report (below).
 
 **The profile change log** (`Core/Profiles/ProfileChangeLog.cs`, `logs\profile-changes.jsonl`) says what changed a
@@ -1339,9 +1407,12 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
   released versions check that old saves still load.
 - **Suites share a world where they can.** Coop suites of one module run one after another on the same world, up to 8
   to a launch; between them, options a suite changed are put back. One that fails there runs again alone in a fresh
-  world, and that result counts; the run names it at the end. A suite that needs a fresh world (a new player, two
+  world, and that result counts; the run names it at the end. A suite marked `"world": "first"` starts one of the
+  shared worlds, and the suites that do not mind follow it. A suite that needs a fresh world (a new player, two
   players, saving) restarts the server on a fresh copy, and the player's game, still open, goes back to the main menu
   and joins again. `--fresh-worlds` gives every suite its own.
+- **The test player's character is made once.** The world saved with it is kept between runs, and used while the game,
+  the mods' versions and the world are the same; `--new-hero` makes a new one.
 - **More than one player**: a Coop suite that names `client:2` (or higher) starts that many players' games on one PC.
   So they join as separate players, each extra game reports its own Coop player id. That patch is installed only when
   the test switch names client:2 or higher; normal play and hosting never install it.
@@ -1414,10 +1485,38 @@ the notes at launch.
 ## Releases and updates
 
 `scripts/package-release.ps1` builds the self-contained app, the hook, both in-game modules, the standalone co-op compat
-modules, test modules' step DLLs, and the compatibility and verified-profiles databases into one zip. It refuses to package if the version numbers disagree, or if the in-game module's code changed without a version
+modules, test modules' step DLLs, the compatibility and verified-profiles databases and the list of compat releases into one zip. It refuses to package if the version numbers disagree, or if the code of a module players install changed without a version
 bump. That bump is what makes installed launchers update players' copies. The app checks GitHub's latest release at
 start, downloads the zip on request, checks its SHA-256 against GitHub's digest, and swaps itself in place, keeping
 the old files in `.previous`. [RELEASING.md](RELEASING.md) has the steps.
+
+### Compat files on their own
+
+The modules players install (`ModderLords.Compat`, `BellumCivile.CoopCompat`, `BetterEconomy.CoopCompat`) can also be
+released one at a time, in the PlueRyvius/ModderLords-Compat repository. `compat-releases.json` lists each release: version,
+file, SHA-256, the ModderLords versions it works with, and whether it is a test build or withdrawn. It is bundled and
+fetched between releases like the compatibility database. A downloaded list is refused if it drops a release this
+ModderLords already knows, changes its SHA-256, or takes back a withdrawal.
+
+- **Choosing:** **Compat files** on the Server tab, or `ModderLords.Cli compat list`, `compat get` and `compat use`. The Live
+  Servers tab comes later ([LIVE-SERVERS.md](LIVE-SERVERS.md)).
+- **Where they are kept:** `%LOCALAPPDATA%\ModderLords\compat-releases\<Id>\<version>\<Id>`, apart from the mod store. A
+  file that does not match its listed SHA-256 is refused, also one given by hand.
+- **A profile chooses a version**, or `newest`, in `CompatVersions`. With no choice, it uses the copy that came with
+  ModderLords. `CompatReleaseStore.DownloadChosenAsync` gets what is missing before each launch. A chosen version that is
+  still not on this PC, or does not work with this ModderLords, stops the launch: another version in its place would get
+  players refused without a reason they can see. A withdrawn one still starts, with a warning. `newest` never stops it: it
+  falls back to the newest one here.
+- **A refused join** (`ClientUpdateRequest.Switch`) sets the player's choice to the server's version, when it is listed
+  and works with this ModderLords. A choice that already equals the server's version is not tried again, so the game
+  cannot restart in a loop.
+- **Older than the save:** `LaunchSession.OlderThanSave` compares the versions the game wrote in the save's header with the
+  ones the launch would use.
+- **The game** loads the chosen folder through its private view, so the copy in the game's Modules folder, which every
+  profile shares, stays as it is. **Launch client** uses the versions the server runs.
+- **The server** runs its own copy, `%LOCALAPPDATA%\ModderLords\compat-host\<profile>\ModderLords.Compat`, because
+  `recipes.json` is written beside the module. In the shared folder, this PC's game would read one server's recipe while
+  playing on another.
 
 **Coop itself** is offered the same way (`CoopInstaller` and `CoopPackageDownloader` in Core). The app reads the
 latest release of Bannerlord-Coop-Team/BannerlordCoop on GitHub and its `manifest.json`, which names the client zip

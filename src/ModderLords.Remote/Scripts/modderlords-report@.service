@@ -1,0 +1,15 @@
+[Unit]
+Description=Reports of a ModderLords Live Server (profile %i)
+After=network-online.target
+# Only a Live Server has this file (ModderLords.Cli remote live). Without it the unit does nothing.
+ConditionPathExists=/etc/modderlords/live/%i.json
+
+[Service]
+Type=oneshot
+User=bannerlord
+Group=bannerlord
+# The key: read by systemd as root and given to this service alone, so the server and its mods cannot read it.
+LoadCredential=live:/etc/modderlords/live/%i.json
+ExecStart=/opt/modderlords/report.sh %i
+TimeoutStartSec=15min
+Nice=10

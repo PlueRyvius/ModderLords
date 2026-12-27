@@ -101,7 +101,10 @@ namespace Coop.Core.Server.Services.ModderLordsCompat.Handlers
 
         private void HandleRequest(MessagePayload<NetworkRequestAwaySummary> payload)
         {
-            if (payload.Who is not NetPeer peer || ControllerOf(peer) is not { } id) return;
+            if (payload.Who is not NetPeer peer) return;
+            // Asked once per join, from the map, whether or not the player was ever away: the moment for the join notice.
+            AnnounceServerHandler.Current?.Welcome(peer);
+            if (ControllerOf(peer) is not { } id) return;
             GameThread.RunSafe(() =>
             {
                 if (AwaySummary.For(id) is not { } summary) return;

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Runs on a Live Server's Linux machine, on the .NET that TaleWorlds' server brings (8.0), so nothing more has to
+         be installed there. ModderLords.Remote carries the built files and puts them on the machine. No packages. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ModderLords.ServerReporter</RootNamespace>
+    <UseAppHost>false</UseAppHost>
+    <RollForward>Major</RollForward>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The app's own reporting code, compiled in: Core itself targets a newer .NET than the machine has. -->
+    <Compile Include="..\ModderLords.Core\Reports\ServerReport.cs" Link="Core\ServerReport.cs" />
+    <Compile Include="..\ModderLords.Core\Reports\ServerReportClient.cs" Link="Core\ServerReportClient.cs" />
+    <Compile Include="..\ModderLords.Core\Reports\ServerRunInfo.cs" Link="Core\ServerRunInfo.cs" />
+    <Compile Include="..\ModderLords.Core\Reports\PlayerReports.cs" Link="Core\PlayerReports.cs" />
+    <Compile Include="..\ModderLords.Core\Logs\PerfSample.cs" Link="Core\PerfSample.cs" />
+    <Compile Include="..\ModderLords.Core\Testing\CrashWatch.cs" Link="Core\CrashWatch.cs" />
+    <Compile Include="..\ModderLords.Core\Compat\CompatIntakeClient.cs" Link="Core\CompatIntakeClient.cs" />
+    <Compile Include="..\ModderLords.Core\Support\SubModuleLoadFailure.cs" Link="Core\SubModuleLoadFailure.cs" />
+    <Compile Include="..\ModderLords.Core\Support\SupportRedactor.cs" Link="Core\SupportRedactor.cs" />
+  </ItemGroup>
+
+</Project>

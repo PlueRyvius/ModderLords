@@ -30,7 +30,7 @@ public sealed class LaunchSession
     /// Optional bundle root used by diagnostics to run the shared launch code with a packaged release's hook and
     /// compatibility modules. Normal app and CLI launches leave this null, which keeps the existing AppContext lookup.
     /// </summary>
-    public static string? BundledRoot { get; set; }
+    public static string? BundledRoot { get => CompatReleaseStore.BundledRoot; set => CompatReleaseStore.BundledRoot = value; }
 
     public sealed record Prepared(
         ServerPaths Paths,
@@ -151,21 +151,48 @@ public sealed class LaunchSession
     /// <summary>The shared client+server sync module, shipped under compat\ next to the executable (players install a copy).</summary>
     public static DiscoveredModule? LocateSyncModule() => LocateBundled(SyncModuleId);
 
-    private static DiscoveredModule? LocateBundled(string id)
-    {
-        var dir = Path.Combine(BundledRoot ?? AppContext.BaseDirectory, "compat", id);
-        if (!File.Exists(Path.Combine(dir, "SubModule.xml"))) return null;
-        return ModuleCatalog.TryParse(dir, ModuleSourceKind.Custom, out _);
-    }
+    private static DiscoveredModule? LocateBundled(string id) => CompatReleaseStore.Bundled(id);
+
+    /// <summary>
+    /// ModderLords' own modules this launch would run older than the save was last played with, by the versions the game
+    /// writes in the save. They keep data in the world, which an older version may not read.
+    /// </summary>
+    public static IReadOnlyList<(string Module, string Save, string Launch)> OlderThanSave(Profile profile, SaveHeader? save) =>
+        save is null ? [] : CompatReleases.Modules
+            .Select(id => (Module: id, Save: save.ModuleVersions.FirstOrDefault(v => v.Key.Equals(id, StringComparison.OrdinalIgnoreCase)).Value, Launch: LocateFor(profile, id)?.Version))
+            .Where(v => v.Save is { Length: > 0 } && v.Launch is not null && SaveHeaderReader.CompareVersions(v.Launch, v.Save) < 0)
+            .Select(v => (v.Module, v.Save, v.Launch!)).ToList();
 
     /// <summary>Adds the bundled compat modules to the selections when the profile asks for them and they are installed.</summary>
     public static IReadOnlyList<ModSelection> WithCompat(Profile profile, IReadOnlyList<ModSelection> selections, List<string> messages,
         bool requireCompat = false)
-        => WithCompat(profile, selections, messages, LocateBundled, requireCompat);
+        => WithCompat(profile, selections, messages, id => LocateFor(profile, id), requireCompat);
+
+    /// <summary>
+    /// The copy of one of the launcher's own modules a profile's server runs: the release the profile chose
+    /// (<see cref="Profile.CompatVersions"/>), or else the one shipped beside the exe. A choice that cannot be used falls
+    /// back to the shipped one here; <see cref="CompatChoices"/> says so, and a launch stops there.
+    /// </summary>
+    public static DiscoveredModule? LocateFor(Profile profile, string id) =>
+        CompatReleaseStore.Chosen(profile, id, out _, out _) ?? LocateBundled(id);
+
+    /// <summary>What the profile's chosen compat versions come to for this launch; the problems stop a real one.</summary>
+    private static (IReadOnlyList<string> Problems, IReadOnlyList<string> Notes) CompatChoices(Profile profile, IReadOnlyList<ModSelection> selections)
+    {
+        var (problems, notes) = (new List<string>(), new List<string>());
+        foreach (var id in CompatReleases.Modules.Where(id => selections.Any(s => s.Module.Id.Equals(id, StringComparison.OrdinalIgnoreCase))))
+        {
+            var copy = CompatReleaseStore.Chosen(profile, id, out var problem, out var note);
+            if (problem is not null) problems.Add(problem);
+            if (note is not null) notes.Add(note);
+            if (copy is not null) notes.Add($"{id}: using {copy.Version}, chosen for this profile (ModderLords came with {LocateBundled(id)?.Version ?? "none"})");
+        }
+        return (problems, notes);
+    }
 
     /// <summary>
     /// As above, with the bundled-module lookup supplied (tests). The launcher's own modules always come from compat\ next
-    /// to the exe: recipes.json is written there, so a copy a profile ticked — usually the one Launch client installed
+    /// to the exe, or from the release the profile chose: recipes.json is written beside the server's copy, so a copy a profile ticked — usually the one Launch client installed
     /// into the game's Modules on a machine that also hosts — would load on the server without the recipe.
     /// </summary>
     /// <param name="requireCompat">
@@ -333,6 +360,11 @@ public sealed class LaunchSession
             .Decide(requestedIds, profile.SaveName, name => SavePreparer.Exists(paths, name), profile.GenerateWorldWithActiveMods)
             .ShouldCreate && !string.IsNullOrWhiteSpace(profile.SaveName);
         var selections = WithCompat(profile, Select(profile, catalog, messages), messages, requireCompat: requestedCreation);
+        var choices = CompatChoices(profile, selections);
+        if (applySideEffects && choices.Problems.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, choices.Problems));
+        messages.AddRange(choices.Problems.Select(p => "WARNING " + p));
+        messages.AddRange(choices.Notes);
+        selections = CompatHostCopy.Use(profile, selections, create: applySideEffects);
         if (applySideEffects)
         {
             // A Client optional mod that is not installed here is not missing: the server never loads it.
@@ -838,7 +870,7 @@ public sealed class LaunchSession
         var paths = ResolvePaths(profile);
         ServerView.Build(paths);
         var catalog = Scan(profile, paths, out _);
-        var selections = WithCompat(profile, Select(profile, catalog, new List<string>()), new List<string>());
+        var selections = CompatHostCopy.Use(profile, WithCompat(profile, Select(profile, catalog, new List<string>()), new List<string>()), create: false);
         var plan = OverlayPlanner.Plan(ProfileStore.OverlayDirFor(profile.Name), paths.ModulesRoot, selections, record: compatDb.Find,
             profileExcludedFolders: ProfileExcludedFolders(profile));
         return new OverlayApplier { KeepForDependencyOnly = compatDb.KeepForDependencyOnly() }.Apply(plan);
@@ -889,10 +921,12 @@ public sealed class LaunchSession
         ? profile.Mods.Where(m => m.Enabled && m.ServerAuthoritative).Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase)
         : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Layer 1: recipes.json inside the bundled sync module, built from the scan of every mod flagged server-authoritative.</summary>
+    /// <summary>Layer 1: recipes.json inside the server's sync module (the bundled one, or the profile's own copy of a release), built from the scan of every mod flagged server-authoritative.</summary>
     public static void WriteRecipes(Profile profile, IReadOnlyList<ModSelection> selections, List<string> messages, bool experimentalCompat = false)
     {
-        var sync = LocateSyncModule();
+        // Never into a release folder: this PC's game reads the file from there too (CompatHostCopy).
+        var sync = selections.Select(s => s.Module).FirstOrDefault(m => m.Id.Equals(SyncModuleId, StringComparison.OrdinalIgnoreCase) && CompatHostCopy.Holds(m.FolderPath))
+            ?? LocateSyncModule();
         var flagged = ServerOnlyMods(profile, experimentalCompat);
         // Ground-truth tracing (docs/DEVELOPMENT.md, "Authority classifier, step 8"): both sides count every traced entry point.
         var traced = (experimentalCompat ? Environment.GetEnvironmentVariable("MODDERLORDS_TRACE_MODS") ?? "" : "")

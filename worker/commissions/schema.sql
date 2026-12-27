@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS mods (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,
   link TEXT,                       -- the mod's Workshop or Nexus page
-  size TEXT NOT NULL DEFAULT 'medium' CHECK (size IN ('small', 'medium', 'large')),
+  size TEXT NOT NULL DEFAULT 'medium' CHECK (size IN ('small', 'medium', 'large', 'huge')),
   goal_cents INTEGER NOT NULL DEFAULT 0 CHECK (goal_cents >= 0),  -- 0 = no goal set; the board shows the amount raised only
   raised_cents INTEGER NOT NULL DEFAULT 0 CHECK (raised_cents >= 0),
   backers INTEGER NOT NULL DEFAULT 0 CHECK (backers >= 0),
@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS mods (
   note TEXT,                       -- a short public line, e.g. "Author said yes"
   release_link TEXT,               -- where the free patch is, once released
   why TEXT,                        -- public "why it's this size" text, as checked JSON (data.js cleanWhy); pasted from the Foundry
+  features TEXT,                   -- public feature list with each one's state, as checked JSON (data.js cleanFeatures); published by the Foundry
   updated TEXT NOT NULL
 );
 

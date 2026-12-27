@@ -6,6 +6,7 @@
   "api": 2,
   "name": "dialogue-companion-vassal",
   "mode": "coop",
+  "world": "first",
   "description": "A player vassal grants a barony to a companion in conversation; the server founds the companion's new house.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },

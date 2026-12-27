@@ -78,6 +78,18 @@ public static class ClientLaunchSession
         // Roles are a dedicated-server concept (they decide what the overlay strips out of a manifest). On the
         // player's own machine every enabled mod simply loads, so the selection is used for its module list only.
         var mods = ModuleSelector.Select(profile, catalog, messages, ModuleSelector.ModuleSide.Client).Select(s => s.Module).ToList();
+        // A compat module the profile uses in a version of its own: that release, not the copy in the game's Modules
+        // folder, which every profile shares and only ever goes up.
+        var compatMissing = new List<string>();
+        for (var i = 0; i < mods.Count; i++)
+        {
+            var chosen = CompatReleaseStore.Chosen(profile, mods[i].Id, out var problem, out var note);
+            if (problem is not null) { messages.Add("WARNING " + problem); compatMissing.Add($"{mods[i].Id} {profile.CompatVersionOf(mods[i].Id)}"); }
+            if (note is not null) messages.Add(note);
+            if (chosen is null) continue;
+            messages.Add($"{chosen.Id}: using {chosen.Version}, chosen for this profile");
+            mods[i] = chosen;
+        }
         // The profile names one Coop (Coop is the Workshop's release, CoopNightly the nightlies), but each is built for
         // one game version. When the game here is on the other one, load the Coop installed for it instead.
         var preferredOrder = profile.Mods.Select(m => m.Id).ToList();
@@ -135,6 +147,7 @@ public static class ClientLaunchSession
                     // A Coop row is met by the Coop loaded in its place for this game version.
                     && !(CoopGameSupport.IsCoop(pm.Id) && mods.Any(m => CoopGameSupport.IsCoop(m.Id))))
                 .Select(pm => pm.Id).Concat(profile.ClientOfficialModules.Where(id => !officials.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))))
+                .Concat(compatMissing)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             RequiresIsolatedView = excludedFolders.Count > 0 || mods.Any(m => m.Source == ModuleSourceKind.Custom ||
                 catalog.Candidates(m.Id).Select(c => Path.GetFullPath(c.FolderPath)).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1),

@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ModderLords.Core.Compat;
 using ModderLords.Core.Export;
 using ModderLords.Core.Launch;
 using ModderLords.Coop.Launch;
@@ -195,6 +196,7 @@ public partial class HostViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Profile));
         RefreshServerLocations();
+        RefreshCompatChoices();
         _ = ReattachIfRunningAsync();
         LiveSettings.Log ??= s => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, "[ModderLords] " + s));
         try { LiveSettings.OnProfileSelected(Profile.Name); }
@@ -1075,6 +1077,18 @@ public partial class HostViewModel : ObservableObject
                 return launchProfile;
             }
 
+            if (!attach)
+            {
+                await DownloadCompatChoicesAsync(launchProfile);
+                // Not again after Coop's terms were accepted. A Linux machine's saves are not on this PC to look at.
+                if (!eulaAccepted && remote is null && !await ConfirmOlderCompat(launchProfile))
+                {
+                    Status = Loc.T("Not launched.");
+                    IsRunning = false;
+                    return launchProfile;
+                }
+            }
+
             Status = Loc.T("Preparing…");
             var prepared = await Task.Run(() => LaunchSession.Prepare(launchProfile, allowWorldCreation: autoCreateWorld, experimentalCompat: experimentalCompat));
             if (eulaAccepted) prepared = CoopEula.Accepting(prepared);
@@ -1237,6 +1251,9 @@ public partial class HostViewModel : ObservableObject
                     alreadySent: attach,
                     problem: m => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Warning, $"[ModderLords] {remote.Name}: mod settings and the ban list could not be synced ({m}); retrying")));
             }
+            // A Live Server's machine sends its own reports and logs; sent from here too, each would count twice.
+            _machineReports = remote is not null && await Task.Run(() => IsLiveServer(remote, launchProfile.Name));
+            if (_machineReports) AddLine(LogCategory.Tool, $"[ModderLords] this is a Live Server: {remote!.Name} sends its reports and crash logs itself");
             var reportWatch = _reportWatch = new ServerSessionWatch();
             var startedAt = _engine.StartedAt;
             // Reconnecting to a Linux server is the launch already in the history, not another one.
@@ -1355,8 +1372,10 @@ public partial class HostViewModel : ObservableObject
             _server.Detach();
             _liveSync?.Dispose(); _liveSync = null;
             _engine.Dispose(); _engine = null; _reportWatch = null;
-            // The machine restarts the server on schedule (restart.sh), so a stop nobody asked for here may be one.
-            if (remote is not null && !_stopRequested && launchProfile.AutoRestartHours > 0) _ = FollowRemoteRestartAsync(remote, launchProfile.Name);
+            _machineReports = false;
+            // The machine restarts the server on schedule (restart.sh) and after a crash (its systemd unit), so a stop
+            // nobody asked for here is usually followed by a start.
+            if (remote is not null && !_stopRequested) _ = FollowRemoteRestartAsync(remote, launchProfile.Name);
         }
         catch (Exception ex)
         {
@@ -1461,7 +1480,7 @@ public partial class HostViewModel : ObservableObject
         if (!serverRequiresIt && !ClientProfile.SettingsSync && !alreadyThere) return;
 
         var r = ClientModuleInstaller.Ensure(gameRoot);
-        if (ClientModuleInstaller.Export(ClientProfile.CompatExportFolder) is { } exported) AddLine(LogCategory.Tool, "[ModderLords] " + exported);
+        if (ClientModuleInstaller.Export(ClientProfile) is { } exported) AddLine(LogCategory.Tool, "[ModderLords] " + exported);
         switch (r.Outcome)
         {
             case ClientModuleInstaller.InstallOutcome.Installed:
@@ -1564,7 +1583,7 @@ public partial class HostViewModel : ObservableObject
         Profile.CompatExportFolder = folder;
         OnPropertyChanged(nameof(Profile));
         ProfileStore.Save(Profile);
-        if (ClientModuleInstaller.Export(folder) is { } exported) AddLine(LogCategory.Tool, "[ModderLords] " + exported);
+        if (ClientModuleInstaller.Export(Profile) is { } exported) AddLine(LogCategory.Tool, "[ModderLords] " + exported);
         Status = folder.Length == 0 ? Loc.T("ModderLords.Compat export turned off.") : Loc.T("ModderLords.Compat is exported to ") + folder;
     }
 
@@ -1684,6 +1703,9 @@ public partial class HostViewModel : ObservableObject
     /// <summary>The host (or a scheduled restart) pressed Stop, so the exit that follows is not a crash.</summary>
     private volatile bool _stopRequested;
 
+    /// <summary>The server runs on a machine that sends its reports itself (a Live Server), so this app does not.</summary>
+    private volatile bool _machineReports;
+
     /// <summary>The running server's report watch, told when Stop is pressed so shutdown noise is not reported.</summary>
     private ServerSessionWatch? _reportWatch;
 
@@ -1705,7 +1727,7 @@ public partial class HostViewModel : ObservableObject
     /// </summary>
     internal Task? ReportSession(ServerSessionWatch watch, int exitCode, TimeSpan ran, LaunchSession.Prepared prepared, ServerLoadFailure? loadFailure = null)
     {
-        if (!Main.SendServerReports || SendServerReport is not { } send) return null;
+        if (_machineReports || !Main.SendServerReports || SendServerReport is not { } send) return null;
         ServerReport? report;
         try { report = watch.Finish(exitCode, _stopRequested, ran, ReportVersionsFor(prepared), ReportModsFor(prepared), loadFailure?.Failure.ExceptionType); }
         catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] crash report skipped: " + ex.Message); return null; }
@@ -1727,7 +1749,7 @@ public partial class HostViewModel : ObservableObject
     /// </summary>
     internal Task? ReportJoinRefused(IReadOnlyList<ReportedMismatch> mismatches, TimeSpan serverRan, LaunchSession.Prepared prepared)
     {
-        if (!Main.SendServerReports || SendServerReport is not { } send) return null;
+        if (_machineReports || !Main.SendServerReports || SendServerReport is not { } send) return null;
         if (_joinRefusalsSent.Count >= MaxJoinRefusalReports || !_joinRefusalsSent.Add(JoinRefusalWatch.Key(mismatches))) return null;
         ServerReport report;
         try { report = JoinRefusalWatch.Report(mismatches, serverRan, ReportVersionsFor(prepared), ReportModsFor(prepared)); }
@@ -1964,18 +1986,10 @@ public partial class HostViewModel : ObservableObject
     }
 
     /// <summary>ModderLords' version, and the Coop and game versions of the server package that ran.</summary>
-    private static ReportVersions ReportVersionsFor(LaunchSession.Prepared prepared)
-    {
-        var v = typeof(HostViewModel).Assembly.GetName().Version;
-        var root = prepared.Paths.DedicatedServerRoot;
-        return new ReportVersions(v is null ? null : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}",
-            ModderLords.Core.CoopDownload.CoopInstaller.ServerCoopVersion(root), CoopGameSupport.ServerGameVersion(root));
-    }
+    private static ReportVersions ReportVersionsFor(LaunchSession.Prepared prepared) => LinuxServerSetup.RunInfoFor(prepared).Versions;
 
     /// <summary>The modules the server ran, in load order, with the version of the copy that was chosen.</summary>
-    internal static IEnumerable<ReportedMod> ReportModsFor(LaunchSession.Prepared prepared) =>
-        prepared.Order.ModuleIds.Select(id => new ReportedMod(id,
-            (prepared.Selections.FirstOrDefault(s => s.Module.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Module ?? prepared.Catalog.Find(id))?.Version));
+    internal static IEnumerable<ReportedMod> ReportModsFor(LaunchSession.Prepared prepared) => LinuxServerSetup.RunInfoFor(prepared).Mods;
 
     /// <summary>Sends one command to the running server, echoed in the Console like a typed one (the smoke test uses it).</summary>
     internal async Task SendServerCommandAsync(string command)
@@ -2241,11 +2255,12 @@ public partial class HostViewModel : ObservableObject
 
     /// <summary>
     /// A Linux server stopped while this PC watched it and nobody pressed Stop here: a scheduled restart on the
-    /// machine does that. Reconnects once it is running again, for up to five minutes.
+    /// machine does that, and so does a crash, which the machine starts it again after. Reconnects once it is running
+    /// again, for up to five minutes.
     /// </summary>
     private async Task FollowRemoteRestartAsync(RemoteHost host, string profileName)
     {
-        AddLine(LogCategory.Tool, $"[ModderLords] the server on {host.Name} stopped; if this is its scheduled restart, ModderLords reconnects once it is back");
+        AddLine(LogCategory.Tool, $"[ModderLords] the server on {host.Name} stopped; the machine starts it again after a crash or for a scheduled restart, and ModderLords reconnects once it is back");
         for (var i = 0; i < 60; i++)
         {
             await Task.Delay(TimeSpan.FromSeconds(5));
@@ -2258,6 +2273,59 @@ public partial class HostViewModel : ObservableObject
             await LaunchFlow(newWorld: false, attach: true);
             return;
         }
+    }
+
+    // ---- compat files --------------------------------------------------------------------------------------
+
+    /// <summary>A row per module of ModderLords' own that this profile's server runs; see <see cref="CompatChoice"/>.</summary>
+    public ObservableCollection<CompatChoice> CompatChoices { get; } = new();
+
+    /// <summary>
+    /// ModderLords.Compat always; a mod's co-op compat module when the mod is ticked, or the profile has a version of it
+    /// chosen. Called when a profile opens, when the Server tab is shown and when a newer list of releases came in.
+    /// </summary>
+    internal void RefreshCompatChoices()
+    {
+        var index = CompatReleases.Current;
+        var ticked = Main.Mods.Where(r => r.Enabled).Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var companions = LaunchSession.CompanionModules.Where(c => ticked.Contains(c.Key) || Profile.CompatVersionOf(c.Value) is not null).Select(c => c.Value);
+        CompatChoices.Clear();
+        foreach (var id in companions.Prepend(LaunchSession.SyncModuleId))
+            CompatChoices.Add(new CompatChoice(Profile, id, index, () => { Main.IsDirty = true; InvalidatePreview(); }));
+    }
+
+    /// <summary>Downloads the versions the profile chose, and says in the Console what it got or could not get.</summary>
+    private async Task DownloadCompatChoicesAsync(Profile launchProfile)
+    {
+        if (launchProfile.CompatVersions is null) return;
+        Status = Loc.T("Getting the compat files…");
+        foreach (var m in await Task.Run(() => CompatReleaseStore.DownloadChosenAsync(launchProfile, CompatHttp, refresh: true)))
+            AddLine(m.StartsWith("WARNING", StringComparison.Ordinal) ? LogCategory.Warning : LogCategory.Tool, "[ModderLords] " + m);
+        RefreshCompatChoices();
+    }
+
+    internal static readonly System.Net.Http.HttpClient CompatHttp = new() { Timeout = TimeSpan.FromMinutes(1) };
+
+    /// <summary>
+    /// Asks before a world is loaded with older compat files than it was last saved with. True to go on. A scheduled
+    /// restart is not asked (nobody may be there); it goes on, and the Console has the warning.
+    /// </summary>
+    private async Task<bool> ConfirmOlderCompat(Profile launchProfile)
+    {
+        if (string.IsNullOrWhiteSpace(launchProfile.SaveName)) return true;
+        var older = await Task.Run(() =>
+        {
+            var path = SavePreparer.SavePath(LaunchSession.ResolvePaths(launchProfile), launchProfile.SaveName);
+            return LaunchSession.OlderThanSave(launchProfile, File.Exists(path) ? SaveHeaderReader.TryRead(path, out _) : null);
+        });
+        if (older.Count == 0) return true;
+        var list = string.Join("\n", older.Select(o => Loc.F("  {0}: the save has {1}, this launch uses {2}", o.Module, o.Save, o.Launch)));
+        AddLine(LogCategory.Warning, $"[ModderLords] the save '{launchProfile.SaveName}' was last played with newer compat files: "
+            + string.Join(", ", older.Select(o => $"{o.Module} {o.Save} (this launch uses {o.Launch})")));
+        if (_restarting) return true;
+        return MessageBox.Show(
+            Loc.F("The save '{0}' was last played with newer compat files than this launch uses:\n\n{1}\n\nThey keep data in the world, and an older version may not read it. You can choose the version under Compat files on the Server tab.\n\nLaunch anyway?", launchProfile.SaveName, list),
+            Loc.T("Compat files"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
     }
 
     // ---- where the server runs ---------------------------------------------------------------------------
@@ -2364,6 +2432,17 @@ public partial class HostViewModel : ObservableObject
         return RemoteHosts.Find(name) is { } host && host.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
             ? host
             : throw new InvalidOperationException(Loc.F("Not launched: the Linux machine {0} is not in this PC's list. Add it again on the Host tab, or pick This PC.", name));
+    }
+
+    /// <summary>False also when it cannot be told: a report too many is better than none.</summary>
+    private static bool IsLiveServer(RemoteHost host, string profileName)
+    {
+        try
+        {
+            using var shell = RemoteShell.Connect(host);
+            return new LinuxServerSetup(shell, _ => { }).IsLive(RemoteLayout.For(profileName));
+        }
+        catch (Exception) { return false; }
     }
 
     private static bool IsRemoteServerActive(RemoteHost host, string profileName)

@@ -68,3 +68,11 @@ test("the export needs its own token, and the dashboard cookie does not open it"
   assert.equal((await get({ ...e, EXPORT_TOKEN: undefined }, "")).status, 503);
   assert.equal((await get(e, "")).status, 200);
 });
+
+test("a Live Server's reports are not exported: the bot's crash rates have no clean sessions to set them against", async () => {
+  const db = d1();
+  seed(db);
+  db.raw.prepare("INSERT INTO live_reports VALUES (3, 'lab-rat-1', 1)").run();
+  const all = await (await get({ DASHBOARD_TOKEN: "x".repeat(30), EXPORT_TOKEN: TOKEN, REPORTS: db }, "?after=0&limit=10")).json();
+  assert.deepEqual(all.reports.map((r) => r.id), [1, 2, 4, 5]);
+});

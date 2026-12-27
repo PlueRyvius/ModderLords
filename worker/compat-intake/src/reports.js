@@ -35,9 +35,14 @@
 //   POST /reports/bundles        logs without a report (Report a problem's Send); 201 { id }
 //   GET  /reports/bundles        maintainer only: the stored ZIPs, newest first; ?sig=<hash> for one error signature
 //   GET  /reports/<id>/bundle    maintainer only: download one
+//
+// Live Servers (live.js) are the exception to all of the above: ModderLords' own test servers, whose players are told
+// that the server's logs are kept. Their reports carry "live" { server, revision } and need a key, they are counted
+// apart (never in the summary, the public counts or clean_sessions), and their crash logs come without being asked for.
 
 import { summarize } from "./bundle-summary.js";
 import { flagDiscord } from "./notify.js";
+import { handleLive, hasLiveKey, liveMark } from "./live.js";
 
 export const SCHEMA = 1;
 export const KINDS = ["crash", "desync", "failed-start", "clean", "game-crash", "join-refused"];
@@ -81,7 +86,7 @@ const BUNDLE_LIMITS = [
   { scope: "all", max: 100, why: "Uploads are busy today." },
 ];
 
-const TOP = new Set(["schema", "kind", "reason", "signature", "exitCode", "sessionSeconds", "peakPlayers", "mismatches", "versions", "mods"]);
+const TOP = new Set(["schema", "kind", "reason", "signature", "exitCode", "sessionSeconds", "peakPlayers", "mismatches", "versions", "mods", "live"]);
 const VERSIONS = new Set(["modderLords", "coop", "game"]);
 const ID = /^[\p{L}\p{N}_.\-+ ()'&]+$/u;
 const VERSION = /^[A-Za-z0-9_.\-+ ]*$/;
@@ -168,8 +173,15 @@ export function validateReport(input) {
     }
   } else if (input.mismatches != null) bad("mismatches is only sent with a join-refused report.");
 
+  // Which Live Server it is from. Its key is checked by the caller.
+  let live = null;
+  if (input.live != null) {
+    live = liveMark(input.live);
+    if (!live) bad("live is not allowed.");
+  }
+
   if (problems.length) return { problems: problems.slice(0, 10) };
-  return { report: { kind: input.kind, reason, signature, exitCode: input.exitCode, sessionSeconds: input.sessionSeconds, peakPlayers, mismatches, versions, mods } };
+  return { report: { live, kind: input.kind, reason, signature, exitCode: input.exitCode, sessionSeconds: input.sessionSeconds, peakPlayers, mismatches, versions, mods } };
 }
 
 /** Answers a /reports request. `who` is the sender's salted IP hash, used for the rate limits only. */
@@ -177,6 +189,10 @@ export async function handleReports(request, env, url, who, reply) {
   const db = env.REPORTS;
   if (!db) return reply(503, { error: "Reports are not set up on this server." });
 
+  if (url.pathname === "/reports/live") return handleLive(request, env, reply);
+  // A Live Server's limits are its own: it may share its address with the maintainer's PC.
+  const live = await hasLiveKey(request, env);
+  if (live) who = "live";
   if (url.pathname === "/reports/summary") {
     if (request.method !== "GET") return reply(405, { error: "Use GET." }, { Allow: "GET" });
     const days = Math.min(365, Math.max(1, Number.parseInt(url.searchParams.get("days") ?? "30", 10) || 30));
@@ -209,6 +225,7 @@ export async function handleReports(request, env, url, who, reply) {
 
   const checked = validateReport(input);
   if (checked.problems) return reply(422, { error: "The report was refused.", problems: checked.problems });
+  if (checked.report.live && !live) return reply(403, { error: "Not allowed." });
   const busy = await overLimit(env, who, LIMITS, "report");
   if (busy) return reply(429, { error: busy }, { "Retry-After": "3600" });
 
@@ -216,7 +233,7 @@ export async function handleReports(request, env, url, who, reply) {
   const day = today();
   const modSet = await hash(r.mods.map((m) => `${m.id}@${m.version ?? ""}`).join("\n"));
   if (r.kind === "clean") {
-    await storeClean(db, day, modSet, r);
+    await (r.live ? storeLiveClean(db, day, r) : storeClean(db, day, modSet, r));
     return reply(201, { stored: true });
   }
   const sigHash = r.signature ? await hash([r.signature.type, ...r.signature.frames].join("\n")) : null;
@@ -224,6 +241,7 @@ export async function handleReports(request, env, url, who, reply) {
       modderlords, coop, game, mod_set, mod_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
     .bind(day, r.kind, r.reason, r.signature?.type ?? null, r.signature ? JSON.stringify(r.signature.frames) : null, sigHash,
       r.exitCode, r.sessionSeconds, r.versions.modderLords, r.versions.coop, r.versions.game, modSet, r.mods.length).first();
+  if (r.live) await db.prepare("INSERT INTO live_reports (report_id, server, revision) VALUES (?, ?, ?)").bind(row.id, r.live.server, r.live.revision).run();
   if (r.mods.length) {
     const insert = "INSERT INTO report_mods (report_id, position, mod_id, version) VALUES (?, ?, ?, ?)";
     await db.batch(r.mods.map((m, i) => db.prepare(insert).bind(row.id, i, m.id, m.version)));
@@ -260,6 +278,17 @@ async function storeClean(db, day, modSet, r) {
     .bind(day, modSet, r.versions.modderLords ?? "", r.versions.coop ?? "", r.versions.game ?? "", r.sessionSeconds, r.peakPlayers).run();
 }
 
+/** One more clean session of a Live Server's revision. Kept apart from clean_sessions, which hosts' crash rates count. */
+async function storeLiveClean(db, day, r) {
+  await db.prepare(`INSERT INTO live_sessions (day, server, revision, sessions, seconds, peak_players) VALUES (?, ?, ?, 1, ?, ?)
+      ON CONFLICT (day, server, revision) DO UPDATE SET sessions = sessions + 1, seconds = seconds + excluded.seconds,
+        peak_players = MAX(COALESCE(peak_players, 0), COALESCE(excluded.peak_players, 0))`)
+    .bind(day, r.live.server, r.live.revision, r.sessionSeconds, r.peakPlayers).run();
+}
+
+/** Leaves Live Servers' reports out of a query over reports r. */
+const HOSTS = "NOT EXISTS (SELECT 1 FROM live_reports l WHERE l.report_id = r.id)";
+
 async function summary(db, days, all) {
   const since = new Date(Date.now() - days * 86400 * 1000).toISOString().slice(0, 10);
   const hide = all ? "" : `AND m.mod_id NOT IN (${OFFICIAL.map(() => "?").join(", ")})`;
@@ -267,26 +296,26 @@ async function summary(db, days, all) {
   const kinds = `SUM(r.kind = 'crash') AS crash, SUM(r.kind = 'desync') AS desync, SUM(r.kind = 'failed-start') AS failedStart,
       SUM(r.kind = 'game-crash') AS gameCrash, SUM(r.kind = 'join-refused') AS joinRefused`;
 
-  const totals = await db.prepare(`SELECT COUNT(*) AS reports, ${kinds} FROM reports r WHERE r.received >= ?`).bind(since).first();
+  const totals = await db.prepare(`SELECT COUNT(*) AS reports, ${kinds} FROM reports r WHERE r.received >= ? AND ${HOSTS}`).bind(since).first();
   const cleanTotal = await db.prepare("SELECT SUM(sessions) AS clean FROM clean_sessions WHERE day >= ?").bind(since).first();
   const mods = await db.prepare(`SELECT m.mod_id AS id, m.version, COUNT(*) AS reports, ${kinds}
-      FROM report_mods m JOIN reports r ON r.id = m.report_id WHERE r.received >= ? ${hide}
+      FROM report_mods m JOIN reports r ON r.id = m.report_id WHERE r.received >= ? AND ${HOSTS} ${hide}
       GROUP BY m.mod_id, m.version`).bind(since, ...hidden).all();
   const cleanMods = await db.prepare(`SELECT m.mod_id AS id, m.version, SUM(c.sessions) AS clean
       FROM clean_sessions c JOIN mod_set_mods m ON m.mod_set = c.mod_set WHERE c.day >= ? ${hide}
       GROUP BY m.mod_id, m.version`).bind(since, ...hidden).all();
   const signatures = await db.prepare(`SELECT r.sig_hash AS hash, r.sig_type AS type, r.sig_frames AS frames, COUNT(*) AS reports, ${kinds}
-      FROM reports r WHERE r.received >= ? AND r.sig_hash IS NOT NULL
+      FROM reports r WHERE r.received >= ? AND ${HOSTS} AND r.sig_hash IS NOT NULL
       GROUP BY r.sig_hash ORDER BY reports DESC LIMIT 50`).bind(since).all();
   const sets = await db.prepare(`SELECT r.mod_set AS modSet, MAX(r.mod_count) AS mods, COUNT(*) AS reports, ${kinds}
-      FROM reports r WHERE r.received >= ? GROUP BY r.mod_set`).bind(since).all();
+      FROM reports r WHERE r.received >= ? AND ${HOSTS} GROUP BY r.mod_set`).bind(since).all();
   const cleanSets = await db.prepare(`SELECT c.mod_set AS modSet, s.mod_count AS mods, SUM(c.sessions) AS clean
       FROM clean_sessions c LEFT JOIN mod_sets s ON s.mod_set = c.mod_set WHERE c.day >= ? GROUP BY c.mod_set`).bind(since).all();
   const mismatches = await db.prepare(`SELECT x.mod_id AS id, x.server_version AS server, x.client_version AS client, COUNT(*) AS reports
-      FROM report_mismatches x JOIN reports r ON r.id = x.report_id WHERE r.received >= ?
+      FROM report_mismatches x JOIN reports r ON r.id = x.report_id WHERE r.received >= ? AND ${HOSTS}
       GROUP BY x.mod_id, x.server_version, x.client_version ORDER BY reports DESC, x.mod_id LIMIT 100`).bind(since).all();
   const versions = await db.prepare(`SELECT r.coop, r.game, COUNT(*) AS reports, ${kinds}
-      FROM reports r WHERE r.received >= ? GROUP BY r.coop, r.game`).bind(since).all();
+      FROM reports r WHERE r.received >= ? AND ${HOSTS} GROUP BY r.coop, r.game`).bind(since).all();
   const cleanVersions = await db.prepare(`SELECT NULLIF(coop, '') AS coop, NULLIF(game, '') AS game, SUM(sessions) AS clean
       FROM clean_sessions WHERE day >= ? GROUP BY coop, game`).bind(since).all();
 
@@ -345,18 +374,18 @@ async function publicStats(request, db, reply) {
   const hide = `AND m.mod_id NOT IN (${OFFICIAL.map(() => "?").join(", ")})`;
   const crashed = "r.kind IN ('crash', 'failed-start')";
   const mods = await db.prepare(`SELECT m.mod_id AS id, m.version, COUNT(DISTINCT r.mod_set) AS modSets, COUNT(*) AS crashes
-      FROM report_mods m JOIN reports r ON r.id = m.report_id WHERE r.received >= ? AND ${crashed} ${hide}
+      FROM report_mods m JOIN reports r ON r.id = m.report_id WHERE r.received >= ? AND ${HOSTS} AND ${crashed} ${hide}
       GROUP BY m.mod_id, m.version`).bind(since, ...OFFICIAL).all();
   const cleanMods = await db.prepare(`SELECT m.mod_id AS id, m.version, SUM(c.sessions) AS clean
       FROM clean_sessions c JOIN mod_set_mods m ON m.mod_set = c.mod_set WHERE c.day >= ? ${hide}
       GROUP BY m.mod_id, m.version`).bind(since, ...OFFICIAL).all();
   const sigs = await db.prepare(`SELECT m.mod_id AS id, m.version, r.sig_type AS type, r.sig_frames AS frames, COUNT(*) AS n
-      FROM report_mods m JOIN reports r ON r.id = m.report_id WHERE r.received >= ? AND ${crashed} AND r.sig_hash IS NOT NULL ${hide}
+      FROM report_mods m JOIN reports r ON r.id = m.report_id WHERE r.received >= ? AND ${HOSTS} AND ${crashed} AND r.sig_hash IS NOT NULL ${hide}
       GROUP BY m.mod_id, m.version, r.sig_hash`).bind(since, ...OFFICIAL).all();
-  const sets = await db.prepare(`SELECT r.mod_set AS modSet, COUNT(*) AS crashes FROM reports r WHERE r.received >= ? AND ${crashed}
+  const sets = await db.prepare(`SELECT r.mod_set AS modSet, COUNT(*) AS crashes FROM reports r WHERE r.received >= ? AND ${HOSTS} AND ${crashed}
       GROUP BY r.mod_set`).bind(since).all();
   const cleanSets = await db.prepare("SELECT mod_set AS modSet, SUM(sessions) AS clean FROM clean_sessions WHERE day >= ? GROUP BY mod_set").bind(since).all();
-  const totals = await db.prepare(`SELECT COUNT(*) AS crashes FROM reports r WHERE r.received >= ? AND ${crashed}`).bind(since).first();
+  const totals = await db.prepare(`SELECT COUNT(*) AS crashes FROM reports r WHERE r.received >= ? AND ${HOSTS} AND ${crashed}`).bind(since).first();
   const cleanTotal = await db.prepare("SELECT SUM(sessions) AS clean FROM clean_sessions WHERE day >= ?").bind(since).first();
 
   const modKey = (x) => `${x.id}\n${x.version ?? ""}`;
@@ -423,28 +452,33 @@ async function uploadBundle(request, env, who, id, reply) {
   if (busy) return reply(429, { error: busy }, { "Retry-After": "3600" });
 
   const key = id ?? bundleId();
-  await bucket.put(objectKey(key), body, { httpMetadata: { contentType: "application/zip" }, customMetadata: { uploaded: day } });
+  // Logs a person chose to send keep the time they came. A crash's logs keep only the day, like its report: the app's
+  // README promises that. Both compare as text with a day, so a row's age is worked out the same way.
+  const uploaded = id ? day : new Date().toISOString().slice(0, 19) + "Z";
+  await bucket.put(objectKey(key), body, { httpMetadata: { contentType: "application/zip" }, customMetadata: { uploaded } });
   if (id) await db.prepare("UPDATE report_bundles SET bytes = ?, uploaded = ? WHERE id = ?").bind(body.length, day, id).run();
-  else await db.prepare("INSERT INTO report_bundles (id, report_id, received, bytes, uploaded) VALUES (?, NULL, ?, ?, ?)").bind(key, day, body.length, day).run();
+  else await db.prepare("INSERT INTO report_bundles (id, report_id, received, bytes, uploaded) VALUES (?, NULL, ?, ?, ?)").bind(key, day, body.length, uploaded).run();
   // A summary for the dashboard. Best effort: an upload never fails because its ZIP could not be read.
   const summary = await summarize(body);
   if (summary) {
     await db.prepare("INSERT OR REPLACE INTO bundle_summaries (id, summary) VALUES (?, ?)").bind(key, JSON.stringify(summary)).run()
       .catch(() => {});
   }
-  if (!id) await flagDiscord(env, handSentLine(key, summary), DASHBOARD_BUNDLES);
+  if (!id) await flagDiscord(env, handSentLine(key, uploaded, summary), DASHBOARD_BUNDLES);
   return reply(201, { id: key, report: reportId != null });
 }
 
 /**
  * The Discord line for logs a person sent with "I have a problem". Senders are told only the maintainer can read them
  * and that they are deleted after 30 days, so nothing they wrote goes in it, only that they wrote something. The ZIP's
- * contents come from a stranger, so its mode and version are used only when they look like one.
+ * contents come from a stranger, so its mode and version are used only when they look like one. <t:N:f> is Discord's
+ * own markup: each reader sees the time in their own time zone.
  */
-function handSentLine(id, summary) {
+function handSentLine(id, uploaded, summary) {
   const mode = { Host: "a host", Player: "a player" }[summary?.mode] ?? "someone";
   const version = /^\d{1,4}(\.\d{1,5}){1,3}$/.test(summary?.modderLords ?? "") ? ` on ModderLords ${summary.modderLords}` : "";
-  return `Problem report from ${mode}${version}: \`${id}\`${summary?.description ? ", with a description" : ""}`;
+  const sent = `<t:${Math.floor(Date.parse(uploaded) / 1000)}:f>`;
+  return `Problem report from ${mode}${version}: \`${id}\`, sent ${sent}${summary?.description ? ", with a description" : ""}`;
 }
 
 /** The maintainer's list of stored ZIPs. Deletes what is past BUNDLE_DAYS, and ids that never got their logs. */

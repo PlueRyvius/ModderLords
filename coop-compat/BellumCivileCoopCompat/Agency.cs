@@ -134,6 +134,13 @@ namespace BellumCivileCoopCompat
         {
             if (!_loadTried)
                 TryLoadNet();
+            if (TaleWorlds.CampaignSystem.Campaign.Current == null && !Coop.InSession)
+            {
+                // At the main menu: what the last server sent is not for the next one.
+                while (Inbox.TryDequeue(out _)) { }
+                lock (Received) Received.Clear();
+                return;
+            }
             while (Inbox.TryDequeue(out var action))
             {
                 try { action(); }

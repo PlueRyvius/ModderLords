@@ -247,7 +247,7 @@ test("logs sent from Report a problem have their own list, since they have no re
   const db = d1();
   const crash = add(db, {});
   db.raw.prepare("INSERT INTO report_bundles VALUES ('with-a-report', ?, ?, 2048, ?)").run(crash, day(0), day(0));
-  db.raw.prepare("INSERT INTO report_bundles VALUES ('2e8k-xgvk-ex6y-46te', NULL, ?, 630778, ?)").run(day(1), day(1));
+  db.raw.prepare("INSERT INTO report_bundles VALUES ('2e8k-xgvk-ex6y-46te', NULL, ?, 630778, ?)").run(day(1), `${day(1)}T22:27:04Z`);
   db.raw.prepare("INSERT INTO bundle_summaries VALUES ('2e8k-xgvk-ex6y-46te', ?)").run(JSON.stringify({ description: "Party names <i>wrong</i>", mode: "Host", game: "v1.5.7", coop: "v0.1.10", serverCoop: "v0.1.8", mods: 44, warnings: 6, lastLaunch: "Engine exited <b>badly</b>",
     decisions: ["host.newWorld.warSails: hidden. <No> War Sails."],
     since: ["The server last worked 2026-12-25 16:50 UTC. Changed since then:", "- <Bellum> went from Server + Client to Client only."] }));
@@ -268,6 +268,8 @@ test("logs sent from Report a problem have their own list, since they have no re
   assert.match(text, /\u201cParty names &lt;i&gt;wrong&lt;\/i&gt;\u201d/, "the player's words, escaped");
   assert.match(text, /href="\/bundle\/2e8k-xgvk-ex6y-46te"/);
   assert.match(text, /616 KB/);
+  assert.ok(text.includes(`<td>${day(1)} 22:27 UTC</td>`), "when it was sent, to the minute");
+  assert.ok(text.includes(`<td>${day(2)}</td>`), "the day alone for logs sent before times were kept");
   assert.match(text, /Host · game v1\.5\.7 · Coop v0\.1\.10 · server Coop v0\.1\.8 · 44 mods/);
   assert.match(text, /ModderLords chose:<\/b><ul><li>host\.newWorld\.warSails: hidden\. &lt;No&gt; War Sails\.<\/li>/, "the choices, escaped");
   assert.match(text, /<b>The server last worked 2026-12-25 16:50 UTC\. Changed since then:<\/b><br>&bull; &lt;Bellum&gt; went from/, "what changed since it worked, escaped");
@@ -309,4 +311,25 @@ test("with the INTAKE service binding, bundle calls go through it, not through a
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test("Live Servers have a section of their own, by revision, and are in no other count", async () => {
+  const db = d1();
+  add(db, {});
+  const crash = add(db, { sig: null }), desync = add(db, { kind: "desync", sig: "bbbbbbbbbbbbbbbb" }), old = add(db, { kind: "failed-start", sig: null });
+  const mark = db.raw.prepare("INSERT INTO live_reports VALUES (?, 'lab-rat-1', ?)");
+  mark.run(crash, 2); mark.run(desync, 2); mark.run(old, 1);
+  db.raw.prepare("UPDATE reports SET session_seconds = 1800 WHERE id IN (?, ?)").run(crash, desync);
+  db.raw.prepare("INSERT INTO live_sessions VALUES (?, 'lab-rat-1', 2, 3, 10800, 6)").run(day(0));
+  db.raw.prepare("INSERT INTO live_status VALUES ('lab-rat-1', 2, 'up', 4, ?)").run(new Date().toISOString().slice(0, 19) + "Z");
+  db.raw.prepare("INSERT INTO report_bundles VALUES ('av8h-kqz8-fqzq-mv7h', ?, ?, 2048, ?)").run(crash, day(0), day(0));
+
+  const d = await load(db, { days: 7, mod: null, sig: null }, NOW);
+  assert.equal(d.totals.events, 1, "only the host's");
+  const [s] = d.live;
+  assert.deepEqual([s.status.state, s.status.players], ["up", 4]);
+  assert.deepEqual(s.revisions.map((r) => [r.revision, r.hours.toFixed(1), r.faults, r.clean, r.perHour]), [[2, "4.0", 2, 3, 0.5], [1, "0.0", 1, 0, null]]);
+  const text = await (await get(env(db, { ADMIN_TOKEN: "x" }), "/", { Cookie: await cookie() })).text();
+  assert.match(text, /lab-rat-1: up, 4 playing/);
+  assert.match(text, /href="\/bundle\/av8h-kqz8-fqzq-mv7h"/, "a crash without a signature still leads to its logs");
 });

@@ -3,19 +3,21 @@ using ModderLords.Core.Profiles;
 using ModderLords.Remote;
 
 /// <summary>
-/// remote add|setup|start|stop|status|logs|send: the Coop server on a Linux machine, over SSH.
+/// remote add|setup|start|stop|status|logs|send|live: the Coop server on a Linux machine, over SSH.
 ///   remote add NAME --host H [--port 22] [--user root] [--identity KEYFILE] [--yes]
 ///   remote setup NAME --profile P [--accept-eula] [--skip-provision]
 ///   remote start|stop|status NAME --profile P
 ///   remote logs NAME --profile P [--follow] [--lines N]
 ///   remote send NAME --profile P --command "TEXT"
+///   remote live NAME --profile P --server ID --revision N [--notice "TEXT"] [--new-key] [--endpoint URL] | --off
 /// </summary>
 internal static class RemoteCommands
 {
     public const string Usage =
         "          remote add NAME --host H [--port 22] [--user root] [--identity KEYFILE] [--yes]   (asks for the password once, installs ModderLords' SSH key)\n" +
         "          remote setup NAME --profile P [--accept-eula] [--skip-provision]   (Coop server for a profile on a Linux machine)\n" +
-        "          remote start|stop|status NAME --profile P | remote logs NAME --profile P [--follow] | remote send NAME --profile P --command TEXT";
+        "          remote start|stop|status NAME --profile P | remote logs NAME --profile P [--follow] | remote send NAME --profile P --command TEXT\n" +
+        "          remote live NAME --profile P --server ID --revision N [--notice TEXT] [--new-key] [--endpoint URL] | --off   (a Live Server: the machine sends its own reports and crash logs)";
 
     public static async Task<int> RunAsync(string[] args, Dictionary<string, string> opts)
     {
@@ -35,6 +37,7 @@ internal static class RemoteCommands
                 "logs" => await WithServerAsync(name, opts, (_, layout, shell) =>
                     Logs(layout, shell, opts.ContainsKey("follow"), int.TryParse(opts.GetValueOrDefault("lines"), out var n) ? n : 40)),
                 "send" => WithServer(name, opts, (setup, layout, _) => Report(setup.Send(layout, opts.GetValueOrDefault("command") ?? throw new ArgumentException("send needs --command TEXT")), "sent")),
+                "live" => WithServer(name, opts, (setup, layout, _) => Live(setup, layout, opts)),
                 _ => Fail("unknown remote command: " + action + "\n" + Usage),
             };
         }
@@ -97,6 +100,7 @@ internal static class RemoteCommands
         }
 
         Console.WriteLine("[remote] preparing the profile on this PC, as a Windows launch would");
+        await CompatCommands.DownloadChosenAsync(profile);
         var prepared = LaunchSession.Prepare(profile);
         foreach (var m in prepared.Messages) Console.WriteLine("[ModderLords] " + m);
         var hook = HookSetup.LocateHook() ?? throw new InvalidOperationException("ModderLords.Hook.dll is missing next to the CLI");
@@ -121,6 +125,33 @@ internal static class RemoteCommands
         var layout = RemoteLayout.For(opts.GetValueOrDefault("profile") ?? throw new ArgumentException("needs --profile NAME"));
         using var shell = RemoteShell.Connect(host);
         return await act(new LinuxServerSetup(shell, line => Console.WriteLine("[remote] " + line)), layout, shell);
+    }
+
+    /// <summary>
+    /// Makes the server a Live Server (docs/LIVE-SERVERS.md), or gives it a new revision. The report server's key is asked
+    /// for the first time (or with --new-key) and kept on the machine only, never on the command line.
+    /// </summary>
+    private static int Live(LinuxServerSetup setup, RemoteLayout layout, Dictionary<string, string> opts)
+    {
+        if (opts.ContainsKey("off"))
+        {
+            setup.SetNotLive(layout);
+            Console.WriteLine("[remote] no longer a Live Server: the machine sends nothing");
+            return 0;
+        }
+        var server = opts.GetValueOrDefault("server") ?? throw new ArgumentException("live needs --server ID (such as lab-rat-1)");
+        if (!int.TryParse(opts.GetValueOrDefault("revision"), out var revision)) throw new ArgumentException("live needs --revision N");
+        var endpoint = opts.GetValueOrDefault("endpoint");
+        if (endpoint is not null && ModderLords.Core.Compat.CompatIntakeClient.Parse(endpoint) is null) throw new ArgumentException("--endpoint must be an https address");
+        string? key = null;
+        if (opts.ContainsKey("new-key") || endpoint is not null || !setup.IsLive(layout))
+        {
+            key = ReadSecret("The report server's Live Server key (its LIVE_SERVER_KEY secret; kept on the machine only): ").Trim();
+            if (key.Length == 0) throw new ArgumentException("no key was given; nothing was changed");
+        }
+        setup.SetLive(layout, new ModderLords.Core.Reports.LiveServerMark(server, revision), key, endpoint, opts.GetValueOrDefault("notice"));
+        Console.WriteLine($"[remote] Live Server {server}, revision {revision}: the machine reports each run, sends the logs after a crash, and says every 2 minutes whether the server is up");
+        return 0;
     }
 
     private static int Status(LinuxServerSetup setup, RemoteLayout layout, RemoteShell shell)

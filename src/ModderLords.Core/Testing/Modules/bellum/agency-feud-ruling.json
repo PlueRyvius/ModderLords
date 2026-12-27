@@ -5,6 +5,7 @@
   "api": 2,
   "name": "agency-feud-ruling",
   "mode": "coop",
+  "world": "first",
   "description": "A lord's claim on the player's fief is brought before the realm's ruler: the ruling comes to the player, who accepts it, and the feud moves on from waiting for the player.",
   "steps": [
     {

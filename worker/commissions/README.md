@@ -1,7 +1,7 @@
 # Commissions board
 
 A public page of the mods being funded for a free Bannerlord Coop patch. Players donate on Buy Me a Coffee; when a mod's
-donations are enough the patch is built and released free. Donations cover AI compute, not the maintainer's time,
+donations are enough the patch is built and released free. Donations pay for AI usage, not the maintainer's time,
 and buy nothing: the board never calls them payments or prices.
 
 - `/`: the board. Each mod shows the amount raised (and its goal, if it has one), backers and status (Funding, In progress, Released), with a
@@ -9,6 +9,27 @@ and buy nothing: the board never calls them payments or prices.
 - `/request` (POST): the public request form. Requests are never shown publicly.
 - `/admin`: the maintainer's page. Read and delete requests, put one on the board (as **Hidden**, so nothing is public
   before you have looked at it), add or edit mods, track what each mod's author said, and add payments.
+  It has two tabs. **Mods** lists the mods on the left and opens one on the right: its donations, its fields and its
+  removal. **Requests** holds what people asked for. Tabs and list rows are links, so the page runs no script.
+
+**The Foundry's key (optional).** With the `FOUNDRY_KEY` secret set (24 characters or more), the maintainer's Foundry
+app can use two paths, sending the key as `Authorization: Bearer <key>`:
+
+- `GET /api/requests`: what people asked for, one line per mod (name, link, how many asked), and the board's mods. What
+  a sender wrote about themselves is left out.
+- `POST /api/mod` with `{ "name", "link", "size", "why", "features" }`: sets the size, the "why it's this size" text
+  and the feature list of the mod with that link (or name). A mod the board does not have is added hidden.
+
+The key is not the admin token and can do nothing else: no donations, statuses, author notes or deletions. Without the
+secret the paths answer 404.
+
+**The feature list.** `features` is `[{ "label", "state", "count", "note" }]` with a state of `working`,
+`in_progress`, `off`, `blocked` or `not_started`. A card that has one shows a bar, "8 of 27 features working in Coop",
+and the list under "What works so far". A board made before it needs `migrate-features.sql` run once.
+
+**Sizes.** A mod is `small`, `medium`, `large` or `huge`; huge is for several mods' worth of work in one. A board made
+before `huge` needs `migrate-huge.sql` run once: the size rule is part of the table, so the script rebuilds the table
+and copies every row across.
 
 Totals are entered by hand on the admin page: one form per payment. Backers put the mod's name in their Buy Me a
 Coffee message.
@@ -17,8 +38,9 @@ Coffee message.
 
 People pay for the work, not for the patch: every patch is free for everyone.
 
-- **Wording stays true.** The board says the money pays for AI compute. If it ever covers more (time, hosting), change
-  it to "funds the work (mostly AI compute)".
+- **Wording stays true.** The board says the money pays for AI usage, and that a target is a best guess at that usage, not a price or a
+  guarantee. If it ever covers more (time, hosting), change
+  it to "funds the work (mostly AI usage)".
 - **No backer perks** tied to a patch: no early access, no backers-only downloads. Perks would turn it into selling the
   mod.
 - **Every entry says** "Not affiliated with or endorsed by the mod's author."

@@ -14,6 +14,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Built, not referenced: it runs on the Linux machine, on the server's own .NET 8, and is carried as a resource.
+         A publish's runtime and single-file settings are this PC's and must not reach it. -->
+    <ProjectReference Include="..\ModderLords.ServerReporter\ModderLords.ServerReporter.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;IncludeNativeLibrariesForSelfExtract" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ModderLords.Core.Tests" />
   </ItemGroup>
 
@@ -27,6 +34,8 @@
     <EmbeddedResource Include="Scripts\*.sh" LogicalName="ModderLords.Remote.Scripts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Scripts\*.service" LogicalName="ModderLords.Remote.Scripts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Scripts\*.timer" LogicalName="ModderLords.Remote.Scripts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\ModderLords.ServerReporter\bin\$(Configuration)\net8.0\ModderLords.ServerReporter.dll" LogicalName="ModderLords.Remote.Reporter.ModderLords.ServerReporter.dll" />
+    <EmbeddedResource Include="..\ModderLords.ServerReporter\bin\$(Configuration)\net8.0\ModderLords.ServerReporter.runtimeconfig.json" LogicalName="ModderLords.Remote.Reporter.ModderLords.ServerReporter.runtimeconfig.json" />
   </ItemGroup>
 
 </Project>

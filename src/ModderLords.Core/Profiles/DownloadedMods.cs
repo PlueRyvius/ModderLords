@@ -67,8 +67,10 @@ public static class DownloadedMods
         new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" }.Select(Environment.GetEnvironmentVariable);
 
     /// <summary>The folder for one version. <paramref name="side"/> is "Client" or "Server" for a package that ships both.</summary>
-    public static string FolderFor(string id, string version, string? side = null) =>
-        side is null ? Path.Combine(Root, Safe(id), Safe(version), Safe(id)) : Path.Combine(Root, Safe(id), Safe(version), Safe(side), Safe(id));
+    public static string FolderFor(string id, string version, string? side = null) => FolderFor(Root, id, version, side);
+
+    private static string FolderFor(string root, string id, string version, string? side) =>
+        side is null ? Path.Combine(root, Safe(id), Safe(version), Safe(id)) : Path.Combine(root, Safe(id), Safe(version), Safe(side), Safe(id));
 
     internal static string Safe(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 
@@ -104,20 +106,30 @@ public static class DownloadedMods
     /// profile names. Returns that folder; one already there at that version is kept and returned without a download.
     /// </summary>
     /// <param name="progress">Bytes so far, and the total when the server says.</param>
+    /// <param name="root">Another store with the same layout (compat releases); null for this one.</param>
+    /// <param name="localZip">The zip, already on this PC, checked like a download.</param>
     public static async Task<string> InstallAsync(VerifiedMod mod, HttpClient http, IProgress<(long Done, long? Total)>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? root = null, string? localZip = null)
     {
+        root ??= Root;
         var release = mod.GitHub ?? throw new InvalidOperationException($"{mod.Id} has no GitHub release");
-        var target = FolderFor(mod.Id, mod.Version);
+        var target = FolderFor(root, mod.Id, mod.Version, null);
         if (Directory.Exists(target) && ModuleCatalog.TryParse(target, ModuleSourceKind.Custom, out _) is { } have
             && SaveHeaderReader.VersionsEqual(have.Version, mod.Version)) return target;
 
-        Directory.CreateDirectory(Root);
-        var zip = Path.Combine(Root, $".download-{Guid.NewGuid():N}.zip");
-        var staging = Path.Combine(Root, $".staging-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var zip = Path.Combine(root, $".download-{Guid.NewGuid():N}.zip");
+        var staging = Path.Combine(root, $".staging-{Guid.NewGuid():N}");
         try
         {
-            await DownloadAsync(release, zip, http, progress, ct);
+            if (localZip is null) await DownloadAsync(release, zip, http, progress, ct);
+            else
+            {
+                // Copied first, so the file that is checked is the file that is unpacked.
+                File.Copy(localZip, zip);
+                await using var copied = File.OpenRead(zip);
+                CheckHash(release, await SHA256.HashDataAsync(copied, ct));
+            }
             await Task.Run(() => ZipFile.ExtractToDirectory(zip, staging), ct);   // refuses entries that would land outside staging
             var unpacked = Path.Combine(staging, mod.Id);
             if (ModuleCatalog.TryParse(unpacked, ModuleSourceKind.Custom, out _) is not { } found || !found.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase))
@@ -164,8 +176,12 @@ public static class DownloadedMods
                 progress?.Report((done, total));
             }
         }
-        var got = Convert.ToHexString(sha.GetHashAndReset());
-        if (!got.Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"{release.Asset} is not the file the verified profile names (its SHA-256 differs), so it was not used");
+        CheckHash(release, sha.GetHashAndReset());
+    }
+
+    private static void CheckHash(GitHubRelease release, byte[] hash)
+    {
+        if (!Convert.ToHexString(hash).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"{release.Asset} is not the file ModderLords lists (its SHA-256 differs), so it was not used");
     }
 }

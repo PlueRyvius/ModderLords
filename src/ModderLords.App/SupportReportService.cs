@@ -159,7 +159,7 @@ internal static class SupportReportService
         }
 
         var tokens = PathTokens(profile, gameRoot, serverPaths);
-        var sources = FindSources(serverPaths, gameRoot);
+        var sources = FindSources(serverPaths, gameRoot, profile);
         var generated = new List<SupportGeneratedText>();
         var warnings = new List<string>();
         try
@@ -246,7 +246,7 @@ internal static class SupportReportService
         };
     }
 
-    private static List<SupportTextSource> FindSources(ServerPaths? paths, string? gameRoot)
+    private static List<SupportTextSource> FindSources(ServerPaths? paths, string? gameRoot, Profile profile)
     {
         var result = new List<SupportTextSource>();
         var launcherLogs = Path.Combine(ProfileStore.RootDir, "logs");
@@ -298,7 +298,10 @@ internal static class SupportReportService
         AddRecent(result, modLogs, "ModderLords.Compat-trace-*.jsonl", 2, "compatibility traces", 80);
         AddRecent(result, modLogs, "ModderLords*.log", 3, "compatibility traces", 80);
         result.AddRange(ModLogs(modLogs, 8, DateTime.UtcNow).Select(f => new SupportTextSource(ModLogCategory, f, 70)));
-        AddIfFile(result, Path.Combine(AppContext.BaseDirectory, "compat", LaunchSession.SyncModuleId, RecipeSet.FileName), "compatibility recipes", 90);
+        // Beside the copy of the module this profile's server ran: its own when it chose a version, else the shipped one.
+        var module = profile.CompatVersionOf(LaunchSession.SyncModuleId) is null
+            ? Path.Combine(AppContext.BaseDirectory, "compat", LaunchSession.SyncModuleId) : CompatHostCopy.FolderFor(profile.Name);
+        AddIfFile(result, Path.Combine(module, RecipeSet.FileName), "compatibility recipes", 90);
         return result.DistinctBy(s => Normalize(s.Path), StringComparer.OrdinalIgnoreCase).ToList();
     }
 

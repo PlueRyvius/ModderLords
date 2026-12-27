@@ -23,10 +23,11 @@ using ModderLords.Coop.Config;
 //   import-save --from NAME|PATH [--as NAME] [--overwrite] [--takeover [STEAMID]]
 //   smoke    --profile NAME [--save NAME] [--steady SECONDS] [--no-time] [--keep-client] [--keep-server]
 //   smoke    --attach --server-log PATH [--server-commands PATH] (--profile-file PATH | --profile NAME) [--join-host H] [--join-port N] [--steady SECONDS] [--no-time] [--keep-client]
-//   test     --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check
+//   test     --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--new-hero] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check
 //   authority --mod ID [--all] [--json] [--out PATH]
 //   trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]
 //   triage   BUNDLE.zip|FOLDER [--json]
+//   compat   list|get|use ...   (compat files in a version of their own; CompatCommands.cs)
 //   remote   add|setup|start|stop|status|logs|send NAME ...   (Coop server on a Linux machine; RemoteCommands.cs)
 
 var opts = ParseArgs(args);
@@ -49,13 +50,14 @@ if (!opts.TryGetValue("cmd", out var cmd))
     Console.WriteLine("commands: catalog | sync --mods Id[:Role],... [--remove-all] | launch [--mods ...] [--save NAME] [--port N] [--join-port N] [--region EU] [--dry-run] [--quiet-engine] [--stop-after S]");
     Console.WriteLine("          play --profile NAME|--profile-file PATH [--dry-run]   (start the player's own game with a profile's mods)");
     Console.WriteLine("          smoke --profile NAME [--save NAME] [--steady SECONDS] [--keep-client] [--keep-server]   (start the server, join it with this PC's game, report)");
-    Console.WriteLine("          test --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check   (run in-game checks on server + this PC's game; docs/INGAME-TEST-HARNESS.md)");
+    Console.WriteLine("          test --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--new-hero] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check   (run in-game checks on server + this PC's game; docs/INGAME-TEST-HARNESS.md)");
     Console.WriteLine("          analyze --profile NAME [--root DedicatedServer] [--json] [--cache-dir PATH]   (read-only operation analysis)");
     Console.WriteLine("          launch --create-world NAME [--create-world-timeout S] [--data-dir PATH] [--world-log PATH] [--bundle-root PATH]   (generate, save, exit)");
     Console.WriteLine("          saves | import-save --from NAME|PATH [--as NAME] [--overwrite] [--takeover [STEAMID]]   (seed the server with a world the real game built)");
     Console.WriteLine("          authority --mod ID [--all] [--json] [--out PATH]   (which parts of a mod must be server-only, read from its code)");
     Console.WriteLine("          trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]   (verdicts vs what ran; traces from MODDERLORDS_TRACE_MODS)");
     Console.WriteLine("          triage BUNDLE.zip|FOLDER [--json]   (read a support bundle's logs and name the mod most likely behind an error)");
+    Console.WriteLine(CompatCommands.Usage);
     Console.WriteLine(RemoteCommands.Usage);
     return 1;
 }
@@ -77,6 +79,7 @@ if (cmd == "triage")
 }
 
 // A server on another machine: resolves the local Coop package itself, through the profile.
+if (cmd == "compat") return await CompatCommands.RunAsync(args, opts);
 if (cmd == "remote") return await RemoteCommands.RunAsync(args, opts);
 
 // The player-side launch needs no dedicated server at all, so it runs before the server package is resolved.
@@ -447,6 +450,7 @@ switch (cmd)
         if (ModderLords.Core.Launch.ClientLauncher.IsClientRunning()) { Console.Error.WriteLine("Bannerlord is already running; close it first."); return 2; }
         if (profile.Server.Password.Length > 0) { Console.Error.WriteLine("This server has a password, and Coop's automatic join cannot send one. Clear it for the test."); return 2; }
 
+        await CompatCommands.DownloadChosenAsync(profile);
         var prepared = LaunchSession.Prepare(profile);
         foreach (var m in prepared.Messages) Console.WriteLine("[ModderLords] " + m);
         // Installed before the client plan, as the app does: the plan compares the client's copy with the server's, so a
@@ -561,6 +565,7 @@ switch (cmd)
             Minimized = opts.ContainsKey("minimized"),
             SkipApiCheck = opts.ContainsKey("skip-api-check"),
             NewWorld = opts.ContainsKey("new-world"),
+            NewHero = opts.ContainsKey("new-hero"),
             Package = opts.GetValueOrDefault("package"),
             PackageVersion = opts.GetValueOrDefault("package-version"),
         }, Console.WriteLine, testCancel.Token);

@@ -12,7 +12,7 @@ night, at `RUN_AT` (UTC), it:
    signature that comes back after its issue was closed gets a comment;
 3. **spots regressions**: a mod version, or a ModderLords, Coop or game version, that crashes far more per clean
    session than the version before it. Each is announced once;
-4. **lists reports written by hand** (Report a problem's Send): each new one once, by id and size. What the person
+4. **lists reports written by hand** (Report a problem's Send): each new one once, by id, size and when it was sent. What the person
    wrote stays on the dashboard;
 5. **counts unidentified crashes**: one line for all new crashes, failed starts and game crashes without an error
    signature, which never get an issue, with counts by kind and the mod lists that fail most. Refused joins are left

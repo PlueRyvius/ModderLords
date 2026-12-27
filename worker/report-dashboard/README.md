@@ -14,6 +14,10 @@ days:
   (newest first, with a download link when `ADMIN_TOKEN` is set) and the summary the intake read from each ZIP: mode,
   versions, mod count and how the last launch ended.
 
+**Live Servers** have a section of their own: whether each is up, and per revision the hours played, faults, clean sessions
+and faults per hour, with links to their logs. Their reports are in no other count on the page, nor in the export. Their
+logs keep players' names, Steam ids and addresses, so keep them private.
+
 Long lists show their first few rows and fold the rest; a bar under the totals jumps to each section.
 
 Click a mod to see only the reports that had it; *Only this signature* does the same for a signature.

@@ -1,0 +1,29 @@
+{
+  // An elective realm chooses a player (Elections). On the server Bellum's AI cast every player's vote, asked nobody, and
+  // a player who won was found "unavailable": the crown went to an emergency vote instead.
+  "api": 2,
+  "name": "election",
+  "mode": "coop",
+  "description": "A realm elects its sovereign: the player's vote is theirs, the crown waits for their answer, and the player, elected by the lords, is crowned with no emergency vote.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "600" } },
+    { "id": "bellum.electiveRealm", "side": "server", "as": "realm" },
+    { "id": "bellum.joinKingdom", "side": "server", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value" } },
+    { "id": "bellum.clanState", "side": "server", "as": "mine", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.election", "side": "server", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value" } },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q" },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": "1" } },
+    { "id": "bellum.ruler", "side": "server", "args": { "kingdom": "$realm.value", "expectClan": "$realm.ruler", "expectVote": "no vote" } },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q.value", "answer": "yes" } },
+    { "id": "bellum.compat", "side": "server", "args": { "expect": "answered yes to the election of a sovereign", "waitSeconds": "30" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": "1" } },
+    { "id": "bellum.ruler", "side": "server", "args": { "kingdom": "$realm.value", "expectClan": "$mine.clan", "expectVote": "no vote" } },
+    { "compare": "bellum.ruler", "sides": ["server", "client:1"], "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

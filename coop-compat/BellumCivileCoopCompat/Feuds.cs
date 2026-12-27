@@ -32,7 +32,7 @@ namespace BellumCivileCoopCompat
         private static readonly HashSet<string> AiJudged = new HashSet<string>();
 
         [ThreadStatic] private static Hero _revocationPlayer;
-        private static int _revocationRewrites, _supportCalls, _houseRewrites;
+        private static int _revocationRewrites, _supportCalls;
         private static MethodInfo _support, _resolve, _setState;
         private static FieldInfo _shownJudgments;
         private static object _petitionReady;
@@ -86,17 +86,6 @@ namespace BellumCivileCoopCompat
                     missing.Add("the player test in EvaluateClanForClaimedRevocation (found " + _revocationRewrites + ")");
             }
 
-            // A player's clan counts as a noble house in a claim feud, as the game's own player clan does.
-            var valid = behavior == null ? null : AccessTools.Method(behavior, "IsValidFeudClan");
-            if (valid == null)
-                missing.Add("ClaimFeudBehavior.IsValidFeudClan");
-            else
-            {
-                harmony.Patch(valid, transpiler: new HarmonyMethod(typeof(Feuds), nameof(HouseTranspiler)));
-                if (_houseRewrites != 1)
-                    missing.Add("the player test in IsValidFeudClan (found " + _houseRewrites + ")");
-            }
-
             SubModule.Log("Feuds: Bellum's claim feud rulings, judgments, calls and title demands go to the players they concern.");
             if (missing.Count > 0)
                 SubModule.Log("Feuds: not found in this Bellum version: " + string.Join("; ", missing));
@@ -145,8 +134,8 @@ namespace BellumCivileCoopCompat
             {
                 (_shownJudgments?.GetValue(behavior) as HashSet<string>)?.Remove(id);
                 _setState.Invoke(record, new[] { _petitionReady });
-                var resolveArgs = args.Length == 5 ? args : new[] { args[0], args[1], args[2], args[3], args[4] };
-                _resolve.Invoke(behavior, resolveArgs);
+                // Only the five that say which feud: any later one keeps its default, so Bellum's AI gives the judgment.
+                _resolve.Invoke(behavior, Reflect.Args(_resolve, args.Take(5).ToArray()));
             }
             catch (Exception ex) { SubModule.Log("Feuds: Bellum could not judge " + id + " for the ruler: " + ex.GetBaseException().Message); }
         }
@@ -182,36 +171,6 @@ namespace BellumCivileCoopCompat
         }
 
         private static readonly Prompts.Site SupportCall = new Prompts.Site("", "", null, Prompts.Fallback.Nothing, "a call to support a claim feud");
-
-        // ---- a player's clan in a claim feud ----
-
-        // clan.IsMinorFaction && clan != Clan.PlayerClan  ->  ... && clan != HouseClan(clan)
-        // Bellum lets the player's clan into a feud even where the game counts it a minor faction (a co-op player's clan
-        // is one on the server); on the server, any player's clan is let in the same way.
-        private static IEnumerable<CodeInstruction> HouseTranspiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var playerClan = AccessTools.PropertyGetter(typeof(Clan), nameof(Clan.PlayerClan));
-            CodeInstruction previous = null;
-            foreach (var code in instructions)
-            {
-                if (code.operand is MethodInfo called && called == playerClan && previous != null && previous.opcode == OpCodes.Ldarg_0)
-                {
-                    _houseRewrites++;
-                    var dup = new CodeInstruction(OpCodes.Dup);
-                    dup.labels.AddRange(code.labels);
-                    dup.blocks.AddRange(code.blocks);
-                    yield return dup;
-                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Feuds), nameof(HouseClan)));
-                    previous = null;
-                    continue;
-                }
-                previous = code;
-                yield return code;
-            }
-        }
-
-        /// <summary>The clan itself when a player leads it (on the server), else the game's player clan.</summary>
-        private static Clan HouseClan(Clan clan) => Coop.OnServer && clan != null && Coop.IsPlayerHero(clan.Leader) ? clan : Clan.PlayerClan;
 
         // ---- a demand to surrender a title ----
 

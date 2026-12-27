@@ -35,6 +35,15 @@ namespace BellumCivileCoopCompat
         };
 
         /// <summary>
+        /// Buttons only later Bellum versions have, so not reported when absent. 1.5.9: a marshal's orders to an army, influence
+        /// spent to support one, and their release, all of which would change (and be paid) on this PC alone.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string[]> LaterButtons = new Dictionary<string, string[]>
+        {
+            ["BellumCivile.ViewModelMixin.RoyalArmyOrdersMixin"] = new[] { "ExecuteBellumOrders", "ExecuteBellumSupport", "ExecuteBellumRelease" },
+        };
+
+        /// <summary>
         /// Bellum's patches that hide a vanilla line it replaces with its own, while its own line stays hidden on a player's
         /// PC. On a player's PC vanilla's line is back. Vanilla's marriage proposal (HideVanillaGenericMarriageProposalPatch)
         /// is hidden again since 1.13.0, as Bellum's own proposal now shows (Marriages).
@@ -79,6 +88,14 @@ namespace BellumCivileCoopCompat
         /// </summary>
         public static readonly HashSet<string> HiddenLines = new HashSet<string> { "fief_query_push_npc_self", "treason_indict_start" };
 
+        /// <summary>
+        /// How the ids of whole conversations that stay hidden begin, in later Bellum versions. 1.5.9: a ruler offering their
+        /// realm as a client kingdom, and lobbying lords over a client kingdom or an exchange of prisoners.
+        /// </summary>
+        public static readonly string[] HiddenPrefixes = { "bc_submit_", "bc_client_lobby" };
+
+        private static bool Hidden(string id) => id != null && (HiddenLines.Contains(id) || HiddenPrefixes.Any(p => id.StartsWith(p, StringComparison.Ordinal)));
+
         public const string Line = "In co-op, the server decides this. This Bellum Civile action isn't available to players yet.";
 
         private static Assembly _bellum;
@@ -107,6 +124,18 @@ namespace BellumCivileCoopCompat
                     }
                     var faction = kv.Key.EndsWith("FactionsWindowVM") || kv.Key.EndsWith("KingdomFactionsTabVM");
                     harmony.Patch(method, prefix: new HarmonyMethod(typeof(PlayerActions), faction && FactionActions.Buttons.Contains(name) ? nameof(FactionButton) : nameof(Refuse)) { priority = Priority.First });
+                    buttons++;
+                }
+            }
+            foreach (var kv in LaterButtons)
+            {
+                var type = AccessTools.TypeByName(kv.Key);
+                if (type == null) continue;
+                foreach (var name in kv.Value)
+                {
+                    var method = AccessTools.DeclaredMethod(type, name, Type.EmptyTypes);
+                    if (method == null || method.ReturnType != typeof(void)) { missing.Add(type.Name + "." + name); continue; }
+                    harmony.Patch(method, prefix: new HarmonyMethod(typeof(PlayerActions), nameof(Refuse)) { priority = Priority.First });
                     buttons++;
                 }
             }
@@ -186,7 +215,7 @@ namespace BellumCivileCoopCompat
         {
             if (_bellum == null || !FromBellum(out var from))
                 return;
-            for (var type = HiddenLines.Contains(id) ? null : from; type != null; type = type.DeclaringType)
+            for (var type = Hidden(id) ? null : from; type != null; type = type.DeclaringType)
             {
                 if (!OpenDialogue.Contains(type.FullName)) continue;
                 _linesOpen++;

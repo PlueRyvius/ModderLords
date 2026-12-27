@@ -6,6 +6,7 @@
   "api": 2,
   "name": "dialogue-appease-leave",
   "mode": "coop",
+  "world": "first",
   "description": "A player ruler buys a rebel faction's leader back: the server disbands the faction and takes the player's gold.",
   "steps": [
     {

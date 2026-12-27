@@ -190,13 +190,19 @@ public static class ActionsSteps
         ctx.Report("value", type.Name);
     }
 
-    /// <summary>Either side: waits until realm <c>kingdom</c> has an open decision of type <c>type</c> (a short name).</summary>
+    /// <summary>Either side: waits until realm <c>kingdom</c> has an open decision of type <c>type</c> (a short name), one that may still take place with <c>allowed</c>.</summary>
     private static IEnumerable<StepWait?> HasDecision(StepContext ctx)
     {
         var kingdom = KingdomById(ctx.Arg("kingdom")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("kingdom")}'");
         string Read() => string.Join(",", kingdom.UnresolvedDecisions.Select(d => d.GetType().Name));
         yield return ctx.Until(() => kingdom.UnresolvedDecisions.Any(d => d.GetType().Name == ctx.Arg("type")),
             $"{kingdom.StringId} to have a {ctx.Arg("type")}", TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 30)));
+        if (ctx.HasArg("allowed"))
+        {
+            var decision = kingdom.UnresolvedDecisions.First(d => d.GetType().Name == ctx.Arg("type"));
+            ctx.Assert(decision.IsAllowed(), "the vote can no longer take place on this side");
+            ctx.Log(decision.GetSupportDescription()?.ToString() ?? "");
+        }
         ctx.Report("value", Read());
     }
 
