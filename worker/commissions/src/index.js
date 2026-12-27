@@ -133,7 +133,7 @@ async function handleAdmin(request, env, url) {
 
   if (path === "/admin" && !post) {
     const [mods, requests] = await Promise.all([data.allMods(env.DB), data.allRequests(env.DB)]);
-    return admin(200, adminPage(mods, requests, DONE[url.searchParams.get("done")]));
+    return admin(200, adminPage(mods, requests, DONE[url.searchParams.get("done")], { tab: url.searchParams.get("tab") ?? "mods", modId: url.searchParams.get("mod") ?? undefined }));
   }
   if (!post) return admin(405, "Use POST.", { Allow: "POST" });
   const form = await request.formData().catch(() => null);
@@ -144,22 +144,22 @@ async function handleAdmin(request, env, url) {
     if (!mod) return redirect("/admin?done=bad");
     if (mod.error) return redirect("/admin?done=why");
     await data.saveMod(env.DB, mod);
-    return redirect("/admin?done=saved");
+    return redirect(`/admin?done=saved${mod.id ? `&mod=${mod.id}` : ""}`);
   }
   let m;
   if ((m = path.match(/^\/admin\/mod\/(\d{1,9})\/payment$/))) {
     const cents = data.parseMoney(form.get("amount") ?? "");
-    if (!cents) return redirect("/admin?done=bad");
+    if (!cents) return redirect(`/admin?done=bad&mod=${Number(m[1])}`);
     await data.addPayment(env.DB, Number(m[1]), cents, form.get("new_backer") === "1");
-    return redirect("/admin?done=paid");
+    return redirect(`/admin?done=paid&mod=${Number(m[1])}`);
   }
   if ((m = path.match(/^\/admin\/mod\/(\d{1,9})\/delete$/))) {
     await data.deleteMod(env.DB, Number(m[1]));
     return redirect("/admin?done=deleted");
   }
   if ((m = path.match(/^\/admin\/request\/(\d{1,9})\/(promote|delete)$/))) {
-    if (m[2] === "delete") { await data.deleteRequest(env.DB, Number(m[1])); return redirect("/admin?done=deleted"); }
-    return redirect(`/admin?done=${(await data.promoteRequest(env.DB, Number(m[1]))) ? "promoted" : "bad"}`);
+    if (m[2] === "delete") { await data.deleteRequest(env.DB, Number(m[1])); return redirect("/admin?tab=requests&done=deleted"); }
+    return redirect(`/admin?tab=requests&done=${(await data.promoteRequest(env.DB, Number(m[1]))) ? "promoted" : "bad"}`);
   }
   return admin(404, "Not found.");
 }

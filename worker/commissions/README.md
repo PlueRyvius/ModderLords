@@ -9,6 +9,8 @@ and buy nothing: the board never calls them payments or prices.
 - `/request` (POST): the public request form. Requests are never shown publicly.
 - `/admin`: the maintainer's page. Read and delete requests, put one on the board (as **Hidden**, so nothing is public
   before you have looked at it), add or edit mods, track what each mod's author said, and add payments.
+  It has two tabs. **Mods** lists the mods on the left and opens one on the right: its donations, its fields and its
+  removal. **Requests** holds what people asked for. Tabs and list rows are links, so the page runs no script.
 
 **The Foundry's key (optional).** With the `FOUNDRY_KEY` secret set (24 characters or more), the maintainer's Foundry
 app can use two paths, sending the key as `Authorization: Bearer <key>`:
