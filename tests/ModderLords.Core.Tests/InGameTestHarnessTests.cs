@@ -607,6 +607,43 @@ public class TestPlanTests
     }
 
     [Fact]
+    public void A_hero_save_serves_later_runs_until_what_it_was_made_from_changes()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "ml-hero-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string World(string name) { var f = Path.Combine(dir, name + ".sav"); File.WriteAllText(f, name); File.WriteAllText(Path.ChangeExtension(f, ".json"), "{}"); return f; }
+            var world = World("world");
+            string? Key(string game = "v1.5.7", string mod = "v1.0.0", string account = "1") => ModderLords.Coop.Testing.HeroWorldCache.Key(
+                world, game, "1.0", ["A", "B"], new Dictionary<string, string?> { ["A"] = mod, ["B"] = null, ["NavalDLC"] = "v1" }, [account]);
+            var cache = new ModderLords.Coop.Testing.HeroWorldCache(Path.Combine(dir, "hero-worlds"), "world");
+
+            // The first small run only asks; the next one is told to make the save.
+            Assert.False(cache.AskedBefore(Key()));
+            Assert.True(cache.AskedBefore(Key()));
+            Assert.False(cache.AskedBefore(Key(mod: "v1.0.1")));
+
+            Assert.Null(cache.Find(Key()));
+            Assert.True(cache.Keep(World("hero"), Key()));
+            Assert.Equal("hero", File.ReadAllText(cache.Find(Key())!));
+            Assert.Null(cache.Find(Key(game: "v1.5.8")));
+            Assert.Null(cache.Find(Key(mod: "v1.0.1")));
+            Assert.Null(cache.Find(Key(account: "2")));
+            File.WriteAllText(world, "another world");
+            Assert.Null(cache.Find(Key()));
+            File.WriteAllText(world, "world");
+            Assert.NotNull(cache.Find(Key()));
+            cache.Drop();
+            Assert.Null(cache.Find(Key()));
+            // No world yet (it is generated on the first run): nothing to match.
+            File.Delete(world);
+            Assert.Null(Key());
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
     public void A_new_player_launch_on_the_run_world_has_its_test_players_taken_out()
     {
         var plain = TestPlan.Parse("""{ "api": 2, "name": "plain", "mode": "coop", "steps": [ { "id": "x", "side": "server" } ] }""");
