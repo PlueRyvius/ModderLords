@@ -1,0 +1,34 @@
+{
+  // Terms to end a civil war wait for the player who rules the realm (PeaceOffers). On the server Bellum asked "the player"
+  // only when the placeholder ruled, so a player king's war was ended over their head. First refused, then accepted.
+  "api": 2,
+  "name": "civil-war-terms",
+  "mode": "coop",
+  "description": "Rebels offer the player's realm a white peace: the war goes on when the player refuses it, and ends when they accept the next offer.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.makeRuler", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.addVassals", "side": "server", "args": { "kingdom": "$realm.value", "count": "4" } },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.factionIn", "side": "server", "as": "f", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.refuseUltimatum", "side": "server", "as": "war", "args": { "kingdom": "$realm.value", "leader": "$f.leader" } },
+    { "id": "bellum.offerTerms", "side": "server", "args": { "a": "$war.rebels", "b": "$realm.value" } },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q1" },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q1.value", "answer": "no" } },
+    { "id": "bellum.compat", "side": "server", "args": { "expect": "answered no to terms to end an internal war", "waitSeconds": "30" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": "1" } },
+    { "id": "bellum.war", "side": "server", "args": { "a": "$war.rebels", "b": "$realm.value", "expect": "war" } },
+    { "id": "bellum.offerTerms", "side": "server", "args": { "a": "$war.rebels", "b": "$realm.value" } },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q2" },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q2.value", "answer": "yes" } },
+    { "id": "bellum.compat", "side": "server", "args": { "expect": "answered yes to terms to end an internal war", "waitSeconds": "30" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": "1" } },
+    { "id": "bellum.war", "side": "server", "args": { "a": "$war.rebels", "b": "$realm.value", "expect": "ended" } },
+    { "id": "bellum.war", "side": "client:1", "args": { "a": "$war.rebels", "b": "$realm.value", "expect": "ended" } },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

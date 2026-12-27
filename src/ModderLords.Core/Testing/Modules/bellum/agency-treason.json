@@ -75,6 +75,16 @@
         "answer": "no"
       }
     },
+    // Refusing the call costs them relation with the rebel leader, and below 60 Bellum makes no appeal: friends again.
+    {
+      "id": "bellum.setRelation",
+      "side": "server",
+      "args": {
+        "heroName": "$me.heroName",
+        "b": "$f.leaderHero",
+        "value": "80"
+      }
+    },
     {
       "id": "bellum.treasonAppeal",
       "side": "server",
