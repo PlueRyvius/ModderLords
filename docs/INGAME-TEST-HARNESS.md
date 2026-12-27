@@ -129,6 +129,7 @@ src/ModderLords.Tests.Taom/                    (taom's steps: references TAOM.dl
   "continuity": false,             // true allows a save and reload (game.save, game.toMainMenu, game.loadSave)
   "world": "auto",                 // auto (default): a fresh copy of the cached world for this mod set (in Coop,
                                    // suites that can share one do: "Shared worlds"); fresh: never shared;
+                                   // first: shares, but starts the world (Coop), so nothing ran on it before;
                                    // shared: the previous suite's world, no reset; upgrade: each kept
                                    // upgrade world in turn (decision 27); or a named test world
   "manual": false,                 // true: runs only when named (--suite), e.g. a suite that keeps an upgrade world
@@ -459,7 +460,7 @@ folders, three of them went into the server's list for a profile that had them o
 ## Running it
 
 ```powershell
-ModderLords.Cli test --profile "My Host" --suite stash [--world NAME | --new-world] [--keep-client] [--keep-server]
+ModderLords.Cli test --profile "My Host" --suite stash [--world NAME | --new-world] [--new-hero] [--keep-client] [--keep-server]
 ```
 
 `--keep-server` leaves the server running for a person to play on after the suites: the CLI stays, keeps reading the
@@ -543,6 +544,7 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   with `world 1: core, parity, ... (shared)`, one line per world.
 - **Shared worlds (Coop, built 2026-12-23):** `SuiteSelection.ShareWorlds` groups the suites that can share a world
   (`TestPlan.CanShare`), by module, up to 8 to a launch, after core's launch and before the suites that keep their own.
+  Each `"world": "first"` suite starts a world of its own, and the others are spread over those worlds.
   Between two suites `game.tidy` runs on the server and `client:1`: it undoes what step code gave
   `StepContext.OnSuiteEnd`, and fails if the player is not on the map. A suite that fails in a group is added to the
   end of the run, alone in a fresh world (`Reruns`); suites that never ran because the game stopped are grouped again.
@@ -564,8 +566,12 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   launch (`hero-world`: on the map, joined, paused, `game.whoAmI`) runs before the first of them. The server's shutdown
   save of it, with Coop's session file (which player plays which hero), is kept in that launch's run folder, and each
   of those launches starts its server on a fresh copy of the pair, so the kept game joins straight to the map as its
-  hero. The save is the run's only and is deleted when the run ends: a later run may load other mods, another Coop or
-  another game. A suite with `"newPlayer": true` (core, and the `session` suites, which check the join and the hero a
+  hero. A copy is kept for later runs (`<data>\hero-worlds`, `HeroWorldCache`) and used, by a run of one suite too,
+  while the game, ModderLords, the mods with their versions and order, the world's files and this PC's Steam accounts
+  are the ones it was made with. A mod rebuilt with the same version keeps it; `--new-hero` makes a new one, and so
+  does `--new-world`. A run of one or two launches that finds none makes its character as before and notes the ask;
+  the next such run makes the hero save, so a suite run over and over pays for it once. A launch from a kept save that
+  never reaches the map drops the save. A suite with `"newPlayer": true` (core, and the `session` suites, which check the join and the hero a
   player gets) and a suite with `"after"` start from their usual world. If no hero save is made, every launch starts
   from the plain world as before.
   **A new player is new (built 2026-12-20):** a launch with a `newPlayer` suite that starts from the run's world (the
