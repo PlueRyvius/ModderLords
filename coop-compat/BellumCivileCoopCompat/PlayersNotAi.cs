@@ -101,6 +101,10 @@ namespace BellumCivileCoopCompat
             new Target(B + "VoluntaryPactAiBehavior", "Evaluate", "source", Answer.Skip, "a pact (and hostage) offered from a player's realm", Whose.Ruled),
             new Target(B + "VoluntaryPactProposalBehavior", "CanPropose", "target", Answer.False, "a pact proposed to a player's realm", Whose.Ruled),
 
+            // A village given away, or a captain hired with a player's gold, to keep a companion in a post.
+            new Target(B + "LordshipBehavior", "EnsureAppointmentGrant", "hero.Clan", Answer.False, "a player's village granted out"),
+            new Target(B + "LordshipBehavior", "EnsureNpcCommandSupport", "hero.Clan", Answer.False, "a captain hired with a player's gold"),
+
             // Gold spent on espionage.
             new Target(B + "ProxyWarBehavior", "IsValidAiSubterfugeKingdom", "kingdom", Answer.False, "espionage paid from a player ruler's purse", Whose.Ruled),
 

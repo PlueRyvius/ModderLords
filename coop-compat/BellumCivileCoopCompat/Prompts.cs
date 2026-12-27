@@ -246,6 +246,12 @@ namespace BellumCivileCoopCompat
             return to;
         }
 
+        /// <summary>Whether this player still has a question of this site open.</summary>
+        internal static bool IsAsked(Hero hero, Site site)
+        {
+            lock (Open) return Open.Values.Any(p => ReferenceEquals(p.Hero, hero) && ReferenceEquals(p.Site, site));
+        }
+
         /// <summary>Whether a site would be put to its player now (connected, and the server can reach them).</summary>
         public static bool CanAsk(Hero hero) => hero != null && Coop.OnServer && Agency.Channel != null && AsPlayer.Available && Coop.IsConnectedPlayer(hero);
 
