@@ -146,6 +146,8 @@ namespace BellumCivileCoopCompat
             if (transfer != null) harmony.Patch(transfer, prefix: new HarmonyMethod(typeof(Weddings), nameof(TransferPrefix)), finalizer: new HarmonyMethod(typeof(Weddings), nameof(LeaveFinalizer)));
             var houses = Method(type, "GetDynasticCandidateClans", 1);
             if (houses != null) harmony.Patch(houses, postfix: new HarmonyMethod(typeof(Weddings), nameof(HousesPostfix)));
+            var next = Method(type, "GetReigningHouseSuccessionCandidate", 1);
+            if (next != null) harmony.Patch(next, postfix: new HarmonyMethod(typeof(Weddings), nameof(NextPostfix)));
             var review = Method(type, "RecalculateHeirForKingdom", 1);
             if (review != null)
             {
@@ -156,6 +158,7 @@ namespace BellumCivileCoopCompat
         }
 
         private static int _replaced;
+        private static readonly MethodInfo _hereditary = AccessTools.Method(AccessTools.TypeByName(B + "CrownAccessionBehavior"), "IsHereditaryRealm", new[] { typeof(Kingdom) });
 
         /// <summary>The player who leads this house, when the server may act as them now.</summary>
         private static Hero Player(Clan house) =>
@@ -184,6 +187,13 @@ namespace BellumCivileCoopCompat
             if (!Coop.OnServer || __0 == null) return;
             var found = __result.ToList();
             __result = found.Concat(Clan.All.Where(c => c != null && !c.IsEliminated && !found.Contains(c) && PlayerHouses.IsHouse(c))).ToList();
+        }
+
+        // The crown an heir brought into a player's house goes to the player who leads it, as in single player.
+        private static void NextPostfix(Kingdom __0, ref Hero __result)
+        {
+            var house = __result?.Clan;
+            if (Coop.OnServer && house != null && house != __0?.RulingClan && PlayerHouses.IsHouse(house) && house.Leader != null && _hereditary?.Invoke(null, new object[] { __0 }) is false) __result = house.Leader;
         }
 
         private static void ReviewPrefix() => _carrierHouse = null;
@@ -256,7 +266,10 @@ namespace BellumCivileCoopCompat
             var candidate = (Hero)News.Get(match, "Candidate");
             var own = suitor.Clan == player.Clan ? suitor : candidate;
             var other = own == suitor ? candidate : suitor;
-            if (own.Clan != player.Clan || Coop.IsPlayerHero(own) || Coop.IsPlayerHero(other)) return Done("a match with a player");
+            // The player's own hand too, as in single player, when the couple is to live in their house.
+            if (own.Clan != player.Clan || own != player && Coop.IsPlayerHero(own) || Coop.IsPlayerHero(other)
+                || own == player && News.Get(News.Get(match, "Outcome"), "Destination") != player.Clan) return Done("a match with a player");
+            if (Waiting() is Dictionary<Hero, Hero> engaged && engaged.Any(p => p.Key == own || p.Value == own || p.Key == other || p.Value == other)) return Done("already engaged");
             object record = null;
             AsPlayer.Run(player, () => record = Build(own, other, News.Get(News.Get(match, "Outcome"), "Destination") as Clan, Convert.ToInt32(News.Get(match, "Dowry"))));
             if (record == null) return Done("no terms");
@@ -309,6 +322,10 @@ namespace BellumCivileCoopCompat
         private static readonly FieldInfo TimeTicks = AccessTools.Field(typeof(CampaignTime), "_numTicks");
 
         private static long Ticks(CampaignTime time) => Convert.ToInt64(TimeTicks.GetValue(time));
+
+        /// <summary>The couples promised but not yet free to wed.</summary>
+        private static Dictionary<Hero, Hero> Waiting() => Campaign.Current?.GetCampaignBehavior<MarriageOfferCampaignBehavior>() is MarriageOfferCampaignBehavior game
+            ? AccessTools.Field(typeof(MarriageOfferCampaignBehavior), "_acceptedMarriageOffersThatWaitingForAvailability")?.GetValue(game) as Dictionary<Hero, Hero> : null;
 
         // The player accepted, on the server: Bellum's own last checks, for that player.
         private static bool AcceptPrefix(object __instance, string __0, string __1, string __2)
@@ -376,8 +393,7 @@ namespace BellumCivileCoopCompat
         {
             if (!Coop.OnServer) return true;
             if (!_hooked || Service() == null || !News.OnMain) return false;
-            var waiting = Campaign.Current?.GetCampaignBehavior<MarriageOfferCampaignBehavior>() is MarriageOfferCampaignBehavior game
-                ? AccessTools.Field(typeof(MarriageOfferCampaignBehavior), "_acceptedMarriageOffersThatWaitingForAvailability")?.GetValue(game) as Dictionary<Hero, Hero> : null;
+            var waiting = Waiting();
             foreach (var record in Records().Cast<object>().ToList())
             {
                 var own = News.Get(record, "Player") as Hero;

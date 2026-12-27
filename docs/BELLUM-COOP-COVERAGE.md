@@ -35,6 +35,7 @@ anything Bellum would ask the player becomes a prompt to that player in the agen
 | fix | Decisions Bellum took for players on the server: a side in a claim feud (`PlayerHouses.Always`), a vote for a sovereign and the crown it wins (`Elections`), terms that end a civil war (`PeaceOffers`), judgment on the defeated (`Tribunals`) | 1.13.2 | `feud-side`, `election`, `civil-war-terms`, `tribunal` |
 | 1.5.9 | Bellum 1.5.9: its new ticks, votes, treaty check, dowries and calls, and the questions it now asks (`Restitution`, `Escalations`, `PlayerRulers`) | 1.15.0 | `restitution`, `escalation-conspiracy`, `escalation-feud`, `prisoner-exchange`, `exchange-vote` |
 | audit | Kingdom screen buttons that did nothing (`RemoteCalls`), the court of a player's realm (`CourtRulers`), and judgments Bellum's AI gave for players (`Verdicts`) | 1.16.0 | `court-ruler`, `actions-council`, `actions-abdicate`, `actions-fief-back`, `actions-feud-end`, `actions-pacts`, `actions-secede`, `verdict-treason`, `verdict-hostage` |
+| audit | News for players (`News`, `NewsGaps`), more state on their screens (`StateMirror`, `Relations`, `Names`), a player's own household (`Lordships`), terms in one's own civil war (`Terms`), marriages offered to players and a royal heiress's claim (`Weddings`), a child heir's regency (`Regencies`) | 1.17.0 | `news`, `lordships`, `terms`, `marriage-offer`, `regency` |
 | later | The rest of Bellum's dialogue lines (survey in the side notes, S4-dialogue.md): 4d the ones needing their own server command (spymasters, exile asylum, mercenary bands); the peace parley UI (stage 0) | | |
 
 Stage 3c notes (defaults, reversible): an unanswered civil-war call, treason appeal, feud support call or title
@@ -52,9 +53,11 @@ player could be awarded a fief or vote on one, a player king included. The older
 had the fix for Bellum 1.3.1, from a list of methods, and does not run on 1.5.1. `PlayerHouses` reads Bellum's code at
 install instead: it rewrites every player test close to an `IsMinorFaction` read, plus a short list where the two stand
 apart (`Whole`), and reports a missing one of the tests fief votes stand on (`Required`). What Bellum's AI may not do to
-a player is still `PlayersNotAi`'s. One test is left alone (`Kept`): `HouseholdMembership.Supports`. With it,
-`LordshipBehavior` would grant out a player's vacant villages, hire commanders with their gold and retire companions who
-have no estate, since it tells the player apart by `Clan.PlayerClan` alone.
+a player is still `PlayersNotAi`'s. One test is left alone (`Kept`): `HouseholdMembership.Supports`, which `Marriages`
+answers for players' houses. That answer also let `LordshipBehavior` run a player's household as a lord's: from 1.13.0 to
+1.16.0 it could grant out their vacant villages and hire commanders with their gold (read from the code, not seen in a
+game). Since 1.17.0 `PlayerHouses.Household` rewrites every player test in that upkeep. Grants already made stay; the
+player can revoke them.
 
 **Deliberation of a fief** opened only for `Clan.PlayerClan`'s kingdom, so a player's realm voted at once and the lobbying
 lines of stage 4b never showed. `FiefVotes` opens it for any realm a player's clan is in, tells the players and sends
@@ -97,8 +100,27 @@ campaign's lists.
 - *Pacts on a player's screen:* the server's state no longer clears the PC's own list of threatened borders, which left every pact
   "still being assessed".
 
-Still open: a feud already saved with a drafted player on a side keeps them; a child heir's regency; terms a player offers
-in their own civil war; estates for landless player vassals; a claim from a royal heiress in a realm that isn't hereditary.
+**News** (`News`, `NewsGaps`, 1.17.0). Bellum writes its news to the log of the game it runs in, on a server read by nobody.
+Each line is now offered to every connected player as that player, so Bellum's own rule (their realm, their house, their
+notification setting) decides who hears it. The text is written on the server, so it is in the server's language.
+
+**A player's screen** (1.17.0). More behaviours are mirrored; the reasons behind a lord's opinion are sent for the player's own
+hero and house only (`Relations`), and other players' heroes show their titles (`Names`, on players' PCs only).
+
+**A player's household** (`Lordships`, 1.17.0). It is run by the player. Bellum's three questions (an indenture running
+out, a new commander, companions without an estate) go to each player for their own. Unanswered: an indenture runs out, and
+a party waits for its commander.
+
+**Terms in one's own civil war** (`Terms`, 1.17.0). The kingdom screen's peace button opens Bellum's choice of terms, and the
+server puts it to the player's council. A player whose house a saved feud holds on a side is told once per loaded campaign,
+and can withdraw: a side Bellum chose can't be told from one the player chose, so nothing is undone for them.
+
+**Marriages** (`Weddings`, 1.17.0). Lords' houses offer players marriages through Coop's own offer; the terms are made on the
+server and sent to the PC. A royal heiress married into a player's house carries her claim there.
+
+**A child heir** (`Regencies`, 1.17.0). When a player dies, Coop's list of heirs follows Bellum's law. If the lawful heir is a
+child the player chooses a regent and plays on as them. When the ward comes of age the player is asked; yes makes them the
+ward. Unanswered: the regency goes on and they are asked again.
 
 ## Bellum 1.5.9
 

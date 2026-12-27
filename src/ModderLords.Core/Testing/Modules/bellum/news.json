@@ -1,0 +1,22 @@
+{
+  // Bellum tells its news to "the player" (News): on a server that was the placeholder, so players heard nothing.
+  "api": 2,
+  "name": "news",
+  "mode": "coop",
+  "world": "first",
+  "description": "Bellum's news about a player's realm reaches them; news of a distant realm does not.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.takeThrone", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.announce", "side": "server", "args": { "text": "Harness news from afar" } },
+    { "id": "bellum.announce", "side": "server", "args": { "text": "Harness news from home", "kingdom": "$realm.value" } },
+    { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "Harness news from home" } },
+    { "id": "bellum.noNotice", "side": "client:1", "args": { "contains": "Harness news from afar" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

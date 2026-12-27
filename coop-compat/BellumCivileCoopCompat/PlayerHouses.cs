@@ -72,6 +72,7 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.FeudalClaimFabricationBehavior::OnDailyTick",
             // Whose members are heirs only by marrying one (Weddings).
             "BellumCivile.Behaviors.DynasticHeirBehavior::CalculateBestDynasticHeirForKingdom",
+            "BellumCivile.Behaviors.DynasticHeirBehavior::ResolveDynasticSuccessionCandidate",
             // Whose regency Bellum keeps up as a player's, not as a lord's (Regencies).
             "BellumCivile.Behaviors.RegencyBehavior::ValidateRegencies",
             // Whose councillors keep the work their ruler set.

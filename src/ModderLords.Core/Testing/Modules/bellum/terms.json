@@ -1,0 +1,30 @@
+{
+  // A civil war ends by terms, chosen on the kingdom screen (Terms). In co-op the button opened the game's own peace vote.
+  "api": 2,
+  "name": "terms",
+  "mode": "coop",
+  "description": "A player who rules offers rebels a white peace: their council votes on it, they hear the terms, and the war ends.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.makeRuler", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.addVassals", "side": "server", "args": { "kingdom": "$realm.value", "count": "4" } },
+    { "id": "bellum.addInfluence", "side": "server", "args": { "heroName": "$me.heroName", "amount": "2000" } },
+    { "id": "bellum.factionIn", "side": "server", "as": "f", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.refuseUltimatum", "side": "server", "as": "war", "args": { "kingdom": "$realm.value", "leader": "$f.leader" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "1" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "id": "bellum.proposeTerms", "side": "client:1", "args": { "enemy": "$war.rebels" } },
+    { "id": "bellum.carried", "side": "server", "args": { "expect": "InternalPeaceSettlementBehavior.Propose done" } },
+    { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "Your council votes on terms" } },
+    { "id": "bellum.voteForPeace", "side": "client:1", "args": { "enemy": "$war.rebels" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 300, "args": { "days": "2" } },
+    { "id": "bellum.war", "side": "server", "args": { "a": "$war.rebels", "b": "$realm.value", "expect": "ended" } },
+    { "id": "bellum.war", "side": "client:1", "args": { "a": "$war.rebels", "b": "$realm.value", "expect": "ended" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  // A player whose only heir is a child goes on as a regent of their choice, and as the child once grown (Regencies).
+  // Without it the player's game was over.
+  "api": 2,
+  "name": "regency",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "A player dies leaving a child: they choose their companion as regent, go on as them, and as the heir when the child comes of age.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.hireCompanion", "side": "server", "as": "friend", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.childHeir", "side": "server", "as": "child", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.playerDies", "side": "server", "as": "dead", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.chooseRegent", "side": "client:1", "timeoutSeconds": 120, "args": { "ward": "$child.value", "regent": "$friend.value" } },
+    { "id": "bellum.playedHero", "side": "client:1", "timeoutSeconds": 120, "args": { "expect": "$friend.value" } },
+    { "id": "bellum.regency", "side": "server", "timeoutSeconds": 90, "args": { "heroId": "$friend.value", "ward": "$child.value", "regent": "$friend.value" } },
+    { "id": "bellum.regency", "side": "client:1", "timeoutSeconds": 90, "args": { "heroId": "$friend.value", "ward": "$child.value", "regent": "$friend.value" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "2" } },
+    { "id": "bellum.regency", "side": "server", "timeoutSeconds": 90, "args": { "heroId": "$friend.value", "ward": "$child.value", "regent": "$friend.value" } },
+    { "id": "bellum.comeOfAge", "side": "server", "timeoutSeconds": 150, "args": { "heroId": "$child.value" } },
+    { "id": "bellum.promptShown", "side": "client:1", "as": "q", "timeoutSeconds": 90, "args": { "title": "The regency ends" } },
+    { "id": "bellum.answer", "side": "client:1", "args": { "id": "$q.value", "answer": "yes" } },
+    { "id": "bellum.playedHero", "side": "client:1", "timeoutSeconds": 120, "args": { "expect": "$child.value" } },
+    { "id": "bellum.regency", "side": "server", "timeoutSeconds": 90, "args": { "heroId": "$child.value" } },
+    { "id": "bellum.regency", "side": "client:1", "timeoutSeconds": 90, "args": { "heroId": "$child.value" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "1" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}
