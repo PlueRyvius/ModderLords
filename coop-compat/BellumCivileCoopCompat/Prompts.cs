@@ -226,11 +226,24 @@ namespace BellumCivileCoopCompat
         // While the server acts for a player, what Bellum tells "the player" goes to that player.
         private static bool NoticePrefix(object[] __args)
         {
-            var frame = _frame;
-            if (!Coop.OnServer || frame == null || __args == null || __args.Length == 0 || __args[0] == null)
+            var to = __args == null || __args.Length < 2 || __args[0] == null ? null : Hearers();
+            if (to == null)
                 return true;
-            Agency.ToPlayer(frame.Hero, "notice", __args[0].ToString());
+            News.Send(to, __args[0].ToString(), __args[1] is Color color ? color : Colors.White);
             return false;
+        }
+
+        /// <summary>
+        /// Server: who hears what Bellum tells "the player" now: the player it acts as, and those the news is for (News).
+        /// Null when it is neither, or not the server: then the line goes where it always went.
+        /// </summary>
+        internal static List<Hero> Hearers()
+        {
+            if (!Coop.OnServer || _frame == null && News.Hearers == null) return null;
+            var to = new List<Hero>();
+            if (_frame != null) to.Add(_frame.Hero);
+            if (News.Hearers != null) to.AddRange(News.Hearers.Where(h => !to.Contains(h)));
+            return to;
         }
 
         /// <summary>Whether a site would be put to its player now (connected, and the server can reach them).</summary>
