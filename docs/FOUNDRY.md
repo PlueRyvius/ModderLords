@@ -33,6 +33,21 @@ dotnet run --project src/ModderLords.Foundry
 `AssessmentCheck` stands between these steps: a table with a row that has no known pattern, place, fix or test does not
 reach a decision. It proves that the table is complete, not that it is right.
 
+**Sizes.** The map counts the rows that need something done and picks a size from the count, then moves it up one
+size, once, when the mod has shared-battle work, creates parties, clans or heroes during play, or can't load on a
+dedicated server as built. The bands are a first guess from three mods:
+
+| Size | Rows that need work | Typical shape |
+|---|---|---|
+| Small | under 10 | Rules or data only: nothing saved, no screens, no battle code |
+| Medium | 10 to 40 | One feature area, with its own saved data and player actions |
+| Large | 40 to 100 | Several feature areas |
+| Huge | over 100, or several parts that could each be a mod | Done part by part |
+
+**Usage.** Every request asks the chat to read the plan's weekly usage before and after, and to add an entry to the
+mod's `usage.json` (`request`, `kind`, `day`, `weekly_before`, `weekly_after`, `tokens`, `note`), with `null` for what
+it could not read. The app does not show the file yet.
+
 ### Board text, status and the donation board
 
 A mod's page has four tabs: **Summary**, **Status**, **Table** and **Board text**.

@@ -68,6 +68,21 @@ public sealed class ProcessTests : IDisposable
     }
 
     [Fact]
+    public void A_map_is_told_the_size_bands_and_every_request_where_to_record_its_usage()
+    {
+        var mod = new ModStatus { Id = "MyMod" };
+        var map = Instructions.Map(_store, mod);
+        Assert.Contains("`medium`: 10 to 40", map);
+        Assert.Contains("`huge`: over 100", map);
+        Assert.Contains("Move it up one size, once", map);
+        foreach (var (text, kind) in new[] { (map, "map"), (Instructions.Review(_store, mod, [], []), "review"), (Instructions.Board(_store, mod, 5, "0.1.9"), "board") })
+        {
+            Assert.Contains(_store.UsagePath("MyMod"), text);
+            Assert.Contains($"\"kind\": \"{kind}\"", text);
+        }
+    }
+
+    [Fact]
     public void The_second_pass_adds_rows_and_corrects_patterns()
     {
         var a = Good(Row());
