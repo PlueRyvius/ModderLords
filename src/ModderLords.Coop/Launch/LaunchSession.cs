@@ -47,6 +47,9 @@ public sealed class LaunchSession
         /// <summary>The engine-agnostic half of this launch, for the code shared with the client path.</summary>
         public ModuleSelectionResult Modules => new(Catalog, Selections, Order) { ClientOptional = ClientOptional };
         public ModderLords.Analysis.CompatibilityPlan? OperationPlan { get; init; }
+
+        /// <summary>Why a real launch would refuse to start. Only a preview has any: a launch throws the first instead.</summary>
+        public IReadOnlyList<string> Refusals { get; init; } = [];
     }
 
     public sealed record HeadlessContent(IReadOnlyDictionary<string, string> AssetPaths, IReadOnlyDictionary<string, string> MapPaths);
@@ -338,6 +341,12 @@ public sealed class LaunchSession
     {
         var compatDb = CompatDb.Current;
         var messages = new List<string>();
+        var refusals = new List<string>();
+        void Refuse(string why)
+        {
+            if (applySideEffects) throw new InvalidOperationException(why);
+            refusals.Add(why);
+        }
         var paths = ResolvePaths(profile, out var serverNote);
         if (serverNote is not null) messages.Add(serverNote);
         var problems = paths.Validate().ToList();
@@ -361,21 +370,18 @@ public sealed class LaunchSession
             .ShouldCreate && !string.IsNullOrWhiteSpace(profile.SaveName);
         var selections = WithCompat(profile, Select(profile, catalog, messages), messages, requireCompat: requestedCreation);
         var choices = CompatChoices(profile, selections);
-        if (applySideEffects && choices.Problems.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, choices.Problems));
+        if (choices.Problems.Count > 0) Refuse(string.Join(Environment.NewLine, choices.Problems));
         messages.AddRange(choices.Problems.Select(p => "WARNING " + p));
         messages.AddRange(choices.Notes);
         selections = CompatHostCopy.Use(profile, selections, create: applySideEffects);
-        if (applySideEffects)
-        {
-            // A Client optional mod that is not installed here is not missing: the server never loads it.
-            var missing = profile.EnabledMods.Where(pm => pm.Role != ServerRole.ClientOptional &&
-                !ClientManifest.CoopClientModuleIds.Contains(pm.Id) &&
-                !selections.Any(s => s.Module.Id.Equals(pm.Id, StringComparison.OrdinalIgnoreCase)) &&
-                !catalog.Modules.Any(m => m.IsStock && m.Id.Equals(pm.Id, StringComparison.OrdinalIgnoreCase)))
-                .Select(pm => pm.Id).ToList();
-            if (missing.Count > 0) throw new InvalidOperationException("Missing selected mods: " + string.Join(", ", missing) +
-                ". Download them and Rescan, or untick them. The imported list has been kept.");
-        }
+        // A Client optional mod that is not installed here is not missing: the server never loads it.
+        var missing = profile.EnabledMods.Where(pm => pm.Role != ServerRole.ClientOptional &&
+            !ClientManifest.CoopClientModuleIds.Contains(pm.Id) &&
+            !selections.Any(s => s.Module.Id.Equals(pm.Id, StringComparison.OrdinalIgnoreCase)) &&
+            !catalog.Modules.Any(m => m.IsStock && m.Id.Equals(pm.Id, StringComparison.OrdinalIgnoreCase)))
+            .Select(pm => pm.Id).ToList();
+        if (missing.Count > 0) Refuse("Missing selected mods: " + string.Join(", ", missing) +
+            ". Download them and Rescan, or untick them. The imported list has been kept.");
 
         // Client optional: by id, from the profile, so a mod the host has not installed still counts for the players
         // who have. The join check is relaxed inside ModderLords.Compat, so without that module on the server a
@@ -391,7 +397,7 @@ public sealed class LaunchSession
                 var problem = $"{RoleLabels.ClientOptional} mods need Settings sync on: the server leaves them out of its join check inside the "
                     + $"{SyncModuleId} module, which it loads only with Settings sync. Turn it on in the Server tab, or give "
                     + $"{string.Join(", ", optionalIds)} another role.";
-                if (applySideEffects) throw new InvalidOperationException(problem);
+                Refuse(problem);
                 messages.Add("WARNING " + problem);
             }
         }
@@ -417,7 +423,7 @@ public sealed class LaunchSession
         if (FourberieLaunchPolicy.SyncProblem(selections.Select(s => s.Module.Id), profile.SettingsSync) is { } fbSync) taomProblems.Add(fbSync);
         foreach (var problem in taomProblems)
         {
-            if (applySideEffects) throw new InvalidOperationException(problem);
+            Refuse(problem);
             messages.Add("WARNING " + problem);
         }
         if (LivingEconomyLaunchPolicy.ServerOnlyLogicProblem(ServerOnlyMods(profile, experimentalCompat)) is { } leServerOnly)
@@ -440,7 +446,7 @@ public sealed class LaunchSession
         if (taomSaveMessage is not null)
         {
             var canCreate = willCreateWorld && TaomLaunchPolicy.HasCompleteRecipe(moduleIds);
-            if (applySideEffects && !canCreate) throw new InvalidOperationException(taomSaveMessage);
+            if (!canCreate) Refuse(taomSaveMessage);
             // One or the other, never both. Printing the "create it in Bannerlord and import it" advice directly
             // under "this will be created automatically" told the user to do work the launcher was about to do.
             if (canCreate) messages.Add("TAOM: this campaign will be created automatically before the server starts");
@@ -488,7 +494,7 @@ public sealed class LaunchSession
         // attached to it: four launches were spent on 2026-09-19 narrowing this down one module at a time.
         if (ClientStackPolicy.Problem(profile) is { } clientStackProblem)
         {
-            if (applySideEffects) throw new InvalidOperationException(clientStackProblem);
+            Refuse(clientStackProblem);
             messages.Add("WARNING " + clientStackProblem);
         }
         if (ClientStackPolicy.Warning(profile) is { } clientStackWarning) messages.Add(clientStackWarning);
@@ -498,7 +504,7 @@ public sealed class LaunchSession
         // it silently does nothing.
         if (ServerOnlyLogicProblem(profile, selections.Select(s => s.Module.Id), experimentalCompat) is { } serverOnlyProblem)
         {
-            if (applySideEffects) throw new InvalidOperationException(serverOnlyProblem);
+            Refuse(serverOnlyProblem);
             messages.Add("WARNING " + serverOnlyProblem);
         }
         if (IgnoredServerOnlyTicks(profile, selections.Select(s => s.Module.Id), experimentalCompat) is { Count: > 0 } ignored)
@@ -688,7 +694,7 @@ public sealed class LaunchSession
             Visibility = profile.Server.Visibility,
             ExtraEnvironment = extraEnv,
         };
-        return new Prepared(paths, catalog, selections, order, overlayPlan, plan, messages) { OperationPlan = operationPlan, ClientOptional = clientOptional };
+        return new Prepared(paths, catalog, selections, order, overlayPlan, plan, messages) { OperationPlan = operationPlan, ClientOptional = clientOptional, Refusals = refusals };
     }
 
     /// <summary>

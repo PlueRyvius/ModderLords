@@ -23,6 +23,10 @@ public sealed record RemoteLayout(string Profile)
     public const string User = "bannerlord";
 
     public string Server => $"{Root}/servers/{Profile}";
+    /// <summary>The server folder this one replaced, kept until this one serves (assemble.sh).</summary>
+    public string PreviousServer => Server + ".old";
+    /// <summary>The launch files and mod list that go with <see cref="PreviousServer"/>.</summary>
+    public string PreviousLaunch => Data + "/previous";
     public string Bin => $"{Server}/{LinuxServerLayout.BinDir}";
     public string Data => $"/var/lib/modderlords/{Profile}";
     public string Log => $"{Data}/server.log";

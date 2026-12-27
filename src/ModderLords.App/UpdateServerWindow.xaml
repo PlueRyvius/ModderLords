@@ -1,0 +1,38 @@
+<Window x:Class="ModderLords.App.UpdateServerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:ModderLords.App.Localization"
+        Title="{l:T 'Update server'}" SizeToContent="Height" Width="560" MaxHeight="720"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Foreground}">
+    <StackPanel Margin="16">
+        <TextBlock x:Name="ChangesTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
+            <ItemsControl x:Name="ChangesList" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="8,2,0,0" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <TextBlock x:Name="PlayersNote" TextWrapping="Wrap" Margin="0,10,0,0" Text="{l:T 'Players need the same versions to join again.'}" />
+        <StackPanel x:Name="LivePanel" Margin="0,12,0,0" Visibility="Collapsed">
+            <TextBlock x:Name="LiveTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{l:T 'What changed, one line each. Players see it on the server\&#x27;s card.'}" TextWrapping="Wrap" Margin="0,2,0,4" />
+            <TextBox x:Name="LiveChanges" AcceptsReturn="True" TextWrapping="Wrap" Height="76" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                     AutomationProperties.Name="{l:T 'What changed'}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+            <TextBlock Text="{l:T 'Restart'}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox x:Name="WaitBox" MinWidth="220" AutomationProperties.Name="{l:T 'Restart'}" />
+        </StackPanel>
+        <TextBlock x:Name="NoWarning" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource WarningForeground}" Visibility="Collapsed"
+                   Text="{l:T 'Settings sync is off on this server (Server tab), so players can\&#x27;t be warned in game.'}" />
+        <TextBlock x:Name="WarnNote" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedForeground}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="{l:T 'Update server'}" IsDefault="True" Click="Ok" MinWidth="110" FontWeight="Bold" />
+            <Button Content="{l:T 'Cancel'}" IsCancel="True" MinWidth="80" Margin="8,0,0,0" />
+        </StackPanel>
+    </StackPanel>
+</Window>

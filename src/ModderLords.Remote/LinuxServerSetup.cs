@@ -100,6 +100,8 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
         string? restoreVersion = null)
     {
         if (IsActive(layout)) progress("stopping the running server first");
+        // A scheduled restart that is already counting down would stop the new server.
+        shell.Run($"systemctl stop {Q($"modderlords-restart@{layout.Profile}.service")} 2>/dev/null");
         // Also when it is not running: it may be waiting to start again after a crash.
         await StopAsync(layout, TimeSpan.FromSeconds(60));
 
@@ -230,16 +232,7 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
     // ---- a Live Server (docs/LIVE-SERVERS.md) ------------------------------------------------------------
 
     /// <summary>What the server runs: its mods in load order, and ModderLords', Coop's and the game's versions.</summary>
-    public static ServerRunInfo RunInfoFor(LaunchSession.Prepared prepared)
-    {
-        var v = typeof(LaunchSession).Assembly.GetName().Version;
-        var root = prepared.Paths.DedicatedServerRoot;
-        return new ServerRunInfo(
-            new ReportVersions(v is null ? null : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}",
-                ModderLords.Core.CoopDownload.CoopInstaller.ServerCoopVersion(root), CoopGameSupport.ServerGameVersion(root)),
-            prepared.Order.ModuleIds.Select(id => new ReportedMod(id,
-                (prepared.Selections.FirstOrDefault(s => s.Module.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Module ?? prepared.Catalog.Find(id))?.Version)).ToList());
-    }
+    public static ServerRunInfo RunInfoFor(LaunchSession.Prepared prepared) => ServerUpdate.RunInfoFor(prepared);
 
     /// <summary>
     /// The scripts that keep each run's log, and the reporter with its service and timer. On every server, but the
@@ -260,6 +253,28 @@ public sealed class LinuxServerSetup(RemoteShell shell, Action<string> progress)
         }
         Must(shell.Run($"chmod 755 {RemoteLayout.StopScript} {RemoteLayout.FinishScript} {RemoteLayout.ReportScript} && systemctl daemon-reload"), "install the reporter");
     }
+
+    // ---- updating a server (docs/HOW-IT-WORKS.md, "Update server") ------------------------------------------
+
+    /// <summary>What the machine's server was last set up to run; null when it does not say.</summary>
+    public ServerRunInfo? ReadRunInfo(RemoteLayout layout) =>
+        shell.Run($"cat {Q(layout.RunInfo)}") is { Ok: true } r ? ServerRunInfo.Parse(r.Output) : null;
+
+    /// <summary>The version of TaleWorlds' server on the machine; null when it cannot be read.</summary>
+    public string? StockVersion() =>
+        shell.Run($"grep -o '<Version value *= *\"[^\"]*\"' {RemoteLayout.Root}/stock/Modules/Native/SubModule.xml | head -1 | cut -d'\"' -f2") is { Ok: true } r
+            && r.Output.Trim() is { Length: > 0 } v ? v : null;
+
+    /// <summary>The Live Server's name and revision, or null for an ordinary server.</summary>
+    public LiveServerMark? ReadLiveMark(RemoteLayout layout)
+    {
+        if (!IsLive(layout) || shell.Run($"cat {Q(layout.LiveServerFile)}") is not { Ok: true } r) return null;
+        try { return System.Text.Json.JsonSerializer.Deserialize<LiveServerMark>(r.Output) is { Server.Length: > 0 } mark ? mark : null; }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    /// <summary>The server is serving, so the one it replaced is no longer needed (assemble.sh keeps it until then).</summary>
+    public void ForgetPrevious(RemoteLayout layout) => shell.Run($"rm -rf {Q(layout.PreviousServer)} {Q(layout.PreviousLaunch)}");
 
     /// <summary>
     /// Whether the machine sends this server's reports itself, so the app must not send them a second time.
