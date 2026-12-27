@@ -16,7 +16,7 @@ public sealed class VerifiedProfilesFile
 }
 
 /// <summary>A mod set we say works, and who says so. The mods are listed in load order.</summary>
-public sealed class VerifiedProfile
+public class VerifiedProfile
 {
     /// <summary>Stable: badges, reports and the profile file written on first use refer to it.</summary>
     public string Id { get; set; } = "";
@@ -45,6 +45,8 @@ public sealed class VerifiedMod
     /// </summary>
     public string? WorkshopVersion { get; set; }
     public GitHubRelease? GitHub { get; set; }
+    /// <summary>Its page on Nexus, for a mod that is on neither (Live Servers only). The player downloads it by hand.</summary>
+    public string? Page { get; set; }
     /// <summary>The install fingerprint (ModuleFingerprint), when recorded.</summary>
     public string? Fingerprint { get; set; }
 }
@@ -240,7 +242,8 @@ public static class VerifiedProfiles
         if (!ProfileStore.Exists(entry.Name)) return entry.Name;
         for (var n = 1; ; n++)
         {
-            var name = n == 1 ? $"{entry.Name} (verified)" : $"{entry.Name} (verified {n})";
+            var kind = entry is LiveServer ? "Live Server" : "verified";
+            var name = n == 1 ? $"{entry.Name} ({kind})" : $"{entry.Name} ({kind} {n})";
             if (!ProfileStore.Exists(name)) return name;
         }
     }
@@ -251,16 +254,20 @@ public static class VerifiedProfiles
 
     /// <summary>
     /// Where the verified version is to be had: the maintainer's GitHub release when the Workshop does not serve it
-    /// (its version is not recorded, or differs), else the Workshop item.
+    /// (its version is not recorded, or differs), else the Workshop item. A compat module with neither comes from its
+    /// own releases, when this ModderLords lists that version and works with it.
     /// </summary>
     public static VerifiedFetch FetchFor(VerifiedMod m) =>
+        m.GitHub is null && m.WorkshopId is null && LiveServers.IsCompatModule(m.Id)
+            ? CompatReleases.Current.Find(m.Id, m.Version) is { } r && r.Problem(CompatReleases.Running) is null ? VerifiedFetch.Compat : VerifiedFetch.None :
         m.GitHub is not null && !SaveHeaderReader.VersionsEqual(m.WorkshopVersion, m.Version) ? VerifiedFetch.GitHub
         : m.WorkshopId is not null ? VerifiedFetch.Workshop
+        : m.Page is not null ? VerifiedFetch.Page
         : VerifiedFetch.None;
 }
 
 public enum VerifiedModState { Match, Different, Missing }
-public enum VerifiedFetch { None, Workshop, GitHub }
+public enum VerifiedFetch { None, Workshop, GitHub, Compat, Page }
 
 /// <param name="Installed">The installed version that matches, or else every version installed; null when none is.</param>
 /// <param name="Copy">The installed copy at the verified version.</param>

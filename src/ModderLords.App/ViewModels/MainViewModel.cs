@@ -413,6 +413,8 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<ModRow> Mods { get; } = new();
     /// <summary>The Supported mods tab.</summary>
     public SupportedModsViewModel Supported { get; }
+    /// <summary>The Live Servers tab.</summary>
+    public LiveServersViewModel Live { get; }
     /// <summary>The Tests tab: the in-game test harness, on this profile.</summary>
     public TestsViewModel Tests { get; }
     public ObservableCollection<string> Messages { get; } = new();
@@ -475,9 +477,10 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Host mode with a dedicated server found by the last scan. Without one - a player who only joins servers - the
-    /// preview and Launch client work as a player's, from the profile's own mods.
+    /// preview and Launch client work as a player's, from the profile's own mods. The same goes for a Live Server's
+    /// profile, which is for joining that server, not one of this PC's (unless the user hosts with it all the same).
     /// </summary>
-    private bool HostsAServer => IsHost && Host is not null && !string.IsNullOrEmpty(ServerRoot);
+    private bool HostsAServer => IsHost && Host is not null && !string.IsNullOrEmpty(ServerRoot) && (!LiveServers.IsLive(Profile) || Host.IsRunning);
 
     /// <summary>
     /// App-wide, off by default: explicit legacy behavior gating and diagnostic tracing. It works
@@ -629,6 +632,7 @@ public partial class MainViewModel : ObservableObject
         };
         Supported = new SupportedModsViewModel(Mods);
         Tests = new TestsViewModel(this);
+        Live = new LiveServersViewModel(this);
         if (!initialize) return;
         LoadProfileList();
         LoadProfile(ProfileNames.FirstOrDefault() ?? "default");
@@ -743,6 +747,7 @@ public partial class MainViewModel : ObservableObject
         SelectedProfileName = Profile.Name;
         Rescan();
         if (IsHost) Host?.OnProfileSelected();
+        Live.UpdateTab();
         IsDirty = false;
         if (problem is null) ProfileIndexStore.Used(Profile.Name);
     }
@@ -798,17 +803,22 @@ public partial class MainViewModel : ObservableObject
     /// <summary>
     /// Asks for a name for a copy of the user's own. Null keeps the verified profile as it is. Replaceable for tests.
     /// </summary>
-    internal Func<string, string?> AskOwnCopyName { get; set; } = verifiedName =>
+    internal Func<string, string?> AskOwnCopyName { get; set; } = verifiedName => AskCopyName(verifiedName, Loc.T("Verified profile"),
+        Loc.F("'{0}' is a verified profile, so its mods stay as they were verified.\n\nSave your changes as a profile of your own?", verifiedName));
+
+    /// <summary>The same for a Live Server's profile.</summary>
+    internal Func<string, string?> AskOwnLiveCopyName { get; set; } = serverName => AskCopyName(serverName, Loc.T("Live Servers"),
+        Loc.F("'{0}' is a Live Server's profile, so its mods stay the ones the server runs.\n\nSave your changes as a profile of your own?", serverName));
+
+    private static string? AskCopyName(string verifiedName, string title, string text)
     {
-        if (MessageBox.Show(
-                Loc.F("'{0}' is a verified profile, so its mods stay as they were verified.\n\nSave your changes as a profile of your own?", verifiedName),
-                Loc.T("Verified profile"), MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return null;
+        if (MessageBox.Show(text, title, MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return null;
         var n = 1;
         string suggested;
         do { suggested = n == 1 ? $"{verifiedName} (mine)" : $"{verifiedName} (mine {n})"; n++; } while (ProfileStore.Exists(suggested));
         var ask = new NameProfileWindow(Loc.T("Name your copy"), suggested, null, s => ProfileStore.NameProblem(s)) { Owner = Application.Current?.MainWindow };
         return ask.ShowDialog() == true ? ask.ProfileName : null;
-    };
+    }
 
     /// <summary>
     /// Before the open profile is saved: a verified profile's file keeps the verified mods (docs/PROFILE-MANAGER.md,
@@ -818,11 +828,15 @@ public partial class MainViewModel : ObservableObject
     internal bool KeepVerifiedModsUnchanged()
     {
         if (Profile.VerifiedId is not { } id) return true;
-        var entry = VerifiedProfiles.Current.Profiles.FirstOrDefault(p => p.Id == id);
+        var live = LiveServers.IsLive(Profile);
+        var entry = live ? LiveServers.For(Profile) : VerifiedProfiles.Current.Profiles.FirstOrDefault(p => p.Id == id);
         if (entry is null || VerifiedProfiles.SameMods(entry, Profile)) return true;
-        if (AskOwnCopyName(Profile.Name) is not { } name) return false;
+        // The server moved on: the mods differ because the list does, and Play or the tab brings them in line.
+        if (entry is LiveServer { Revision: var now } && now != Profile.LiveRevision) return true;
+        if ((live ? AskOwnLiveCopyName : AskOwnCopyName)(Profile.Name) is not { } name) return false;
         Profile.Name = name;
         Profile.VerifiedId = null;
+        Profile.LiveRevision = null;
         Profile.Pinned = false;
         LoadProfileList();
         SelectedProfileName = name;
@@ -841,7 +855,7 @@ public partial class MainViewModel : ObservableObject
         if (Host?.IsRunning == true) { why = Loc.T("Stop the server before switching profiles: it is running this profile's mods."); return false; }
         if (!ResolveUnsavedChanges()) { why = Loc.T("Kept the current profile."); return false; }
         var setup = (isOpen ? Profile : ProfileStore.TryLoad(name, out _)) is { } existing && existing.VerifiedId == entry.Id ? existing : Profile;
-        ProfileStore.Save(VerifiedProfiles.ToProfile(entry, name, setup, checks));
+        ProfileStore.Save(entry is LiveServer server ? LiveServers.ToProfile(server, name, setup, checks) : VerifiedProfiles.ToProfile(entry, name, setup, checks));
         if (isOpen) { _profileOpened = false; LoadProfile(name); }
         else if (!SwitchTo(name, out why)) return false;
         LoadProfileList();
@@ -1438,7 +1452,7 @@ public partial class MainViewModel : ObservableObject
     public async Task DownloadCompatDbAtStartupAsync()
     {
         var remote = CompatDbRemote.Default;
-        if (!remote.Enabled) return;
+        if (!remote.Enabled) { Live.UpdateTab(); return; }
         using var http = ModderLords.Core.Updates.UpdateChecker.CreateCheckClient();
         var result = await Task.Run(() => remote.RefreshAsync(http, CompatDbRemote.ReadBundled(CompatDb.BundledPath)));
         if (result.Outcome == CompatDbRemoteOutcome.Updated)
@@ -1460,6 +1474,8 @@ public partial class MainViewModel : ObservableObject
         if (releases is { Outcome: CompatDbRemoteOutcome.Rejected, AlreadyReported: false })
             Messages.Add($"compat releases: the downloaded list was not used ({releases.Reason}); keeping the one in use");
         Host?.RefreshCompatChoices();
+
+        await Live.StartAsync();
     }
 
     // ---- public crash counts (advisory notes on the Mods tab) ---------------------------------------------
@@ -2838,7 +2854,10 @@ public partial class MainViewModel : ObservableObject
     /// report an error instead of silently falling back to an unrelated launcher selection.
     /// </summary>
     [RelayCommand]
-    private async Task LaunchClient()
+    private Task LaunchClient() => LaunchClientAsync(checkLiveServer: true);
+
+    /// <param name="checkLiveServer">False after a refused join, where what the server runs is known better than the list says.</param>
+    private async Task LaunchClientAsync(bool checkLiveServer)
     {
         var clientLog = BeginClientLaunchLog();
         try
@@ -2846,6 +2865,12 @@ public partial class MainViewModel : ObservableObject
             if (ClientLauncher.IsClientRunning())
             {
                 Status = Loc.T("Bannerlord is already running.");
+                return;
+            }
+
+            if (checkLiveServer && !HostsAServer && !await Live.BeforePlayAsync())
+            {
+                AppendClientLaunchLog(clientLog, "not started: " + Status);
                 return;
             }
 
@@ -2948,6 +2973,15 @@ public partial class MainViewModel : ObservableObject
         var what = string.Join(", ", note.Modules.Select(m => $"{m.Id} (server {m.Server}, this game {m.Client ?? "none"})"));
         var action = ClientUpdateRequest.Decide(note, Bundled, Profile.CompatVersionOf);
         Log(LogCategory.Tool, $"[ModderLords] Coop refused the join over {what}.");
+        if (Host?.IsRunning != true && await Live.MovedOnAsync() is { } live)
+        {
+            Status = Loc.F("{0} has moved on; updating and restarting Bannerlord…", live.Name);
+            Log(LogCategory.Tool, $"[ModderLords] {live.Name} is at revision {live.Revision} and this profile is at {Profile.LiveRevision}; updating it.");
+            await CloseGameAsync(game);
+            if (await Live.UpdateAsync(live)) await LaunchClientAsync(checkLiveServer: false);
+            else Status = Live.Message;
+            return;
+        }
         // While this profile's own server runs, its game follows that server, and the choice is that server's.
         if (Host?.IsRunning != true && await SwitchesForAsync(note, Bundled) is { } switches)
         {
@@ -2968,7 +3002,7 @@ public partial class MainViewModel : ObservableObject
             Host?.RefreshCompatChoices();
             var gameRoot = ClientLauncher.ResolveGameRoot(Profile);
             await Task.Run(() => { ClientModuleInstaller.Ensure(gameRoot); ClientModuleInstaller.EnsureCompanions(switches.Keys, gameRoot); });
-            await LaunchClient();
+            await LaunchClientAsync(checkLiveServer: false);
             return;
         }
         switch (action)
@@ -2989,7 +3023,7 @@ public partial class MainViewModel : ObservableObject
                 var installs = await Task.Run(() => new[] { ClientModuleInstaller.Ensure(root) }
                     .Concat(ClientModuleInstaller.EnsureCompanions(note.Modules.Select(m => m.Id), root)).ToList());
                 foreach (var r in installs) Log(r.Outcome == ClientModuleInstaller.InstallOutcome.Failed ? LogCategory.Warning : LogCategory.Tool, "[ModderLords] " + r.Message);
-                await LaunchClient();
+                await LaunchClientAsync(checkLiveServer: false);
                 return;
             case ClientUpdateRequest.Action.UpdateModderLords:
                 var release = await UpdateViewModel.FindNewerAsync();

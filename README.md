@@ -488,7 +488,7 @@ one is known.
 
 Every tab is always shown (ModderLords always runs in Host mode): **Mods**, **Saves**, **Server**, **Host**,
 **Gameplay**, **Mod settings**, **Console**, **Characters**, **Smoke test**, **Tests**, **Share**, **Performance**,
-**Supported mods** and **Thank you**.
+**Supported mods** and **Thank you**. **Live Servers** is there while ModderLords runs a test server to join.
 
 ### Mods
 
@@ -810,6 +810,13 @@ support** lists the mods with their own compatibility work, installed ones first
 host setup it needs, and its limits. A mod on the commissions board has **Donate toward full Coop support** on its card, which opens
 the [commissions board](docs/HOW-IT-WORKS.md#the-commissions-board) at that mod; a banner above opens the board.
 
+### Live Servers
+
+ModderLords' own test servers, one card each, while there is one. **Get ready to join** gets the exact mods the server
+runs and makes a separate profile for it; **Start the game** starts Bannerlord with it, and **Copy address** gives what to
+enter under **Direct IP**. By joining, you agree that the server's logs, player names included, are sent to ModderLords.
+[More](docs/HOW-IT-WORKS.md#the-live-servers-tab)
+
 ### Share
 
 Left: the exact mod list to hand somebody, with Workshop links where known, plus **Copy**, **Export…**
@@ -924,6 +931,7 @@ what is sent.
 | Profiles | `%LOCALAPPDATA%\ModderLords\profiles\<name>.json` |
 | Recent profiles and group names | `%LOCALAPPDATA%\ModderLords\profile-index.json` |
 | Deleted profiles (to put back by hand) | `%LOCALAPPDATA%\ModderLords\deleted-profiles\<name>-<date-time>\` |
+| Live Servers list | `live-servers.json` in the launcher's `data\` folder (bundled); the newer copy downloaded between releases in `%LOCALAPPDATA%\ModderLords\live-servers.remote.json` |
 | Verified profiles | `verified-profiles.json` in the launcher's `data\` folder (bundled); the newer copy downloaded between releases in `%LOCALAPPDATA%\ModderLords\verified-profiles.remote.json` (with `verified-profiles.remote.meta.json`) |
 | Mods downloaded for a verified profile, or added by dropping them on the window | `Mods\<Id>\<version>\<Id>\` beside `ModderLords.exe`; `%LOCALAPPDATA%\ModderLords\mods\` instead when that folder can't be written or is synced by OneDrive (and for copies from before 1.15) |
 | Theme, window size, app settings | `%LOCALAPPDATA%\ModderLords\ui-state.json` |

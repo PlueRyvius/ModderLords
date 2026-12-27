@@ -56,8 +56,9 @@ New-Item -ItemType Directory -Path $dataOut -Force | Out-Null
 Copy-Item (Join-Path $root 'src\ModderLords.Core\compat-db.json') $dataOut -Force
 Copy-Item (Join-Path $root 'src\ModderLords.Core\verified-profiles.json') $dataOut -Force
 Copy-Item (Join-Path $root 'src\ModderLords.Core\compat-releases.json') $dataOut -Force
+Copy-Item (Join-Path $root 'src\ModderLords.Core\live-servers.json') $dataOut -Force
 # Publish also drops it beside the exe as a Core content item; one copy is enough, and data\ is the one we read.
-Remove-Item (Join-Path $out 'compat-db.json'), (Join-Path $out 'verified-profiles.json'), (Join-Path $out 'compat-releases.json') -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $out 'compat-db.json'), (Join-Path $out 'verified-profiles.json'), (Join-Path $out 'compat-releases.json'), (Join-Path $out 'live-servers.json') -Force -ErrorAction SilentlyContinue
 
 # The Compat module (net472, loaded by the engine) ships under compat\ next to the exe.
 dotnet build (Join-Path $root 'src\ModderLords.Compat\ModderLords.Compat.csproj') -c Release

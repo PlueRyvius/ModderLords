@@ -1,0 +1,7 @@
+// Live Servers (docs/LIVE-SERVERS.md): the test servers the Live Servers tab lists. Read from the default branch, so a
+// merge here reaches every ModderLords within minutes. Change it only once the server runs what it says.
+// The mods are in load order. A compat module (ModderLords.Compat and the co-op compat modules) takes only a version.
+{
+  "schemaVersion": 1,
+  "servers": []
+}

@@ -1,7 +1,7 @@
 # Live Servers
 
 Status: designed 2026-12-27 with the maintainer. **"A server that looks after itself", "Compat files as their
-own releases" and "The Compat files choice" are built** (no compat release is published yet); the rest is a plan, and each part starts on the maintainer's go-ahead.
+own releases", "The Compat files choice" and "The Live Servers tab" are built** (no compat release is published and no server is listed yet); the rest is a plan, and each part starts on the maintainer's go-ahead.
 
 Test servers run by ModderLords that anyone can join from the app. Their mod list changes often, as patches are made,
 and what they log shows how those patches hold up in real play.
@@ -86,7 +86,7 @@ The server guards (`DedicatedServer.ModderLordsCompat`) stay with the app, so a 
   in the world.
 - `docs/HOW-IT-WORKS.md` and `README.md`.
 
-### 3. The Live Servers tab
+### 3. The Live Servers tab: built
 
 - **A Live Server is a verified profile with an address**, not a second system. `VerifiedProfiles` already compares, makes
   the profile and fetches what is missing, only from `PlueRyvius` repositories and pinned by SHA-256.
