@@ -37,7 +37,7 @@ reach a decision. It proves that the table is complete, not that it is right.
 
 A mod's page has four tabs: **Summary**, **Status**, **Table** and **Board text**.
 
-The donation board (`worker/commissions`) can show, under a mod's card, why the job is small, medium or large, and how
+The donation board (`worker/commissions`) can show, under a mod's card, why the job is small, medium, large or huge, and how
 many of its features work in Coop. Once a mod has reached Decide, **Write board text** asks Claude for two files, made
 from the finished table only:
 

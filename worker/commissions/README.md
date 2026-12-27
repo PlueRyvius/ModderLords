@@ -25,6 +25,10 @@ secret the paths answer 404.
 `in_progress`, `off`, `blocked` or `not_started`. A card that has one shows a bar, "8 of 27 features working in Coop",
 and the list under "What works so far". A board made before it needs `migrate-features.sql` run once.
 
+**Sizes.** A mod is `small`, `medium`, `large` or `huge`; huge is for several mods' worth of work in one. A board made
+before `huge` needs `migrate-huge.sql` run once: the size rule is part of the table, so the script rebuilds the table
+and copies every row across.
+
 Totals are entered by hand on the admin page: one form per payment. Backers put the mod's name in their Buy Me a
 Coffee message.
 

@@ -94,8 +94,9 @@ public static class Instructions
         A big mod may come as several modules. Read the ones it needs too, when they are installed, and say which module a
         finding is in.
 
-        Full is the goal, so size the work for everything the mod does. Say what the licence or page allows. Don't state a
-        cost or a time.
+        Full is the goal, so size the work for everything the mod does. `huge` is for several mods' worth of work in one,
+        where most parts need their own compat; one mod with a lot to change is `large`. Say what the licence or page
+        allows. Don't state a cost or a time.
 
         ## What runs without a click
 
@@ -112,7 +113,7 @@ public static class Instructions
         ```json
         {
           "summary": "two or three sentences on what the mod does",
-          "size": "record-only | small | medium | large",
+          "size": "record-only | small | medium | large | huge",
           "recommendation": "go | hold | no",
           "why": "the reason, in a sentence or two",
           "permission": "what the licence or author allows, or that none was found",
@@ -175,8 +176,8 @@ public static class Instructions
 
         ## The job
 
-        The donation board lists mods that people would like to play in Bannerlord Coop, each marked as a small, medium
-        or large job. Write the short text that tells a visitor why this one is its size. Take it from
+        The donation board lists mods that people would like to play in Bannerlord Coop, each marked as a small, medium,
+        large or huge job. Write the short text that tells a visitor why this one is its size. Take it from
         `{{store.AssessmentPath(mod.Id)}}`, which is already checked: read nothing else, and don't go back to the mod's
         code. The user reads and edits your text, then pastes it into the board themselves. Send it nowhere.
 
@@ -188,7 +189,7 @@ public static class Instructions
         ```json
         {
           "does": "one or two sentences: what the mod adds to the game",
-          "why": "two to four sentences: what has to be made to work with several players and a server, and what makes that small, medium or large",
+          "why": "two to four sentences: what has to be made to work with several players and a server, and what makes that small, medium, large or huge",
           "work": [ { "label": "player actions to send through the server", "count": 9 } ],
           "off": [ "a feature that may be switched off in Coop, and the reason in a few words" ],
           "assessed": "{{DateTime.Now:yyyy-MM-dd}}",

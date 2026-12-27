@@ -2,7 +2,7 @@
 
 export const STATUSES = ["funding", "in_progress", "released", "hidden"];
 export const PUBLIC_STATUSES = ["funding", "in_progress", "released"];
-export const SIZES = ["small", "medium", "large"];
+export const SIZES = ["small", "medium", "large", "huge"];
 export const AUTHOR_STATUSES = ["not_told", "told", "agreed", "objected"];
 
 

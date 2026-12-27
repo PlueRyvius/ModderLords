@@ -34,7 +34,7 @@ export async function handleApi(request, env, url) {
     if (!name) return json(400, { error: "A name is needed." });
     const change = { name, link: data.cleanLink(o.link) };
     if (o.size !== undefined) {
-      if (!data.SIZES.includes(o.size)) return json(400, { error: "The size must be small, medium or large." });
+      if (!data.SIZES.includes(o.size)) return json(400, { error: "The size must be small, medium, large or huge." });
       change.size = o.size;
     }
     if (o.why !== undefined) {
