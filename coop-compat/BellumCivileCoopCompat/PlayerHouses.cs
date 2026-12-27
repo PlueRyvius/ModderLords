@@ -70,6 +70,10 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.IdeologyBehavior::BeginCourtTerm",
             // Whose forging setback waits for their answer (Pollers puts the letter to them).
             "BellumCivile.Behaviors.FeudalClaimFabricationBehavior::OnDailyTick",
+            // Whose members are heirs only by marrying one (Weddings).
+            "BellumCivile.Behaviors.DynasticHeirBehavior::CalculateBestDynasticHeirForKingdom",
+            // Whose regency Bellum keeps up as a player's, not as a lord's (Regencies).
+            "BellumCivile.Behaviors.RegencyBehavior::ValidateRegencies",
             // Whose councillors keep the work their ruler set.
             "BellumCivile.Behaviors.PrivyCouncilBehavior::TryReviewAiAssignment",
         };

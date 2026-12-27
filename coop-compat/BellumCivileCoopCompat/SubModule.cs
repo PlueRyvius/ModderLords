@@ -65,7 +65,7 @@ namespace BellumCivileCoopCompat
                          ThreadSafety.Install, ClientKingdoms.Install, PeaceInCoop.Install, VotePeace.Install, TreatyVote.Install, InternalPeace.Install,
                          ServerDecides.Install, PlayerActions.Install, ServerScreens.Install, TreatyDraftGate.Install,
                          PlayersNotAi.Install, CrownAccession.Install, Agency.Install, PlayerHouses.Install, Feuds.Install, FiefVotes.Install, Prompts.Install, Calls.Install, StateMirror.Install, FactionActions.Install, RemoteCalls.Install, Bribes.Install, Ransoms.Install, Summons.Install, Hostages.Install, Subinfeudation.Install, Marriages.Install, Pollers.Install,
-                         Elections.Install, PeaceOffers.Install, Tribunals.Install, PlayerRulers.Install, Escalations.Install, Restitution.Install, EndedRealms.Install, CourtRulers.Install, Verdicts.Install, NewHeroes.Install, News.Install, Names.Install, Lordships.Install, Estates.Install,
+                         Elections.Install, PeaceOffers.Install, Tribunals.Install, PlayerRulers.Install, Escalations.Install, Restitution.Install, EndedRealms.Install, CourtRulers.Install, Verdicts.Install, NewHeroes.Install, News.Install, NewsGaps.Install, Names.Install, Lordships.Install, Estates.Install, Terms.Install, Weddings.Install, Regencies.Install,
                      })
             {
                 try { install(harmony); }
@@ -96,6 +96,9 @@ namespace BellumCivileCoopCompat
                 if (Coop.OnServer) TreatyVote.Tick();
                 if (Coop.OnServer) Prompts.Tick();
                 if (Coop.OnServer) Estates.Tick();
+                if (Coop.OnServer) Terms.Tick();
+                if (Coop.OnServer) Weddings.Tick();
+                if (Coop.InSession) Regencies.Tick();
                 if (Coop.OnServer) Elections.Tick();
                 if (Coop.OnServer) StateMirror.Tick();
                 CrownAccession.TryHookCoop();
@@ -206,14 +209,19 @@ namespace BellumCivileCoopCompat
             catch { return true; }
         }
 
-        private static object PlayerManager()
+        private static object PlayerManager() => Service(_playerManager);
+
+        /// <summary>One of Coop's services of the running session, by its interface's full name; null without one.</summary>
+        public static object Service(string typeName) => Service(AccessTools.TypeByName(typeName));
+
+        private static object Service(Type type)
         {
-            if (_resolve == null || _playerManager == null)
+            if (_resolve == null || type == null)
                 return null;
             try
             {
                 var args = new object[] { null };
-                return (bool)_resolve.MakeGenericMethod(_playerManager).Invoke(null, args) ? args[0] : null;
+                return (bool)_resolve.MakeGenericMethod(type).Invoke(null, args) ? args[0] : null;
             }
             catch { return null; }
         }

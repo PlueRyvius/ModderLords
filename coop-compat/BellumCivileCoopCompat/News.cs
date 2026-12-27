@@ -61,6 +61,9 @@ namespace BellumCivileCoopCompat
             new Site(B + "HostagePactBehavior", "Release", a => InPact(a[0]), reads: false),
             new Site(B + "HostagePactBehavior", "FinishWarDisposition", a => InPact(a[0]), reads: false),
             new Site(B + "HostagePactBehavior", "CancelHostageJudgment", a => InPact(a[0]), reads: false),
+            new Site(B + "HostagePactBehavior", "RecoverTreatyDelivery", a => InPact(Pact(a[0] as string))),
+            // A motion about a client realm, voted.
+            new Site(B + "CourtAgendaBehavior", "FinishClientMotion", a => In(Get(a[0], "Realm") as Kingdom)),
             // Wars that wear themselves out, or end because one side can't go on.
             new Site(B + "WarScoreBehavior", "ShowWhitePeaceMessage", a => Everyone(), reads: false),
             new Site(B + "WarScoreBehavior", "ResolveTerminalConflict", a => Everyone(), reads: false),
@@ -133,6 +136,13 @@ namespace BellumCivileCoopCompat
 
         private static IEnumerable<Hero> InPact(object pact) => In(Get(pact, "FirstRealm") as Kingdom, Get(pact, "SecondRealm") as Kingdom);
 
+        private static object Pact(string proposal)
+        {
+            var pacts = RemoteCalls.Behaviour(B + "HostagePactBehavior");
+            var all = pacts == null ? null : AccessTools.Field(pacts.GetType(), "_pacts")?.GetValue(pacts) as System.Collections.IEnumerable;
+            return all?.Cast<object>().FirstOrDefault(p => p != null && Get(p, "TreatyProposalId") as string == proposal);
+        }
+
         internal static object Get(object o, string name) =>
             o == null ? null : AccessTools.Property(o.GetType(), name)?.GetValue(o, null) ?? AccessTools.Field(o.GetType(), name)?.GetValue(o);
 
@@ -147,7 +157,7 @@ namespace BellumCivileCoopCompat
                 if (Agency.ToPlayer(hero, "news", text, color.ToUnsignedInteger().ToString())) _sent++;
         }
 
-        private static bool OnMain => _mainThread != 0 && Thread.CurrentThread.ManagedThreadId == _mainThread;
+        internal static bool OnMain => _mainThread != 0 && Thread.CurrentThread.ManagedThreadId == _mainThread;
 
         // ---- places that ask for the player's clan before they speak ----
 

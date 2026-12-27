@@ -83,6 +83,8 @@ namespace BellumCivileCoopCompat
             (B + "ClaimFeudBehavior", "TryWithdrawPlayerSupport"),
             (B + "ClaimFeudBehavior", "TryAbandonPlayerFeud"),
             (B + "ClaimFeudBehavior", "TrySurrenderPlayerFeud"),
+            // Terms chosen for one's own civil war or claim feud (Terms).
+            (B + "InternalPeaceSettlementBehavior", "Propose"),
             // Leaving a realm with one's lands: Bellum's war of independence.
             (B + "WarPeaceRevampBehavior", "TryStartPlayerLandedSecession"),
         };
@@ -241,7 +243,7 @@ namespace BellumCivileCoopCompat
             || type == typeof(bool) || type == typeof(bool?) || type == typeof(int) || type == typeof(float) || type == typeof(double) || type.IsEnum || type.Name == "FeudalTitleRecord" || type.Name == "FactionObject"
             || type.Name == "PlayerMotion" || type.Name == "CourtAgendaRecord" || type.Name == "FeudalTitleFormationCandidate" || type.Name == "ReleaseOffer" || type == typeof(PolicyObject);
 
-        private static string Encode(object value)
+        internal static string Encode(object value)
         {
             switch (value)
             {
@@ -308,7 +310,7 @@ namespace BellumCivileCoopCompat
 
         // Decoded inside the player's scope: a mandate and a motion are what Bellum offers that player now. A motion is found
         // among those offered for the record or realm decoded before it.
-        private static object Decode(string token, Type type, Hero sender, object[] earlier = null)
+        internal static object Decode(string token, Type type, Hero sender, object[] earlier = null)
         {
             if (token == "~") return null;
             if (token == "@clan") return sender.Clan;
