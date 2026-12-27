@@ -102,7 +102,7 @@ public sealed record RemoteLaunchSpec(
             {
                 case "DOTNET_STARTUP_HOOKS":
                     env[key] = layout.Bin + "/" + HookFile;
-                    env[HookSetup.SearchDirsVariable] = string.Join(";", SearchDirs(layout, plan.ModuleIds, modIds));
+                    env[HookSetup.SearchDirsVariable] = string.Join(";", SearchDirs(layout, modIds));
                     env[HookSetup.SidecarVariable] = layout.Data + "/logs/hook.log";
                     break;
                 case HookSetup.SearchDirsVariable or HookSetup.SidecarVariable:
@@ -125,11 +125,13 @@ public sealed record RemoteLaunchSpec(
 
     private const string CoopEulaVariable = "DS_ACCEPT_EULA";
 
-    /// <summary>Where the hook looks for assemblies: Coop's own bins first (their Harmony wins), then each mod's.</summary>
-    public static IEnumerable<string> SearchDirs(RemoteLayout layout, IEnumerable<string> moduleIds, IEnumerable<string> modIds)
+    /// <summary>
+    /// Where the hook looks for assemblies: Coop's own bins first (their Harmony wins), then each mod's. The server keeps
+    /// Coop in the folder "Coop" whatever its id, as <see cref="HookSetup.SearchDirs"/> has it.
+    /// </summary>
+    public static IEnumerable<string> SearchDirs(RemoteLayout layout, IEnumerable<string> modIds)
     {
-        var coop = moduleIds.FirstOrDefault(id => id.StartsWith("Coop", StringComparison.OrdinalIgnoreCase)) ?? "Coop";
-        foreach (var id in new[] { coop, "DedicatedServer.Windows", "SandBox" }.Concat(modIds).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var id in new[] { "Coop", "DedicatedServer.Windows", "SandBox" }.Concat(modIds).Distinct(StringComparer.OrdinalIgnoreCase))
             yield return $"{layout.Server}/Modules/{id}/bin/Win64_Shipping_Server";
     }
 

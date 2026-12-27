@@ -103,6 +103,22 @@ public class RemoteHostingTests : IDisposable
     }
 
     [Fact]
+    public void A_mod_named_like_Coop_does_not_take_Coops_place_in_the_search()
+    {
+        var plan = new LaunchPlan
+        {
+            Paths = ServerPaths.Create(_root),
+            ModuleIds = ["Bannerlord.Harmony", "Native", "CoopWarehouses", "Coop"],
+            SaveName = "world one",
+            ExtraEnvironment = new Dictionary<string, string> { ["DOTNET_STARTUP_HOOKS"] = @"C:\ML\bin\ModderLords.Hook.dll" },
+        };
+        var dirs = RemoteLaunchSpec.From(plan, Layout, ["Bannerlord.Harmony", "CoopWarehouses"], acceptEula: false).Environment[HookSetup.SearchDirsVariable].Split(';');
+        // Coop's own Harmony has to win: the one in Bannerlord.Harmony is built for the game, not for the server.
+        Assert.Equal("/opt/modderlords/servers/linux-test/Modules/Coop/bin/Win64_Shipping_Server", dirs[0]);
+        Assert.Contains("/opt/modderlords/servers/linux-test/Modules/CoopWarehouses/bin/Win64_Shipping_Server", dirs);
+    }
+
+    [Fact]
     public void Live_settings_use_a_folder_on_the_machine()
     {
         var spec = RemoteLaunchSpec.From(Plan(new Dictionary<string, string>
