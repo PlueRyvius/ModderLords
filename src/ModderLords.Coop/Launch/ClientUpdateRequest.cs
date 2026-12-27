@@ -22,6 +22,9 @@ public static class ClientUpdateRequest
         Reinstall,
         /// <summary>The server runs a newer copy than this ModderLords carries: update ModderLords, then restart the game.</summary>
         UpdateModderLords,
+        /// <summary>The profile uses a version of its own (Profile.CompatVersions) and it is not the server's: a reinstall
+        /// would start the same version again, so the player has to change the choice.</summary>
+        ChosenVersion,
     }
 
     /// <summary>ModLogs\ModderLords.update-request-client.json, where the game writes it.</summary>
@@ -50,8 +53,11 @@ public static class ClientUpdateRequest
     /// What to do, given the version of each module this ModderLords carries (null when it carries none). Any module
     /// the server has newer than this ModderLords means an update; else any it has newer than the game means a reinstall.
     /// </summary>
-    public static Action Decide(Note note, Func<string, string?> bundledVersion)
+    /// <param name="chosenVersion">The version the profile chose for a module, null for the one ModderLords carries.</param>
+    public static Action Decide(Note note, Func<string, string?> bundledVersion, Func<string, string?>? chosenVersion = null)
     {
+        if (chosenVersion is not null && note.Modules.Any(m => chosenVersion(m.Id) is { } own && !SaveHeaderReader.VersionsEqual(own, m.Server)))
+            return Action.ChosenVersion;
         var action = Action.None;
         foreach (var m in note.Modules)
         {

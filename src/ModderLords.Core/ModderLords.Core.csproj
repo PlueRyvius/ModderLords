@@ -20,6 +20,7 @@
     <!-- Curated compatibility database; ships next to the exe of every consumer (app, CLI, tests). -->
     <Content Include="compat-db.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="verified-profiles.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="compat-releases.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Supported mods tab's list (SupportedModList); inside the assembly, so packaging needs nothing new. -->
     <EmbeddedResource Include="supported-mods.json" LogicalName="ModderLords.Core.supported-mods.json" />
     <!-- The Thank you tab's Claude token counts (ClaudeTokenCounts), from tools\ThankYouTokens\Count-ClaudeTokens.ps1. -->

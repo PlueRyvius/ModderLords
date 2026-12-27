@@ -100,9 +100,10 @@ ModderLords.Cli test --profile "My Host" --modules world --single-player
 - It refuses when `Directory.Build.props` says a different version.
 - It refuses when the app or the in-game modules changed since the last release but `docs/HOW-IT-WORKS.md` did not.
   Update it (step 2a), or, when nothing in it needs to change, say so with `-DocsChecked`.
-- It refuses when the players' module code changed since the last tag but its `SubModule.xml` version did not (step 2).
+- It refuses when the code of a module players install (`ModderLords.Compat`, `BellumCivile.CoopCompat`, `BetterEconomy.CoopCompat`) changed since the last tag, or since a release of that module on its own, but its `SubModule.xml` version did not (step 2).
 - It needs the Bannerlord Coop Workshop item installed, to build the settings-sync adapter. Without it the script stops rather than shipping a broken zip.
 - It builds the standalone co-op compat modules in `coop-compat\` (Bellum Civile, Living Economy) against the local game, Harmony and Coop.
+- On a PC with Coop in the game's Modules folder and not from the Workshop, set `$env:CoopRefDir` to `…\Modules\Coop\bin\Win64_Shipping_Client` and `$env:CoopFolder` to `…\Modules\Coop` first.
 - It warns, without failing, when a test module's step DLL (`ModderLords.Tests.<Mod>.dll`) was not built because its mod is not installed on this PC. The release's Tests tab then says that module can't run.
 
 ### 5. Smoke-test the ZIP, not the dev build
@@ -198,6 +199,39 @@ Publish as a **prerelease** with a suffixed tag. Installed copies ignore it on b
 gh release create vX.Y.Z-test1 artifacts\ModderLords-X.Y.Z.zip --prerelease --title "ModderLords X.Y.Z test 1" --notes-file <notes.md>
 ```
 
+## Compat files on their own
+
+`ModderLords.Compat`, `BellumCivile.CoopCompat` and `BetterEconomy.CoopCompat` can be released without an app release, so a
+server and its players can use a fix the same day. The server guards (`DedicatedServer.ModderLordsCompat`) cannot: they
+belong to the ModderLords that starts the server. The releases go in **PlueRyvius/ModderLords-Compat**, never in this
+repository, whose latest release is what installed copies update to. Publishing one needs the maintainer's go-ahead, like
+any release.
+
+1. Merge the fix, with the module's `<Version value>` bumped, and check out `origin/main`.
+2. Package it. `-MinModderLords` is the oldest ModderLords whose launcher works with this build:
+
+   ```powershell
+   .\scripts\package-compat-release.ps1 -Module ModderLords.Compat -MinModderLords X.Y.Z
+   ```
+
+   It writes `artifacts\compat\<Module>-<version>.zip` and prints the index entry. It refuses code that changed under the
+   same version, since that module's last release or the last app release, and a commit that is not on `main`. `-Test`
+   marks a test build, which nobody gets as the newest.
+3. Try it before anyone can get it. Put the entry in a copy of `compat-releases.json`, name that file in
+   `MODDERLORDS_COMPAT_INDEX`, then:
+
+   ```powershell
+   ModderLords.Cli compat use ModderLords.Compat vX.Y.Z --profile NAME --zip artifacts\compat\ModderLords.Compat-vX.Y.Z.zip
+   ModderLords.Cli smoke --profile NAME
+   ```
+
+4. Publish the zip under the tag in the entry, in `PlueRyvius/ModderLords-Compat`.
+5. Add the entry to `src/ModderLords.Core/compat-releases.json` in a PR here. Once it is merged, ModderLords reads it from
+   `main` at its next start. The file is append only: a listed version keeps its SHA-256 and is never removed.
+
+**A bad one:** set `"withdrawn"` to the reason, in the same file. ModderLords stops downloading it, and warns whoever
+already uses it. When a newer ModderLords no longer works with a version, set `"maxModderLords"`.
+
 ## If a bad release went out
 
 - **Deleting the release does not undo installs.** Copies that already updated keep that version.
@@ -210,7 +244,8 @@ gh release create vX.Y.Z-test1 artifacts\ModderLords-X.Y.Z.zip --prerelease --ti
 | What | Where |
 |---|---|
 | Version | `Directory.Build.props` → `VersionPrefix` |
-| Packaging | `scripts/package-release.ps1` |
+| Packaging | `scripts/package-release.ps1`; the modules players install: `scripts/compat-modules.ps1`, `scripts/package-compat-release.ps1` |
+| Compat releases | `src/ModderLords.Core/compat-releases.json`, `Compat/CompatReleases.cs` |
 | Update check / install | `src/ModderLords.Core/Updates/UpdateChecker.cs`, `UpdateInstaller.cs` |
 | Update banner | `src/ModderLords.App/ViewModels/UpdateViewModel.cs`, `MainWindow.xaml` |
 | Per-user update settings | `%LOCALAPPDATA%\ModderLords\ui-state.json` (`CheckForUpdates`, `SkippedVersion`, `LastUpdateCheckUtc`) |

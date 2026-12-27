@@ -166,7 +166,7 @@ public static class ClientModuleInstaller
     /// True when the installed copy holds exactly the bundled files, byte for byte. Host-only files are ignored on
     /// both sides; any other extra or missing file counts as a difference, since a stale DLL is itself a problem.
     /// </summary>
-    private static bool SameContent(string bundledDir, string installedDir)
+    internal static bool SameContent(string bundledDir, string installedDir)
     {
         string[] Files(string dir) => Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
             .Where(f => !HostOnlyFiles.Contains(Path.GetFileName(f)))
@@ -188,7 +188,7 @@ public static class ClientModuleInstaller
         catch (Exception) { return false; }
     }
 
-    private static void CopyDirectory(string source, string destination)
+    internal static void CopyDirectory(string source, string destination)
     {
         Directory.CreateDirectory(destination);
         foreach (var dir in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))

@@ -27,6 +27,7 @@ using ModderLords.Coop.Config;
 //   authority --mod ID [--all] [--json] [--out PATH]
 //   trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]
 //   triage   BUNDLE.zip|FOLDER [--json]
+//   compat   list|get|use ...   (compat files in a version of their own; CompatCommands.cs)
 //   remote   add|setup|start|stop|status|logs|send NAME ...   (Coop server on a Linux machine; RemoteCommands.cs)
 
 var opts = ParseArgs(args);
@@ -56,6 +57,7 @@ if (!opts.TryGetValue("cmd", out var cmd))
     Console.WriteLine("          authority --mod ID [--all] [--json] [--out PATH]   (which parts of a mod must be server-only, read from its code)");
     Console.WriteLine("          trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]   (verdicts vs what ran; traces from MODDERLORDS_TRACE_MODS)");
     Console.WriteLine("          triage BUNDLE.zip|FOLDER [--json]   (read a support bundle's logs and name the mod most likely behind an error)");
+    Console.WriteLine(CompatCommands.Usage);
     Console.WriteLine(RemoteCommands.Usage);
     return 1;
 }
@@ -77,6 +79,7 @@ if (cmd == "triage")
 }
 
 // A server on another machine: resolves the local Coop package itself, through the profile.
+if (cmd == "compat") return await CompatCommands.RunAsync(args, opts);
 if (cmd == "remote") return await RemoteCommands.RunAsync(args, opts);
 
 // The player-side launch needs no dedicated server at all, so it runs before the server package is resolved.

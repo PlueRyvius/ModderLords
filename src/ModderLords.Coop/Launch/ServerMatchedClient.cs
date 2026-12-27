@@ -1,3 +1,4 @@
+using ModderLords.Core.Compat;
 using ModderLords.Core.Export;
 using ModderLords.Core.Launch;
 using ModderLords.Core.Modules;
@@ -41,6 +42,11 @@ public static class ServerMatchedClient
         if (coop is not null)
             client.Mods.Insert(CoopInsertIndex(client.Mods, clientProfile.Mods, coop.Id),
                                new ProfileMod { Id = coop.Id, LastVersion = coop.Version });
+        // The compat versions the server runs, whatever this profile says: the game loads the release itself, not the
+        // server's copy of it, which has that server's recipes.json in it.
+        client.CompatVersions = null;
+        foreach (var s in target.Selections.Where(s => CompatHostCopy.Holds(s.Module.FolderPath) || CompatReleaseStore.Holds(s.Module.FolderPath)))
+            client.UseCompatVersion(s.Module.Id, s.Module.Version);
         var result = ClientLaunchSession.Prepare(client);
         var mismatched = client.Mods.Where(pm => pm.LastVersion is not null && result.Mods.Any(m =>
             m.Id.Equals(pm.Id, StringComparison.OrdinalIgnoreCase) && !SaveHeaderReader.VersionsEqual(m.Version, pm.LastVersion))).Select(pm => pm.Id).ToList();

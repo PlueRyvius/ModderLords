@@ -27,6 +27,14 @@ public class ClientUpdateRequestTests
         Assert.Equal(ClientUpdateRequest.Action.ServerOlder, Decide(One("v0.1.66", "v0.1.67"), _ => "v0.1.67"));
 
     [Fact]
+    public void A_version_the_profile_chose_is_never_reinstalled_over_and_restarted_again_and_again()
+    {
+        Assert.Equal(ClientUpdateRequest.Action.ChosenVersion, Decide(One("v0.1.67", "v0.1.66"), _ => "v0.1.67", _ => "v0.1.66"));
+        Assert.Equal(ClientUpdateRequest.Action.ChosenVersion, Decide(One("v0.1.66", "v0.1.67"), _ => "v0.1.66", _ => "v0.1.67"));
+        Assert.Equal(ClientUpdateRequest.Action.Reinstall, Decide(One("v0.1.67", "v0.1.66"), _ => "v0.1.67", _ => null));
+    }
+
+    [Fact]
     public void Reads_the_note_for_its_own_game_only()
     {
         var path = Path.Combine(Path.GetTempPath(), $"ml-update-request-{Guid.NewGuid():N}.json");

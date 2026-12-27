@@ -15,25 +15,16 @@ if ($declared -ne $Version) {
     throw "Directory.Build.props says $declared but you asked to package $Version. Bump VersionPrefix first (one line, then commit it)."
 }
 
-# Players' launchers replace the client ModderLords.Compat only when its SubModule.xml version goes up (or its files
-# differ at the same version). That version is bumped by hand, so refuse a release whose module code changed since the
-# last tag while the number stayed put: the players who most need the fix would be the last to get it.
-$syncModuleXml = 'src/ModderLords.CompatSync/_Module/SubModule.xml'
-$syncModuleSources = @('src/ModderLords.CompatSync', 'src/ModderLords.CompatSync.Coop', 'src/ModderLords.Operations', 'src/Shared')
+# The in-game modules players install, how each is built and the check that its version went up with its code. Shared with
+# package-compat-release.ps1, which releases one of them on its own.
+. (Join-Path $PSScriptRoot 'compat-modules.ps1')
+foreach ($m in $CompatModules) { Assert-CompatVersionBumped $m "v$Version" }
 $previousTag = git -C $root describe --tags --abbrev=0 --match 'v*' --exclude "v$Version" HEAD 2>$null
 if ($LASTEXITCODE -eq 0 -and $previousTag) {
-    git -C $root diff --quiet $previousTag HEAD -- $syncModuleSources
-    $codeChanged = $LASTEXITCODE -ne 0
-    $versionOf = { param($xml) if ($xml -match '<Version value="([^"]+)"') { $Matches[1] } }
-    $before = & $versionOf ((git -C $root show "${previousTag}:$syncModuleXml") -join "`n")
-    $now = & $versionOf (Get-Content (Join-Path $root $syncModuleXml) -Raw)
-    if ($codeChanged -and $before -eq $now) {
-        throw "ModderLords.Compat code changed since $previousTag but $syncModuleXml is still $now. Bump its Version value first."
-    }
     # The overview of every feature goes stale one release at a time, so a release that changed the app or the in-game
     # modules has to touch it, or say with -DocsChecked that nothing in it needed to change (docs/RELEASING.md step 2a).
     $howItWorks = 'docs/HOW-IT-WORKS.md'
-    git -C $root diff --quiet $previousTag HEAD -- (@('src/ModderLords.App', 'src/ModderLords.Coop', 'src/ModderLords.Compat', 'coop-compat') + $syncModuleSources)
+    git -C $root diff --quiet $previousTag HEAD -- (@('src/ModderLords.App', 'src/ModderLords.Coop', 'src/ModderLords.Compat') + $CompatModules.Sources)
     $featuresChanged = $LASTEXITCODE -ne 0
     git -C $root diff --quiet $previousTag HEAD -- $howItWorks
     $docsChanged = $LASTEXITCODE -ne 0
@@ -64,8 +55,9 @@ $dataOut = Join-Path $out 'data'
 New-Item -ItemType Directory -Path $dataOut -Force | Out-Null
 Copy-Item (Join-Path $root 'src\ModderLords.Core\compat-db.json') $dataOut -Force
 Copy-Item (Join-Path $root 'src\ModderLords.Core\verified-profiles.json') $dataOut -Force
+Copy-Item (Join-Path $root 'src\ModderLords.Core\compat-releases.json') $dataOut -Force
 # Publish also drops it beside the exe as a Core content item; one copy is enough, and data\ is the one we read.
-Remove-Item (Join-Path $out 'compat-db.json'), (Join-Path $out 'verified-profiles.json') -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $out 'compat-db.json'), (Join-Path $out 'verified-profiles.json'), (Join-Path $out 'compat-releases.json') -Force -ErrorAction SilentlyContinue
 
 # The Compat module (net472, loaded by the engine) ships under compat\ next to the exe.
 dotnet build (Join-Path $root 'src\ModderLords.Compat\ModderLords.Compat.csproj') -c Release
@@ -75,19 +67,8 @@ New-Item -ItemType Directory -Path $compatOut -Force | Out-Null
 Copy-Item (Join-Path $root 'src\ModderLords.Compat\_Module\*') $compatOut -Recurse -Force
 Get-ChildItem $compatOut -Recurse -Filter *.pdb | Remove-Item -Force
 
-# The shared client+server sync module (players copy this one into their game's Modules folder).
-dotnet build (Join-Path $root 'src\ModderLords.CompatSync\ModderLords.CompatSync.csproj') -c Release
-if ($LASTEXITCODE -ne 0) { throw "compat sync build failed" }
-# The Coop-touching adapter. CI builds the app without it on purpose (no workshop item on a runner), but a
-# RELEASE must never ship without it: settings sync would silently do nothing on every server it reached.
-dotnet build (Join-Path $root 'src\ModderLords.CompatSync.Coop\ModderLords.CompatSync.Coop.csproj') -c Release
-if ($LASTEXITCODE -ne 0) { throw "compat sync adapter build failed (needs the Bannerlord Coop workshop item, or -p:CoopRefDir=...)" }
-$adapter = Join-Path $root 'src\ModderLords.CompatSync\_Module\bin\Win64_Shipping_Client\ModderLords.CompatSync.Coop.dll'
-if (-not (Test-Path $adapter)) { throw "ModderLords.CompatSync.Coop.dll was not produced; a release cannot ship without the settings-sync adapter." }
-$syncOut = Join-Path $out 'compat\ModderLords.Compat'
-New-Item -ItemType Directory -Path $syncOut -Force | Out-Null
-Copy-Item (Join-Path $root 'src\ModderLords.CompatSync\_Module\*') $syncOut -Recurse -Force
-Get-ChildItem $syncOut -Recurse -Filter *.pdb | Remove-Item -Force
+# The modules players install too, each of which can also be released on its own.
+foreach ($m in $CompatModules) { Build-CompatModule $m (Join-Path $out "compat\$($m.Id)") }
 
 # Test modules' own step DLLs (the Tests tab looks for them in compat\ beside the exe). Bellum's reads its mod by
 # reflection and builds everywhere; the others are built only where their mod is installed (Directory.Build.props),
@@ -98,48 +79,7 @@ foreach ($m in 'Bellum', 'Retinues', 'Smithing', 'Taom') {
     else { Write-Warning "test module steps: ModderLords.Tests.$m.dll was not built (its mod is not installed here); the release's Tests tab will say so" }
 }
 
-# The standalone co-op compat modules (coop-compat\), which the launcher adds after their mods and installs for players
-# (LaunchSession.CompanionModules). Each builds against the local game install, like the community repo's modules.
-# Projects: the module, then any Coop adapter it loads by hand (built into the same folder). Dlls: what ships.
-$companionModules = @(
-    # The .Net part (player agency, built against Coop) is a sibling folder; the module loads it by hand
-    # (Agency.NetAssembly). Without it Bellum's player agency stays off (1.10.0 shipped without it).
-    @{ Folder = 'BellumCivileCoopCompat'; Id = 'BellumCivile.CoopCompat'
-       Projects = @('BellumCivileCoopCompat.csproj', '..\BellumCivileCoopCompat.Net\BellumCivileCoopCompat.Net.csproj')
-       Dlls = @('BellumCivile.CoopCompat.dll', 'BellumCivile.CoopCompat.Net.dll') },
-    @{ Folder = 'BetterEconomyCoopCompat'; Id = 'BetterEconomy.CoopCompat'
-       Projects = @('BetterEconomyCoopCompat.csproj', 'Coop\BetterEconomyCoopCompat.Coop.csproj')
-       Dlls = @('BetterEconomy.CoopCompat.dll', 'BetterEconomy.CoopCompat.Coop.dll') }
-)
-foreach ($c in $companionModules) {
-    $src = Join-Path $root "coop-compat\$($c.Folder)"
-    $bin = Join-Path $src 'bin\Release'
-    foreach ($project in $c.Projects) {
-        dotnet build (Join-Path $src $project) -c Release -o $bin
-        if ($LASTEXITCODE -ne 0) { throw "$($c.Id) build failed ($project; it needs the game, Harmony and, for an adapter, the Coop workshop items installed)" }
-    }
-    $cOut = Join-Path $out "compat\$($c.Id)"
-    foreach ($side in 'Win64_Shipping_Client', 'Win64_Shipping_Server') {
-        New-Item -ItemType Directory -Path (Join-Path $cOut "bin\$side") -Force | Out-Null
-        foreach ($dll in $c.Dlls) { Copy-Item (Join-Path $bin $dll) (Join-Path $cOut "bin\$side") -Force }
-    }
-    Copy-Item (Join-Path $src 'SubModule.xml'), (Join-Path $src 'README.txt') $cOut -Force
-}
-
-# The _Module output dirs are source-tree build outputs that accumulate leftovers (e.g. a win-x64 RID subfolder
-# from a self-contained build, or DLLs under the pre-rename names). The stale-name check below matches ModularCoop
-# ANYWHERE in the file name, not just at the start: the old server module was DedicatedServer.ModularCoopCompat.dll,
-# which a prefix match sailed straight past and shipped in the v0.9.0 zip on the first attempt.
-# from a self-contained build). A Bannerlord module only wants the flat Win64_Shipping_* bins, so strip the rest.
-foreach ($m in @($compatOut, $syncOut)) {
-    Get-ChildItem $m -Recurse -Directory | Where-Object { $_.Name -eq 'win-x64' } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-    Get-ChildItem $m -Recurse -Filter *.json | Where-Object { $_.Name -match 'deps|runtimeconfig' } | Remove-Item -Force -ErrorAction SilentlyContinue
-    Get-ChildItem $m -Recurse -Filter recipes.json | Remove-Item -Force -ErrorAction SilentlyContinue
-    # These are source-tree outputs, so a rename leaves the old assemblies sitting next to the new ones and they
-    # get packaged. A module folder holding a DLL its SubModule.xml never mentions is at best confusing.
-    $stale = Get-ChildItem $m -Recurse -File | Where-Object { $_.Name -like '*ModularCoop*' }
-    if ($stale) { throw "Stale pre-rename build output in $m ($($stale.Name -join ', ')). Delete the _Module bin folders and rebuild." }
-}
+Clear-ModuleLeftovers $compatOut
 # Mods dropped on ModderLords are kept in a Mods folder beside the exe. An update unpacks the release zip over the app
 # folder, so a Mods folder in the zip could overwrite a user's store; nothing should ever put one there.
 if (Test-Path (Join-Path $out 'Mods')) { throw "The release folder has a Mods folder ($out\Mods). Mods is the user's mod store and must never ship." }
