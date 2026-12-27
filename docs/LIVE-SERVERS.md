@@ -19,11 +19,12 @@ and what they log shows how those patches hold up in real play.
 | 7 | Nexus mods stay a manual download. | ModderLords does not download from Nexus. |
 | 8 | Every host gets a **Compat files** choice on the **Server** tab: the one that came with ModderLords, **Newest**, or a version. | A host can try a fix, or go back to the last good version, without changing their ModderLords version. |
 | 9 | Every host gets **Update server** on the **Host** tab, for a server on this PC too. | Updating a running server's mods is the same job for everyone. |
+| 10 | Live Server logs keep player names, Steam ids and addresses. | It is the server's own information, and needed to trace a problem. |
 
 ## What a player does
 
 1. Opens **Live Servers** and picks a server. Its card shows the name, what is being tested, the mods with their versions,
-   when the world was last reset, and the line: "This is a test server. By joining, you agree that its logs are sent
+   when the world was last reset, and the line: "This is a test server. By joining, you agree that its logs, player names included, are sent
    to ModderLords."
 2. Presses **Get ready to join**. ModderLords makes a separate profile for that server and gets what is missing:
    - our own mods and compat files, from their GitHub releases, checked by SHA-256;
@@ -120,10 +121,10 @@ For the Linux machine, while the app is closed:
   which a retry cannot fix. Start again when the machine reboots. Today a crash or a reboot leaves the server down.
 - **Keep each run's log**, pruned by age. Today only one older log is kept, so a second restart erases the crash.
 - **Send the existing reports, and the logs after a crash without asking**, written in C# on the code the app uses
-  (`ServerSessionWatch`, `ServerReportScrubber`, `SupportRedactor`). One upload per error, because the intake takes 6 a day.
-- **Redaction** covers IP addresses, Steam ids, paths, passwords, and the PC and user names. It does **not** cover player or
-  character names. Add the names the server knows. Others may still get through, and the text players see must not
-  promise otherwise.
+  (`ServerSessionWatch`, `ServerReportClient`). One upload per error, because the intake takes 6 a day.
+- **The server's logs are kept whole**: player and character names, Steam ids and addresses stay in, as any online game's
+  server would have them, so a problem can be traced to the player and moment it happened. Only passwords and keys are
+  removed. The logs go to the maintainer alone, as crash logs do today, and nothing public shows who played.
 - **Tell players who never saw the card** (they typed the address into Coop): show the notice in the game on joining, with
   the revision and what to try.
 - Reports carry the server and its revision, so the dashboard can show each revision beside the one before, per hour played.
@@ -160,7 +161,7 @@ For the Linux machine, while the app is closed:
 ## Assumptions not tested
 
 - A profile can load `ModderLords.Compat` from the mod store on both the player's and the server's side.
-- The reporting code, support zip and redaction included, can run on the Linux machine.
+- The reporting code, support zip included, can run on the Linux machine.
 - A small VPS is fast enough for the campaign server.
 
 ## Later
