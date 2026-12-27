@@ -96,6 +96,11 @@ public static class DownloadedMods
         }
     }
 
+    /// <summary>The copy that was downloaded from exactly the release <paramref name="mod"/> names, or null.</summary>
+    public static DiscoveredModule? FromRelease(VerifiedMod mod) => Roots.Select(root => FolderFor(root, mod.Id, mod.Label, null))
+        .Where(Directory.Exists).Select(folder => ModuleCatalog.TryParse(folder, ModuleSourceKind.Custom, out _))
+        .FirstOrDefault(m => m is not null && m.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase) && SaveHeaderReader.VersionsEqual(m.Version, mod.Version));
+
     /// <summary>Whether a folder is one of ours, so a profile pins it rather than leaving the choice to the scan.</summary>
     public static bool IsDownloaded(string folder) => folder.Length > 0 && Roots.Any(root =>
         Path.GetFullPath(folder).StartsWith(Path.GetFullPath(root).TrimEnd('\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
@@ -111,9 +116,12 @@ public static class DownloadedMods
     public static async Task<string> InstallAsync(VerifiedMod mod, HttpClient http, IProgress<(long Done, long? Total)>? progress = null,
         CancellationToken ct = default, string? root = null, string? localZip = null)
     {
+        // Another store goes by version alone. In this one, a build that shares its version with others has a folder of
+        // its own, so neither replaces the other.
+        var folder = root is null ? mod.Label : mod.Version;
         root ??= Root;
         var release = mod.GitHub ?? throw new InvalidOperationException($"{mod.Id} has no GitHub release");
-        var target = FolderFor(root, mod.Id, mod.Version, null);
+        var target = FolderFor(root, mod.Id, folder, null);
         if (Directory.Exists(target) && ModuleCatalog.TryParse(target, ModuleSourceKind.Custom, out _) is { } have
             && SaveHeaderReader.VersionsEqual(have.Version, mod.Version)) return target;
 

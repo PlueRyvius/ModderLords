@@ -90,12 +90,15 @@ public sealed class LiveServerRow
             _ => Loc.F("{0} is now {1}", d.Mod, d.To),
         }).ToList();
         // Same list as before, but a copy on this PC went away or moved on.
-        if (parts.Count == 0) parts.AddRange(check.ToGet.Select(c => c.Installed is null ? Loc.F("{0} {1} is not installed any more", c.Mod.Id, c.Mod.Version)
-            : Loc.F("{0} has to be {1}, you have {2}", c.Mod.Id, c.Mod.Version, c.Installed)));
+        if (parts.Count == 0) parts.AddRange(check.ToGet.Select(c => c.Installed is null ? Loc.F("{0} {1} is not installed any more", c.Mod.Id, c.Mod.Label)
+            : Loc.F("{0} has to be {1}, you have {2}", c.Mod.Id, c.Mod.Label, Have(c))));
         return parts.Count == 0 ? Loc.T("Its profile has to be brought up to date.") : string.Join(", ", parts) + ".";
     }
 
-    private static string Join(IEnumerable<VerifiedModCheck> mods) => string.Join(", ", mods.Select(c => $"{c.Mod.Id} {c.Mod.Version}"));
+    private static string Join(IEnumerable<VerifiedModCheck> mods) => string.Join(", ", mods.Select(c => $"{c.Mod.Id} {c.Mod.Label}"));
+
+    private static string Have(VerifiedModCheck c) => c.Mod.NamesABuild && c.Installed is { } have && have.Split(", ").Any(v => Core.Saves.SaveHeaderReader.VersionsEqual(v, c.Mod.Version))
+        ? Loc.T("another build") : c.Installed ?? "";
 
     public bool CanGetReady => State is LiveServerState.NotSetUp or LiveServerState.UpdateNeeded && !Check!.NoWarSails;
     public string GetReadyText => State == LiveServerState.UpdateNeeded ? Loc.T("Update") : Loc.T("Get ready to join");
@@ -103,9 +106,9 @@ public sealed class LiveServerRow
 
     private static string ModLine(VerifiedMod m, VerifiedModCheck? check)
     {
-        var line = $"{m.Id} {m.Version}";
+        var line = $"{m.Id} {m.Label}";
         if (check is null || check.State == VerifiedModState.Match) return line;
-        line += " · " + (check.State == VerifiedModState.Missing ? Loc.T("not installed") : Loc.F("you have {0}", check.Installed ?? ""));
+        line += " · " + (check.State == VerifiedModState.Missing ? Loc.T("not installed") : Loc.F("you have {0}", Have(check)));
         return line + check.Fetch switch
         {
             VerifiedFetch.GitHub or VerifiedFetch.Compat => " · " + Loc.T("from GitHub"),
@@ -268,7 +271,7 @@ public sealed partial class LiveServersViewModel : ObservableObject
         if (check.ToGet.Count > 0)
         {
             var byHand = check.ToGet.Where(c => c.Fetch == VerifiedFetch.Page).Select(c => c.Mod.Id).ToList();
-            var others = check.ToGet.Where(c => c.Fetch != VerifiedFetch.Page).Select(c => $"{c.Mod.Id} {c.Mod.Version}").ToList();
+            var others = check.ToGet.Where(c => c.Fetch != VerifiedFetch.Page).Select(c => $"{c.Mod.Id} {c.Mod.Label}").ToList();
             if (others.Count > 0) problems.Add(Loc.F("Still missing: {0}. Steam may need a moment to download or update it; then press the button again.", string.Join(", ", others)));
             if (byHand.Count > 0) problems.Add(Loc.F("Download {0} with the links on the card, drop each file on this window, then press the button again.", string.Join(", ", byHand)));
             Message = string.Join("\n", problems);

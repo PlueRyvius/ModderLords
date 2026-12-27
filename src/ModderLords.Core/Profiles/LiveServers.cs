@@ -187,7 +187,14 @@ public static class LiveServers
     // ---- comparing with what is installed ------------------------------------------------------------------------
 
     public static LiveServerCheck Check(LiveServer server, ModuleCatalog catalog, Profile? profile) => new(server,
-        VerifiedProfiles.Compare(server, id => Copies(id, catalog)), profile, server.WarSails && !catalog.Modules.Any(m => m.Id.Equals("NavalDLC", StringComparison.OrdinalIgnoreCase)));
+        VerifiedProfiles.Compare(server, id => Copies(id, catalog)).Select(ByBuild).ToList(), profile, server.WarSails && !catalog.Modules.Any(m => m.Id.Equals("NavalDLC", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>
+    /// Several builds share this version and the server runs one of them, so only the copy from that release will do.
+    /// </summary>
+    private static VerifiedModCheck ByBuild(VerifiedModCheck c) => !c.Mod.NamesABuild ? c
+        : DownloadedMods.FromRelease(c.Mod) is { } copy ? new(c.Mod, VerifiedModState.Match, copy.Version, copy, VerifiedFetch.None)
+        : c with { State = c.State == VerifiedModState.Missing ? c.State : VerifiedModState.Different, Copy = null, Fetch = VerifiedFetch.GitHub };
 
     /// <summary>
     /// Every copy the player's game could load. A compat module comes from ModderLords or its releases only: the copy in
@@ -216,8 +223,10 @@ public static class LiveServers
     {
         var had = profile.EnabledMods.ToList();
         return server.Mods
-            .Select(m => (Mod: m.Id, From: had.FirstOrDefault(h => h.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase)) is { } h ? h.LastVersion ?? "" : null, To: (string?)m.Version))
-            .Where(d => d.From is null || !SaveHeaderReader.VersionsEqual(d.From, d.To))
+            .Select(m => (Mod: m, Had: had.FirstOrDefault(h => h.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase))))
+            .Where(d => d.Had is null || !SaveHeaderReader.VersionsEqual(d.Had.LastVersion, d.Mod.Version)
+                || (d.Mod.NamesABuild && !(d.Had.SourcePath is { } pinned && DownloadedMods.FromRelease(d.Mod) is { } copy && Junction.PathsEqual(pinned, copy.FolderPath))))
+            .Select(d => (Mod: d.Mod.Id, From: d.Had is null ? null : d.Had.LastVersion ?? "", To: (string?)d.Mod.Label))
             .Concat(had.Where(h => !server.Mods.Any(m => m.Id.Equals(h.Id, StringComparison.OrdinalIgnoreCase))).Select(h => (h.Id, (string?)h.LastVersion ?? "", (string?)null)))
             .ToList();
     }

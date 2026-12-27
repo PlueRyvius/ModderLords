@@ -27,7 +27,7 @@ public partial class ModDownloadWindow : Window
         Loaded += async (_, _) => await RunAsync();
     }
 
-    private static string Line(VerifiedMod m, string state) => $"{m.Id,-28} {m.Version,-12} {state}";
+    private static string Line(VerifiedMod m, string state) => $"{m.Id,-28} {m.Label,-12} {state}";
 
     private void Render() => Items.ItemsSource = _lines.ToList();
 

@@ -111,6 +111,16 @@ public sealed class VerifiedProfilesTests : IDisposable
         var wrongVersion = new VerifiedMod { Id = "Mod", Version = "v1.1.0", GitHub = new() { Repo = "PlueRyvius/Mod", Tag = "v1.1.0", Asset = "Mod.zip", Sha256 = Sha(zip) } };
         Assert.Contains("not v1.1.0", (await Assert.ThrowsAsync<InvalidDataException>(() => DownloadedMods.InstallAsync(wrongVersion, http))).Message);
         Assert.False(Directory.Exists(DownloadedMods.FolderFor("Mod", "v1.1.0")));
+
+        // Another build of v1.0.0 goes beside it, and each is found by its release.
+        var build = new VerifiedMod { Id = "Mod", Version = "v1.0.0", GitHub = new() { Repo = "PlueRyvius/Mod", Tag = "v1.0.0-coop.2-pre", Asset = "Mod.zip", Sha256 = Sha(zip) } };
+        Assert.False(mod.NamesABuild);
+        Assert.True(build.NamesABuild);
+        Assert.Null(DownloadedMods.FromRelease(build));
+        var second = await DownloadedMods.InstallAsync(build, http);
+        Assert.Equal(DownloadedMods.FolderFor("Mod", "v1.0.0-coop.2-pre"), second);
+        Assert.Equal(second, DownloadedMods.FromRelease(build)!.FolderPath);
+        Assert.Equal(folder, DownloadedMods.FromRelease(mod)!.FolderPath);
     }
 
     [Fact]

@@ -107,6 +107,7 @@ public partial class HostViewModel : ObservableObject
     internal void RecordRunningSession(LaunchSession.Prepared prepared, Profile profile)
     {
         _runningPrepared = prepared;
+        _runningInfo = Task.Run(() => ServerUpdate.RunInfoFor(prepared));
         _runningProfile = ProfileStore.Snapshot(profile);
         IsRunning = true;
         Main.UpdateShareText();
@@ -2037,6 +2038,7 @@ public partial class HostViewModel : ObservableObject
         if (!value)
         {
             _runningPrepared = null;
+            _runningInfo = null;
             _runningProfile = null;
             LiveSettings.OnStopped();
             Main.RefreshPreview();

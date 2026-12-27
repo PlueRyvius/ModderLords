@@ -23,6 +23,18 @@ public sealed class ServerUpdateTests
     }
 
     [Fact]
+    public void Another_build_of_the_same_version_is_a_change()
+    {
+        ServerRunInfo Built(string? print) => Runs(("Retinues", "v2.0.0.16")) with { Builds = print is null ? null : new Dictionary<string, string> { ["Retinues"] = print } };
+        Assert.True(Assert.Single(ServerUpdate.Changes(Built("aaaa"), Built("bbbb"))).IsRebuild);
+        Assert.Empty(ServerUpdate.Changes(Built("aaaa"), Built("aaaa")));
+        // A server set up before builds were written down: nothing to go by.
+        Assert.Empty(ServerUpdate.Changes(Built(null), Built("bbbb")));
+        // It survives the trip through the machine's file.
+        Assert.Single(ServerUpdate.Changes(ServerRunInfo.Parse(Built("aaaa").ToJson())!, Built("bbbb")));
+    }
+
+    [Fact]
     public void Players_are_told_at_once_and_at_one_minute()
     {
         Assert.Empty(ServerUpdate.Warnings(TimeSpan.Zero));
@@ -59,8 +71,9 @@ public sealed class ServerUpdateTests
     private static ModListFile Mods(params (string Id, string Version, string? Source)[] mods) =>
         new() { Mods = mods.Select(m => new ModListFile.ModEntry(m.Id, m.Version, m.Source, ServerRole.AsShipped, false)).ToList() };
 
-    private static LiveServerList.Update To(int revision, params string[] downloaded) => new("lab-rat", revision, new DateOnly(2026, 12, 28), ["Smithing is fixed."],
-        "10.0.0.5:4200", "v1.5.7", WarSails: false, Password: true, downloaded.ToHashSet());
+    private static LiveServerList.Update To(int revision, params string[] downloaded) => To(revision, [], downloaded);
+    private static LiveServerList.Update To(int revision, string[] rebuilt, string[] downloaded) => new("lab-rat", revision, new DateOnly(2026, 12, 28), ["Smithing is fixed."],
+        "10.0.0.5:4200", "v1.5.7", WarSails: false, Password: true, downloaded.ToHashSet(), rebuilt.ToHashSet());
 
     private static string Item(int id) => $"https://steamcommunity.com/sharedfiles/filedetails/?id={id}";
 
@@ -105,6 +118,14 @@ public sealed class ServerUpdateTests
         made = LiveServerList.Make(Listed(), To(2, "Smith"), Mods(("Coop", "v0.1.9", Item(5)), ("Smith", "v2.1.0", Item(6))), [release]);
         Assert.Empty(made.Problems);
         Assert.Equal("v2.1.0", LiveServers.Parse(made.Json).Servers[1].Mods[1].GitHub!.Tag);
+    }
+
+    [Fact]
+    public void A_new_build_of_the_same_version_does_not_keep_the_old_release()
+    {
+        var mods = Mods(("Coop", "v0.1.9", Item(5)), ("Smith", "v2.0.0", null));
+        Assert.Empty(LiveServerList.Make(Listed(), To(2), mods, []).Problems);
+        Assert.Contains(LiveServerList.Make(Listed(), To(2, ["Smith"], []), mods, []).Problems, p => p.Contains("Smith v2.0.0"));
     }
 
     [Fact]

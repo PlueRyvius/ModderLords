@@ -49,6 +49,16 @@ public sealed class VerifiedMod
     public string? Page { get; set; }
     /// <summary>The install fingerprint (ModuleFingerprint), when recorded.</summary>
     public string? Fingerprint { get; set; }
+
+    /// <summary>
+    /// The release's tag says more than the version ("v2.0.0.16-coop.10-pre" for v2.0.0.16), so several builds share that
+    /// version and it alone does not tell them apart.
+    /// </summary>
+    [JsonIgnore]
+    public bool NamesABuild => GitHub is { } g && !(g.Tag.TrimStart('v').All(c => char.IsAsciiDigit(c) || c == '.') && SaveHeaderReader.VersionsEqual(g.Tag, Version));
+    /// <summary>What to call this copy: the version, or the release that says which build of it.</summary>
+    [JsonIgnore]
+    public string Label => NamesABuild ? GitHub!.Tag : Version;
 }
 
 /// <summary>A release asset on GitHub: a zip holding the mod's folder, pinned by its SHA-256.</summary>

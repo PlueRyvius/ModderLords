@@ -20,6 +20,7 @@ public sealed class LiveServersTests : IDisposable
     {
         Directory.CreateDirectory(_root);
         ProfileStore.RootDirOverride = Path.Combine(_root, "data");
+        DownloadedMods.RootOverride = Path.Combine(_root, "store");
         CompatReleases.Override = new();
         CompatReleaseStore.BundledRoot = Path.Combine(_root, "app");
         Module(Path.Combine(CompatReleaseStore.BundledRoot, "compat"), Sync, "v1.0.0");
@@ -28,6 +29,7 @@ public sealed class LiveServersTests : IDisposable
     public void Dispose()
     {
         ProfileStore.RootDirOverride = _rootBefore;
+        DownloadedMods.RootOverride = null;
         CompatReleaseStore.BundledRoot = _bundledBefore;
         CompatReleases.Override = null;
         LiveServers.Override = null;
@@ -142,6 +144,30 @@ public sealed class LiveServersTests : IDisposable
         // The mod went away.
         Directory.Delete(smith, true);
         Assert.Equal(LiveServerState.UpdateNeeded, Check(server, profile).State);
+    }
+
+    [Fact]
+    public void Of_builds_that_share_a_version_only_the_servers_own_release_will_do()
+    {
+        string Build(int n) => $$"""{ "id": "Retinues", "version": "v2.0.0.16", "gitHub": { "repo": "PlueRyvius/bannerlord-retinues-coop", "tag": "v2.0.0.16-coop.{{n}}-pre", "asset": "r.zip", "sha256": "{{new string('a', 64)}}" } }""";
+        Module(Workshop, "Coop", "v0.1.9", "5");
+        Module(Workshop, "Retinues", "v2.0.0.16", "8");
+        var nine = Server(Coop + "," + Build(9));
+
+        // The same version, but nobody can say which build it is.
+        var need = Assert.Single(Check(nine).ToGet);
+        Assert.Equal((VerifiedModState.Different, VerifiedFetch.GitHub, "v2.0.0.16-coop.9-pre"), (need.State, need.Fetch, need.Mod.Label));
+
+        var folder = Module(Path.Combine(DownloadedMods.Root, "Retinues", "v2.0.0.16-coop.9-pre"), "Retinues", "v2.0.0.16");
+        var profile = Make(nine, Check(nine));
+        Assert.Equal(folder, profile.Mods[1].SourcePath);
+        Assert.Equal(LiveServerState.Ready, Check(nine, profile).State);
+
+        // The server moves to the next build, with the version as it was.
+        var ten = Server(Coop + "," + Build(10), revision: 2);
+        Assert.Equal(LiveServerState.UpdateNeeded, Check(ten, profile).State);
+        Assert.Equal("Retinues", Assert.Single(Check(ten, profile).ToGet).Mod.Id);
+        Assert.Equal([("Retinues", "v2.0.0.16", "v2.0.0.16-coop.10-pre")], LiveServers.Differences(ten, profile));
     }
 
     [Fact]

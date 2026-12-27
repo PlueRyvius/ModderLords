@@ -19,9 +19,10 @@ public static class LiveServerList
     /// <param name="Id">The server's name as its machine has it (<c>remote live --server</c>).</param>
     /// <param name="Changes">What this revision changed, for the card. Empty keeps none.</param>
     /// <param name="Address">Where players join, for a server that is not on the list yet.</param>
+    /// <param name="Rebuilt">Mods that change without a new version, so the release on the list is no longer theirs.</param>
     /// <param name="Downloaded">Mods whose copy came from ModderLords' own store, so not from the Workshop.</param>
     public sealed record Update(string Id, int Revision, DateOnly Date, IReadOnlyList<string> Changes, string Address, string? Game, bool WarSails, bool Password,
-        IReadOnlySet<string> Downloaded);
+        IReadOnlySet<string> Downloaded, IReadOnlySet<string> Rebuilt);
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -77,8 +78,8 @@ public static class LiveServerList
     {
         if (LiveServers.IsCompatModule(m.Id)) return new VerifiedMod { Id = m.Id, Version = m.Version };
         var before = old?.Mods.FirstOrDefault(o => o.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase));
-        if (before is not null && SaveHeaderReader.VersionsEqual(before.Version, m.Version)) return before;
-        if (knownReleases.FirstOrDefault(k => k.GitHub is not null && k.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase) && SaveHeaderReader.VersionsEqual(k.Version, m.Version)) is { } known)
+        if (before is not null && !update.Rebuilt.Contains(m.Id) && SaveHeaderReader.VersionsEqual(before.Version, m.Version)) return before;
+        if (knownReleases.FirstOrDefault(k => k.GitHub is not null && !k.NamesABuild && k.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase) && SaveHeaderReader.VersionsEqual(k.Version, m.Version)) is { } known)
             return new VerifiedMod { Id = m.Id, Version = m.Version, GitHub = known.GitHub, WorkshopId = known.WorkshopId, WorkshopVersion = known.WorkshopVersion };
         if (!update.Downloaded.Contains(m.Id) && m.Source is { } link && Regex.Match(link, @"[?&]id=(\d+)") is { Success: true } id && ulong.TryParse(id.Groups[1].Value, out var item))
             return new VerifiedMod { Id = m.Id, Version = m.Version, WorkshopId = item };

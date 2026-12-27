@@ -11,6 +11,13 @@ public sealed record ServerRunInfo(
     [property: JsonPropertyName("versions")] ReportVersions Versions,
     [property: JsonPropertyName("mods")] IReadOnlyList<ReportedMod> Mods)
 {
+    /// <summary>
+    /// A fingerprint of each mod's files by id, to tell two builds of one version apart (Update server). Stays on the machine:
+    /// reports carry <see cref="Mods"/> only.
+    /// </summary>
+    [JsonPropertyName("builds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? Builds { get; init; }
+
     public string ToJson() => JsonSerializer.Serialize(this);
 
     /// <summary>Null when the text is not one.</summary>
