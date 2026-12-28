@@ -182,6 +182,22 @@ public sealed class LiveServersTests : IDisposable
     }
 
     [Fact]
+    public void Downloaded_builds_that_share_a_version_are_separate_choices()
+    {
+        string Stored(string label) => Module(Path.Combine(DownloadedMods.Root, "Retinues", label), "Retinues", "v2.0.0.16");
+        var (nine, ten, plain) = (Stored("v2.0.0.16-coop.9-pre"), Stored("v2.0.0.16-coop.10-pre"), Stored("v2.0.0.16"));
+        var workshop = Module(Workshop, "Retinues", "v2.0.0.16", "8");
+        DiscoveredModule Read(string folder) => ModuleCatalog.TryParse(folder, ModuleSourceKind.Custom, out _)!;
+
+        Assert.Equal("v2.0.0.16-coop.10-pre", DownloadedMods.BuildOf(Read(ten)));
+        Assert.Null(DownloadedMods.BuildOf(Read(plain)));      // its folder says no more than the version does
+        Assert.Null(DownloadedMods.BuildOf(Read(workshop)));   // not from the store
+
+        // The two that nobody can tell apart stay one row.
+        Assert.Equal([plain, nine, ten], ModuleCopies.Distinct(new[] { plain, nine, workshop, ten }.Select(Read), "Retinues").Select(m => m.FolderPath));
+    }
+
+    [Fact]
     public void Another_copy_than_the_one_that_was_compared_is_not_ready()
     {
         var server = Server(Coop);

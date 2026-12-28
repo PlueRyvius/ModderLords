@@ -417,7 +417,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="{l:T 'Version'}" Binding="{Binding Version}" IsReadOnly="True" Width="90" />
+                                <DataGridTextColumn Header="{l:T 'Version'}" Binding="{Binding VersionLabel}" IsReadOnly="True" Width="Auto" MinWidth="90" />
                                 <!-- The cell shows a plain-language label and stores a RoleChoice, which the row turns into the
                                      role and the Server-only logic tick the profile keeps. No ItemsSource here: a column is
                                      not in the visual tree, so it cannot bind to the view model, and the list changes with
