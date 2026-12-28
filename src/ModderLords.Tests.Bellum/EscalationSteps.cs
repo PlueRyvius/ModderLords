@@ -73,12 +73,15 @@ public static class EscalationSteps
     {
         var realm = Realm(ctx);
         var mine = HeroNames.Single(ctx.Arg("heroName")).Clan;
-        var faction = Factions(realm).FirstOrDefault(f => (Get(f, "Leader") as Clan)?.StringId == ctx.Arg("leader")) ?? throw new StepFailedException("no such faction");
+        var faction = Factions(realm).FirstOrDefault(f => (Get(f, "Leader") as Clan)?.StringId == ctx.Arg("leader") && Get(f, "IsIdeology") is not true) ?? throw new StepFailedException("no such faction");
         var members = (IList)Get(faction, "Members")!;
         if (!members.Contains(mine)) faction.GetType().GetMethod("AddMember", Any, null, new[] { typeof(Clan) }, null)!.Invoke(faction, new object[] { mine });
         Set(faction, "Leader", mine);
         Set(faction, "Discontent", 100f);
-        ctx.Assert(Get(faction, "AwaitingPlayerEscalation") is true, "Bellum does not wait for the player to answer");
+        ctx.Assert(Get(faction, "AwaitingPlayerEscalation") is true, "Bellum does not wait for the player to answer: "
+            + string.Join(", ", new[] { "Discontent", "Leader", "Type", "IsIdeology", "IsGrandCoalition", "IsJudgmentResistance", "IsCommittedCrownChallenge", "HasTrackedRebelKingdom" }
+                .Select(n => n + " " + (Get(faction, n) is Clan c ? c.StringId : Get(faction, n))))
+            + $", a house: {FindType("BellumCivileCoopCompat.PlayerHouses")?.GetMethod("IsHouse", Any)?.Invoke(null, new object[] { mine })}, leader {mine.Leader?.StringId}");
         var before = Waiting();
         Call(faction, "DailyTick");
         ctx.Assert(Factions(realm).Contains(faction) && Get(faction, "IsUltimatumPending") is false && Get(faction, "HasTrackedRebelKingdom") is false,
@@ -92,7 +95,7 @@ public static class EscalationSteps
     private static IEnumerable<StepWait?> ConspiracyGone(StepContext ctx)
     {
         var realm = Realm(ctx);
-        yield return ctx.Until(() => !Factions(realm).Any(f => (Get(f, "Leader") as Clan)?.StringId == ctx.Arg("clan")), "the conspiracy to end", TimeSpan.FromSeconds(30));
+        yield return ctx.Until(() => !Factions(realm).Any(f => (Get(f, "Leader") as Clan)?.StringId == ctx.Arg("clan") && Get(f, "IsIdeology") is not true), "the conspiracy to end", TimeSpan.FromSeconds(30));
         ctx.Assert(Clan.All.First(c => c.StringId == ctx.Arg("clan")).Kingdom == realm, "the player's house rose against the realm");
         ctx.Report("value", "gone");
     }
