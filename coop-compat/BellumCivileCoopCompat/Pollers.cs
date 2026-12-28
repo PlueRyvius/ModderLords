@@ -39,7 +39,8 @@ namespace BellumCivileCoopCompat
         private static readonly List<Poller> All = new List<Poller>
         {
             new Poller { Type = B + "CourtAgendaBehavior", Method = "ProcessPlayerInquiry", Fallback = Prompts.Fallback.No, What = "court business awaiting the player" },
-            new Poller { Type = B + "SuccessionChallengeBehavior", Method = "ProcessChallengeInquiry", Fallback = Prompts.Fallback.No, What = "a succession challenge's pledge" },
+            new Poller { Type = B + "SuccessionChallengeBehavior", Method = "ProcessChallengeInquiry", Fallback = Prompts.Fallback.No, What = "a succession challenge's pledge",
+                Around = Challenges.Asking, Unanswered = Challenges.Unanswered },
             new Poller { Type = B + "FeudalClaimFabricationBehavior", Method = "OnTick", Fallback = Prompts.Fallback.Yes, What = "a claim fabrication's news" },
             new Poller { Type = B + "LordshipBehavior", Method = "OnTick", Fallback = Prompts.Fallback.No, What = Lordships.What,
                 Around = Lordships.Asking, Unanswered = Lordships.Unanswered },

@@ -1,0 +1,32 @@
+{
+  // A player ruler gives a village to another player's landless house (Estates): Bellum offers them like any vassal, the
+  // grant is on the server and both PCs, and the one who got it is told.
+  "api": 2,
+  "name": "players-estate",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "A player ruler grants an estate to another player, who is told of it; the server and both PCs agree on it.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.agency", "side": "client:2" },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$two.heroName" } },
+    { "id": "bellum.takeThrone", "side": "server", "args": { "heroName": "$two.heroName", "kingdom": "$realm.value" } },
+    { "id": "bellum.joinLandless", "side": "server", "args": { "heroName": "$one.heroName", "kingdom": "$realm.value" } },
+    { "id": "bellum.stateRequest", "side": "client:2" },
+    { "id": "bellum.giveEstate", "side": "client:2", "as": "estate", "args": { "heroId": "$one.hero" } },
+    { "id": "bellum.lordship", "side": "server", "args": { "heroId": "$one.hero", "expect": "$estate.value" } },
+    { "id": "bellum.lordship", "side": "client:1", "args": { "heroId": "$one.hero", "expect": "$estate.value" } },
+    { "id": "bellum.lordship", "side": "client:2", "args": { "heroId": "$one.hero", "expect": "$estate.value" } },
+    { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "estate" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "bellum.compat", "side": "client:2" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}

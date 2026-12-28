@@ -1,0 +1,19 @@
+{
+  // First half of a save and reload: a claim feud's war stands, and another feud holds the player's house on a side, as saves
+  // from before 1.17 can. What the module keeps of the war's realms is thrown away: the save is one from before 1.17.1.
+  "api": 2,
+  "name": "saved-war",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "Saves a world with a feud's war and a feud the player is pledged to, as an older version of the module left them, for loaded-war.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.startFeud", "side": "server", "as": "feud", "timeoutSeconds": 420 },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.factionIn", "side": "server", "as": "lord", "args": { "kingdom": "$realm.value" } },
+    { "id": "bellum.playerFeud", "side": "server", "as": "dispute", "args": { "heroName": "$me.heroName", "clan": "$lord.leader", "kingdom": "$realm.value", "press": "false" } },
+    { "id": "bellum.pledge", "side": "server", "args": { "heroName": "$me.heroName", "feud": "$dispute.value" } },
+    { "id": "bellum.forgetRealmIds", "side": "server" },
+    { "id": "coop.saveWorld", "side": "server", "timeoutSeconds": 600, "args": { "world": "bellum-saved-war" } }
+  ]
+}

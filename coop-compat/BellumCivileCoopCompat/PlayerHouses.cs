@@ -99,6 +99,8 @@ namespace BellumCivileCoopCompat
             // Feudal service reviewed by AI: its first test keeps out a player liege, who sets their own vassals' terms.
             // Rewriting only the two tests near IsMinorFaction would let the AI set them.
             "BellumCivile.Behaviors.FeudalServiceBehavior::IsValidAiServiceRelationship",
+            // Whom a ruler may give an estate: any player's house, as Estates then limits to landless ones between players.
+            "BellumCivile.Behaviors.LordshipBehavior::CanGrantVassalEstate",
         };
 
         /// <summary>The same as <see cref="Always"/> in later Bellum versions only, so not reported when absent.</summary>

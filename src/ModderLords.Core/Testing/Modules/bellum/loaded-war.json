@@ -1,0 +1,24 @@
+{
+  // Second half: a new server loads the world saved-war kept. The war's realms are known for what they are again (RealmIds), and
+  // the player is told once of the feud their house is pledged to (Terms).
+  "api": 2,
+  "name": "loaded-war",
+  "mode": "coop",
+  "after": "saved-war",
+  "description": "A world saved before 1.17.1 with a feud's war in it loads: both sides know its realms, and the player is told of the feud they are pledged to.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.realmKind", "side": "server", "args": { "kingdom": "$saved-war/feud.value", "expect": "feud" } },
+    { "id": "bellum.realmKind", "side": "server", "args": { "kingdom": "$saved-war/feud.other", "expect": "feud" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "id": "bellum.realmKind", "side": "client:1", "args": { "kingdom": "$saved-war/feud.value", "expect": "feud" } },
+    { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "Your house is pledged to" } },
+    { "compare": "bellum.kingdoms", "sides": ["server", "client:1"] },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

@@ -87,7 +87,7 @@ namespace BellumCivileCoopCompat
             new Target(B + "RegencyBehavior", "CanUseRegency", "clan", Answer.False, "a regent over a player's clan"),
             new Target(B + "PartitionSuccessionBehavior", "CanPartitionClan", "clan", Answer.False, "a player's clan partitioned"),
             new Target(B + "CrownAccessionBehavior", "Capture", "victim.Clan", Answer.Skip, "a player ruler's crown passed by Bellum law"),
-            new Target(F + "HereditaryRealmSuccession", "CanConsiderClan", "clan", Answer.False, "a player's clan drawn into a crown line") { Unless = Elections.Crowning },
+            new Target(F + "HereditaryRealmSuccession", "CanConsiderClan", "clan", Answer.False, "a player's clan drawn into a crown line") { Unless = who => _lawful || Elections.Crowning(who) },
             new Target(F + "SuccessionChallengeSchedule", "IsDue", "realmId", Answer.False, "a succession challenge against a player ruler", Whose.Ruled),
             new Target(B + "SuccessionChallengeBehavior", "Available", "hero.Clan", Answer.False, "a player's relative made a challenger") { Unless = InPlayersChallenge },
             // Bellum hands a realm back to whoever holds its title, and refuses to where the player rules it.
@@ -155,6 +155,22 @@ namespace BellumCivileCoopCompat
             return false;
         }
 
+        // Who may challenge a ruler for the crown: a lawful heir, and a player can be one by blood. The crown never passes to a
+        // player by itself (CanConsiderClan above), but the line Bellum checks a challenger against must know them, when they
+        // raise the challenge and every hour it stands.
+        [ThreadStatic] private static bool _lawful;
+        private static MethodInfo _realmLine;
+
+        private static void LinePostfix(Kingdom __0, ref IReadOnlyList<Hero> __result)
+        {
+            if (!Coop.OnServer || _lawful || __0?.RulingClan == null || __result == null || __result.Count == 0 && __0.RulingClan.Leader == null) return;
+            var known = __result;
+            if (!__0.Clans.Any(c => c != __0.RulingClan && c.Leader is Hero head && Coop.IsPlayerHero(head) && !known.Contains(head))) return;
+            _lawful = true;
+            try { __result = (List<Hero>)_realmLine.Invoke(null, _realmLine.GetParameters().Select((p, i) => i == 0 ? __0 : p.DefaultValue).ToArray()); }
+            finally { _lawful = false; }
+        }
+
         // A player's request against a realm whose ruler, another player, is away: Bellum would answer for them.
         private static bool AbsentRuler(MethodBase method, object instance, object[] args, Target target)
         {
@@ -182,6 +198,10 @@ namespace BellumCivileCoopCompat
         {
             var missing = new List<string>();
             var count = 0;
+            _realmLine = AccessTools.GetDeclaredMethods(AccessTools.TypeByName(F + "HereditaryRealmSuccession") ?? typeof(object)).FirstOrDefault(m => m.Name == "GetLine" && m.ReturnType == typeof(List<Hero>));
+            var line = AccessTools.DeclaredMethod(AccessTools.TypeByName(B + "HereditaryLoyaltyBehavior") ?? typeof(object), "GetLine");
+            if (_realmLine == null || line?.ReturnType != typeof(IReadOnlyList<Hero>)) missing.Add("HereditaryLoyaltyBehavior.GetLine");
+            else harmony.Patch(line, postfix: new HarmonyMethod(typeof(PlayersNotAi), nameof(LinePostfix)));
             foreach (var target in Targets)
             {
                 var type = AccessTools.TypeByName(target.Type);

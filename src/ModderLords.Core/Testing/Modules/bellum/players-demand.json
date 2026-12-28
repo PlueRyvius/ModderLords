@@ -1,0 +1,45 @@
+{
+  // Two players in one realm: one demands a title the other holds, by right of claim, and the other answers for themself
+  // (Verdicts; Bellum's estimate answered for them). Yielded: it changes hands. Refused: a feud between the two houses.
+  // A player with a title shows it in their name on the other's PC, and never on the server (Names).
+  "api": 2,
+  "name": "players-demand",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "One player demands another's title: the holder is asked; yielding hands it over, refusing starts a feud between them, and titles show in names on the other PC.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "one" },
+    { "id": "game.whoAmI", "side": "client:2", "as": "two", "args": { "notHeroName": "$one.heroName" } },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.agency", "side": "client:2" },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.joinKingdom", "side": "server", "as": "realm", "args": { "heroName": "$one.heroName" } },
+    { "id": "bellum.joinKingdom", "side": "server", "args": { "heroName": "$two.heroName", "kingdom": "$realm.value" } },
+    { "id": "bellum.addInfluence", "side": "server", "args": { "heroName": "$one.heroName", "amount": "2000" } },
+    { "id": "bellum.demandable", "side": "server", "as": "first", "args": { "claimant": "$one.heroName", "holder": "$two.heroName" } },
+    { "id": "bellum.stateRequest", "side": "client:2" },
+    { "id": "bellum.shownName", "side": "client:2", "args": { "heroId": "$one.hero", "titled": "yes" } },
+    { "id": "bellum.shownName", "side": "server", "args": { "heroId": "$one.hero", "titled": "no" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "id": "bellum.call", "side": "client:1", "args": { "method": "FeudalTitlePlayerActionService.TryExecuteRevocation", "args": "playerClan|fiefTitle", "fief": "$first.value" } },
+    { "id": "bellum.promptShown", "side": "client:2", "as": "q" },
+    { "id": "bellum.answer", "side": "client:2", "args": { "id": "$q.value", "answer": "yes" } },
+    { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "yielded to your demand" } },
+    { "id": "bellum.titleHolder", "side": "server", "args": { "fief": "$first.value", "heroName": "$one.heroName" } },
+    { "id": "bellum.demandable", "side": "server", "as": "second", "args": { "claimant": "$one.heroName", "holder": "$two.heroName", "notFief": "$first.value" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "id": "bellum.call", "side": "client:1", "args": { "method": "FeudalTitlePlayerActionService.TryExecuteRevocation", "args": "playerClan|fiefTitle", "fief": "$second.value" } },
+    { "id": "bellum.promptShown", "side": "client:2", "as": "r" },
+    { "id": "bellum.answer", "side": "client:2", "args": { "id": "$r.value", "answer": "no" } },
+    { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "refused your demand" } },
+    { "id": "bellum.titleHolder", "side": "server", "args": { "fief": "$second.value", "heroName": "$two.heroName" } },
+    { "id": "bellum.feudBetween", "side": "server", "args": { "claimant": "$one.heroName", "holder": "$two.heroName" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "bellum.compat", "side": "client:2" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:2", "continueOnFail": true }
+  ]
+}

@@ -107,6 +107,30 @@ notification setting) decides who hears it. The text is written on the server, s
 **A player's screen** (1.17.0). More behaviours are mirrored; the reasons behind a lord's opinion are sent for the player's own
 hero and house only (`Relations`), and other players' heroes show their titles (`Names`, on players' PCs only).
 
+**Rebel, feud and successor realms** (`RealmIds`, 1.17.1). Bellum tells the realms it founds by their ids (`..._rebels_...`,
+`bc_feud_...`, `..._indep_...`, `..._restored`), and Coop gives each an id of its own (`Created_9`). So a civil war's or
+feud's temporary realm counted as an ordinary one: it could hold courts, sign pacts and treaties, gain titles and have
+conspiracies of its own; a house that joined a rebellion lost its court bloc; and a realm that won independence did not
+inherit its old realm's laws. The server now keeps the id Bellum asked for, and Bellum's tests read it. The list is saved
+with the campaign and sent to players' PCs. Civil wars and feuds of an older save are recognised when it loads; realms
+that had already won their independence are not.
+
+The houses Bellum founds for heirs (`bc_partition_...`) are known the same way. Bellum also writes some ids down before it
+makes the house or realm, and compares them later (a player's abdication to their child, a rebellion that breaks up its
+realm, an estate that crosses houses); the id Coop gave takes the planned one's place in those records. Suites: `feud`,
+`civil-war-terms`, `house-split`, `abdicate-heir`, and `saved-war` with `loaded-war`.
+
+Not Coop's doing: Bellum 1.5.9 never finishes dividing two crowns between heirs. `CrownPartitionRouting` lists all of a
+house's lands, and the game counts villages among them; Bellum's plan refuses any without a title of its own ("ambiguous
+or stale physical ownership snapshot"). The code is the same in single player.
+
+**A player's own challenge for the crown** (1.17.1). `PlayersNotAi` keeps players out of a realm's line of succession, so that
+Bellum crowns none by itself. Bellum also asks that line whether a challenger is a lawful heir, each hour, so a player's
+challenge was refused or dropped. For that question the line now has players in it (`HereditaryLoyaltyBehavior.GetLine`).
+The challenger sends the demand before the ruler sees it, and a player ruler answers it themself (`Challenges`).
+A ruler can also give an estate to another player's landless house (`CanGrantVassalEstate`), which was offered and always
+refused. Suites: `players-challenge`, `players-estate`, `players-demand`.
+
 **A player's household** (`Lordships`, 1.17.0). It is run by the player. Bellum's three questions (an indenture running
 out, a new commander, companions without an estate) go to each player for their own. Unanswered: an indenture runs out, and
 a party waits for its commander.

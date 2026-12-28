@@ -1,0 +1,24 @@
+{
+  // What a player's PC shows of the server's Bellum state while they play: why a lord thinks of them as they do (Relations),
+  // and that no influence is taken for a treaty vote they never cast (Verdicts).
+  "api": 2,
+  "name": "live-state",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "A lord's new grudge shows with its reason on the player's PC, and a treaty vote charges the lords but not the player.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.wrong", "side": "server", "as": "lord", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "compare": "bellum.reasons", "sides": ["server", "client:1"], "args": {"lord": "$lord.value", "heroId": "$me.hero"} },
+    { "id": "bellum.treatyCharge", "side": "server", "args": { "heroName": "$me.heroName" } },
+    { "compare": "bellum.titles", "sides": ["server", "client:1"] },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  // A ruler with several heirs dies and Bellum divides their lands: an heir founds a house of their own. Coop gives that
+  // house another id than Bellum's, which Bellum knows its cadet houses by (RealmIds).
+  //
+  // A split of two crowns can't be tested: Bellum 1.5.9 refuses every one, in single player too (its plan takes the villages
+  // of a house's lands for fiefs without a title: "ambiguous or stale physical ownership snapshot").
+  "api": 2,
+  "name": "house-split",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "A lord ruler dies and an heir founds a house with part of the lands: the server and the player's PC both know it as Bellum's.",
+  "steps": [
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.splitHouse", "side": "server", "as": "split", "timeoutSeconds": 60 },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 420, "args": { "days": "3" } },
+    { "id": "bellum.newHouse", "side": "server", "as": "made" },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "id": "bellum.newHouse", "side": "client:1", "args": { "expect": "$made.value" } },
+    { "id": "bellum.plannedHouses", "side": "server" },
+    { "compare": "bellum.kingdoms", "sides": ["server", "client:1"] },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

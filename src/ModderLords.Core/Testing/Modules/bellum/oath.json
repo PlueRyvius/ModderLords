@@ -1,0 +1,23 @@
+{
+  // A player swears to a lord ruler: Bellum may give an estate with the oath, which only the server can (Estates).
+  "api": 2,
+  "name": "oath",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "A player's oath to a lord ruler reaches the server once they have joined, and the estate it brings, if any, is the same on both sides.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.swear", "side": "client:1", "as": "realm" },
+    { "id": "bellum.joinLandless", "side": "server", "args": { "heroName": "$me.heroName", "kingdom": "$realm.value" } },
+    { "id": "bellum.lordship", "side": "server", "args": { "heroId": "$me.hero", "expect": "any" } },
+    { "id": "bellum.compat", "side": "server", "args": { "expect": "swore to" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "compare": "bellum.lordship", "sides": ["server", "client:1"], "args": {"heroId": "$me.hero"} },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

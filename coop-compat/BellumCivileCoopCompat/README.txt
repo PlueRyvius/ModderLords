@@ -1,4 +1,4 @@
-Bellum Civile Coop Compat v1.17.0 (by ModderLords)
+Bellum Civile Coop Compat v1.17.1 (by ModderLords)
 
 Makes Bellum Civile work in Bannerlord Coop.
 
@@ -18,6 +18,10 @@ The server runs Bellum
 - Civil wars, rival claimants' wars and claim feuds end, landless realms
   retire and disputed elections go on. Bellum 1.5 does those only while a
   map screen is open, and a dedicated server has none.
+- Bellum knows a rebellion's or feud's temporary realm for what it is, as
+  in single player, though Coop names it differently. It holds no court and
+  signs no pacts, and isn't shown among the lasting realms when it is a
+  feud's.
 - When a ruler dies, Bellum's succession law picks the heir and the crown
   changes once.
 - Bellum's AI leaves players alone. It doesn't answer an ultimatum for your
