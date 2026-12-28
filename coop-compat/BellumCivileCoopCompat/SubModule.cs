@@ -64,7 +64,7 @@ namespace BellumCivileCoopCompat
                      {
                          ThreadSafety.Install, ClientKingdoms.Install, RealmIds.Install, PeaceInCoop.Install, VotePeace.Install, TreatyVote.Install, InternalPeace.Install,
                          ServerDecides.Install, PlayerActions.Install, ServerScreens.Install, TreatyDraftGate.Install,
-                         PlayersNotAi.Install, CrownAccession.Install, Agency.Install, PlayerHouses.Install, Feuds.Install, FiefVotes.Install, Prompts.Install, Calls.Install, StateMirror.Install, FactionActions.Install, RemoteCalls.Install, Bribes.Install, Ransoms.Install, Summons.Install, Hostages.Install, Subinfeudation.Install, Marriages.Install, Pollers.Install,
+                         PlayersNotAi.Install, CrownAccession.Install, Agency.Install, PlayerHouses.Install, Feuds.Install, FiefVotes.Install, Prompts.Install, Calls.Install, StateMirror.Install, FactionActions.Install, RemoteCalls.Install, Bribes.Install, Ransoms.Install, Summons.Install, Hostages.Install, Subinfeudation.Install, Marriages.Install, Pollers.Install, Challenges.Install,
                          Elections.Install, PeaceOffers.Install, Tribunals.Install, PlayerRulers.Install, Escalations.Install, Restitution.Install, EndedRealms.Install, CourtRulers.Install, Verdicts.Install, NewHeroes.Install, News.Install, NewsGaps.Install, Names.Install, Lordships.Install, Estates.Install, Terms.Install, Weddings.Install, Regencies.Install,
                      })
             {

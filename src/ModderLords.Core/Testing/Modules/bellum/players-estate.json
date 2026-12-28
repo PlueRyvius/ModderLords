@@ -21,7 +21,7 @@
     { "id": "bellum.lordship", "side": "server", "args": { "heroId": "$one.hero", "expect": "$estate.value" } },
     { "id": "bellum.lordship", "side": "client:1", "args": { "heroId": "$one.hero", "expect": "$estate.value" } },
     { "id": "bellum.lordship", "side": "client:2", "args": { "heroId": "$one.hero", "expect": "$estate.value" } },
-    { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "title" } },
+    { "id": "bellum.noticeShown", "side": "client:1", "args": { "contains": "estate" } },
     { "id": "bellum.compat", "side": "server" },
     { "id": "bellum.compat", "side": "client:1" },
     { "id": "bellum.compat", "side": "client:2" },

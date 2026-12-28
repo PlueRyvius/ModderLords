@@ -127,6 +127,7 @@ or stale physical ownership snapshot"). The code is the same in single player.
 **A player's own challenge for the crown** (1.17.1). `PlayersNotAi` keeps players out of a realm's line of succession, so that
 Bellum crowns none by itself. Bellum also asks that line whether a challenger is a lawful heir, each hour, so a player's
 challenge was refused or dropped. For that question the line now has players in it (`HereditaryLoyaltyBehavior.GetLine`).
+The challenger sends the demand before the ruler sees it, and a player ruler answers it themself (`Challenges`).
 A ruler can also give an estate to another player's landless house (`CanGrantVassalEstate`), which was offered and always
 refused. Suites: `players-challenge`, `players-estate`, `players-demand`.
 

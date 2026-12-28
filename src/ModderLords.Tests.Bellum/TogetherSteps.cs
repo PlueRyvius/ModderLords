@@ -137,6 +137,11 @@ public static class TogetherSteps
             lord.SetPersonalRelation(hero, 100);
             lord.SetPersonalRelation(ruler, -100);
         }
+        // Put on the throne by a test, the ruler may lack the crown's title, which a challenge is for.
+        var titles = Behavior("FeudalTitleBehavior");
+        if (Call(titles, "GetRealmSovereignTitle", 1, new object?[] { realm }) == null)
+            Call(titles, "TrySetKingdomTitleRuler", 4, new object?[] { realm, realm.RulingClan, true, "harness test" });
+        ctx.Assert(Call(titles, "GetRealmSovereignTitle", 1, new object?[] { realm }) != null, $"{realm.StringId} has no crown");
         var grace = Get(Behavior("FactionManagerBehavior"), "_initialCivilWarGrace") as IDictionary;
         if (grace?.Contains(realm) == true) grace.Remove(realm);
         yield return ctx.Delay(TimeSpan.FromSeconds(3));

@@ -1,6 +1,7 @@
 {
   // Two players in one realm: the lawful heir challenges the ruler for the crown (SuccessionChallengeBehavior). Bellum asks
-  // the challenger to send the demand and the ruler to answer it; each question goes to the player it is for (Pollers).
+  // the challenger to send the demand, then the ruler to answer it; each question goes to the player it is for, and a day
+  // passing doesn't let Bellum's AI answer for either (Pollers, Challenges).
   "api": 2,
   "name": "players-challenge",
   "mode": "coop",
@@ -18,8 +19,10 @@
     { "id": "bellum.lawfulHeir", "side": "server", "args": { "heroName": "$one.heroName", "kingdom": "$realm.value" } },
     { "id": "bellum.stateRequest", "side": "client:1" },
     { "id": "bellum.challenge", "side": "client:1" },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "1" } },
     { "id": "bellum.promptShown", "side": "client:1", "as": "send", "args": { "title": "Dynastic Falling-out" } },
     { "id": "bellum.answer", "side": "client:1", "args": { "id": "$send.value", "kind": "$send.kind", "answer": "yes" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "1" } },
     { "id": "bellum.promptShown", "side": "client:2", "as": "demand", "args": { "title": "Dynastic Falling-out" } },
     { "id": "bellum.answer", "side": "client:2", "args": { "id": "$demand.value", "kind": "$demand.kind", "answer": "first" } },
     { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "1" } },
