@@ -176,6 +176,62 @@ a map says which rows that module has built already.
   `working`: only you set that. Our module, its file names and its faults are on the list of things the board text
   and the feature list must leave out.
 
+### Faults in our own module
+
+A fault is something our own module for a mod does wrongly: a message sent to the wrong player, a value saved on one
+side and read on the other. Something the module has not built yet is not a fault; that is a row with an empty `ours`.
+Each mod keeps its faults in `faults.json`, in its folder:
+
+```json
+{
+  "lastId": 2,
+  "faults": [
+    { "id": "F1", "what": "The answer to a ransom offer goes to every player", "where": "RansomBehavior::OnOfferAnswered",
+      "file": "Sync/RansomSync.cs", "howFound": "read", "test": "Two players; one answers; the other sees nothing",
+      "state": "open", "note": "" }
+  ]
+}
+```
+
+| Field | Holds |
+| --- | --- |
+| `id` | `F1`, `F2`… Given by the app and never given to another fault. `lastId` is the highest number ever given, so a removed fault's id is not used again |
+| `what` | What goes wrong, in a plain sentence |
+| `where` | The mod's `Type::Method` the fault is about, as a row's `where` gives it |
+| `file` | The file in our module |
+| `howFound` | `read` (found by reading the code) or `seen in game` |
+| `test` | How it would be seen in a game |
+| `state` | `open`, `confirmed`, `fixed` or `not a fault`. Yours to set |
+| `note` | Your own words. Nothing but you changes them |
+
+A plain list, `[ { … } ]`, is read too, so a file can be written by hand without ids: on load every fault without a
+usable id gets the next one, an empty or unknown `state` becomes `open`, an empty `howFound` becomes `read`, and the
+file is saved in the form above.
+
+- **From the second pass.** For a mod that has our own module (a repository or a local folder), the second pass is
+  also asked to write `faults-review.json`: the faults it found while reading our module, each with `what`, `where`,
+  `file` and `test`, and `howFound` `read`. A mod without our module is not asked, and its instructions are word for
+  word what they were. When the second pass finishes, the app merges that file into `faults.json` (`Faults.Merge`).
+  Two faults are the same one when their `where` and `file` match, whatever the case or the spaces round them. A
+  fault already listed keeps its `id`, `state`, `note` and `howFound` and takes the new wording; a new one is added
+  as `open`; one the second pass did not mention is left exactly as it was. An entry with no `what`, or with neither
+  `where` nor `file`, is left out and counted.
+- **A missing or broken `faults-review.json` never fails the second pass.** The table is taken in as usual, and the
+  status bar and the Faults tab say in one line what happened. The old `faults-review.json` is deleted when a second
+  pass is sent, so one pass's faults are never taken for the next one's.
+- **The Faults tab** is always there, beside the other four, once the mod has a table. It lists each fault with its id, what goes wrong, where, the file, how it was
+  found and its test, with a state to choose and a note to type; both are saved as you change them. At the foot,
+  **Add fault** adds one you saw in a game: it needs only what goes wrong, and is added as `open` and `seen in game`.
+  With no file the tab says "No faults recorded".
+- **The mods list** shows "2 open faults" under a mod that has any. Open and confirmed count; fixed and not a fault
+  do not.
+- **A `faults.json` that cannot be read** does not stop the mod: the rest of its page loads, and the Faults tab shows
+  one line naming the file and what is wrong. Nothing is shown, added or saved until the file is mended or deleted and
+  the Foundry is started again, so the app never writes over it. `usage.json` is written by the chat and never read
+  by the app, so a broken one cannot stop a mod either.
+- **Private.** Faults go into no request to the board and no board file. The board text's instructions list our
+  module and its faults among the things to leave out, and the board text is written from `assessment.json` alone.
+
 ### Fill in weights
 
 **Fill in weights**, beside **Write board text** and shown under the same conditions, sends a `fill` request. It is
@@ -203,7 +259,8 @@ else in the table changes.
 
 ### Board text, status and the donation board
 
-A mod's page has four tabs: **Summary**, **Status**, **Table** and **Board text**.
+A mod's page has five tabs: **Summary**, **Status**, **Table**, **Board text** and **Faults**. Faults is described
+under [Faults in our own module](#faults-in-our-own-module); nothing on it goes to the board.
 
 The donation board (`worker/commissions`) can show, under a mod's card, why the job is small, medium, large or huge, and how
 many of its features work in Coop. Once a mod has reached Decide, **Write board text** asks Claude for two files, made
@@ -336,4 +393,4 @@ code, so it stays out of this repository.
 ModderLordsFoundry.exe --snapshot <folder> [--check] [--light] [--mod-tab <n>] [--height <n>] [--assess <path>]
 ```
 
-This saves a picture of every tab with the window off screen. `--mod-tab` opens that tab of the mod's page (0 is Summary). `--height` makes the window that tall, to see the foot of a long tab. `--assess` needs a listening chat.
+This saves a picture of every tab with the window off screen. `--mod-tab` opens that tab of the mod's page: 0 is Summary, 1 Status, 2 Table, 3 Board text, 4 Faults. `--height` makes the window that tall, to see the foot of a long tab. `--assess` needs a listening chat.
