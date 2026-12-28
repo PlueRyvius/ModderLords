@@ -100,7 +100,7 @@
         "Players answer for themselves: awarded fiefs, claim feuds, ultimatums, treason, hostages, elections and another player's demand for a title.",
         "A realm a player rules has a working court, and the kingdom screen's buttons work, such as abdicating, pacts, giving a fief back and leaving with your lands.",
         "Players get marriage offers, terms in their own civil war, estates, news about their realm and house, and a regent when their heir is a child.",
-        "Made for Bellum Civile 1.5.9; 1.5.1 still works."
+        "Made for and tested with Bellum Civile 1.5.9. Older versions are not tested."
       ],
       "needsCompat": true,
       "since": "1.2.4",
