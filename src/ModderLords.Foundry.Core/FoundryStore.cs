@@ -63,6 +63,10 @@ public sealed class FoundryStore
     public string FeaturesPath(string id) => Path.Combine(ModDir(id), "features.json");
     /// <summary>What each request for this mod used, written by the chat that did it: a list of entries.</summary>
     public string UsagePath(string id) => Path.Combine(ModDir(id), "usage.json");
+    /// <summary>What our own module for this mod does wrongly. Private: it never goes to the board.</summary>
+    public string FaultsPath(string id) => Path.Combine(ModDir(id), "faults.json");
+    /// <summary>The faults a second pass found while reading our module, before they are merged into the list.</summary>
+    public string FaultsReviewPath(string id) => Path.Combine(ModDir(id), "faults-review.json");
     public string CodeDir(string id) => Path.Combine(ModDir(id), "code");
     public string ModuleDir(string id) => Path.Combine(ModDir(id), "module");
 
@@ -125,6 +129,38 @@ public sealed class FoundryStore
         return list;
     }
     public void SaveFeatures(string id, IReadOnlyList<Feature> list) => Write(FeaturesPath(id), list);
+
+    /// <summary>The mod's faults; an empty list when there is no file. Faults without an id are given one here, and
+    /// the file is saved so the ids stay. A file that cannot be read throws, and is left as it is.</summary>
+    public FaultList LoadFaults(string id)
+    {
+        var list = Faults.ReadFile(FaultsPath(id));
+        if (list != null && Faults.Tidy(list)) SaveFaults(id, list);
+        return list ?? new();
+    }
+    public void SaveFaults(string id, FaultList list) => Write(FaultsPath(id), list);
+
+    /// <summary>After a second pass: merges faults-review.json into faults.json. It never throws for a file that is
+    /// missing or cannot be read, because the faults must not stop the second pass. It returns a line to show when
+    /// there is something to say, else null. <paramref name="expected"/> is true when the second pass was asked for
+    /// the file, which it is only for a mod that has our own module.</summary>
+    public string? MergeFaultsReview(string id, bool expected)
+    {
+        try
+        {
+            if (Faults.ReadFile(FaultsReviewPath(id)) is not { } found)
+                return expected ? "The second pass wrote no faults-review.json, so the faults list is as it was." : null;
+            var list = LoadFaults(id);
+            var merge = Faults.Merge(list, found.Faults);
+            SaveFaults(id, list);
+            return $"Faults from the second pass: {merge.Added} new, {merge.Refreshed} already listed."
+                + (merge.LeftOut > 0 ? $" {merge.LeftOut} left out for saying nothing or naming no place." : "");
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return "The faults from the second pass were not taken in, and the faults list is as it was: " + ex.Message;
+        }
+    }
 
     public List<ShippedMod> LoadShipped() => Read<List<ShippedMod>>(ShippedPath)
         ?? DefaultShipped.Select(id => new ShippedMod { Id = id, Name = id }).ToList();

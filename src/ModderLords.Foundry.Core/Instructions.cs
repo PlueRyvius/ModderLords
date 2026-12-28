@@ -152,6 +152,32 @@ public static class Instructions
         """)}}
         """.TrimEnd();
 
+    /// <summary>Added to a second pass only for a mod that has our own module, after <see cref="Ours"/>. Empty
+    /// otherwise, so the instructions for every other mod are word for word what they were.</summary>
+    private static string FaultsAsk(FoundryStore store, ModStatus mod) => OursCopy.Source(store, mod) is not { Length: > 0 } ? "" : $$"""
+
+
+        ### Faults in our module
+
+        While you read our module, note every fault you find in it: something it does wrongly. Something it has not
+        built yet is not a fault; that is a row with an empty `ours`. A fault is, for example, a message sent to the
+        wrong player, a check that can never pass, or a value saved on one side and read on the other.
+
+        Write them to `{{store.FaultsReviewPath(mod.Id)}}`, as a list. Write `[]` when you found none:
+
+        ```json
+        [ { "what": "one plain sentence: what goes wrong, and for whom", "where": "Type::Method", "file": "Sync/RansomSync.cs",
+            "test": "how it would be seen in a game", "howFound": "read" } ]
+        ```
+
+        - `where` is the mod's type and method the fault is about, written as the table's rows write `where`.
+        - `file` is the file in our module, as a path inside that folder.
+        - `howFound` is always `read` here: you read the code and ran nothing.
+        - One entry for each fault. Give no `id`, `state` or `note`: the app numbers the faults, and the user sets
+          those. The app adds your list to the one it keeps, and a fault already there keeps what the user set.
+        - Like everything about our module, this file is private. Nothing in it goes anywhere public.
+        """.TrimEnd();
+
     private static string Ids(IReadOnlyList<BackgroundPart> parts) => parts.Count == 0 ? "none." : string.Join(", ", parts.Select(p => p.Id)) + ".";
 
     /// <summary><paramref name="existing"/> is the mod's table when it has been mapped before.</summary>
@@ -263,7 +289,7 @@ public static class Instructions
           the wrong one or none, correct it; a correction with only `id` and `weight` needs no `pattern`.
         - Leave `id` out of a missing row: the app numbers it.
         - A missing row may share a `where` with another row. For a data file, use the file name.
-        """ + Ours(store, mod, review: true) + Finish(store, mod.Id, RequestKind.Review);
+        """ + Ours(store, mod, review: true) + FaultsAsk(store, mod) + Finish(store, mod.Id, RequestKind.Review);
 
     /// <summary>The public text for the donation board. It says less than the assessment on purpose.</summary>
     public static string Board(FoundryStore store, ModStatus mod, int rows, string coopVersion) => $$"""

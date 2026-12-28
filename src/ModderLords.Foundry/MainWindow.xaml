@@ -179,6 +179,7 @@
                                     <StackPanel Margin="4,6">
                                         <TextBlock Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Style="{StaticResource Muted}" Text="{Binding StateText}" MaxHeight="34" />
+                                        <TextBlock Text="{Binding OpenFaultsText}" Foreground="{DynamicResource WarningForeground}" Visibility="{Binding OpenFaultsText, Converter={StaticResource Show}}" ToolTip="Faults in our own module for this mod that are still open or confirmed. See the mod's Faults tab." />
                                     </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -373,6 +374,63 @@
                                         <TextBlock Style="{StaticResource Heading}" Text="The text" Visibility="{Binding HasBoardText, Converter={StaticResource Show}}" />
                                         <TextBox Text="{Binding BoardText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" MaxHeight="320" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Board text" Visibility="{Binding HasBoardText, Converter={StaticResource Show}}" />
                                     </StackPanel></ScrollViewer>
+                                </TabItem>
+                                <TabItem Header="Faults">
+                                    <DockPanel Margin="10" TextElement.FontWeight="Normal">
+                                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Text="What our own module for this mod does wrongly. A second pass adds what it finds by reading our module; add the ones you see in a game yourself. This list is private: none of it goes to the donation board." />
+                                        <Border DockPanel.Dock="Top" Background="{DynamicResource DangerBackground}" CornerRadius="3" Padding="10" Margin="0,8,0,0" Visibility="{Binding FaultsProblem, Converter={StaticResource Show}}">
+                                            <TextBlock Text="{Binding FaultsProblem}" TextWrapping="Wrap" AutomationProperties.Name="Why the faults could not be read" />
+                                        </Border>
+                                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Text="{Binding FaultsNote}" Margin="0,8,0,0" Visibility="{Binding FaultsNote, Converter={StaticResource Show}}" />
+                                        <StackPanel DockPanel.Dock="Top" Margin="0,12,0,0" Visibility="{Binding NoFaults, Converter={StaticResource Show}}">
+                                            <TextBlock Text="No faults recorded" FontSize="16" />
+                                            <TextBlock Style="{StaticResource Muted}" Margin="0,4" Text="Nothing is listed for this mod yet. When the mod has a module of ours, a second pass lists the faults it reads there." />
+                                        </StackPanel>
+                                        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,8,0,0" Visibility="{Binding CanAddFault, Converter={StaticResource Show}}">
+                                            <StackPanel>
+                                                <TextBlock Text="Add a fault you saw in a game" FontWeight="Bold" Margin="0,0,0,4" />
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                                                    <TextBlock Style="{StaticResource Muted}" Text="What goes wrong" />
+                                                    <TextBlock Grid.Column="1" Style="{StaticResource Muted}" Text="Where in the mod (Type::Method)" Margin="6,0,0,0" />
+                                                    <TextBlock Grid.Column="2" Style="{StaticResource Muted}" Text="File in our module" Margin="6,0,0,0" />
+                                                    <TextBlock Grid.Column="3" Style="{StaticResource Muted}" Text="How to see it in a game" Margin="6,0,0,0" />
+                                                    <TextBox Grid.Row="1" Text="{Binding NewFaultWhat, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="What goes wrong" />
+                                                    <TextBox Grid.Row="1" Grid.Column="1" Margin="6,0,0,0" Text="{Binding NewFaultWhere, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Where in the mod" />
+                                                    <TextBox Grid.Row="1" Grid.Column="2" Margin="6,0,0,0" Text="{Binding NewFaultFile, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="File in our module" />
+                                                    <TextBox Grid.Row="1" Grid.Column="3" Margin="6,0,0,0" Text="{Binding NewFaultTest, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="How to see it in a game" />
+                                                    <Button Grid.Row="1" Grid.Column="4" Content="Add fault" Command="{Binding AddFault}" Margin="6,0,0,0" ToolTip="Adds it as open and seen in game. It needs at least what goes wrong." />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock DockPanel.Dock="Top" Text="{Binding FaultsSummary}" Margin="0,10,0,4" Visibility="{Binding HasFaults, Converter={StaticResource Show}}" />
+                                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4" Visibility="{Binding HasFaults, Converter={StaticResource Show}}">
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="State" Width="130" Margin="10,0,0,0" />
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="Your note" Width="260" />
+                                            <TextBlock Style="{StaticResource Muted}" Text="Fault" />
+                                        </DockPanel>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasFaults, Converter={StaticResource Show}}">
+                                            <ItemsControl ItemsSource="{Binding Faults}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="0,1,0,0" Padding="0,8">
+                                                            <DockPanel>
+                                                                <ComboBox DockPanel.Dock="Right" Width="130" VerticalAlignment="Top" Margin="10,0,0,0" ItemsSource="{x:Static local:FaultVm.StateNames}" SelectedItem="{Binding State}" AutomationProperties.Name="{Binding Label}" />
+                                                                <TextBox DockPanel.Dock="Right" Width="260" VerticalAlignment="Top" TextWrapping="Wrap" Text="{Binding Note, UpdateSourceTrigger=LostFocus}" ToolTip="Your own words about this fault. A second pass never changes them." AutomationProperties.Name="Your note" />
+                                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Id}" FontWeight="Bold" Width="44" />
+                                                                <StackPanel Margin="0,0,10,0">
+                                                                    <TextBlock Text="{Binding What}" TextWrapping="Wrap" />
+                                                                    <TextBlock Style="{StaticResource Muted}"><Run Text="Where: " /><Run Text="{Binding Where, Mode=OneWay}" /><Run Text="  ·  File: " /><Run Text="{Binding File, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding HowFound, Mode=OneWay}" /></TextBlock>
+                                                                    <TextBlock Style="{StaticResource Muted}"><Run Text="Test: " /><Run Text="{Binding Test, Mode=OneWay}" /></TextBlock>
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </DockPanel>
                                 </TabItem>
                             </TabControl>
                         </DockPanel>

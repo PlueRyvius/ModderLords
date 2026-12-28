@@ -159,6 +159,52 @@ public sealed class ModVm(ModStatus status) : Observable
     }
     public string History => string.Join("\n", Status.Decisions.Select(d => $"{d.At:d MMM yyyy}  {d.What}"));
 
+    /// <summary>What our own module does wrongly, from faults.json. Private: none of it goes to the board.</summary>
+    public ObservableCollection<FaultVm> Faults { get; } = [];
+    public FaultList FaultList { get; private set; } = new();
+    /// <summary>Raised when a fault's state or note is edited, or one is added, so the list can be saved.</summary>
+    public event Action<ModVm>? FaultsChanged;
+    /// <summary>Why faults.json could not be read. While it is set nothing is shown, added or saved, so the file
+    /// stays as it is for someone to mend.</summary>
+    public string FaultsProblem { get; private set; } = "";
+    /// <summary>What the last second pass did to the list, until the app is closed.</summary>
+    public string FaultsNote { get; private set; } = "";
+    public bool HasFaults => Faults.Count > 0;
+    public bool NoFaults => Faults.Count == 0 && FaultsProblem.Length == 0;
+    public bool CanAddFault => FaultsProblem.Length == 0;
+    public int OpenFaults => ModderLords.Foundry.Faults.OpenCount(FaultList.Faults);
+    /// <summary>For the mods list. Empty when no fault is open, so nothing shows.</summary>
+    public string OpenFaultsText => OpenFaults switch { 0 => "", 1 => "1 open fault", var n => $"{n} open faults" };
+    public string FaultsSummary => Faults.Count == 0 ? "" : $"{(Faults.Count == 1 ? "1 fault" : $"{Faults.Count} faults")}, {OpenFaults} still open (open or confirmed)";
+    public void LoadFaults(FaultList list, string note = "")
+    {
+        (FaultList, FaultsProblem, FaultsNote) = (list, "", note);
+        Faults.Clear();
+        foreach (var f in list.Faults) Faults.Add(new(f, () => { FaultsChanged?.Invoke(this); Refresh(); }));
+        Refresh();
+    }
+    public void FailFaults(string why, string note = "")
+    {
+        (FaultList, FaultsProblem, FaultsNote) = (new(), "The faults file could not be read, so no faults are shown and none can be added. Mend or delete the file, then start the Foundry again. " + why, note);
+        Faults.Clear();
+        Refresh();
+    }
+    private string _newWhat = "", _newWhere = "", _newFile = "", _newTest = "";
+    public string NewFaultWhat { get => _newWhat; set => Set(ref _newWhat, value ?? ""); }
+    public string NewFaultWhere { get => _newWhere; set => Set(ref _newWhere, value ?? ""); }
+    public string NewFaultFile { get => _newFile; set => Set(ref _newFile, value ?? ""); }
+    public string NewFaultTest { get => _newTest; set => Set(ref _newTest, value ?? ""); }
+    /// <summary>Adds a fault seen in a game, as open. It needs only its "what".</summary>
+    public Command AddFault => new(() =>
+    {
+        if (!CanAddFault || NewFaultWhat.Trim().Length == 0) return;
+        var fault = ModderLords.Foundry.Faults.Add(FaultList, NewFaultWhat, NewFaultWhere, NewFaultFile, NewFaultTest);
+        Faults.Add(new(fault, () => { FaultsChanged?.Invoke(this); Refresh(); }));
+        (_newWhat, _newWhere, _newFile, _newTest) = ("", "", "", "");
+        FaultsChanged?.Invoke(this);
+        Refresh();
+    });
+
     private int Count(string pattern) => Assessment?.Rows.Count(r => r.Pattern == pattern) ?? 0;
     public void SetBusy(string text) { if (Busy == text) return; Busy = text; Refresh(); }
     public void Load(Assessment? assessment, IReadOnlyList<BackgroundPart> parts)
@@ -191,6 +237,29 @@ public sealed class FeatureVm(Feature feature, Action changed, Func<Assessment?>
     }
     public string Look => Feature.State;
     public string Note { get => Feature.Note; set { if (Feature.Note == value) return; Feature.Note = value; Raise(); changed(); } }
+}
+
+/// <summary>One fault on the Faults tab. The state and the note are the user's to set.</summary>
+public sealed class FaultVm(Fault fault, Action changed) : Observable
+{
+    public Fault Fault { get; } = fault;
+    public static IReadOnlyList<string> StateNames { get; } = ModderLords.Foundry.Faults.States.Select(Name).ToList();
+    private static string Name(string state) => state.Length == 0 ? "" : char.ToUpperInvariant(state[0]) + state[1..];
+    public string Id => Fault.Id;
+    public string What => Fault.What;
+    public string Where => Fault.Where.Length > 0 ? Fault.Where : "not given";
+    public string File => Fault.File.Length > 0 ? Fault.File : "not given";
+    public string HowFound => Fault.HowFound switch { ModderLords.Foundry.Faults.Read => "By reading the code", ModderLords.Foundry.Faults.SeenInGame => "Seen in game", var other => other };
+    public string Test => Fault.Test.Length > 0 ? Fault.Test : "none given";
+    public string Label => $"State of {Fault.Id}";
+    public string State
+    {
+        get => Name(Fault.State);
+        set { var state = ModderLords.Foundry.Faults.States.FirstOrDefault(s => Name(s) == value); if (state == null || state == Fault.State) return; Fault.State = state; Raise(); Raise(nameof(Look)); changed(); }
+    }
+    /// <summary>The state as the file holds it, for the colour.</summary>
+    public string Look => Fault.State;
+    public string Note { get => Fault.Note; set { value ??= ""; if (Fault.Note == value) return; Fault.Note = value; Raise(); changed(); } }
 }
 
 /// <summary>One line of the Requested online tab.</summary>
@@ -310,7 +379,7 @@ public sealed class MainViewModel : Observable
     private string _askedNote = "Not checked yet";
     public string AskedNote { get => _askedNote; set => Set(ref _askedNote, value); }
     private int _modTab;
-    /// <summary>Which of a mod's own tabs is open: Summary, Status, Table, Board text.</summary>
+    /// <summary>Which of a mod's own tabs is open: Summary, Status, Table, Board text, Faults.</summary>
     public int ModTab { get => _modTab; set => Set(ref _modTab, value); }
     private readonly Board _board = new(new HttpClient());
     private bool _asking, _publishing;
@@ -466,9 +535,27 @@ public sealed class MainViewModel : Observable
     {
         var vm = new ModVm(status);
         vm.Changed += SaveEdits;
+        vm.FaultsChanged += SaveFaults;
         try { vm.Load(_store.LoadAssessment(status.Id), _store.LoadBackground(status.Id)); vm.BoardText = _store.LoadBoard(status.Id); vm.LoadFeatures(_store.LoadFeatures(status.Id)); }
         catch (InvalidDataException ex) { status.Attention = Attention.Failed; status.Note = ex.Message; }
+        // Outside the try above: a faults file that cannot be read says so on its own tab, and the mod still loads.
+        // usage.json is written by the chat and never read by the app, so a bad one cannot stop a mod either.
+        LoadFaults(vm);
         return vm;
+    }
+
+    /// <summary>Reads faults.json into the mod's Faults tab. A file that cannot be read becomes a line there.</summary>
+    private void LoadFaults(ModVm mod, string note = "")
+    {
+        try { mod.LoadFaults(_store.LoadFaults(mod.Status.Id), note); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { mod.FailFaults(ex.Message, note); }
+    }
+
+    private void SaveFaults(ModVm mod)
+    {
+        if (mod.FaultsProblem.Length > 0) return;   // never over a file that could not be read
+        try { _store.SaveFaults(mod.Status.Id, mod.FaultList); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Status = $"{mod.Title}: the faults were not saved. {ex.Message}"; }
     }
 
     private void BuildCards()
@@ -565,6 +652,7 @@ public sealed class MainViewModel : Observable
                 commit = await Task.Run(() => _ours.FetchAsync(mod.Status));
             }
             if (kind == RequestKind.Map) _store.KeepPrevious(mod.Status.Id);   // so the new table's rows can keep what the old ones had
+            else File.Delete(_store.FaultsReviewPath(mod.Status.Id));          // so an old second pass's faults are never taken for this one's
             var text = kind == RequestKind.Map ? Instructions.Map(_store, mod.Status, mod.Assessment) : Instructions.Review(_store, mod.Status, mod.Unseen,
                 mod.Assessment is { } a ? Checklist.Recheck(_store.LoadBackground(mod.Status.Id), a, Random.Shared) : []);
             var request = _requests.Send(mod.Status.Id, kind, text);
@@ -633,6 +721,10 @@ public sealed class MainViewModel : Observable
                 var unmatched = AssessmentCheck.Merge(assessment, review);
                 foreach (var c in unmatched) assessment.Risks.Add($"Second pass disagreed about {(c.Where.Length > 0 ? c.Where : c.Id)}: {c.Why}");
                 _store.Save(mod.Status.Id, assessment);
+                // The faults it found in our module. Whatever is wrong with that file, the second pass still stands.
+                var faults = _store.MergeFaultsReview(mod.Status.Id, expected: mod.HasOursRepo || mod.HasOursFolder);
+                LoadFaults(mod, faults ?? "");
+                if (faults != null) Status = $"{mod.Title}: {faults}";
             }
             mod.Load(assessment, _store.LoadBackground(mod.Status.Id));
             if (mod.Problems.Count > 0) throw new InvalidDataException($"The table is not complete ({mod.Problems.Count} problems).");
