@@ -138,7 +138,8 @@ a party waits for its commander.
 **Companions leading a party** (`PartyLeaders`, 1.17.2). A companion needs an estate or an indenture to lead a party. Bellum
 checks it as the clan screen makes the party or changes its leader, but Coop's patch on the same methods answers first and
 skips the rest, so the server made the party and Bellum disbanded it within the hour and left the companion a fugitive. The
-check now runs on the player's PC ahead of Coop's, names the companion and says what they need. Suite: `companion-party`.
+check now runs on the player's PC ahead of Coop's, names the companion and says what they need. In Coop the leader list does
+not grey such a companion out as Bellum means it to, so they can still be picked and are refused then. Suite: `companion-party`.
 
 **Terms in one's own civil war** (`Terms`, 1.17.0). The kingdom screen's peace button opens Bellum's choice of terms, and the
 server puts it to the player's council. A player whose house a saved feud holds on a side is told once per loaded campaign,
