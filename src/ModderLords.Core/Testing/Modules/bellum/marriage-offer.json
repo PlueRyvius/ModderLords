@@ -1,0 +1,24 @@
+{
+  // Lords' houses offer marriages to "the player" in Bellum, which on a server is nobody (Weddings).
+  "api": 2,
+  "name": "marriage-offer",
+  "mode": "coop",
+  "description": "A lord's house offers a player a marriage; the PC shows the server's terms, and the couple weds under them.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "args": { "heroName": "$me.heroName" } },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": "1000000" } },
+    { "id": "bellum.marriageOffer", "side": "server", "as": "offer", "timeoutSeconds": 120, "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.acceptMarriage", "side": "client:1", "timeoutSeconds": 90, "args": { "heroId": "$offer.value", "otherId": "$offer.other", "house": "$offer.house", "dowry": "$offer.dowry" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "2" } },
+    { "id": "bellum.married", "side": "server", "args": { "heroId": "$offer.other", "spouseId": "$offer.value", "expect": "yes" } },
+    { "id": "bellum.married", "side": "client:1", "args": { "heroId": "$offer.other", "spouseId": "$offer.value", "expect": "yes" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

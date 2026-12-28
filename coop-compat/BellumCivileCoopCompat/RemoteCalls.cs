@@ -83,6 +83,8 @@ namespace BellumCivileCoopCompat
             (B + "ClaimFeudBehavior", "TryWithdrawPlayerSupport"),
             (B + "ClaimFeudBehavior", "TryAbandonPlayerFeud"),
             (B + "ClaimFeudBehavior", "TrySurrenderPlayerFeud"),
+            // Terms chosen for one's own civil war or claim feud (Terms).
+            (B + "InternalPeaceSettlementBehavior", "Propose"),
             // Leaving a realm with one's lands: Bellum's war of independence.
             (B + "WarPeaceRevampBehavior", "TryStartPlayerLandedSecession"),
         };
@@ -241,15 +243,15 @@ namespace BellumCivileCoopCompat
             || type == typeof(bool) || type == typeof(bool?) || type == typeof(int) || type == typeof(float) || type == typeof(double) || type.IsEnum || type.Name == "FeudalTitleRecord" || type.Name == "FactionObject"
             || type.Name == "PlayerMotion" || type.Name == "CourtAgendaRecord" || type.Name == "FeudalTitleFormationCandidate" || type.Name == "ReleaseOffer" || type == typeof(PolicyObject);
 
-        private static string Encode(object value)
+        internal static string Encode(object value)
         {
             switch (value)
             {
                 case null:
                 case Delegate _: return "~";   // a screen's callback stays on this PC
                 case CampaignTime _: return "y:";   // the end of a realm's court term: the server reads its own
-                case Clan clan: return ReferenceEquals(clan, Clan.PlayerClan) ? "@clan" : "c:" + clan.StringId + "|" + clan.Leader?.Name;
-                case Hero hero: return ReferenceEquals(hero, Hero.MainHero) ? "@hero" : "h:" + hero.StringId + "|" + hero.Name;
+                case Clan clan: return ReferenceEquals(clan, Clan.PlayerClan) ? "@clan" : "c:" + clan.StringId + "|" + Names.Plain(clan.Leader);
+                case Hero hero: return ReferenceEquals(hero, Hero.MainHero) ? "@hero" : "h:" + hero.StringId + "|" + Names.Plain(hero);
                 case Kingdom kingdom: return "k:" + kingdom.StringId + "|" + kingdom.Name;
                 case PolicyObject policy: return "o:" + policy.StringId;
                 case Settlement settlement: return "s:" + settlement.StringId;
@@ -308,7 +310,7 @@ namespace BellumCivileCoopCompat
 
         // Decoded inside the player's scope: a mandate and a motion are what Bellum offers that player now. A motion is found
         // among those offered for the record or realm decoded before it.
-        private static object Decode(string token, Type type, Hero sender, object[] earlier = null)
+        internal static object Decode(string token, Type type, Hero sender, object[] earlier = null)
         {
             if (token == "~") return null;
             if (token == "@clan") return sender.Clan;
@@ -318,8 +320,8 @@ namespace BellumCivileCoopCompat
             string Name() => body.IndexOf('|') >= 0 ? body.Substring(body.IndexOf('|') + 1) : "";
             switch (token[0])
             {
-                case 'c': return Clan.All.FirstOrDefault(c => c?.StringId == Id()) ?? Clan.All.FirstOrDefault(c => Name().Length > 0 && c.Leader?.Name?.ToString() == Name());
-                case 'h': return Hero.FindFirst(h => h.StringId == Id()) ?? Hero.AllAliveHeroes.FirstOrDefault(h => Name().Length > 0 && h.Name?.ToString() == Name());
+                case 'c': return Clan.All.FirstOrDefault(c => c?.StringId == Id()) ?? Clan.All.FirstOrDefault(c => Name().Length > 0 && Names.Plain(c?.Leader) == Name());
+                case 'h': return Hero.FindFirst(h => h.StringId == Id()) ?? Hero.AllAliveHeroes.FirstOrDefault(h => Name().Length > 0 && Names.Plain(h) == Name());
                 case 'k': return Kingdom.All.FirstOrDefault(k => k?.StringId == Id()) ?? Kingdom.All.FirstOrDefault(k => Name().Length > 0 && k.Name?.ToString() == Name());
                 case 's': return Settlement.Find(body);
                 case 'x': return body;

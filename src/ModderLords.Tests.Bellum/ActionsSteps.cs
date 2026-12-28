@@ -141,7 +141,7 @@ public static class ActionsSteps
         var recent = FindType("BellumCivileCoopCompat.Agency")?.GetProperty("Recent", Any) ?? throw new StepFailedException("the compat module has no Agency");
         string? seen = null;
         yield return ctx.Until(() => (seen = (recent.GetValue(null) as List<string> ?? new List<string>())
-                .FirstOrDefault(r => r.StartsWith("notice ") && r.IndexOf(ctx.Arg("contains"), StringComparison.OrdinalIgnoreCase) >= 0)) != null,
+                .FirstOrDefault(r => (r.StartsWith("notice ") || r.StartsWith("news ")) && r.IndexOf(ctx.Arg("contains"), StringComparison.OrdinalIgnoreCase) >= 0)) != null,
             $"a notice with '{ctx.Arg("contains")}'", TimeSpan.FromSeconds(ctx.ArgInt("timeoutSeconds", 60)));
         ctx.Log(seen!);
         ctx.Report("value", seen!);

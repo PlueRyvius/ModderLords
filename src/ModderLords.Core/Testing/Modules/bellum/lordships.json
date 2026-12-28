@@ -1,0 +1,22 @@
+{
+  // Bellum keeps a lord's household for them: it grants their free villages to companions. A player's were granted too.
+  "api": 2,
+  "name": "lordships",
+  "mode": "coop",
+  "description": "A player with a castle and a companion passes some days: Bellum grants none of their villages.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.joinKingdom", "side": "server", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.giveFief", "side": "server", "as": "fief", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.hireCompanion", "side": "server", "as": "friend", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "3" } },
+    { "id": "bellum.lordship", "side": "server", "args": { "heroId": "$friend.value", "expect": "none" } },
+    { "id": "bellum.lordship", "side": "client:1", "args": { "heroId": "$friend.value", "expect": "none" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

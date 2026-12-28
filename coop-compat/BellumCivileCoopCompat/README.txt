@@ -1,4 +1,4 @@
-Bellum Civile Coop Compat v1.16.0 (by ModderLords)
+Bellum Civile Coop Compat v1.17.0 (by ModderLords)
 
 Makes Bellum Civile work in Bannerlord Coop.
 
@@ -74,6 +74,16 @@ You still play Bellum
 - You vote on Bellum's own realm decisions (a defensive pact's call, a
   voluntary pact, a mandate reform, a privy council appointment) like any
   other kingdom decision.
+- Bellum's news about your realm and house (elections, titles, pacts, feuds,
+  wars, hostages) reaches you, in the server's language.
+- Your household is yours: Bellum doesn't grant out your villages or hire
+  commanders with your gold. It asks you when an indenture runs out or a
+  party needs a commander.
+- In a civil war of your own realm, the peace button opens Bellum's choice
+  of terms, and your council votes on them.
+- Lords' houses offer marriages to you and your family, with Bellum's terms.
+- If you die and your heir is a child, you choose a regent and play on as
+  them. When the heir comes of age you are asked whether to hand over.
 - In conversation: grant or take back estates, retainers' indentures,
   returning an estate to your liege, releasing a client kingdom, lobbying
   or bribing a lord for a vote, buying a house into or out of a rebel

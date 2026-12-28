@@ -30,6 +30,10 @@ namespace BellumCivileCoopCompat
             public MethodInfo Target;
             public Prompts.Site Site;
             public DateTime Next;
+            /// <summary>Around a run for one player: Bellum's own marks as they are for them. Null: not now.</summary>
+            public Func<object, Hero, Prompts.Site, IDisposable> Around;
+            /// <summary>For a list question nobody answers, instead of the fallback.</summary>
+            public Action Unanswered;
         }
 
         private static readonly List<Poller> All = new List<Poller>
@@ -37,7 +41,8 @@ namespace BellumCivileCoopCompat
             new Poller { Type = B + "CourtAgendaBehavior", Method = "ProcessPlayerInquiry", Fallback = Prompts.Fallback.No, What = "court business awaiting the player" },
             new Poller { Type = B + "SuccessionChallengeBehavior", Method = "ProcessChallengeInquiry", Fallback = Prompts.Fallback.No, What = "a succession challenge's pledge" },
             new Poller { Type = B + "FeudalClaimFabricationBehavior", Method = "OnTick", Fallback = Prompts.Fallback.Yes, What = "a claim fabrication's news" },
-            new Poller { Type = B + "LordshipBehavior", Method = "OnTick", Fallback = Prompts.Fallback.Yes, What = "a lordship's question" },
+            new Poller { Type = B + "LordshipBehavior", Method = "OnTick", Fallback = Prompts.Fallback.No, What = Lordships.What,
+                Around = Lordships.Asking, Unanswered = Lordships.Unanswered },
         };
 
         public static double EverySeconds = 2;
@@ -62,6 +67,7 @@ namespace BellumCivileCoopCompat
                 }
                 poller.Target = method;
                 poller.Site = new Prompts.Site("", "", null, poller.Fallback, poller.What);
+                if (poller.Unanswered != null) poller.Site.Unanswered = (_, __) => poller.Unanswered();
                 ByMethod[method] = poller;
                 harmony.Patch(method, postfix: new HarmonyMethod(typeof(Pollers), nameof(Postfix)), transpiler: new HarmonyMethod(typeof(Pollers), nameof(Transpiler)));
             }
@@ -155,8 +161,11 @@ namespace BellumCivileCoopCompat
             {
                 // A float argument is the tick's time step: a long one, so a poller that waits between checks checks now.
                 var args = poller.Target.GetParameters().Select(p => (object)1000f).ToArray();
+                var around = poller.Around?.Invoke(__instance, hero, poller.Site);
+                if (poller.Around != null && around == null) continue;
                 _runs++;
-                Prompts.InFrame(hero, poller.Site, () => poller.Target.Invoke(__instance, args));
+                try { Prompts.InFrame(hero, poller.Site, () => poller.Target.Invoke(__instance, args)); }
+                finally { around?.Dispose(); }
             }
         }
     }

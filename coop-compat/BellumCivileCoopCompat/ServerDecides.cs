@@ -59,7 +59,7 @@ namespace BellumCivileCoopCompat
                 "Tick", "MaintainClaimObjectives", "MaintainDynasticObjectives", "MaintainProtectionOffers", "MaintainRallies",
                 "MaintainTitleGrants", "MaintainTradeObjectives", "ProcessPlayerInquiry",
             },
-            [B + "CrownAccessionBehavior"] = new[] { "ResumePending", "ProcessPlayerCrownDepartures" },
+            [B + "CrownAccessionBehavior"] = new[] { "ResumePending", "ProcessPlayerCrownDepartures", "OnPlayerChanged" },
             [B + "DefensivePactAiBehavior"] = new[] { "OnDailyTick" },
             [B + "DefensivePactBehavior"] = new[]
                 { "MaintainMemberships", "PruneCompletedPacts", "RecoverJoinVotes", "ProcessPendingCalls", "ProcessPlayerNotice" },

@@ -70,6 +70,13 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.IdeologyBehavior::BeginCourtTerm",
             // Whose forging setback waits for their answer (Pollers puts the letter to them).
             "BellumCivile.Behaviors.FeudalClaimFabricationBehavior::OnDailyTick",
+            // Whose members are heirs only by marrying one (Weddings).
+            "BellumCivile.Behaviors.DynasticHeirBehavior::CalculateBestDynasticHeirForKingdom",
+            "BellumCivile.Behaviors.DynasticHeirBehavior::ResolveDynasticSuccessionCandidate",
+            // Whose regency Bellum keeps up as a player's, not as a lord's (Regencies).
+            "BellumCivile.Behaviors.RegencyBehavior::ValidateRegencies",
+            // Whose heir takes over only when their player says so: a lord's does the moment they are grown.
+            "BellumCivile.Behaviors.RegencyBehavior::OnHeroComesOfAge",
             // Whose councillors keep the work their ruler set.
             "BellumCivile.Behaviors.PrivyCouncilBehavior::TryReviewAiAssignment",
         };
@@ -107,15 +114,41 @@ namespace BellumCivileCoopCompat
         };
 
         /// <summary>
-        /// Tests left as Bellum wrote them. Whether a clan's household follows Bellum's lordship rules: its callers then tell
-        /// the player apart by Clan.PlayerClan alone, so on the server a player's vacant villages would be granted out each
-        /// day, commanders hired with their gold, and companions without an estate or indenture retired from command. While
-        /// the server acts for a player (AsPlayer) their household is supported, so their own grants still work.
+        /// Bellum's upkeep of a household (Lordships): who holds the villages, commands the parties and governs. A lord's is
+        /// run for them, a player's is theirs. Every player test in these is rewritten, also those in their lambdas and local
+        /// functions. All are required: with one missing, a player's villages are granted out or their gold spent on hires.
+        /// </summary>
+        public static readonly HashSet<string> Household = new HashSet<string>
+        {
+            Lordship + "OnLoaded", Lordship + "CheckAppointment", Lordship + "OnClanDay", Lordship + "Maintain",
+            Lordship + "MaintainCommandTransfers", Lordship + "MaintainIndentures", Lordship + "CanHireNpcCommander",
+            "BellumCivile.LordshipEligibility::Permitted",
+            "BellumCivile.Patches.LordshipAppointmentPatches::BeforeSpawn",
+            "BellumCivile.Patches.LordshipAppointmentPatches::BeforeGovernor",
+            "BellumCivile.Patches.LordshipAppointmentPatches::BetterCommander",
+        };
+
+        private const string Lordship = "BellumCivile.Behaviors.LordshipBehavior::";
+
+        /// <summary>
+        /// Tests left as Bellum wrote them. Whether a clan's household follows Bellum's lordship rules: Marriages answers yes
+        /// for every player's house on the server, and Household keeps its upkeep in the player's own hands.
         /// </summary>
         public static readonly HashSet<string> Kept = new HashSet<string>
         {
             "BellumCivile.HouseholdMembership::Supports",
         };
+
+        /// <summary>"Type::Method", with a lambda or local function under the method it was written in.</summary>
+        private static string Written(MethodBase method)
+        {
+            var type = method.DeclaringType;
+            var name = method.Name;
+            var end = name.StartsWith("<", StringComparison.Ordinal) ? name.IndexOf('>') : -1;
+            if (end > 1) name = name.Substring(1, end - 1);
+            while (type?.DeclaringType != null && type.Name.StartsWith("<", StringComparison.Ordinal)) type = type.DeclaringType;
+            return type?.FullName + "::" + name;
+        }
 
         private static bool Asked(string name) => Always.Contains(name) || Later.Contains(name);
 
@@ -142,6 +175,7 @@ namespace BellumCivileCoopCompat
             foreach (var method in Candidates(bellum))
             {
                 var name = method.DeclaringType.FullName + "::" + method.Name;
+                if (Household.Contains(Written(method))) name = Written(method);
                 if (Kept.Contains(name)) continue;
                 try
                 {
@@ -151,7 +185,7 @@ namespace BellumCivileCoopCompat
                 }
                 catch (Exception ex) { trouble.Add(name + " could not be patched (" + ex.GetBaseException().Message + ")"); }
             }
-            trouble.AddRange(Required.Concat(Always).Where(r => !Rewritten.ContainsKey(r)).Select(r => r.Substring(r.LastIndexOf('.') + 1) + " not found"));
+            trouble.AddRange(Required.Concat(Always).Concat(Household).Where(r => !Rewritten.ContainsKey(r)).Select(r => r.Substring(r.LastIndexOf('.') + 1) + " not found"));
             SubModule.Log("Player houses: players' clans are noble houses to Bellum (" + Rewritten.Count + " methods, " + Rewritten.Values.Sum() + " tests).");
             if (trouble.Count > 0)
                 SubModule.Log("Player houses: " + string.Join("; ", trouble) + ".");
@@ -177,7 +211,7 @@ namespace BellumCivileCoopCompat
                     byte[] il;
                     try { il = method.GetMethodBody()?.GetILAsByteArray(); }
                     catch { continue; }
-                    if (il != null && (Asked(type.FullName + "::" + method.Name) || Calls(bellum.ManifestModule, il, calls)))
+                    if (il != null && (Asked(type.FullName + "::" + method.Name) || Household.Contains(Written(method)) || Calls(bellum.ManifestModule, il, calls)))
                         yield return method;
                 }
             }
@@ -211,7 +245,7 @@ namespace BellumCivileCoopCompat
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
         {
             var name = __originalMethod.DeclaringType.FullName + "::" + __originalMethod.Name;
-            var whole = Whole.Contains(name) || Asked(name);
+            var whole = Whole.Contains(name) || Asked(name) || Household.Contains(Written(__originalMethod));
             var list = instructions.ToList();
             for (var i = 0; i + 1 < list.Count; i++)
             {

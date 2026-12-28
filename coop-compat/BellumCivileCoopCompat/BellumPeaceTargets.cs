@@ -9,6 +9,8 @@ namespace BellumCivileCoopCompat
         No,
         /// <summary>A Harmony prefix of Bellum's that would replace a vanilla peace step: answers "run the original".</summary>
         RunOriginal,
+        /// <summary>The same, except where the war is a civil war or claim feud: there Bellum's own code runs.</summary>
+        RunOriginalUnlessInternal,
         /// <summary>A Harmony postfix of Bellum's that would retire a vanilla peace vote: does nothing.</summary>
         Nothing,
     }
@@ -120,7 +122,7 @@ namespace BellumCivileCoopCompat
             new Target("BellumCivile.UI.Parley.PeaceParleyInterface", "Show", BellumPeaceAnswer.No),
             new Target(Patches + "PeaceParleyDecisionRedirector", "TryQueueAndRetire", BellumPeaceAnswer.No),
 
-            new Target(Patches + "KingdomDiplomacyPeaceParleyPatch", "Prefix", BellumPeaceAnswer.RunOriginal),
+            new Target(Patches + "KingdomDiplomacyPeaceParleyPatch", "Prefix", BellumPeaceAnswer.RunOriginalUnlessInternal),
             new Target(Patches + "RulerPeaceOfferParleyPatch", "Prefix", BellumPeaceAnswer.RunOriginal),
             new Target(Patches + "KingdomPeaceVoteNotificationParleyPatch", "Prefix", BellumPeaceAnswer.RunOriginal),
             new Target(Patches + "KingdomPeaceDecisionScreenFallbackPatch", "Prefix", BellumPeaceAnswer.RunOriginal),

@@ -14,6 +14,7 @@
     { "id": "bellum.makeRuler", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
     { "id": "bellum.clanState", "side": "server", "as": "mine", "args": { "heroName": "$me.heroName" } },
     { "id": "bellum.addVassals", "side": "server", "args": { "kingdom": "$realm.value", "count": "3" } },
+    { "id": "bellum.liftGrace", "side": "server", "args": { "kingdom": "$realm.value" } },
     { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
     { "id": "bellum.enemies", "side": "server", "as": "wars", "args": { "kingdom": "$realm.value" } },
     { "id": "bellum.ultimatum", "side": "server", "args": { "kingdom": "$realm.value" } },

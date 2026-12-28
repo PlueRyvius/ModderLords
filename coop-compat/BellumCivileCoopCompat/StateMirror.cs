@@ -49,15 +49,41 @@ namespace BellumCivileCoopCompat
             "BellumCivile.Behaviors.DefensivePactThreatBehavior",
             "BellumCivile.Behaviors.DefensivePactBehavior",
             "BellumCivile.Behaviors.VoluntaryPactProposalBehavior",
+            // Feudal service and titles drifting to another realm, on the Hierarchy screen.
+            "BellumCivile.Behaviors.FeudalServiceBehavior",
+            "BellumCivile.Behaviors.FeudalDeJureDriftBehavior",
+            // How wars and feuds stand, and who still wants them: the Diplomacy and Factions tabs.
+            "BellumCivile.Behaviors.WarScoreBehavior",
+            "BellumCivile.Behaviors.WarPeaceRevampBehavior",
+            "BellumCivile.Behaviors.ClaimFeudWarBehavior",
+            "BellumCivile.Behaviors.ForeignTreatyBehavior",
+            // Heirs, regents and crowns: the Succession tab.
+            "BellumCivile.Behaviors.RegencyBehavior",
+            "BellumCivile.Behaviors.DynasticHeirBehavior",
+            "BellumCivile.Behaviors.HereditaryLoyaltyBehavior",
+            "BellumCivile.Behaviors.CrownAccessionBehavior",
         };
 
-        /// <summary>Saved values that stay on the server: open pact votes reach players as kingdom decisions (DecisionSync), and a second copy would never close.</summary>
-        private static readonly HashSet<string> Omitted = new HashSet<string> { "BellumCivile_DefensivePactJoinVotes" };
+        /// <summary>State that is not a whole behaviour's: what the server writes for one player, and what their PC does with it.</summary>
+        private static readonly Dictionary<string, (Func<Hero, byte[]> Write, Action<byte[]> Read)> Extras =
+            new Dictionary<string, (Func<Hero, byte[]>, Action<byte[]>)> { ["relations"] = (Relations.Write, Relations.Read) };
+
+        /// <summary>
+        /// Saved values that stay on the server: open pact votes and treaty proposals reach players as kingdom decisions
+        /// (DecisionSync), and a second copy would never close. Work Bellum has queued for its own ticks is the server's.
+        /// </summary>
+        private static readonly HashSet<string> Omitted = new HashSet<string>
+        {
+            "BellumCivile_DefensivePactJoinVotes", "BellumCivile_ForeignTreaty_Proposals", "BellumCivile_ForeignTreaty_RebelResolutions",
+            "BellumCivile_WarPeaceRevamp_PendingVanillaSecessions",
+        };
 
         /// <summary>What a behaviour works out on this PC itself and would drop when it loads: put back after the server's state.</summary>
         private static readonly Dictionary<string, string[]> OwnFields = new Dictionary<string, string[]>
         {
             ["DefensivePactBehavior"] = new[] { "_frontiers", "_frontierRealms", "_frontierDiscoveryDue", "_frontierLastDay", "_frontierNextDiscoveryDay" },
+            // An abdicating or parting ruler's letter, open on this PC.
+            ["CrownAccessionBehavior"] = new[] { "_activeCrownDeparture", "_activeCrownDepartureLetter", "_crownDeparturePostLoadTicks" },
         };
 
         private const int Chunk = 24 * 1024;
@@ -134,17 +160,20 @@ namespace BellumCivileCoopCompat
         private static void SendAll(Hero hero)
         {
             EndedRealms.SendTo(hero);
-            foreach (var name in Behaviours)
+            foreach (var name in Behaviours.Concat(Extras.Keys))
             {
-                var behaviour = Behaviour(name);
-                if (behaviour == null) continue;
                 byte[] bytes;
-                try { bytes = Encode(behaviour); }
+                try
+                {
+                    if (Extras.TryGetValue(name, out var extra)) bytes = extra.Write(hero);
+                    else bytes = Behaviour(name) is CampaignBehaviorBase behaviour ? Encode(behaviour) : null;
+                }
                 catch (Exception ex)
                 {
                     SubModule.Log("State: could not read " + Short(name) + " for players: " + ex.GetBaseException().Message);
                     continue;
                 }
+                if (bytes == null) continue;
                 var text = Convert.ToBase64String(bytes);
                 var count = (text.Length + Chunk - 1) / Chunk;
                 var revision = (++_revision).ToString();
@@ -152,7 +181,7 @@ namespace BellumCivileCoopCompat
                 for (var i = 0; i < count; i++)
                     if (Agency.ToPlayer(hero, "state", name, revision, i.ToString(), count.ToString(), text.Substring(i * Chunk, Math.Min(Chunk, text.Length - i * Chunk))))
                         delivered++;
-                if (_sent < 12)
+                if (_sent < Behaviours.Length + Extras.Count)
                     SubModule.Log("State: sent " + Short(name) + " to " + hero.StringId + " (" + bytes.Length + " bytes, " + delivered + " of " + count + " parts).");
                 _sent++;
                 lock (Applied) Applied[name] = _revision;
@@ -172,12 +201,15 @@ namespace BellumCivileCoopCompat
             Assembling.Remove(key);
             foreach (var stale in Assembling.Keys.Where(k => k.StartsWith(args[0] + "#")).ToList())
                 Assembling.Remove(stale);
-            var behaviour = Behaviour(args[0]);
-            if (behaviour == null) return;
+            var special = Extras.TryGetValue(args[0], out var extra);
+            var behaviour = special ? null : Behaviour(args[0]);
+            if (behaviour == null && !special) return;
             try
             {
-                Decode(behaviour, Convert.FromBase64String(string.Concat(parts)));
-                if (_applied < 12) SubModule.Log("State: applied the server's " + Short(args[0]) + " (revision " + args[1] + ").");
+                var bytes = Convert.FromBase64String(string.Concat(parts));
+                if (special) extra.Read(bytes);
+                else Decode(behaviour, bytes);
+                if (_applied < Behaviours.Length + Extras.Count) SubModule.Log("State: applied the server's " + Short(args[0]) + " (revision " + args[1] + ").");
                 _applied++;
                 lock (Applied) Applied[args[0]] = int.Parse(args[1]);
             }
@@ -270,7 +302,15 @@ namespace BellumCivileCoopCompat
             // Last: Bellum's own rebuild of its indexes drops these too.
             if (own != null)
                 foreach (var kv in own) kv.Key.SetValue(behaviour, kv.Value);
+            // What its screens remember is kept until this changes.
+            var revision = AccessTools.Field(behaviour.GetType(), "_runtimeRevision");
+            if (revision?.FieldType == typeof(int)) revision.SetValue(behaviour, (int)revision.GetValue(behaviour) + 1);
+            // Titled names are remembered for half a minute.
+            _names = _names ?? AccessTools.Method(AccessTools.TypeByName("BellumCivile.Patches.FeudalTitleHeroNamePatch"), "InvalidateCache");
+            _names?.Invoke(null, null);
         }
+
+        private static MethodInfo _names;
 
         // A list of its own: Bellum empties the one it has when it loads.
         private static object CopyOf(object value) => value is System.Collections.IDictionary map ? Activator.CreateInstance(value.GetType(), map) : value;
@@ -314,7 +354,7 @@ namespace BellumCivileCoopCompat
                 if (!Coop.OnServer) return;
                 foreach (var hero in Hero.AllAliveHeroes.Where(Coop.IsPlayerHero))
                 {
-                    var name = hero.Name?.ToString() ?? "";
+                    var name = Names.Plain(hero);
                     if (name.Length == 0) continue;
                     _playerHeroes[hero.StringId] = name;
                     if (hero.Clan != null && hero.Clan.Leader == hero) _playerClans[hero.Clan.StringId] = name;
@@ -357,7 +397,7 @@ namespace BellumCivileCoopCompat
                 if (value is MBObjectBase game)
                 {
                     w.Write((byte)Tag.GameObject); WriteType(w, type); w.Write(game.StringId ?? "");
-                    w.Write(game is Hero h ? h.Name?.ToString() ?? "" : game is Clan c ? c.Leader?.Name?.ToString() ?? "" : "");
+                    w.Write(game is Hero h ? Names.Plain(h) : game is Clan c ? Names.Plain(c.Leader) : "");
                     return;
                 }
                 if (!type.IsValueType)
@@ -421,14 +461,14 @@ namespace BellumCivileCoopCompat
                     case Tag.PlayerClanId:
                     {
                         var id = r.ReadString(); var name = r.ReadString();
-                        return (Clan.All.FirstOrDefault(c => c?.StringId == id && c.Leader?.Name?.ToString() == name)
-                                ?? Clan.All.FirstOrDefault(c => c?.Leader?.Name?.ToString() == name))?.StringId ?? id;
+                        return (Clan.All.FirstOrDefault(c => c?.StringId == id && Names.Plain(c.Leader) == name)
+                                ?? Clan.All.FirstOrDefault(c => Names.Plain(c?.Leader) == name))?.StringId ?? id;
                     }
                     case Tag.PlayerHeroId:
                     {
                         var id = r.ReadString(); var name = r.ReadString();
-                        return (Hero.FindFirst(h => h.StringId == id && h.Name?.ToString() == name)
-                                ?? Hero.AllAliveHeroes.FirstOrDefault(h => h.Name?.ToString() == name))?.StringId ?? id;
+                        return (Hero.FindFirst(h => h.StringId == id && Names.Plain(h) == name)
+                                ?? Hero.AllAliveHeroes.FirstOrDefault(h => Names.Plain(h) == name))?.StringId ?? id;
                     }
                     case Tag.Byte: return r.ReadByte();
                     case Tag.Short: return r.ReadInt16();
@@ -600,9 +640,9 @@ namespace BellumCivileCoopCompat
                 }
                 if (found != null || name.Length == 0) return found;
                 if (typeof(Hero).IsAssignableFrom(type))
-                    return Hero.AllAliveHeroes.Concat(Hero.DeadOrDisabledHeroes).FirstOrDefault(h => h.Name?.ToString() == name);
+                    return Hero.AllAliveHeroes.Concat(Hero.DeadOrDisabledHeroes).FirstOrDefault(h => Names.Plain(h) == name);
                 if (typeof(Clan).IsAssignableFrom(type))
-                    return Clan.All.FirstOrDefault(c => c.Leader?.Name?.ToString() == name);
+                    return Clan.All.FirstOrDefault(c => Names.Plain(c.Leader) == name);
                 return null;
             }
 

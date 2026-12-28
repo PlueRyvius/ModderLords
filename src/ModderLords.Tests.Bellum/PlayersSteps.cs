@@ -138,6 +138,12 @@ public static class PlayersSteps
         var start = cheats.GetMethod("StartRebellion", Any) ?? throw new StepFailedException("Bellum has no StartRebellion");
         var answer = start.Invoke(null, new object[] { new List<string> { kingdom.StringId, ctx.Arg("type", "Abdication") } }) as string;
         ctx.Log($"ultimatum to {kingdom.StringId}: {answer}");
+        // The command says "Success!" whether or not Bellum let the faction press its demand: ask the faction.
+        var manager = Behavior("BellumCivile.Behaviors.FactionManagerBehavior")!;
+        var formed = (manager.GetType().GetMethods(Any).First(m => m.Name == "GetFactionsInKingdom" && m.GetParameters().Length == 1).Invoke(manager, new object[] { kingdom }) as System.Collections.IEnumerable)!
+            .Cast<object>().Where(f => f.GetType().GetProperty("Type", Any)?.GetValue(f)?.ToString() == ctx.Arg("type", "Abdication")).ToList();
+        foreach (var f in formed)
+            ctx.Log("held back: " + (f.GetType().GetField("_lastUltimatumPreflightFailure", Any)?.GetValue(f) ?? "no"));
         yield return ctx.Delay(TimeSpan.FromSeconds(5));
         ctx.Report("value", answer ?? "");
     }

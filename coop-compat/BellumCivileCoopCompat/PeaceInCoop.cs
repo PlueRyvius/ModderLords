@@ -59,7 +59,7 @@ namespace BellumCivileCoopCompat
             answer == BellumPeaceAnswer.Nothing ? method.ReturnType == typeof(void) : method.ReturnType == typeof(bool);
 
         private static string PrefixFor(BellumPeaceAnswer answer) =>
-            answer == BellumPeaceAnswer.No ? nameof(No) : answer == BellumPeaceAnswer.RunOriginal ? nameof(RunOriginal) : nameof(Nothing);
+            answer == BellumPeaceAnswer.No ? nameof(No) : answer == BellumPeaceAnswer.RunOriginalUnlessInternal ? nameof(RunOriginalUnlessInternal) : answer == BellumPeaceAnswer.RunOriginal ? nameof(RunOriginal) : nameof(Nothing);
 
         private static string Short(BellumPeaceTargets.Target target) => target.Type.Substring(target.Type.LastIndexOf('.') + 1) + "." + target.Method;
 
@@ -86,6 +86,12 @@ namespace BellumCivileCoopCompat
             _answered++;
             return false;
         }
+
+        // The kingdom screen's peace button (KingdomDiplomacyVM, the war's KingdomWarItemVM). A civil war or claim feud ends
+        // by terms, not by treaty: there Bellum's own choice of terms opens (Terms).
+        private static bool RunOriginalUnlessInternal(object __1, ref bool __result) =>
+            InternalPeace.IsInternal(News.Get(__1, "Faction1") as TaleWorlds.CampaignSystem.Kingdom, News.Get(__1, "Faction2") as TaleWorlds.CampaignSystem.Kingdom)
+            || RunOriginal(ref __result);
 
         private static bool Nothing()
         {
