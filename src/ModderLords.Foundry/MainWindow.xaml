@@ -292,7 +292,7 @@
                                         <DockPanel DockPanel.Dock="Top" Visibility="{Binding HasFeatures, Converter={StaticResource Show}}">
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                                 <TextBlock Style="{StaticResource Muted}" Text="{Binding Mod.Published}" VerticalAlignment="Center" Margin="12,0,10,0" />
-                                                <Button Content="Publish status" Command="{Binding PublishStatus}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" ToolTip="Sends the feature list to the donation board: each name, its state and its note. Nothing else is sent." />
+                                                <Button Content="Publish status" Command="{Binding PublishStatus}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" ToolTip="Sends the feature list to the donation board: each name, its state, its note and how much it counts by importance. Nothing else is sent." />
                                             </StackPanel>
                                             <StackPanel>
                                                 <TextBlock TextWrapping="Wrap"><Run Text="{Binding ProgressTitle, Mode=OneWay}" FontSize="20" /><Run Text="  " /><Run Text="{Binding ProgressRest, Mode=OneWay}" Foreground="{DynamicResource MutedForeground}" /></TextBlock>

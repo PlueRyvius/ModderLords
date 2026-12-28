@@ -331,6 +331,7 @@ public static class Instructions
 
         - A feature is something a player would notice working or not working: "Settings follow the host", not a
           piece of plumbing. Aim for six to fifteen, each a few words (at most {{Feature.MaxLabel}} characters).
+          The board takes at most {{Feature.Max}} features; go past fifteen only for a mod too big for that.
         - `rows` are the ids of the table's rows it stands for, as each row's `id` gives them. Every row that needs
           something done goes in exactly one feature; rows that need nothing are left out.
         - `state` is `not_started`, or `off` for a feature the table says would be turned off or can't be done yet,

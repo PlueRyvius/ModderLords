@@ -62,13 +62,28 @@ A row also has these fields. All are optional, and a table without them means wh
 
 | Field | Values | Used for |
 |---|---|---|
-| `weight` | `minor`, `normal`, `major`; empty or `null` means normal | Recorded only. Nothing counts by it yet |
+| `weight` | `minor`, `normal`, `major`; empty or `null` means normal | How much the row counts on the Status tab and the board. See [Counting by importance](#counting-by-importance) |
 | `ours`, `oursNote` | `built`, `partly` or empty; a note | What our own module does about the row, by reading. See [Our own module](#our-own-module) |
 | `suites` | A list of in-game test suites | Recorded only. Nothing in the app sets them yet |
 
 `weight` is `major` when a player loses something, is acted on without being asked, or the server cannot run. It is
 `minor` when only a notice, a label or a log is affected. Anything else is `normal`. The map and the second pass are
 asked for it on every row.
+
+#### Counting by importance
+
+A `minor` row counts 0.5, a `normal` one 1 and a `major` one 3. Empty, `null` and a row the table no longer has count
+as normal. A feature's count is its rows' weights added up, rounded up and never below 1 (`Feature.Count`). A table
+with no weights therefore gives every feature its plain number of rows, and shows the numbers it always did.
+
+- **Status tab.** The heading gives both: "160 of 510 rows, 31% by importance". The rows are plain rows. The
+  percentage is the working features' counts over all features' counts, and the bar follows it, as the board's bar
+  does. It never says 0% once something works, or 100% while something is left. Each feature shows its rows, and
+  "counts as N by importance" only when that differs from its rows.
+- **The board.** `Feature.ForBoard` sends the weighted count, so the board's bar and percentage are by importance.
+- **The limit.** The board reads a count of 1000 or more as 1. `Feature.Problems` refuses to publish a feature whose
+  count would reach 1000, and says to split it.
+- **Sizes.** The size bands stay on plain row counts.
 
 `weight` and `ours` are read without regard to case and saved in lower case. A value the Foundry does not know is a
 problem with the table, like a row with no known pattern.
@@ -268,7 +283,9 @@ from the finished table only:
 
 - `board.json`: what the mod does, why it is its size, the work in numbers and what may be switched off in Coop.
 - `features.json`: the table's rows grouped under names a player would use, such as "Settings follow the host". Rows
-  that need nothing done are left out. Each feature's `rows` holds row ids:
+  that need nothing done are left out. The instructions ask for six to fifteen; the board takes at most 60
+  (`Feature.Max`, and `FEATURES.max` in the worker), and more than that is refused before publishing. Each feature's
+  `rows` holds row ids:
 
   ```json
   [ { "label": "Settings follow the host", "rows": ["R8", "R4", "R21"], "state": "not_started", "note": "" } ]
@@ -285,7 +302,8 @@ people's patches. Writing them does not change the mod's step or your decision.
 **Board text** shows the text in a box you can edit. **Accept and publish** checks it against the board's limits
 (`BoardText.Problems`), saves it and sends it to the board with the mod's size, and the feature list when there is one.
 **Status** lists the features; you set each one to Not started, In progress, Working, Off in Coop or Blocked, with an
-optional public note, and **Publish status** sends that list alone. Asking for the board text again keeps the states
+optional public note, and **Publish status** sends that list alone: each name, its state, its note and its count by
+importance. Asking for the board text again keeps the states
 you set.
 
 The board finds the mod by **the mod's page** (its Nexus or Workshop link), else by name. A mod the board does not

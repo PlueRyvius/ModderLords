@@ -80,7 +80,8 @@ public sealed class BoardLinkTests : IDisposable
     public async Task Publishing_sends_only_what_it_was_given()
     {
         var link = Link(_ => Json("""{ "id": 7, "status": "hidden", "created": true }"""));
-        var features = Feature.ForBoard([new() { Label = " Guard parties ", Rows = ["R1", "R4", "R9"], State = Feature.Off, Note = "Not tested yet" }, new() { Label = "Settings", Rows = ["R2"] }]);
+        var features = Feature.ForBoard([new() { Label = " Guard parties ", Rows = ["R1", "R4", "R9"], State = Feature.Off, Note = "Not tested yet" }, new() { Label = "Settings", Rows = ["R2"] }],
+            [new() { Id = "R1", Weight = "major" }, new() { Id = "R4", Weight = "minor" }, new() { Id = "R9" }, new() { Id = "R2", Weight = "minor" }]);
         var result = await link.PublishAsync("Proven Steel", Nexus, "large", """{ "why": "Because." }""", features);
         Assert.Equal((true, true, "hidden"), (result.Ok, result.Created, result.Status));
         var (request, body) = Assert.Single(_sent);
@@ -88,7 +89,7 @@ public sealed class BoardLinkTests : IDisposable
         var sent = JsonSerializer.Deserialize<JsonElement>(body);
         Assert.Equal(("Proven Steel", Nexus, "large", "Because."), (sent.GetProperty("name").GetString(), sent.GetProperty("link").GetString(), sent.GetProperty("size").GetString(), sent.GetProperty("why").GetProperty("why").GetString()));
         var first = sent.GetProperty("features")[0];
-        Assert.Equal(("Guard parties", "off", 3, "Not tested yet"), (first.GetProperty("label").GetString(), first.GetProperty("state").GetString(), first.GetProperty("count").GetInt32(), first.GetProperty("note").GetString()));
+        Assert.Equal(("Guard parties", "off", 5, "Not tested yet"), (first.GetProperty("label").GetString(), first.GetProperty("state").GetString(), first.GetProperty("count").GetInt32(), first.GetProperty("note").GetString()));
         Assert.Equal(JsonValueKind.Null, sent.GetProperty("features")[1].GetProperty("note").ValueKind);
 
         _sent.Clear();
@@ -133,6 +134,69 @@ public sealed class BoardLinkTests : IDisposable
     {
         var (working, total, rest, _, _) = Feature.Progress([F("A", Feature.Working, 1, 2, 3), F("B", Feature.InProgress, 4), F("C", Feature.Off, 5, 6), F("D", Feature.NotStarted, 7)]);
         Assert.Equal((3, 7, "1 in progress · 2 off in Coop · 1 not started"), (working, total, rest));
+    }
+
+    private static List<MapRow> Weighted(params string[] weights) => [.. weights.Select((w, i) => new MapRow { Id = "R" + (i + 1), Weight = w })];
+
+    [Fact]
+    public void A_table_with_no_weights_counts_as_its_plain_rows()
+    {
+        Feature[] list = [F("A", Feature.Working, 1, 2, 3), F("B", Feature.InProgress, 4), F("C", Feature.Off, 5, 6)];
+        Assert.Equal([3, 1, 2], Feature.ForBoard(list).Select(f => f.Count));
+        Assert.Equal([3, 1, 2], Feature.ForBoard(list, Table(6)).Select(f => f.Count));
+        Assert.Equal([3, 1, 2], Feature.ForBoard(list, Weighted("normal", "", " Normal ", "odd", "", "")).Select(f => f.Count));
+        Assert.Equal((3, 6), Feature.Importance(list, Table(6)));
+        Assert.Equal((3, 6), Feature.Importance(list));
+        Assert.Equal(1, F("stale", Feature.Working, 40).Count(Table(6)));   // a row the table lacks counts as a normal one
+    }
+
+    [Fact]
+    public void A_feature_counts_by_the_weights_of_its_rows_rounded_up_and_never_below_one()
+    {
+        var rows = Weighted("major", "minor", "normal", "minor", "MINOR", "minor", "major");
+        Assert.Equal(5, F("A", Feature.Working, 1, 2, 3).Count(rows));      // 3 + 0.5 + 1 = 4.5
+        Assert.Equal(1, F("B", Feature.Working, 2).Count(rows));            // 0.5
+        Assert.Equal(1, F("C", Feature.Working, 4, 5).Count(rows));         // 0.5 + 0.5
+        Assert.Equal(2, F("D", Feature.Working, 4, 5, 6).Count(rows));      // 1.5
+        Assert.Equal(3, F("E", Feature.Working, 7).Count(rows));
+        Assert.Equal(1, new Feature { Label = "none" }.Count(rows));
+
+        Feature[] list = [F("A", Feature.Working, 1, 2, 3), F("D", Feature.NotStarted, 4, 5, 6), F("E", Feature.InProgress, 7)];
+        Assert.Equal([5, 2, 3], Feature.ForBoard(list, rows).Select(f => f.Count));
+        Assert.Equal((5, 10), Feature.Importance(list, rows));
+        Assert.Equal((3, 7, "1 in progress · 3 not started"), Feature.Progress(list) switch { var p => (p.Working, p.Total, p.Others) });   // rows stay plain
+    }
+
+    [Theory]
+    [InlineData(160, 510, 31)]
+    [InlineData(0, 510, 0)]
+    [InlineData(510, 510, 100)]
+    [InlineData(1, 510, 1)]      // something done is never 0%
+    [InlineData(509, 510, 99)]   // something left is never 100%
+    [InlineData(1, 8, 13)]
+    [InlineData(0, 0, 0)]
+    public void A_share_is_a_whole_percent(int part, int total, int percent) => Assert.Equal(percent, Feature.Percent(part, total));
+
+    [Fact]
+    public void A_feature_that_would_count_a_thousand_is_refused()
+    {
+        var rows = Table(1000);
+        Assert.Empty(Feature.Problems([new() { Label = "Big", Rows = [.. rows.Take(999).Select(r => r.Id)] }], rows));
+        Assert.Contains(Feature.Problems([new() { Label = "Big", Rows = [.. rows.Select(r => r.Id)] }], rows), p => p.Contains("counts for 1000") && p.Contains("at most 999") && p.Contains("Split it"));
+        foreach (var row in rows.Take(334)) row.Weight = "major";            // 334 major rows weigh 1002
+        Assert.Contains(Feature.Problems([new() { Label = "Heavy", Rows = [.. rows.Take(334).Select(r => r.Id)] }], rows), p => p.Contains("counts for 1002"));
+        Assert.Empty(Feature.Problems([new() { Label = "Heavy", Rows = [.. rows.Take(333).Select(r => r.Id)] }], rows));
+    }
+
+    [Fact]
+    public void Sixty_features_are_allowed_and_the_instructions_say_so()
+    {
+        var rows = Table(61);
+        Assert.Empty(Feature.Problems([.. Enumerable.Range(1, 60).Select(i => F("F" + i, Feature.NotStarted, i))], rows));
+        Assert.Contains(Feature.Problems([.. Enumerable.Range(1, 61).Select(i => F("F" + i, Feature.NotStarted, i))], rows), p => p.Contains("more than 60"));
+        var text = Instructions.Board(new FoundryStore(Path.Combine(_dir, "data")), new() { Id = "M", Name = "M", Version = "v1" }, 5, "0.1.9");
+        Assert.Contains("Aim for six to fifteen", text);
+        Assert.Contains("at most 60 features", text);
     }
 
     [Fact]

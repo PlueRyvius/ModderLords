@@ -135,9 +135,11 @@ public sealed class ModVm(ModStatus status) : Observable
     public event Action<ModVm>? Changed;
     public ObservableCollection<FeatureVm> Features { get; } = [];
     public bool HasFeatures => Features.Count > 0;
-    public string ProgressTitle { get { var (working, total, _, _, _) = Feature.Progress(FeatureList); return $"{working} of {total}"; } }
+    public string ProgressTitle { get { var (working, total, _, _, _) = Feature.Progress(FeatureList); return $"{working} of {total} {(total == 1 ? "row" : "rows")}, {ImportancePercent}% by importance"; } }
     public string ProgressRest { get { var (_, _, rest, _, _) = Feature.Progress(FeatureList); return "working" + (rest.Length > 0 ? " · " + rest : ""); } }
-    public double ProgressPercent { get { var (working, total, _, _, _) = Feature.Progress(FeatureList); return total == 0 ? 0 : 100.0 * working / total; } }
+    /// <summary>The bar follows importance, as the board's does. With no weights that is the share of rows.</summary>
+    public double ProgressPercent { get { var (working, total) = Feature.Importance(FeatureList, Assessment?.Rows); return total == 0 ? 0 : 100.0 * working / total; } }
+    private int ImportancePercent { get { var (working, total) = Feature.Importance(FeatureList, Assessment?.Rows); return Feature.Percent(working, total); } }
     /// <summary>What our own module has built, as read from its code. It stands beside the states above and changes
     /// none of them. Empty for a mod whose table has no such values.</summary>
     public string ProgressRead
@@ -154,7 +156,7 @@ public sealed class ModVm(ModStatus status) : Observable
     {
         Features.Clear();
         foreach (var f in list) Features.Add(new(f, () => { Changed?.Invoke(this); Raise(nameof(ProgressTitle)); Raise(nameof(ProgressRest)); Raise(nameof(ProgressPercent)); },
-            () => HasOurs ? Assessment : null));
+            () => HasOurs ? Assessment : null, () => Assessment?.Rows));
         Refresh();
     }
     public string History => string.Join("\n", Status.Decisions.Select(d => $"{d.At:d MMM yyyy}  {d.What}"));
@@ -222,13 +224,15 @@ public sealed class ModVm(ModStatus status) : Observable
 public sealed record AreaVm(string Name, string Answer);
 
 /// <summary>One feature on the Status tab. The state and the note are the user's to set.</summary>
-public sealed class FeatureVm(Feature feature, Action changed, Func<Assessment?> read) : Observable
+public sealed class FeatureVm(Feature feature, Action changed, Func<Assessment?> read, Func<IReadOnlyList<MapRow>?> rows) : Observable
 {
     public Feature Feature { get; } = feature;
     public static IReadOnlyList<string> StateNames { get; } = Feature.States.Select(Feature.Name).ToList();
     public string Label => Feature.Label;
     /// <summary>The row count and, for a mod whose table says what our module does, how much of it reads as built.</summary>
-    public string Detail => (Feature.Rows.Count == 1 ? "1 row" : $"{Feature.Rows.Count} rows") + (read() is { } a ? $" · by reading: {Feature.Read(a).Text}" : "");
+    public string Detail => (Feature.Rows.Count == 1 ? "1 row" : $"{Feature.Rows.Count} rows")
+        + (Feature.Count(rows()) is var count && count != Feature.Rows.Count ? $" · counts as {count} by importance" : "")
+        + (read() is { } a ? $" · by reading: {Feature.Read(a).Text}" : "");
     public void Refresh() => Raise("");
     public string State
     {
@@ -794,7 +798,7 @@ public sealed class MainViewModel : Observable
             if (text) _store.SaveBoard(mod.Status.Id, mod.BoardText);
             Status = $"Publishing {mod.Title}…";
             var result = await _board.PublishAsync(mod.Title, mod.Page, text ? mod.Assessment?.Size : null, text ? mod.BoardText : null,
-                mod.HasFeatures ? Feature.ForBoard(mod.FeatureList) : null);
+                mod.HasFeatures ? Feature.ForBoard(mod.FeatureList, mod.Assessment?.Rows) : null);
             if (!result.Ok) { Status = $"Not published. {(result.Problem.StartsWith("The board's key") ? result.Problem : "The board: " + result.Problem)}"; return; }
             mod.Status.PublishedAt = DateTimeOffset.Now;
             _store.Save(mod.Status);
