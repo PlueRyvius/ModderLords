@@ -9,7 +9,7 @@
     <!-- THANK YOU: donors on the left, the Claude tokens the work took on the right (ThankYouViewModel), and below both
          the players' mod suggestions and votes (ModSuggestionsViewModel). -->
     <DockPanel>
-    <!-- "Are you Cool?": shows the Host tab's Where the server runs choice (MainViewModel.AreYouCool, saved in UiState). -->
+    <!-- "Are you Cool?": shows the Host tab's Your servers and Run this profile's server on (MainViewModel.AreYouCool, saved in UiState). -->
     <CheckBox DockPanel.Dock="Bottom" HorizontalAlignment="Left" Margin="12,6,12,10"
               Content="{l:T 'Are you Cool?'}"
               IsChecked="{Binding DataContext.AreYouCool, RelativeSource={RelativeSource AncestorType=Window}}" />

@@ -1,0 +1,16 @@
+<Window x:Class="ModderLords.App.MachineInUseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:ModderLords.App.Localization"
+        Title="{l:T 'This machine already runs a server'}" SizeToContent="Height" Width="500"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Foreground}">
+    <StackPanel Margin="16">
+        <TextBlock x:Name="Heading" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock x:Name="Explain" TextWrapping="Wrap" Margin="0,6,0,12" />
+        <!-- One Manage button per server, then the two other answers. -->
+        <StackPanel x:Name="ManageButtons" />
+        <Button x:Name="KeepButton" Click="Keep_Click" Margin="0,6,0,0" Padding="10,5" HorizontalContentAlignment="Left" />
+        <Button Content="{l:T 'Cancel'}" IsCancel="True" MinWidth="80" Margin="0,14,0,0" HorizontalAlignment="Right" />
+    </StackPanel>
+</Window>

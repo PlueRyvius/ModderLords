@@ -491,7 +491,7 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     [ObservableProperty] private bool _experimentalCompat;
 
-    /// <summary>"Are you Cool?" (Thank you tab, <see cref="UiState.AreYouCool"/>): shows the Host tab's Where the server runs choice.</summary>
+    /// <summary>"Are you Cool?" (Thank you tab, <see cref="UiState.AreYouCool"/>): shows the Host tab's Your servers and Run this profile's server on.</summary>
     [ObservableProperty] private bool _areYouCool;
 
     /// <summary>Subscribe to an imported list's missing Workshop mods through Steam. Opt-in, remembered in UiState.</summary>

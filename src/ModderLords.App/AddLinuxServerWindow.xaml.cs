@@ -73,7 +73,7 @@ public partial class AddLinuxServerWindow : Window
             var arch = lines.ElementAtOrDefault(0) ?? "";
             var os = lines.ElementAtOrDefault(1) ?? "";
             var note = arch is "x86_64" or "" ? "" : "\n\n" + Loc.F("This machine is {0}. The Bannerlord server runs on x86-64 (64-bit Intel or AMD) only, so it will not start there.", arch);
-            MessageBox.Show(this, Loc.F("{0} is added ({1}). ModderLords' key is installed, so the password is not needed again.\n\nPick it under Where the server runs and launch: the first launch sets the machine up, which downloads TaleWorlds' server (about 2 GB) and sends Coop and your mods.", name, os.Length > 0 ? os : host.Describe()) + note,
+            MessageBox.Show(this, Loc.F("{0} is added ({1}). ModderLords' key is installed, so the password is not needed again.\n\nYour servers on the Host tab lists what runs there. To run the open profile there, press Launch server: the first launch sets the machine up, which downloads TaleWorlds' server (about 2 GB) and sends Coop and your mods.", name, os.Length > 0 ? os : host.Describe()) + note,
                 Title, MessageBoxButton.OK, MessageBoxImage.Information);
             DialogResult = true;
         }

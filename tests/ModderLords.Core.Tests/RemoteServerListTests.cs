@@ -45,6 +45,19 @@ public class RemoteServerListTests
     public void A_server_that_is_still_stopping_counts_as_running(string state, bool running) =>
         Assert.Equal(running, Assert.Single(RemoteServerList.Parse($"SERVER a\nSTATE {state}\n")).Running);
 
+    [Theory]
+    [InlineData("active", "players=3", true, 3)]
+    [InlineData("active", "SERVING", true, null)]
+    [InlineData("active", "", false, null)]                // still loading the world
+    [InlineData("active", "players=99999999999", true, null)]
+    [InlineData("activating", "players=3", false, null)]   // crashed: the log is the last run's
+    [InlineData("inactive", "players=3", false, null)]
+    public void The_log_says_whether_it_is_up_and_how_many_play(string state, string last, bool serving, int? players)
+    {
+        var server = Assert.Single(RemoteServerList.Parse($"SERVER a\nSTATE {state}\nNAME A\nPORT 4200\nLIVE yes\nLAST {last}\n"));
+        Assert.Equal((serving, players, true), (server.Serving, server.Players, server.Live));
+    }
+
     [Fact]
     public void Another_running_server_on_the_join_port_is_in_the_way_and_a_free_port_is_offered()
     {
