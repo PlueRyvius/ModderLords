@@ -22,6 +22,7 @@ public partial class App : Application
         var i = Array.IndexOf(e.Args, "--snapshot");
         if (i >= 0 && i + 1 < e.Args.Length) { await SnapshotAsync(window, vm, e.Args[i + 1], e.Args); Shutdown(); return; }
         vm.AskOurs = window.AskOurs;   // never set for --snapshot, so no question can appear there
+        vm.WatchOurs = true;           // nor this, so a snapshot asks GitHub nothing
         window.Show();
         vm.Start();
     }
@@ -30,7 +31,7 @@ public partial class App : Application
         new ResourceDictionary { Source = new Uri($"Themes/{(dark ? "Dark" : "Light")}.xaml", UriKind.Relative) };
 
     /// <summary>Saves a picture of every tab with the window off screen, so the UI can be checked without taking over the desktop.
-    /// --check runs the Coop check first; --mod-tab &lt;n&gt; opens that tab of the mod's page (0 is Summary); --assess &lt;path&gt; adds a mod and waits for Claude to assess it.</summary>
+    /// --check runs the Coop check first; --mod-tab &lt;n&gt; opens that tab of the mod's page (0 is Summary); --height &lt;n&gt; makes the window that tall, to see the foot of a long tab; --assess &lt;path&gt; adds a mod and waits for Claude to assess it.</summary>
     private static async Task SnapshotAsync(MainWindow window, MainViewModel vm, string folder, string[] args)
     {
         Directory.CreateDirectory(folder);
@@ -38,7 +39,11 @@ public partial class App : Application
         window.Left = -20000;
         window.ShowInTaskbar = false;
         window.ShowActivated = false;
+        var height = Array.IndexOf(args, "--height");
+        if (height >= 0 && height + 1 < args.Length && double.TryParse(args[height + 1], out var tall)) window.Height = tall;
         window.Show();
+        // Only against a folder of bare repositories on this PC: a snapshot never asks GitHub anything.
+        vm.WatchOurs = Environment.GetEnvironmentVariable("MODDERLORDS_OURS_REMOTE") is { Length: > 0 };
         vm.Start();
         if (args.Contains("--check")) await vm.CheckAllAsync(Installs.Coop);
         if (args.Contains("--light") && vm.Dark) ApplyTheme(false);

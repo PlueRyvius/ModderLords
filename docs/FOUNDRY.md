@@ -106,25 +106,67 @@ ask for the board text again after assessing again.
 For some mods we already have a separate Coop module of our own. The Foundry can be told where its **source** is, so
 a map says which rows that module has built already.
 
-- **The folder.** `status.json` holds `oursFolder` and `oursAsked`. The app asks when a mod is added, whichever way
-  it came in (Add mod, a zip or folder, drag and drop, Requested online): Yes and a folder, or No. Not answering
-  leaves `oursAsked` false, and the app asks once more when you press Assess. The Summary tab shows the folder with
-  **Choose folder…** and **Clear**; both count as an answer. Nothing is asked when the app only saves pictures of
-  itself (`--snapshot`).
+- **Where it is read from.** Best is its GitHub repository: the Foundry fetches it before every map and second pass,
+  so the code read is never an old one. A local folder is the second choice, for work that is not pushed yet. Nothing
+  keeps a folder up to date, and the Summary tab says so beside it ("local, may be out of date"). The first folder
+  set for Bellum was 45 files behind main, which is why the repository came first.
+- **The question.** The app asks when a mod is added, whichever way it came in (Add mod, a zip or folder, drag and
+  drop, Requested online). The answers are **Use this repository** (repository, branch and folder filled in),
+  **Choose a local folder…**, **We have none**, or **Ask me later**. Ask me later leaves `oursAsked` false, and the
+  app asks once more when you press Assess. Nothing is asked when the app only saves pictures of itself
+  (`--snapshot`).
+- **The Summary tab** shows what is set, with **Set repository…**, **Choose folder…** and **Clear**; each counts as
+  an answer. A repository and a local folder are not kept together: the one set last is the one read. None of the
+  three works while Claude is busy with the mod.
+- **In `status.json`:**
+
+  | Field | Holds |
+  | --- | --- |
+  | `oursRepo` | `owner/name`. An `https://github.com/owner/name` address is accepted and saved in this form |
+  | `oursBranch` | The branch to read. Empty means the repository's default branch |
+  | `oursPath` | The module's folder inside the repository, such as `src/OurModule`. Empty means the whole repository |
+  | `oursRead` | `commit` and `at`: the commit the last map or second pass read, and when it finished |
+  | `oursFolder` | The local folder, when no repository is set |
+  | `oursAsked` | True once the question was answered, so "none" differs from "never asked" |
+
+- **The Foundry's own copy.** A repository is fetched into `ours\<mod id>` in the Foundry folder (`OursCopy`). The
+  copy is one commit deep, and only `oursPath` is on disk. It is brought to the tip of the branch before every map
+  and second pass, and the request names that copy as our module. If the fetch fails, the request is not sent and
+  the status line says why: git is not installed, the repository was not found or git has no access to it, the
+  branch or the folder is not there, GitHub could not be reached, or git did not finish in three minutes. When it
+  is the second pass that could not fetch, the mod shows as stopped; press Assess again. Changing the repository,
+  branch or folder reuses the same copy. Clearing it, or removing the mod, leaves the copy on disk.
+  `MODDERLORDS_OURS_REMOTE` replaces `https://github.com/` as where repositories are fetched from, for checking
+  the app against a folder of bare repositories on this PC.
+- **Git and sign-in.** The Foundry runs the `git` on this PC and handles no sign-in. Git is told never to ask for
+  anything, so it cannot hang waiting for an answer. A private repository must already work with git here: if
+  `git ls-remote https://github.com/owner/name` works in a terminal without asking, the Foundry can read it.
+  The names you type are checked before git sees them: a repository is `owner/name` only, and a branch or folder may
+  hold letters, digits and a few marks, may not start with `-` and may not contain `..`.
+- **The commit read.** When a map or a second pass ends well, the commit that was fetched for it is saved as
+  `oursRead`, and the Summary tab says "Last read at commit abc1234" with the date. Setting a different repository,
+  branch or folder forgets it.
+- **Changed since it was read.** In the background the app asks GitHub which commit the branch is at: when it starts,
+  when you open the mod, and at most once every five minutes for a mod. When that differs from the commit read, the
+  Summary tab says "Our module has changed since it was read". Assess again to read the new code. If GitHub cannot
+  be asked, nothing is said; the next Assess fetches, and reports a problem then. Nothing is asked of GitHub when the
+  app only saves pictures of itself.
 - **Not the Maintenance tab's folder.** `ShippedMod.Folder` in `shipped.json` is a built module, read by the update
-  check. `oursFolder` is source code, read by Claude for one new mod. They are related and set separately.
-- **Forks.** A mod we forked, such as Retinues, has no separate module. Answer No: it is mapped as the mod it is.
+  check. `oursRepo` or `oursFolder` is source code, read by Claude for one new mod. They are related and set separately.
+- **Forks.** A mod we forked, such as Retinues, has no separate module. Answer We have none: it is mapped as the mod it is.
 - **Reading, never changing.** The standing rules in `connect.md` let a chat read, and never change, the folder a
   request names as our own module. `connect.md` is written again every time the app starts and every time a request
   is sent, so a Foundry folder made before this has the new rule.
-- **Map and second pass.** Only when `oursFolder` is set, the instructions name the folder and ask Claude to search
-  it for each row's type and method names and fill in `ours` and `oursNote`. The second pass opens at least ten
-  files in each part of our module, names them in its notes and corrects the values that are wrong. Without a
-  folder the instructions are word for word what they were.
+- **Map and second pass.** Only when a repository or a folder is set, the instructions name the folder (the fetched
+  copy's `oursPath`, or the local folder) and ask Claude to search it for each row's type and method names and fill
+  in `ours` and `oursNote`. For a repository they also say the folder is the Foundry's own fresh copy. The second
+  pass opens at least ten files in each part of our module, names them in its notes and corrects the values that are
+  wrong. With neither set the instructions are word for word what they were, and with only a folder they are what
+  they were before repositories.
 - **Counts.** They are a reading of the code, not a test, and they stand beside the states you set without changing
   any. Only rows that need work count (every pattern but `safe`).
   - Summary: "Our module, by reading: N built, N partly, N nothing, of N rows that need work", when the mod has a
-    folder or any row has a value.
+    repository, a folder or any row with a value.
   - Status: the same for the rows in the feature list under the progress bar, and "by reading: N built, N partly"
     under each feature. A mod whose table has no `ours` value shows neither.
   - Table: an **Our module** column, with the note as its tip, and a choice of All rows, Built, Partly built or
@@ -291,7 +333,7 @@ code, so it stays out of this repository.
 ## Checking the UI without using the desktop
 
 ```powershell
-ModderLordsFoundry.exe --snapshot <folder> [--check] [--light] [--mod-tab <n>] [--assess <path>]
+ModderLordsFoundry.exe --snapshot <folder> [--check] [--light] [--mod-tab <n>] [--height <n>] [--assess <path>]
 ```
 
-This saves a picture of every tab with the window off screen. `--mod-tab` opens that tab of the mod's page (0 is Summary). `--assess` needs a listening chat.
+This saves a picture of every tab with the window off screen. `--mod-tab` opens that tab of the mod's page (0 is Summary). `--height` makes the window that tall, to see the foot of a long tab. `--assess` needs a listening chat.

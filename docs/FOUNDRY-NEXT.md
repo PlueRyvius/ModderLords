@@ -11,7 +11,7 @@ Each step is one pull request from `origin/main`, with tests in `tests/ModderLor
 updated in the same PR. None changes `docs/HOW-IT-WORKS.md`: the Foundry is a maintainer tool outside the app's help.
 Steps that change the board also change `worker/commissions` and need a deploy, which needs Andy.
 
-**Order:** D (first version), A, 1, 2, 4 with the feature limit (one board deploy), usage in the app, 5a, H, 3, 5b, 5c.
+**Order:** D (first version), A, 1, 1b, 2, 4 with the feature limit (one board deploy), usage in the app, 5a, H, 3, 5b, 5c.
 
 ## Decisions for Andy before building
 
@@ -78,6 +78,26 @@ correction by id lands on the right row after rows are added.
 
 **Done when.** After map, review and a board request, a mod with `oursFolder` shows the built and partly built counts
 on its Status tab with no hand editing; a mod without it behaves as today.
+
+## 1b. Our module from GitHub, not a folder
+
+Added 2026-12-28. A folder goes stale without anyone noticing: the first one set for Bellum was 45 files behind main.
+
+**Change.**
+
+- `ModStatus` gains `oursRepo` (a GitHub repository, `owner/name` or its address), `oursBranch` (empty means the
+  repository's default) and `oursPath` (the module's folder inside it). `oursFolder` stays as the second choice, for
+  work that is not pushed yet, and is labelled "local, may be out of date".
+- The Foundry keeps its own copy under `ours\<mod id>` in its folder: a shallow clone of only that path. It fetches
+  before every map and second pass, and the request names that copy as our module. If the fetch fails the request is
+  not sent, and the app says why.
+- Git runs as the user's own `git`, with prompts turned off so it can never hang. The app handles no sign-in.
+- Each map and second pass records the commit it read (`oursRead`: commit and time). The Summary tab shows it, and
+  says when the branch has moved on since.
+- The question after intake asks for the repository, branch and path, or a local folder, or none.
+
+**Done when.** A mod set to a repository is mapped from a fresh fetch with no folder chosen by hand, the Summary tab
+names the commit read, and a push to the branch makes it say the module has changed.
 
 ## 2. Faults in our module, as their own list
 

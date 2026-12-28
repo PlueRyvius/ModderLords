@@ -9,7 +9,8 @@ public static class Processes
 {
     /// <summary>Runs a program to its end, with arguments passed as a list so nothing is parsed by a shell.</summary>
     public static async Task<ProcessResult> RunAsync(string exe, IEnumerable<string> args, string? workingDir = null,
-        string? input = null, Action<string>? onLine = null, CancellationToken ct = default)
+        string? input = null, Action<string>? onLine = null, CancellationToken ct = default,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         var info = new ProcessStartInfo(exe)
         {
@@ -21,6 +22,7 @@ public static class Processes
         // Started from inside a Claude Code session, the app would hand that session's identity to its own jobs.
         foreach (var key in info.Environment.Keys.Where(k => k.StartsWith("CLAUDE", StringComparison.OrdinalIgnoreCase)).ToList())
             info.Environment.Remove(key);
+        foreach (var (key, value) in environment ?? new Dictionary<string, string>()) info.Environment[key] = value;
 
         using var process = new Process { StartInfo = info };
         var output = new StringBuilder();

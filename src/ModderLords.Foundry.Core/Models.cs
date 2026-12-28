@@ -9,6 +9,9 @@ public enum SupportLevel { Supported, BestEffort, Retired }
 
 public sealed record Decision(DateTimeOffset At, string What, string Note);
 
+/// <summary>The commit of our own module's repository that a map or a second pass read.</summary>
+public sealed record OursRead(string Commit, DateTimeOffset At);
+
 /// <summary>One mod's status.json. Everything needed to carry on with it in a later session.</summary>
 public sealed class ModStatus
 {
@@ -21,6 +24,16 @@ public sealed class ModStatus
     /// <summary>The source folder of our own separate Coop module for this mod; empty when there is none. Requests
     /// name it, to be read and never changed. Not <see cref="ShippedMod.Folder"/>, which is a built module.</summary>
     public string OursFolder { get; set; } = "";
+    /// <summary>The GitHub repository our own module's source is in, as "owner/name"; empty when it is not read from
+    /// one. It comes before <see cref="OursFolder"/>: the Foundry fetches its own copy before every map and second
+    /// pass, so the code read is never an old one. See <see cref="OursCopy"/>.</summary>
+    public string OursRepo { get; set; } = "";
+    /// <summary>The branch to read. Empty: the repository's default branch.</summary>
+    public string OursBranch { get; set; } = "";
+    /// <summary>The module's folder inside the repository, with forward slashes. Empty: the whole repository.</summary>
+    public string OursPath { get; set; } = "";
+    /// <summary>The commit of <see cref="OursRepo"/> the last map or second pass read, and when it finished.</summary>
+    public OursRead? OursRead { get; set; }
     /// <summary>True once the maintainer has answered, so "none" differs from "never asked".</summary>
     public bool OursAsked { get; set; }
     /// <summary>When its board text or feature list last went to the board.</summary>
@@ -151,6 +164,8 @@ public sealed class JobRecord
     public string What { get; set; } = "";
     /// <summary>The request's kind, one of <see cref="RequestKind"/>. Empty in records from before kinds were kept.</summary>
     public string Kind { get; set; } = "";
+    /// <summary>The commit of our own module's repository that was fetched for this request. Empty: none was.</summary>
+    public string OursCommit { get; set; } = "";
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset? EndedAt { get; set; }
     public string Outcome { get; set; } = "Running";
