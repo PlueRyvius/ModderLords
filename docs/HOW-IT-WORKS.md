@@ -125,9 +125,9 @@ ModderLords if you choose. [More](#i-have-a-problem)
 ### Change a mod's settings for everyone on my server?
 <!-- help-keywords: mcm, mod settings, settings sync, config, options, same settings, retinues settings, settings.ini -->
 
-Turn on **Settings sync** on the **Server** tab, then change the settings on **Mod settings**, live or before the next
-launch. Players get the server's settings when they join. Retinues 2.0's settings are there too, in its own sections;
-Retinues saves them to the server's `Documents\Retinues\settings.ini` and sends them to players itself.
+Change the settings on **Mod settings**, live or before the next launch. This needs **Settings sync** on the **Server**
+tab, which is on in a new profile; an older profile may have it off. Players get the server's settings when they join.
+Retinues 2.0's settings are there too, in its own sections; Retinues saves them to the server's `Documents\Retinues\settings.ini` and sends them to players itself.
 [More](#settings-sync)
 
 ### Host a world I started in single player?
@@ -439,13 +439,13 @@ request**.
 ### The two ModderLords modules
 <!-- help-keywords: compat, modderlords.compat, server guards, settings sync, player module, bellum, living economy, module validation failed, kingdom decision type, new character, character creation, joining player, starting troops -->
 
-Two small in-game modules ship with ModderLords:
+Two small in-game modules ship with ModderLords. Both are on in a new profile (**Server** tab):
 
 - **Server guards** (`DedicatedServer.ModderLordsCompat`) runs on the server only. Single-player mods sometimes open
   pop-ups or screens, and a dedicated server has no screen, so it would crash. The guards answer those pop-ups and
   swallow the screens. Players need nothing for it.
 - **ModderLords Compat** (`ModderLords.Compat`) runs on the server **and on every player's game**. It powers settings
-  sync, recipes, the per-mod support below, the Host tab's gameplay rules and the Characters tab. Turn it on with
+  sync, recipes, the per-mod support below, the Host tab's gameplay rules and the Characters tab. It loads with
   **Settings sync** on the Server tab. **Launch client** installs and updates the player's copy, so nobody copies it
   by hand.
 

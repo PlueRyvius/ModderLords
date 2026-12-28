@@ -163,22 +163,37 @@ public class NewWorldChoicesTests : IDisposable
     private static readonly ServerChoices Defaults = ServerChoices.From(new Profile());
 
     [Fact]
+    public void ANewProfileHasServerGuardsAndSettingsSyncOn()
+    {
+        Assert.True(Defaults.CompatGuards);
+        Assert.True(Defaults.SettingsSync);
+    }
+
+    /// <summary>The default is for new profiles: one saved with Settings sync off must not gain a mod its players lack.</summary>
+    [Fact]
+    public void AProfileSavedWithSettingsSyncOffKeepsIt()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(new Profile { SettingsSync = false });
+        Assert.False(System.Text.Json.JsonSerializer.Deserialize<Profile>(json)!.SettingsSync);
+    }
+
+    [Fact]
     public void UnchangedServerSettingsWriteNothing() =>
         Assert.Null(ChangesFor(Now() with { Server = Defaults }, Pick() with { Server = Defaults with { ServerName = "  " } }, AllKeys).Server);
 
     [Fact]
     public void ChangedServerSettingsAreStoredTrimmed()
     {
-        var picked = Defaults with { ServerName = " My server ", Password = "pw", SettingsSync = true, Visibility = ServerVisibility.FriendsOnly };
+        var picked = Defaults with { ServerName = " My server ", Password = "pw", SettingsSync = false, Visibility = ServerVisibility.FriendsOnly };
         var server = ChangesFor(Now() with { Server = Defaults }, Pick() with { Server = picked }, AllKeys).Server;
         Assert.NotNull(server);
         var profile = new Profile();
         server.ApplyTo(profile);
         Assert.Equal("My server", profile.Server.ServerName);
         Assert.Equal("pw", profile.Server.Password);
-        Assert.True(profile.SettingsSync);
+        Assert.False(profile.SettingsSync);
         Assert.Equal(ServerVisibility.FriendsOnly, profile.Server.Visibility);
-        Assert.Equal(Defaults with { ServerName = "My server", Password = "pw", SettingsSync = true, Visibility = ServerVisibility.FriendsOnly },
+        Assert.Equal(Defaults with { ServerName = "My server", Password = "pw", SettingsSync = false, Visibility = ServerVisibility.FriendsOnly },
             ServerChoices.From(profile));
     }
 
