@@ -263,6 +263,16 @@
                                         <StackPanel Visibility="{Binding Risks, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Risks" /><TextBlock Text="{Binding Risks}" TextWrapping="Wrap" /></StackPanel>
                                         <TextBlock Style="{StaticResource Heading}" Text="Permission" /><TextBlock Text="{Binding Assessment.Permission}" TextWrapping="Wrap" />
                                         <TextBlock Style="{StaticResource Heading}" Text="Upkeep" /><TextBlock Text="{Binding Assessment.Upkeep}" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource Heading}" Text="Our own module" />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="The source folder of our separate Coop module for this mod, when we have one. Claude reads it, and never changes it, to say which rows are built already. A fork of the mod itself is not set here." />
+                                        <DockPanel Margin="0,6,0,0">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <Button Content="Choose folder…" Click="ChooseOurs_Click" ToolTip="Choose the source folder of our own Coop module for this mod." />
+                                                <Button Content="Clear" Click="ClearOurs_Click" Margin="4,0,0,0" ToolTip="Records that we have no module of our own for this mod." />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding OursFolderText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding OursFolderText}" AutomationProperties.Name="Our own module's folder" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding OursSummary}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding ShowOurs, Converter={StaticResource Show}}" />
                                         <StackPanel Visibility="{Binding History, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Your decisions" /><TextBlock Text="{Binding History}" /></StackPanel>
                                     </StackPanel></ScrollViewer>
                                 </TabItem>
@@ -275,12 +285,13 @@
                                         </StackPanel>
                                         <DockPanel DockPanel.Dock="Top" Visibility="{Binding HasFeatures, Converter={StaticResource Show}}">
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
-                                                <TextBlock Style="{StaticResource Muted}" Text="{Binding Mod.Published}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                <TextBlock Style="{StaticResource Muted}" Text="{Binding Mod.Published}" VerticalAlignment="Center" Margin="12,0,10,0" />
                                                 <Button Content="Publish status" Command="{Binding PublishStatus}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" ToolTip="Sends the feature list to the donation board: each name, its state and its note. Nothing else is sent." />
                                             </StackPanel>
                                             <StackPanel>
                                                 <TextBlock TextWrapping="Wrap"><Run Text="{Binding ProgressTitle, Mode=OneWay}" FontSize="20" /><Run Text="  " /><Run Text="{Binding ProgressRest, Mode=OneWay}" Foreground="{DynamicResource MutedForeground}" /></TextBlock>
                                                 <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Height="8" Margin="0,6,0,10" AutomationProperties.Name="Features working" />
+                                                <TextBlock Style="{StaticResource Muted}" Text="{Binding ProgressRead}" TextWrapping="Wrap" Margin="0,-4,0,10" Visibility="{Binding ProgressRead, Converter={StaticResource Show}}" />
                                             </StackPanel>
                                         </DockPanel>
                                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4" Visibility="{Binding HasFeatures, Converter={StaticResource Show}}">
@@ -320,11 +331,20 @@
                                             </DataGrid>
                                         </StackPanel>
                                         <TextBlock Style="{StaticResource Heading}" Text="What it does" />
+                                        <StackPanel x:Name="OursFilterBar" Orientation="Horizontal" Margin="0,0,0,6" Visibility="{Binding ShowOurs, Converter={StaticResource Show}}">
+                                            <TextBlock Text="Our module, by reading:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <ComboBox ItemsSource="{x:Static local:ModVm.OursFilters}" SelectedItem="{Binding OursFilter}" MinWidth="130" VerticalAlignment="Center" AutomationProperties.Name="Show rows by what our module does" />
+                                        </StackPanel>
                                         <DataGrid ItemsSource="{Binding Rows}" MaxHeight="480">
                                             <DataGrid.Columns>
                                                 <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60" ElementStyle="{StaticResource Wrap}" />
                                                 <DataGridTextColumn Header="What" Binding="{Binding What}" Width="2*" ElementStyle="{StaticResource Wrap}" />
                                                 <DataGridTextColumn Header="Pattern" Binding="{Binding Pattern}" Width="130" ElementStyle="{StaticResource Wrap}" />
+                                                <DataGridTextColumn Header="Our module" Binding="{Binding Ours}" Width="90" Visibility="{Binding DataContext.ShowOurs, Source={x:Reference OursFilterBar}, Converter={StaticResource Show}}">
+                                                    <DataGridTextColumn.ElementStyle>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Wrap}"><Setter Property="ToolTip" Value="{Binding OursNote}" /></Style>
+                                                    </DataGridTextColumn.ElementStyle>
+                                                </DataGridTextColumn>
                                                 <DataGridTextColumn Header="Fix" Binding="{Binding Fix}" Width="2*" ElementStyle="{StaticResource Wrap}" />
                                                 <DataGridTextColumn Header="Test" Binding="{Binding Test}" Width="2*" ElementStyle="{StaticResource Wrap}" />
                                                 <DataGridTextColumn Header="Where" Binding="{Binding Where}" Width="1.5*" ElementStyle="{StaticResource Wrap}" />

@@ -21,6 +21,7 @@ public partial class App : Application
         var window = new MainWindow { DataContext = vm };
         var i = Array.IndexOf(e.Args, "--snapshot");
         if (i >= 0 && i + 1 < e.Args.Length) { await SnapshotAsync(window, vm, e.Args[i + 1], e.Args); Shutdown(); return; }
+        vm.AskOurs = window.AskOurs;   // never set for --snapshot, so no question can appear there
         window.Show();
         vm.Start();
     }

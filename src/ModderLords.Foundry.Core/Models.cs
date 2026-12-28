@@ -18,6 +18,11 @@ public sealed class ModStatus
     public string Source { get; set; } = "";
     /// <summary>The mod's Nexus or Workshop page, which is how the donation board knows the mod. Empty: matched by name.</summary>
     public string Page { get; set; } = "";
+    /// <summary>The source folder of our own separate Coop module for this mod; empty when there is none. Requests
+    /// name it, to be read and never changed. Not <see cref="ShippedMod.Folder"/>, which is a built module.</summary>
+    public string OursFolder { get; set; } = "";
+    /// <summary>True once the maintainer has answered, so "none" differs from "never asked".</summary>
+    public bool OursAsked { get; set; }
     /// <summary>When its board text or feature list last went to the board.</summary>
     public DateTimeOffset? PublishedAt { get; set; }
     public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.Now;
@@ -61,7 +66,7 @@ public sealed class MapRow
     public List<string> Covers { get; set; } = [];
     /// <summary>True when the second pass found it.</summary>
     public bool FromReview { get; set; }
-    /// <summary>What our own module does about it, by reading: "", "built" or "partly". Recorded, not used yet.</summary>
+    /// <summary>What our own module does about it, by reading: "", "built" or "partly".</summary>
     public string Ours { get; set; } = "";
     public string OursNote { get; set; } = "";
     /// <summary>"minor", "normal" or "major"; empty means normal. Recorded, not counted yet.</summary>

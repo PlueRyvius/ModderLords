@@ -73,13 +73,25 @@ public sealed class Feature
     public static IReadOnlyList<BoardFeature> ForBoard(IEnumerable<Feature> list) =>
         list.Select(f => new BoardFeature(f.Label.Trim(), f.State, Math.Max(1, f.Rows.Count), f.Note.Trim().Length > 0 ? f.Note.Trim() : null)).ToList();
 
-    /// <summary>"9 of 27 working · 4 in progress · …", counted in rows.</summary>
-    public static (int Working, int Total, string Others) Progress(IReadOnlyList<Feature> list)
+    /// <summary>How many of this feature's rows our own module has built or partly built, as read from its code.
+    /// Only rows that need work count. It stands beside <see cref="State"/>, which only the maintainer sets.</summary>
+    public OursCount Read(Assessment? assessment)
     {
+        if (assessment == null) return new(0, 0, 0);
+        var mine = Rows.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return TableRows.CountOurs(assessment.Rows.Where(r => mine.Contains(r.Id)));
+    }
+
+    /// <summary>"9 of 27 working · 4 in progress · …", counted in rows, and beside it how many of the features' rows
+    /// the <paramref name="assessment"/> says our own module has built or partly built. A row in two features is
+    /// counted once there.</summary>
+    public static (int Working, int Total, string Others, int Built, int Partly) Progress(IReadOnlyList<Feature> list, Assessment? assessment = null)
+    {
+        var read = new Feature { Rows = [.. list.SelectMany(f => f.Rows)] }.Read(assessment);
         int Of(string state) => list.Where(f => f.State == state).Sum(f => f.Rows.Count);
         var rest = new[] { (Of(InProgress), "in progress"), (Of(Off), "off in Coop"), (Of(Blocked), "blocked"), (Of(NotStarted), "not started") }
             .Where(x => x.Item1 > 0).Select(x => $"{x.Item1} {x.Item2}");
-        return (Of(Working), list.Sum(f => f.Rows.Count), string.Join(" · ", rest));
+        return (Of(Working), list.Sum(f => f.Rows.Count), string.Join(" · ", rest), read.Built, read.Partly);
     }
 }
 
