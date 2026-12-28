@@ -69,8 +69,6 @@ public class ServerConnectionTests
                 Directory.CreateDirectory(Path.Combine(Root, "Modules", id));
                 File.WriteAllText(Path.Combine(Root, "Modules", id, "SubModule.xml"), $"<Module><Name value='{id}'/><Id value='{id}'/><Version value='v1.0.0'/><SubModules/></Module>");
             }
-            // Port 9 on this PC: the settings mirror, which these tests do not look at, fails at once.
-            RemoteHosts.Save(new RemoteHost(Box, "127.0.0.1", 9, "root", "fingerprint"));
             foreach (var (name, box) in new[] { (Remote, Box), (Local, null) })
             {
                 var p = new Profile { Name = name, GameRoot = Root, DedicatedServerRoot = Path.Combine(Root, "no-server") };
@@ -79,10 +77,16 @@ public class ServerConnectionTests
             }
             Servers.Add(new RemoteServer(RemoteHosts.Slug(Remote), Remote, true, 4200));
             Main = new MainViewModel(false) { Profile = ProfileStore.Load(Local)! };
+            // The machine is added after the stand-ins below: Host mode looks at every machine at once, and one another test
+            // left behind would be looked for on the network.
+            Directory.CreateDirectory(RemoteHosts.Dir);
+            File.Delete(Path.Combine(RemoteHosts.Dir, "hosts.json"));
             Main.Mode = AppMode.Host;
             Host.ReadServers = _ => Servers;
             Host.CreateRemoteControl = (_, _) => Machine;
             Host.AskAboutMachine = (_, _, others) => { Asked.Add(others); return Answer; };
+            // Port 9 on this PC: the settings mirror, which these tests do not look at, fails at once.
+            RemoteHosts.Save(new RemoteHost(Box, "127.0.0.1", 9, "root", "fingerprint"));
         }
 
         public void Dispose()
@@ -272,6 +276,27 @@ public class ServerConnectionTests
         Until(() => s.Host.IsServing);
         Assert.False(s.Main.IsDirty);
         Assert.Equal(0, s.Machine.Changes);
+    });
+
+    [Fact]
+    public void A_machine_that_is_off_holds_up_neither_the_others_nor_the_question() => Sta(() =>
+    {
+        using var s = new Setup();
+        using var off = new ManualResetEventSlim();
+        var looks = 0;
+        RemoteHosts.Save(new RemoteHost("off-" + s.Tag, "127.0.0.1", 9, "root", "fingerprint"));
+        s.Host.ReadServers = h => { if (h.Name == s.Box) { Interlocked.Increment(ref looks); return s.Servers; } off.Wait(TimeSpan.FromSeconds(30)); throw new IOException("timed out"); };
+        s.Host.RefreshServersCommand.Execute(null);
+        Until(() => s.Lists(s.Remote));
+        s.Host.RefreshServersCommand.Execute(null);   // and again while the other is still being tried
+        Until(() => Volatile.Read(ref looks) == 2);
+        s.Answer = new MachineChoice(null, Keep: false);
+        s.Host.ServerLocationValue = s.Box;
+        Until(() => s.Asked.Count == 1);
+        Assert.True(s.Host.IsReadingServers);
+        off.Set();
+        Until(() => !s.Host.IsReadingServers);
+        Assert.Contains(s.Host.YourServers, r => r.IsProblem && r.Machine == "off-" + s.Tag);
     });
 
     [Theory]

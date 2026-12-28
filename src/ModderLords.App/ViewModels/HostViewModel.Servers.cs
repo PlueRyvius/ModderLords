@@ -47,7 +47,9 @@ public partial class HostViewModel
     private readonly Dictionary<string, MachineAnswer> _machines = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Profiles of this PC set to run on a Linux machine: name and machine, as saved.</summary>
     private IReadOnlyList<(string Name, string Machine)> _remoteProfiles = [];
-    private bool _readingServers, _readServersAgain;
+    /// <summary>Machines being read now, and those to read once more after that, because something changed meanwhile.</summary>
+    private readonly Dictionary<string, Task> _readingMachines = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, RemoteHost> _readAgain = new(StringComparer.OrdinalIgnoreCase);
     private ServerLink _listedLink;
 
     /// <summary>Asks what to do when the machine picked already runs other servers. Replaced in tests.</summary>
@@ -62,47 +64,48 @@ public partial class HostViewModel
 
     /// <summary>Linux hosting stays out of sight (<see cref="ShowServerLocation"/>) until a machine was added.</summary>
     public bool ShowYourServers => Main.AreYouCool || IsRemote || RemoteHosts.All().Count > 0;
-    public bool IsReadingServers => _readingServers;
+    public bool IsReadingServers => _readingMachines.Count > 0;
     public string YourServersNote => RemoteHosts.All().Count == 0
         ? Loc.T("No Linux machine added yet. A server that runs on this PC shows here too.")
-        : YourServers.Count == 0 ? _readingServers ? Loc.T("Looking for servers…") : Loc.T("No servers yet. Launch a profile's server and it shows here.") : "";
+        : YourServers.Count == 0 ? IsReadingServers ? Loc.T("Looking for servers…") : Loc.T("No servers yet. Launch a profile's server and it shows here.") : "";
 
     /// <summary>
-    /// Reads every machine again, each in the background, so one that is off does not hold up the rest. Only reads. A
-    /// call while one is under way makes it read once more afterwards.
+    /// Reads every machine again. Only reads. Each is read on its own in the background, so one that is off, which takes
+    /// 20 seconds to find out, holds up neither the others nor the next look at them.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     internal async Task RefreshServers()
     {
-        if (_readingServers) { _readServersAgain = true; return; }
-        _readingServers = true;
-        ShowServers();
         try
         {
-            do
-            {
-                _readServersAgain = false;
-                var hosts = RemoteHosts.All();
-                foreach (var gone in _machines.Keys.Where(k => !hosts.Any(h => h.Name.Equals(k, StringComparison.OrdinalIgnoreCase))).ToList()) _machines.Remove(gone);
-                if (hosts.Count == 0) break;
-                _remoteProfiles = ReadRemoteProfiles();
-                await Task.WhenAll(hosts.Select(ReadMachine));
-            } while (_readServersAgain);
+            var hosts = RemoteHosts.All();
+            foreach (var gone in _machines.Keys.Where(k => !hosts.Any(h => h.Name.Equals(k, StringComparison.OrdinalIgnoreCase))).ToList()) _machines.Remove(gone);
+            if (hosts.Count > 0) _remoteProfiles = ReadRemoteProfiles();
+            var reads = hosts.Select(ReadMachine).ToList();
+            ShowServers();
+            await Task.WhenAll(reads);
         }
         catch (Exception ex) { AddLine(LogCategory.Warning, "[ModderLords] could not list the servers: " + ex.Message); }
-        finally
-        {
-            _readingServers = false;
-            ShowServers();
-        }
+    }
 
-        async Task ReadMachine(RemoteHost host)
+    /// <summary>Ends once the machine was read after this call. One already being read is read once more afterwards.</summary>
+    private Task ReadMachine(RemoteHost host)
+    {
+        if (_readingMachines.TryGetValue(host.Name, out var reading)) { _readAgain[host.Name] = host; return reading; }
+        return _readingMachines[host.Name] = Read(host);
+
+        async Task Read(RemoteHost? next)
         {
-            MachineAnswer state;
-            try { state = new MachineAnswer(await Task.Run(() => ReadServers(host)), null); }
-            catch (Exception ex) { state = new MachineAnswer([], ex.Message); }
-            _machines[host.Name] = state;
-            ShowServers();
+            await Task.Yield();   // so the entry above is made before this can remove it
+            while (next is { } now)
+            {
+                MachineAnswer answer;
+                try { answer = new MachineAnswer(await Task.Run(() => ReadServers(now)), null); }
+                catch (Exception ex) { answer = new MachineAnswer([], ex.Message); }
+                _machines[now.Name] = answer;
+                if (!_readAgain.Remove(now.Name, out next)) _readingMachines.Remove(now.Name);
+                ShowServers();
+            }
         }
     }
 
@@ -232,8 +235,8 @@ public partial class HostViewModel
         var known = _machines.TryGetValue(host.Name, out var state) && state.Problem is null;
         if (!known)
         {
-            await RefreshServers();
-            for (var i = 0; _readingServers && i < 600; i++) await Task.Delay(50);
+            _remoteProfiles = ReadRemoteProfiles();
+            await ReadMachine(host);
             if (!_machines.TryGetValue(host.Name, out state)) return;
         }
         else await Task.Yield();   // the box is still busy with the choice, and ignores one made now
