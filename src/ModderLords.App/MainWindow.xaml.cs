@@ -154,11 +154,15 @@ public partial class MainWindow : Window
     /// </summary>
     private void Mode_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.Mode == AppMode.Host && ViewModel.Host is { } host && (host.IsRunning || host.IsLaunching))
+        if (ViewModel.Mode == AppMode.Host && ViewModel.Host is { } host)
         {
-            MessageBox.Show(Loc.T("Stop the server before switching to Player mode."), "ModderLords",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            if (!host.MayLeave(out _))
+            {
+                MessageBox.Show(Loc.T("Stop the server before switching to Player mode."), "ModderLords",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            host.Leave();
         }
         ViewModel.Mode = ViewModel.Mode == AppMode.Player ? AppMode.Host : AppMode.Player;
     }

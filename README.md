@@ -656,7 +656,8 @@ How the server runs once it is up. Everything here is saved with the profile.
   added with **Add Linux server…**. It shows once **Are you Cool?** is ticked at the bottom of the **Thank you** tab.
   The password is used once, to install ModderLords' own SSH key, and never saved.
   Each launch brings the machine up to date (TaleWorlds' Linux server, Coop and your mods; only what changed is sent).
-  The server keeps running when ModderLords closes, and ModderLords reconnects to it when it opens. Players join by
+  The server keeps running when ModderLords closes, and ModderLords reconnects to it when it opens. The line under the
+  top buttons says which server you are connected to; **Disconnect** or opening another profile leaves it running. Players join by
   address (Direct IP), so the Steam settings are hidden for it. Mod settings, gameplay rules and bans reach it as they do
   a server on this PC, and the machine does the scheduled restarts and save backups itself, so they happen while
   ModderLords is closed. It also starts the server again after a crash (at most 3 times in 15 minutes) or a reboot, and

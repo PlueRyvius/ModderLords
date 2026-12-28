@@ -116,6 +116,28 @@
             </DockPanel>
         </Border>
 
+        <!-- What the app is connected to, on every tab. First, so it stays put when a banner comes or goes. -->
+        <Border DockPanel.Dock="Top" Padding="8,4" Visibility="{Binding IsHost, Converter={StaticResource BoolToVis}}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource ChromeBackground}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Host.LinkIsUp}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessBackground}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Host.LinkIsWarning}" Value="True"><Setter Property="Background" Value="{DynamicResource WarningBackground}" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{l:T 'Disconnect'}" Command="{Binding Host.DisconnectCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
+                        ToolTip="{l:T 'Stop watching this server. It keeps running on its machine and nobody is disconnected from it.'}"
+                        Visibility="{Binding Host.ShowDisconnect, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                <Button DockPanel.Dock="Right" Content="{l:T 'Connect'}" Command="{Binding Host.ConnectCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
+                        ToolTip="{l:T 'Connect to this profile\&#x27;s server if it is running on its Linux machine. Nothing is started or changed.'}"
+                        Visibility="{Binding Host.ShowConnect, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                <TextBlock Text="{Binding Host.LinkText}" ToolTip="{Binding Host.LinkText}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
         <!-- drift banner -->
         <Border DockPanel.Dock="Top" Padding="8,6" Background="{DynamicResource WarningBackground}" BorderBrush="{DynamicResource WarningBorder}" BorderThickness="0,0,0,1">
             <Border.Style>

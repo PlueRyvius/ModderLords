@@ -72,6 +72,7 @@ public sealed class SshServerControl : IRemoteServerControl
             {
                 if (_shell is { IsConnected: true }) return _shell;
                 _shell?.Dispose();
+                _shell = null;   // connecting may fail, and a closed one kept here would fail every later try
                 return _shell = RemoteShell.Connect(_host);
             }
         }

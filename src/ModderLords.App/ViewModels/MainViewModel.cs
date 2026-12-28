@@ -757,17 +757,21 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Opens another profile for the Profiles window and the quick-switch menu (docs/PROFILE-MANAGER.md, decision 11):
-    /// refused while the server runs, since it is serving this profile's mods; unsaved edits are settled first. False,
-    /// with the reason, when it did not switch.
+    /// refused while a server runs on this PC, since it is serving this profile's mods; one on a Linux machine is left
+    /// running there (docs/YOUR-SERVERS.md). Unsaved edits are settled first. False, with the reason, when it did not switch.
     /// </summary>
     internal bool SwitchTo(string name, out string? why)
     {
         why = null;
         if (name.Equals(Profile.Name, StringComparison.OrdinalIgnoreCase)) return true;
-        if (Host?.IsRunning == true) { why = Loc.T("Stop the server before switching profiles: it is running this profile's mods."); return false; }
+        if (Host is { } host && !host.MayLeave(out why)) return false;
         if (!ResolveUnsavedChanges()) { why = Loc.T("Kept the current profile."); return false; }
+        Host?.Leave();
         LoadProfile(name);
-        return Profile.Name.Equals(name, StringComparison.OrdinalIgnoreCase);
+        if (Profile.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+        // It could not be read, so this profile stays open: back to its server.
+        if (IsHost) Host?.OnProfileSelected();
+        return false;
     }
 
     /// <summary>The quick-switch menu's lists: pinned profiles, then recent ones that are not pinned.</summary>
@@ -855,8 +859,9 @@ public partial class MainViewModel : ObservableObject
         why = null;
         var name = VerifiedProfiles.FileNameFor(entry);
         var isOpen = name.Equals(Profile.Name, StringComparison.OrdinalIgnoreCase);
-        if (Host?.IsRunning == true) { why = Loc.T("Stop the server before switching profiles: it is running this profile's mods."); return false; }
+        if (Host is { } host && !host.MayLeave(out why)) return false;
         if (!ResolveUnsavedChanges()) { why = Loc.T("Kept the current profile."); return false; }
+        Host?.Leave();
         var setup = (isOpen ? Profile : ProfileStore.TryLoad(name, out _)) is { } existing && existing.VerifiedId == entry.Id ? existing : Profile;
         ProfileStore.Save(entry is LiveServer server ? LiveServers.ToProfile(server, name, setup, checks) : VerifiedProfiles.ToProfile(entry, name, setup, checks));
         if (isOpen) { _profileOpened = false; LoadProfile(name); }
