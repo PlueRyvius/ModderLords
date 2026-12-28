@@ -1,4 +1,4 @@
-Bellum Civile Coop Compat v1.17.1 (by ModderLords)
+Bellum Civile Coop Compat v1.17.2 (by ModderLords)
 
 Makes Bellum Civile work in Bannerlord Coop.
 
@@ -83,6 +83,9 @@ You still play Bellum
 - Your household is yours: Bellum doesn't grant out your villages or hire
   commanders with your gold. It asks you when an indenture runs out or a
   party needs a commander.
+- A companion needs an estate or an indenture (a paid contract) to lead a
+  clan party. Without one the clan screen says so and makes no party; talk to
+  them to agree an indenture.
 - In a civil war of your own realm, the peace button opens Bellum's choice
   of terms, and your council votes on them.
 - Lords' houses offer marriages to you and your family, with Bellum's terms.

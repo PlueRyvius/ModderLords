@@ -135,6 +135,11 @@ refused. Suites: `players-challenge`, `players-estate`, `players-demand`.
 out, a new commander, companions without an estate) go to each player for their own. Unanswered: an indenture runs out, and
 a party waits for its commander.
 
+**Companions leading a party** (`PartyLeaders`, 1.17.2). A companion needs an estate or an indenture to lead a party. Bellum
+checks it as the clan screen makes the party or changes its leader, but Coop's patch on the same methods answers first and
+skips the rest, so the server made the party and Bellum disbanded it within the hour and left the companion a fugitive. The
+check now runs on the player's PC ahead of Coop's, names the companion and says what they need. Suite: `companion-party`.
+
 **Terms in one's own civil war** (`Terms`, 1.17.0). The kingdom screen's peace button opens Bellum's choice of terms, and the
 server puts it to the player's council. A player whose house a saved feud holds on a side is told once per loaded campaign,
 and can withdraw: a side Bellum chose can't be told from one the player chose, so nothing is undone for them.
