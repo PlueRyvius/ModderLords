@@ -1,3 +1,5 @@
+using ModderLords.Core.Profiles;
+
 namespace ModderLords.Core.Modules;
 
 /// <summary>
@@ -25,15 +27,15 @@ public static class ModuleCopies
     }
 
     /// <summary>
-    /// One copy for each choice that is really on offer: every version, and within a version every distinct set of
-    /// top-level folders. Order of first appearance is kept. <paramref name="keep"/> always stands for its own group,
+    /// One copy for each choice that is really on offer: every version, every downloaded release that names its build
+    /// (<see cref="DownloadedMods.BuildOf"/>), and within a version every distinct set of top-level folders. Order of first appearance is kept. <paramref name="keep"/> always stands for its own group,
     /// so the copy a profile pins is never the one folded away; otherwise the folder actually named after the mod
     /// does, which is the tie-break <see cref="ModuleSelector"/> uses too.
     /// </summary>
     public static List<DiscoveredModule> Distinct(IEnumerable<DiscoveredModule> copies, string id, DiscoveredModule? keep = null)
     {
         var result = new List<DiscoveredModule>();
-        foreach (var version in copies.GroupBy(m => m.Version ?? "", StringComparer.OrdinalIgnoreCase))
+        foreach (var version in copies.GroupBy(m => $"{m.Version}\n{DownloadedMods.BuildOf(m)}", StringComparer.OrdinalIgnoreCase))
         {
             var sameVersion = version.ToList();
             // The common case, and the reason nothing is listed for a mod installed once.

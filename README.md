@@ -508,7 +508,8 @@ buttons grey out at the ends of a band, and a drag shows a line where the row wi
 
 A mod installed more than once at **different versions** gets one row per version, with the folder shown, so you can
 pick the copy that loads. Ticking one unticks the others; the engine loads a module id once. Two copies at the same
-version are one row.
+version are one row, except builds that ModderLords downloaded from GitHub: each has its own row, named after its
+release (such as `v2.0.0.16-coop.10-pre`), so you can switch to another build or go back.
 
 Stock server modules and Coop itself are never listed.
 

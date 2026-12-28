@@ -2304,6 +2304,37 @@ public class WorkflowTests
     });
 
     [Fact]
+    public void EachDownloadedBuildOfOneVersionIsARowToSwitchTo() => Sta(() =>
+    {
+        using var fixture = new Fixture(); fixture.Module("Twin");
+        ModderLords.Core.Profiles.DownloadedMods.RootOverride = Path.Combine(fixture.Root, "store");
+        try
+        {
+            var game = Path.Combine(fixture.Root, "Modules", "Twin");
+            var nine = fixture.Copy(@"store\Twin\v1.0.0-coop.9-pre\Twin", "Twin");
+            var ten = fixture.Copy(@"store\Twin\v1.0.0-coop.10-pre\Twin", "Twin");
+            var vm = fixture.ViewModel();
+            vm.Profile.Mods.Add(new ProfileMod { Id = "Twin", Enabled = true });
+            vm.Rescan();
+
+            // Having them changes nothing by itself: the launch would still use the game's copy.
+            Assert.Equal(game, Assert.Single(vm.Mods, r => r.Id == "Twin" && r.Enabled).Folder);
+            Assert.Equal(["v1.0.0", "v1.0.0-coop.10-pre", "v1.0.0-coop.9-pre"], vm.Mods.Where(r => r.Id == "Twin").Select(r => r.VersionLabel).Order(StringComparer.Ordinal));
+
+            foreach (var folder in new[] { nine, ten })
+            {
+                vm.Mods.Single(r => r.Folder == folder).Enabled = true;
+                vm.CollectProfileFromRows();
+                Assert.Equal(folder, vm.Profile.Mods.Single(m => m.Id == "Twin").SourcePath);
+                vm.Rescan();
+                Assert.Equal(folder, Assert.Single(vm.Mods, r => r.Id == "Twin" && r.Enabled).Folder);
+                Assert.Equal(3, vm.Mods.Count(r => r.Id == "Twin"));
+            }
+        }
+        finally { ModderLords.Core.Profiles.DownloadedMods.RootOverride = null; }
+    });
+
+    [Fact]
     public void ADroppedCoopNightlyGoesIntoModulesCoopNightlyAndLeavesTheReleaseAlone() => Sta(() =>
     {
         using var fixture = new Fixture(); fixture.Module("Coop");

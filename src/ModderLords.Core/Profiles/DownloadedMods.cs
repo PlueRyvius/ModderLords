@@ -101,6 +101,18 @@ public static class DownloadedMods
         .Where(Directory.Exists).Select(folder => ModuleCatalog.TryParse(folder, ModuleSourceKind.Custom, out _))
         .FirstOrDefault(m => m is not null && m.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase) && SaveHeaderReader.VersionsEqual(m.Version, mod.Version));
 
+    /// <summary>
+    /// The release a copy in the store came from, when its folder is named after a tag that says which build it is
+    /// (<see cref="VerifiedMod.NamesABuild"/>). Null for every other copy, in the store or not.
+    /// </summary>
+    public static string? BuildOf(DiscoveredModule module)
+    {
+        if (!IsDownloaded(module.FolderPath)) return null;
+        var folder = Path.GetDirectoryName(Path.GetFullPath(module.FolderPath).TrimEnd('\\'));
+        if (Sides.Contains(Path.GetFileName(folder), StringComparer.OrdinalIgnoreCase)) folder = Path.GetDirectoryName(folder);
+        return Path.GetFileName(folder) is { Length: > 0 } label && VerifiedMod.SaysWhichBuild(label, module.Version) ? label : null;
+    }
+
     /// <summary>Whether a folder is one of ours, so a profile pins it rather than leaving the choice to the scan.</summary>
     public static bool IsDownloaded(string folder) => folder.Length > 0 && Roots.Any(root =>
         Path.GetFullPath(folder).StartsWith(Path.GetFullPath(root).TrimEnd('\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));

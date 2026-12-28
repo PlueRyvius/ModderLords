@@ -110,6 +110,9 @@ public partial class ModRow : ObservableObject
     public bool CanRemove => IsMissing;
     public string Id => Module.Id;
     public string Version => Module.Version;
+    /// <summary>The Version cell: the version, or for a downloaded release whose tag says which build it is, that tag.</summary>
+    public string VersionLabel => _versionLabel ??= DownloadedMods.BuildOf(Module) ?? Version;
+    private string? _versionLabel;
 
     /// <summary>True for a module TaleWorlds ship. Decided by id, never by the module's own ModuleType claim.</summary>
     public bool IsGameModule => OfficialModules.IsGameModule(Module.Id);
@@ -1296,6 +1299,10 @@ public partial class MainViewModel : ObservableObject
                 // The copy that is on is the one the launch would link, asked of ModuleSelector itself rather than
                 // worked out again here; the rest are shown alongside it, newest first, and are off.
                 var chosen = ModuleSelector.Pick(pm, copies, side)!;
+                // Other builds of it that were downloaded, to switch to or go back to. After the pick: the launch does
+                // not look in that folder for a copy nobody ticked, so they must not decide which one is on.
+                copies = copies.Concat(DownloadedMods.Copies(pm.Id).Where(m => DownloadedMods.BuildOf(m) is not null
+                    && !copies.Any(c => ModderLords.Core.Overlay.Junction.PathsEqual(c.FolderPath, m.FolderPath)))).ToList();
                 foreach (var c in OrderCopies(ModuleCopies.Distinct(copies, pm.Id, chosen), pm.Id, chosen))
                     modRows.Add(new ModRow
                     {
@@ -1336,8 +1343,8 @@ public partial class MainViewModel : ObservableObject
                 var n = g.Count();
                 foreach (var r in g) r.VersionCount = n;
                 // Two rows at one version cannot be told apart by version, so that case names the folders instead.
-                if (n > 1) Messages.Add(g.Select(r => r.Version).Distinct(StringComparer.OrdinalIgnoreCase).Count() == n
-                    ? $"{g.Key}: {n} versions installed ({string.Join(", ", g.Select(r => r.Version))}); only the ticked one loads"
+                if (n > 1) Messages.Add(g.Select(r => r.VersionLabel).Distinct(StringComparer.OrdinalIgnoreCase).Count() == n
+                    ? $"{g.Key}: {n} versions installed ({string.Join(", ", g.Select(r => r.VersionLabel))}); only the ticked one loads"
                     : $"{g.Key}: {n} copies installed ({string.Join("; ", g.Select(r => r.Version + " in " + r.Folder))}); only the ticked one loads");
                 foreach (var r in g.Where(r => !r.IsMissing && r.Module.HasUnparsableVersion))
                     Messages.Add($"{r.Id}: SubModule.xml says version “{r.Version}”, which Bannerlord cannot parse "

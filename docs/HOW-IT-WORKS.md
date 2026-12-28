@@ -247,7 +247,8 @@ top bar. Dropped on a profile in the Profiles window, the mods go into that prof
 older or a different build of what you have, plus any required mods you lack. Mods are kept in the `Mods` folder
 beside ModderLords.exe (or `%LOCALAPPDATA%\ModderLords\mods` when that folder is read-only or inside OneDrive), one
 folder per version (**Mods folder** on the top bar opens it), and the chosen profile (the open one unless you pick
-another) points at that copy. The game's Modules folder and Workshop folders are never written. Deleting the
+another) points at that copy. Some mods put out several builds with one version number. Those that ModderLords downloaded
+from GitHub each have their own row on the **Mods** tab, named after the release: tick the one to use, or go back to. The game's Modules folder and Workshop folders are never written. Deleting the
 ModderLords folder removes the store with it.
 
 Other files dropped the same way: a Coop client or server package (see Getting Coop below), a shared mod list (opens
@@ -1402,7 +1403,9 @@ compares, fetches, writes the profile and keeps its mods unchanged. [LIVE-SERVER
 - **Builds that share a version.** When a mod's GitHub tag is more than its version (`v2.0.0.16-coop.10-pre` for v2.0.0.16,
   `VerifiedMod.NamesABuild`), only the copy downloaded from that release counts, kept in a folder named after the tag.
   Other mods go by version, from wherever the copy came. On the host's side `run-info.json` has a fingerprint of each mod
-  (`Builds`), so Update server sees a new build of the same version as a change.
+  (`Builds`), so Update server sees a new build of the same version as a change. In the **Mods** tab each such copy in the
+  store is a row of its own (`DownloadedMods.BuildOf`, `ModuleCopies.Distinct`) once the profile names the mod. They are
+  added after `ModuleSelector.Pick`, so having one never changes which copy loads.
 - **Launch client** plans a Live Server's profile as a player's, also on a PC that has the dedicated server installed.
 - **Looking again** happens when the tab opens, on **Get ready to join**, on **Start the game** and before the game starts,
   where a network that hangs is given up after 10 seconds.

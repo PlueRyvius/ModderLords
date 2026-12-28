@@ -55,7 +55,10 @@ public sealed class VerifiedMod
     /// version and it alone does not tell them apart.
     /// </summary>
     [JsonIgnore]
-    public bool NamesABuild => GitHub is { } g && !(g.Tag.TrimStart('v').All(c => char.IsAsciiDigit(c) || c == '.') && SaveHeaderReader.VersionsEqual(g.Tag, Version));
+    public bool NamesABuild => GitHub is { } g && SaysWhichBuild(g.Tag, Version);
+    /// <summary>Whether a release's tag says more than the version of the mod in it.</summary>
+    internal static bool SaysWhichBuild(string tag, string version) =>
+        !(tag.TrimStart('v').All(c => char.IsAsciiDigit(c) || c == '.') && SaveHeaderReader.VersionsEqual(tag, version));
     /// <summary>What to call this copy: the version, or the release that says which build of it.</summary>
     [JsonIgnore]
     public string Label => NamesABuild ? GitHub!.Tag : Version;
