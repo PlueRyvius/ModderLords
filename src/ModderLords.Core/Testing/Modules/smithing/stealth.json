@@ -1,0 +1,37 @@
+{
+  // Armor stealth (MS2 docs/armor-stealth-plan.md). Bannerlord v1.5.7 adds up the stealth_factor of the head, body, leg,
+  // glove and cape pieces in stealth missions, and lets only Stealth-flagged items into the Stealth outfit. Crafted
+  // pieces get a factor from their loudest layer and thickness, capped per slot, and the flag exactly when it is above 0.
+  // Two pieces are then turned into records from before stealth (one plate piece with a donor's Stealth flag) and must
+  // come back healed after a save and reload.
+  "api": 2,
+  "name": "stealth",
+  "mode": "singleplayer",
+  "continuity": true,
+  "description": "Crafted armor gets MS2's stealth factor and Stealth flag, quality adds the game's way, and old pieces are healed on load.",
+  "errorPatterns": [ "\\[MSmith\\].*(?<!\\b(?:0|no|zero)\\s)\\b(failed|error)" ],
+  "steps": [
+    { "id": "smithing.prepare", "side": "game", "args": { "skill": 330 } },
+    { "id": "smithing.craft", "side": "game", "as": "hood", "args": { "slot": "head", "inner": "linen_lining", "middle": "leather_middle", "outer": "leather_outer" } },
+    { "id": "smithing.craft", "side": "game", "as": "mail", "args": { "slot": "body", "inner": "padding_light", "middle": "chainmail_middle", "outer": "leather_outer" } },
+    { "id": "smithing.craft", "side": "game", "as": "plate", "args": { "slot": "body", "inner": "gambeson_quilted", "middle": "riveted_mail", "outer": "plate_harness" } },
+    { "id": "smithing.craft", "side": "game", "as": "gloves", "args": { "slot": "hands", "inner": "padding_light", "outer": "leather_outer" } },
+    { "id": "smithing.craft", "side": "game", "as": "thin", "args": { "slot": "head", "inner": "linen_lining", "outer": "leather_outer", "size": 50 } },
+    { "id": "smithing.stealth", "side": "game", "as": "hoodStealth", "args": { "item": "$hood.value", "factor": 25, "flag": "true" } },
+    { "id": "smithing.stealth", "side": "game", "as": "mailStealth", "args": { "item": "$mail.value", "factor": 10, "flag": "true" } },
+    { "id": "smithing.stealth", "side": "game", "as": "plateStealth", "args": { "item": "$plate.value", "factor": 0, "flag": "false" } },
+    { "id": "smithing.stealth", "side": "game", "as": "glovesStealth", "args": { "item": "$gloves.value", "factor": 10, "flag": "true" } },
+    { "id": "smithing.stealth", "side": "game", "as": "thinStealth", "args": { "item": "$thin.value", "factor": 25, "flag": "true" } },
+    { "id": "smithing.stealthMakeOld", "side": "game", "as": "mailOld", "args": { "item": "$mail.value" } },
+    { "id": "smithing.stealthMakeOld", "side": "game", "as": "plateOld", "args": { "item": "$plate.value", "donorFlag": "true" } },
+    { "id": "game.save", "side": "game", "args": { "name": "mltest-smithing-stealth" } },
+    { "id": "game.toMainMenu", "side": "game", "timeoutSeconds": 300 },
+    { "id": "game.loadSave", "side": "game", "timeoutSeconds": 900, "args": { "name": "mltest-smithing-stealth" } },
+    { "id": "game.pause", "side": "game" },
+    { "id": "smithing.stealth", "side": "game", "as": "hoodBack", "args": { "item": "$hood.value", "factor": 25, "flag": "true" } },
+    { "id": "smithing.stealth", "side": "game", "as": "mailHealed", "args": { "item": "$mail.value", "factor": 10, "flag": "true" } },
+    { "id": "smithing.stealth", "side": "game", "as": "plateHealed", "args": { "item": "$plate.value", "factor": 0, "flag": "false" } },
+    { "id": "smithing.records", "side": "game", "args": { "atLeast": 5 } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}
