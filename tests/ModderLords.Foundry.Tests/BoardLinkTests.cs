@@ -80,7 +80,7 @@ public sealed class BoardLinkTests : IDisposable
     public async Task Publishing_sends_only_what_it_was_given()
     {
         var link = Link(_ => Json("""{ "id": 7, "status": "hidden", "created": true }"""));
-        var features = Feature.ForBoard([new() { Label = " Guard parties ", Rows = [1, 4, 9], State = Feature.Off, Note = "Not tested yet" }, new() { Label = "Settings", Rows = [2] }]);
+        var features = Feature.ForBoard([new() { Label = " Guard parties ", Rows = ["R1", "R4", "R9"], State = Feature.Off, Note = "Not tested yet" }, new() { Label = "Settings", Rows = ["R2"] }]);
         var result = await link.PublishAsync("Proven Steel", Nexus, "large", """{ "why": "Because." }""", features);
         Assert.Equal((true, true, "hidden"), (result.Ok, result.Created, result.Status));
         var (request, body) = Assert.Single(_sent);
@@ -114,17 +114,18 @@ public sealed class BoardLinkTests : IDisposable
             new[] { Nexus, "https://steamcommunity.com/sharedfiles/filedetails/?id=5", "https://github.com/a/b", "", "https://example.com" }.Select(Board.Site));
     }
 
-    private static Feature F(string label, string state, params int[] rows) => new() { Label = label, State = state, Rows = [.. rows] };
+    private static Feature F(string label, string state, params int[] rows) => new() { Label = label, State = state, Rows = [.. rows.Select(r => "R" + r)] };
+    private static List<MapRow> Table(int rows) => [.. Enumerable.Range(1, rows).Select(i => new MapRow { Id = "R" + i })];
 
     [Fact]
     public void A_feature_list_is_checked_against_the_table()
     {
-        Assert.Empty(Feature.Problems([F("A", Feature.Working, 1, 2), F("B", Feature.NotStarted, 4)], 5));
-        Assert.Contains(Feature.Problems([F("A", Feature.Working, 1), F("B", Feature.Off, 1)], 5), p => p.Contains("Row 1 is in more than one"));
-        Assert.Contains(Feature.Problems([F("A", Feature.Working, 6)], 5), p => p.Contains("names row 6"));
-        Assert.Contains(Feature.Problems([F("A", "done", 1)], 5), p => p.Contains("does not know"));
-        Assert.Contains(Feature.Problems([F("A", Feature.Working)], 5), p => p.Contains("no rows"));
-        Assert.NotEmpty(Feature.Problems([], 5));
+        Assert.Empty(Feature.Problems([F("A", Feature.Working, 1, 2), F("B", Feature.NotStarted, 4)], Table(5)));
+        Assert.Contains(Feature.Problems([F("A", Feature.Working, 1), F("B", Feature.Off, 1)], Table(5)), p => p.Contains("Row R1 is in more than one"));
+        Assert.Contains(Feature.Problems([F("A", Feature.Working, 6)], Table(5)), p => p.Contains("names row R6"));
+        Assert.Contains(Feature.Problems([F("A", "done", 1)], Table(5)), p => p.Contains("does not know"));
+        Assert.Contains(Feature.Problems([F("A", Feature.Working)], Table(5)), p => p.Contains("no rows"));
+        Assert.NotEmpty(Feature.Problems([], Table(5)));
     }
 
     [Fact]

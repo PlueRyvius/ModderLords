@@ -49,6 +49,8 @@ public static class AssessmentCheck
         {
             var name = string.IsNullOrWhiteSpace(row.What) ? "(unnamed row)" : row.What;
             if (string.IsNullOrWhiteSpace(row.What)) problems.Add("A row does not say what the mod does.");
+            if (!TableRows.IsOurs(row.Ours)) problems.Add($"{name}: \"{row.Ours}\" is not a known value for ours. Use built, partly or nothing.");
+            if (!TableRows.IsWeight(row.Weight)) problems.Add($"{name}: \"{row.Weight}\" is not a known weight. Use minor, normal or major.");
             if (Patterns.Find(row.Pattern) is not { } pattern) { problems.Add($"{name}: \"{row.Pattern}\" is not a known pattern."); continue; }
             if (string.IsNullOrWhiteSpace(row.Where)) problems.Add($"{name}: no place in the code is given.");
             if (pattern.Id != "safe" && string.IsNullOrWhiteSpace(row.Fix)) problems.Add($"{name}: no fix is given.");
@@ -57,16 +59,21 @@ public static class AssessmentCheck
         return problems;
     }
 
-    /// <summary>Adds what the second pass found. Returns corrections that name no row in the table.</summary>
+    /// <summary>Adds what the second pass found. Returns corrections that name no row in the table, or that hold a
+    /// pattern, an ours or a weight the Foundry does not know. A correction that changes only ours, its note or the
+    /// weight needs no pattern, and leaves the rest of the row, "found by" included, as it was.</summary>
     public static IReadOnlyList<Correction> Merge(Assessment a, Review review)
     {
+        TableRows.Tidy(a);
         var unmatched = new List<Correction>();
         foreach (var c in review.Corrections)
         {
-            var rows = a.Rows.Where(r => r.Where.Equals(c.Where, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (rows.Count > 1) rows = rows.Where(r => r.What.Equals(c.Row, StringComparison.OrdinalIgnoreCase)).ToList();
-            var row = rows.Count == 1 ? rows[0] : null;   // never guess which row was meant
-            if (row == null || Patterns.Find(c.Pattern) == null) { unmatched.Add(c); continue; }
+            var row = Find(a, c);
+            var fieldsOnly = !(Blank(c.Ours) && Blank(c.OursNote) && Blank(c.Weight))
+                && Blank(c.Pattern) && Blank(c.What) && Blank(c.State) && Blank(c.Fix) && Blank(c.Test) && c.Covers.Count == 0;
+            if (row == null || !TableRows.IsOurs(c.Ours) || !TableRows.IsWeight(c.Weight) || (!fieldsOnly && Patterns.Find(c.Pattern) == null)) { unmatched.Add(c); continue; }
+            SetFields(row, c);
+            if (fieldsOnly) continue;
             row.Pattern = c.Pattern;
             row.FromReview = true;
             row.What = Or(c.What, row.What);
@@ -80,8 +87,10 @@ public static class AssessmentCheck
         {
             if (a.Rows.Any(r => r.Where == row.Where && r.What == row.What)) continue;
             row.FromReview = true;
+            row.Id = "";   // a new row's id is the app's to give
             a.Rows.Add(row);
         }
+        TableRows.Tidy(a);
         a.Summary = Or(review.Summary, a.Summary);
         a.Size = Or(review.Size, a.Size);
         a.Recommendation = Or(review.Recommendation, a.Recommendation);
@@ -93,5 +102,38 @@ public static class AssessmentCheck
         return unmatched;
     }
 
+    /// <summary>Sets the weight, ours and its note on rows named by id, from fill.json. Returns what could not be applied.</summary>
+    public static IReadOnlyList<string> Fill(Assessment a, IReadOnlyList<Correction> lines)
+    {
+        TableRows.Tidy(a);
+        var problems = new List<string>();
+        foreach (var c in lines)
+        {
+            var row = Blank(c.Id) ? null : Find(a, c);
+            if (row == null) problems.Add($"\"{c.Id}\" is not a row of the table.");
+            else if (!TableRows.IsWeight(c.Weight)) problems.Add($"{row.Id}: \"{c.Weight}\" is not a known weight.");
+            else if (!TableRows.IsOurs(c.Ours)) problems.Add($"{row.Id}: \"{c.Ours}\" is not a known value for ours.");
+            else SetFields(row, c);
+        }
+        return problems;
+    }
+
+    /// <summary>The row a correction is about: by id when it gives one, else by place in the code. Never a guess.</summary>
+    private static MapRow? Find(Assessment a, Correction c)
+    {
+        if (!Blank(c.Id)) return a.Rows.FirstOrDefault(r => r.Id.Equals(c.Id.Trim(), StringComparison.OrdinalIgnoreCase));
+        var rows = a.Rows.Where(r => r.Where.Equals(c.Where, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (rows.Count > 1) rows = rows.Where(r => r.What.Equals(c.Row, StringComparison.OrdinalIgnoreCase)).ToList();
+        return rows.Count == 1 ? rows[0] : null;
+    }
+
+    private static void SetFields(MapRow row, Correction c)
+    {
+        row.Ours = Or(TableRows.Plain(c.Ours), row.Ours);
+        row.OursNote = Or(c.OursNote, row.OursNote);
+        row.Weight = Or(TableRows.Plain(c.Weight), row.Weight);
+    }
+
+    private static bool Blank(string? text) => string.IsNullOrWhiteSpace(text);
     private static string Or(string better, string current) => string.IsNullOrWhiteSpace(better) ? current : better;
 }

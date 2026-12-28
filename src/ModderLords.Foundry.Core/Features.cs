@@ -1,3 +1,7 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace ModderLords.Foundry;
 
 /// <summary>
@@ -11,8 +15,10 @@ public sealed class Feature
     public const int MaxLabel = 80, MaxNote = 120, Max = 30;
 
     public string Label { get; set; } = "";
-    /// <summary>The table's rows this stands for, counted from 1 in the table's order.</summary>
-    public List<int> Rows { get; set; } = [];
+    /// <summary>The ids of the table's rows this stands for: "R8". A file from before rows had ids holds numbers,
+    /// counted from 1 in the table's order; those are read as "8" and turned into ids by <see cref="ToIds"/>.</summary>
+    [JsonConverter(typeof(RowRefs))]
+    public List<string> Rows { get; set; } = [];
     public string State { get; set; } = NotStarted;
     /// <summary>A few public words, such as why it is off.</summary>
     public string Note { get; set; } = "";
@@ -22,13 +28,32 @@ public sealed class Feature
         Working => "Working", InProgress => "In progress", Off => "Off in Coop", Blocked => "Blocked", _ => "Not started",
     };
 
-    /// <summary>What is wrong with a list, for a table of <paramref name="rows"/> rows. Rows left out need nothing done.</summary>
-    public static IReadOnlyList<string> Problems(IReadOnlyList<Feature> list, int rows)
+    /// <summary>True for a row named the old way, by its place in the table.</summary>
+    public static bool IsPlace(string row) => row.Length > 0 && row.All(char.IsAsciiDigit);
+
+    /// <summary>Turns rows named by place into ids, for a list from before rows had ids. A place the table does not have
+    /// is left as it is, for <see cref="Problems"/> to report. True when anything changed.</summary>
+    public static bool ToIds(IReadOnlyList<Feature> list, IReadOnlyList<MapRow> rows)
     {
+        var changed = false;
+        foreach (var f in list)
+            for (var i = 0; i < f.Rows.Count; i++)
+            {
+                if (!IsPlace(f.Rows[i]) || !int.TryParse(f.Rows[i], NumberStyles.None, CultureInfo.InvariantCulture, out var place) || place < 1 || place > rows.Count) continue;
+                f.Rows[i] = rows[place - 1].Id;
+                changed = true;
+            }
+        return changed;
+    }
+
+    /// <summary>What is wrong with a list, for a table of <paramref name="rows"/>. Rows left out need nothing done.</summary>
+    public static IReadOnlyList<string> Problems(IReadOnlyList<Feature> list, IReadOnlyList<MapRow> rows)
+    {
+        var ids = rows.Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var problems = new List<string>();
         if (list.Count == 0) problems.Add("The feature list is empty.");
         if (list.Count > Max) problems.Add($"There are more than {Max} features, and the board refuses that.");
-        var seen = new HashSet<int>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in list)
         {
             if (f.Label.Trim().Length == 0) problems.Add("A feature has no name.");
@@ -38,7 +63,7 @@ public sealed class Feature
             if (f.Rows.Count == 0) problems.Add($"\"{f.Label}\" stands for no rows.");
             foreach (var r in f.Rows)
             {
-                if (r < 1 || r > rows) problems.Add($"\"{f.Label}\" names row {r}, and the table has {rows}.");
+                if (!ids.Contains(r)) problems.Add($"\"{f.Label}\" names row {r}, and the table has no such row.");
                 else if (!seen.Add(r)) problems.Add($"Row {r} is in more than one feature.");
             }
         }
@@ -55,5 +80,31 @@ public sealed class Feature
         var rest = new[] { (Of(InProgress), "in progress"), (Of(Off), "off in Coop"), (Of(Blocked), "blocked"), (Of(NotStarted), "not started") }
             .Where(x => x.Item1 > 0).Select(x => $"{x.Item1} {x.Item2}");
         return (Of(Working), list.Sum(f => f.Rows.Count), string.Join(" · ", rest));
+    }
+}
+
+/// <summary>Reads a feature's rows as ids, taking the numbers an older file holds as text.</summary>
+public sealed class RowRefs : JsonConverter<List<string>>
+{
+    public override List<string> Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        var rows = new List<string>();
+        if (reader.TokenType == JsonTokenType.Null) return rows;
+        if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("A feature's rows must be a list.");
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            rows.Add(reader.TokenType switch
+            {
+                JsonTokenType.String => reader.GetString()!.Trim(),
+                JsonTokenType.Number when reader.TryGetInt32(out var place) => place.ToString(CultureInfo.InvariantCulture),
+                _ => throw new JsonException("A feature's row must be a row id such as \"R8\"."),
+            });
+        return rows;
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var row in value) writer.WriteStringValue(row);
+        writer.WriteEndArray();
     }
 }

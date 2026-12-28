@@ -134,6 +134,7 @@ public sealed class AskedVm(Asked asked, ModVm? mod)
 
 public sealed class RowVm(MapRow row)
 {
+    public string Id => row.Id;
     public string What => row.What;
     public string Pattern => Patterns.Find(row.Pattern)?.Name ?? row.Pattern;
     public string Where => row.Where;
@@ -276,6 +277,7 @@ public sealed class MainViewModel : Observable
     public Command SaveRules { get; }
     public Command CancelJob { get; }
     public Command WriteBoard { get; }
+    public Command FillRows { get; }
     public Command CopyBoard { get; }
     public Command PublishBoard { get; }
     public Command PublishStatus { get; }
@@ -295,14 +297,15 @@ public sealed class MainViewModel : Observable
         _requests.Prepare();
 
         Add = new(async () => await AddAsync());
-        Assess = new(p => { if ((p as ModVm ?? Mod) is { } m) _ = RequestAsync(m, "map"); });
+        Assess = new(p => { if ((p as ModVm ?? Mod) is { } m) _ = RequestAsync(m, RequestKind.Map); });
         Go = new(() => Decide("Go ahead", Attention.Approved));
         Hold = new(() => Decide("Hold", Attention.OnHold));
         Decline = new(() => Decide("Decline", Attention.Declined));
         Remove = new(RemoveMod);
         OpenModFolder = new(() => { if (Mod != null) Open(_store.ModDir(Mod.Status.Id)); });
         OpenFolder = new(() => Open(_store.Root));
-        WriteBoard = new(() => { if (Mod is { CanWriteBoard: true } m) _ = RequestAsync(m, "board"); });
+        WriteBoard = new(() => { if (Mod is { CanWriteBoard: true } m) _ = RequestAsync(m, RequestKind.Board); });
+        FillRows = new(() => { if (Mod is { CanWriteBoard: true } m) _ = RequestAsync(m, RequestKind.Fill); });
         CopyBoard = new(CopyBoardText);
         PublishBoard = new(async () => await PublishAsync(text: true));
         PublishStatus = new(async () => await PublishAsync(text: false));
@@ -408,23 +411,26 @@ public sealed class MainViewModel : Observable
         try
         {
             if (!File.Exists(_store.BackgroundPath(mod.Status.Id))) await Task.Run(() => _intake.ListBackground(mod.Status));
-            if (kind == "board")
+            if (RequestKind.KeepsStep(kind))
             {
-                // The board text is a side job: it reads the finished table and leaves the mod's step and decision alone.
-                var board = _requests.Send(mod.Status.Id, kind, Instructions.Board(_store, mod.Status, mod.Total, To?.Version ?? ""));
-                Jobs.Insert(0, new(new() { Id = board.Id, Mod = mod.Title, What = "Board text", Kind = kind }));
+                // A side job: it reads the finished table and leaves the mod's step and decision alone.
+                var fill = kind == RequestKind.Fill;
+                if (fill) File.Delete(_store.FillPath(mod.Status.Id));   // so an old list is never applied again
+                var side = _requests.Send(mod.Status.Id, kind, fill ? Instructions.Fill(_store, mod.Status) : Instructions.Board(_store, mod.Status, mod.Total, To?.Version ?? ""));
+                Jobs.Insert(0, new(new() { Id = side.Id, Mod = mod.Title, What = fill ? "Fill in weights" : "Board text", Kind = kind }));
                 SaveJobs();
                 Tick();
                 return;
             }
-            var text = kind == "map" ? Instructions.Map(_store, mod.Status) : Instructions.Review(_store, mod.Status, mod.Unseen,
+            if (kind == RequestKind.Map) _store.KeepPrevious(mod.Status.Id);   // so the new table's rows can keep what the old ones had
+            var text = kind == RequestKind.Map ? Instructions.Map(_store, mod.Status, mod.Assessment) : Instructions.Review(_store, mod.Status, mod.Unseen,
                 mod.Assessment is { } a ? Checklist.Recheck(_store.LoadBackground(mod.Status.Id), a, Random.Shared) : []);
             var request = _requests.Send(mod.Status.Id, kind, text);
-            mod.Status.Step = kind == "map" ? Step.Map : Step.Review;
+            mod.Status.Step = kind == RequestKind.Map ? Step.Map : Step.Review;
             mod.Status.Attention = Attention.Working;
             mod.Status.Note = "";
             _store.Save(mod.Status);
-            Jobs.Insert(0, new(new() { Id = request.Id, Mod = mod.Title, What = kind == "map" ? "Map the mod" : "Second pass", Kind = kind }));
+            Jobs.Insert(0, new(new() { Id = request.Id, Mod = mod.Title, What = kind == RequestKind.Map ? "Map the mod" : "Second pass", Kind = kind }));
             SaveJobs();
             Tick();
             BuildCards();
@@ -454,17 +460,18 @@ public sealed class MainViewModel : Observable
         End(job, result.Ok ? "Done" : "Stopped", result.Detail);
         if (mod == null) return;
         mod.SetBusy("");
-        if (job.Job.Kind == "board") { FinishBoard(mod, result); return; }
+        if (job.Job.Kind == RequestKind.Board) { FinishBoard(mod, result); return; }
+        if (job.Job.Kind == RequestKind.Fill) { FinishFill(mod, result); return; }
         var next = false;
         try
         {
             if (!result.Ok) throw new InvalidDataException(result.Detail);
-            var assessment = _store.LoadAssessment(mod.Status.Id) ?? throw new InvalidDataException("Claude reported done, but wrote no table.");
+            var assessment = (mod.Status.Step == Step.Map ? _store.TakeRemap(mod.Status.Id) : _store.LoadAssessment(mod.Status.Id)) ?? throw new InvalidDataException("Claude reported done, but wrote no table.");
             if (mod.Status.Step == Step.Review)
             {
                 var review = _store.LoadReview(mod.Status.Id) ?? throw new InvalidDataException("Claude reported done, but wrote no second pass.");
                 var unmatched = AssessmentCheck.Merge(assessment, review);
-                foreach (var c in unmatched) assessment.Risks.Add($"Second pass disagreed about {c.Where}: {c.Why}");
+                foreach (var c in unmatched) assessment.Risks.Add($"Second pass disagreed about {(c.Where.Length > 0 ? c.Where : c.Id)}: {c.Why}");
                 _store.Save(mod.Status.Id, assessment);
             }
             mod.Load(assessment, _store.LoadBackground(mod.Status.Id));
@@ -475,7 +482,7 @@ public sealed class MainViewModel : Observable
         catch (InvalidDataException ex) { mod.Status.Attention = Attention.Failed; mod.Status.Note = ex.Message; }
         _store.Save(mod.Status);
         mod.Refresh();
-        if (next) _ = RequestAsync(mod, "review");
+        if (next) _ = RequestAsync(mod, RequestKind.Review);
         BuildCards();
     }
 
@@ -488,11 +495,30 @@ public sealed class MainViewModel : Observable
         {
             var features = _store.LoadFeatures(mod.Status.Id);
             mod.LoadFeatures(features);
-            if (problems.Count == 0) problems = Feature.Problems(features, mod.Total);
+            if (problems.Count == 0) problems = Feature.Problems(features, mod.Assessment?.Rows ?? []);
         }
         catch (InvalidDataException ex) { problems = [ex.Message]; }
         Status = problems.Count == 0 ? $"The board text and feature list for {mod.Title} are ready to read." : $"The board text for {mod.Title} needs a fix: {problems[0]}";
         mod.Refresh();
+    }
+
+    /// <summary>Applies fill.json to the table by row id. Like the board text, it never touches the mod's step or attention.</summary>
+    private void FinishFill(ModVm mod, RequestResult result)
+    {
+        if (!result.Ok) { Status = $"The weights for {mod.Title} were not filled in: {result.Detail}"; return; }
+        try
+        {
+            var assessment = _store.LoadAssessment(mod.Status.Id) ?? throw new InvalidDataException("the mod has no table.");
+            var lines = _store.LoadFill(mod.Status.Id);
+            var problems = AssessmentCheck.Fill(assessment, lines);
+            _store.Save(mod.Status.Id, assessment);
+            mod.Load(assessment, _store.LoadBackground(mod.Status.Id));
+            var left = assessment.Rows.Count(r => r.Weight.Length == 0);
+            Status = lines.Count == 0 ? $"Claude reported done, but wrote no weights for {mod.Title}."
+                : problems.Count > 0 ? $"The weights for {mod.Title} were filled in, but {problems.Count} lines were left out: {problems[0]}"
+                : $"The weights for {mod.Title} are filled in." + (left > 0 ? $" {left} rows still have none." : "");
+        }
+        catch (InvalidDataException ex) { Status = $"The weights for {mod.Title} were not filled in: {ex.Message}"; }
     }
 
     private void SaveEdits(ModVm mod)
@@ -507,7 +533,7 @@ public sealed class MainViewModel : Observable
     {
         if (Mod is not { } mod || _publishing) return;
         IReadOnlyList<string> problems = text ? BoardText.Problems(mod.BoardText, mod.Total) : [];
-        if (problems.Count == 0 && mod.HasFeatures) problems = Feature.Problems(mod.FeatureList, mod.Total);
+        if (problems.Count == 0 && mod.HasFeatures) problems = Feature.Problems(mod.FeatureList, mod.Assessment?.Rows ?? []);
         if (problems.Count == 0 && !text && !mod.HasFeatures) problems = ["There is no feature list yet."];
         if (problems.Count > 0) { Status = "Not published: " + problems[0]; return; }
         _publishing = true;
@@ -591,7 +617,7 @@ public sealed class MainViewModel : Observable
         End(job, "Cancelled", "");
         if (Mods.FirstOrDefault(m => m.Title == job.Mod) is not { } mod) return;
         mod.SetBusy("");
-        if (job.Job.Kind == "board") return;
+        if (RequestKind.KeepsStep(job.Job.Kind)) return;
         mod.Status.Step = Step.Map;
         mod.Status.Attention = Attention.NeedsYou;
         _store.Save(mod.Status);
