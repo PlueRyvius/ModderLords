@@ -251,7 +251,6 @@ public sealed class RowIdTests : IDisposable
         }
         Assert.Contains(_store.FillPath("MyMod"), fill);
         Assert.Contains(_store.UsagePath("MyMod"), fill);
-        Assert.Contains("\"kind\": \"fill\"", fill);
         Assert.Contains("\"rows\": [\"R8\", \"R4\", \"R21\"]", Instructions.Board(_store, mod, 5, "0.1.9"));
     }
 }

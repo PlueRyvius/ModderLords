@@ -280,6 +280,18 @@
                                         </Border>
                                         <TextBlock Text="{Binding OursSummary}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding ShowOurs, Converter={StaticResource Show}}" />
                                         <StackPanel Visibility="{Binding History, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Your decisions" /><TextBlock Text="{Binding History}" /></StackPanel>
+                                        <TextBlock Style="{StaticResource Heading}" Text="AI usage" />
+                                        <TextBlock Style="{StaticResource Muted}" Text="{Binding UsageNote}" TextWrapping="Wrap" Visibility="{Binding UsageNote, Converter={StaticResource Show}}" />
+                                        <TextBlock Text="{Binding UsageTotal}" TextWrapping="Wrap" Visibility="{Binding UsageTotal, Converter={StaticResource Show}}" AutomationProperties.Name="Usage total for this mod" />
+                                        <ItemsControl ItemsSource="{Binding Usage}" Focusable="False" Margin="0,4,0,0">
+                                            <ItemsControl.ItemTemplate><DataTemplate>
+                                                <StackPanel Margin="0,0,0,6">
+                                                    <TextBlock TextWrapping="Wrap"><Run Text="{Binding Head, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Amount, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Label}" TextWrapping="Wrap" Visibility="{Binding Label, Converter={StaticResource Show}}" />
+                                                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Note}" TextWrapping="Wrap" Visibility="{Binding Note, Converter={StaticResource Show}}" />
+                                                </StackPanel>
+                                            </DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                     </StackPanel></ScrollViewer>
                                 </TabItem>
                                 <TabItem Header="Status">

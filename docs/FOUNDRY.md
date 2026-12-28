@@ -44,9 +44,33 @@ dedicated server as built. The bands are a first guess from three mods:
 | Large | 40 to 100 | Several feature areas |
 | Huge | over 100, or several parts that could each be a mod | Done part by part |
 
-**Usage.** Every request asks the chat to read the plan's weekly usage before and after, and to add an entry to the
-mod's `usage.json` (`request`, `kind`, `day`, `weekly_before`, `weekly_after`, `tokens`, `note`), with `null` for what
-it could not read. The app does not show the file yet.
+**Usage.** The app counts what each request used, from the transcript Claude Code keeps of the session that did
+the work. The account's weekly meter is not used: it also moves for every other chat that is running.
+
+- The chat gives its session id in the `done` file, as `"session"`: the value of the environment variable
+  `CLAUDE_CODE_SESSION_ID`. It reads no meter and writes no usage entry.
+- When the app takes in a `done` file for a map, second pass, board text or fill, it reads
+  `%USERPROFILE%\.claude\projects\<project>\<session id>.jsonl` and the helpers' transcripts in
+  `<session id>\subagents\agent-*.jsonl` beside it (`SessionUsage`). Each answer is counted once by its message id.
+  Only answers stamped between the request being taken and its `done` file being handled count, so a chat that does
+  several requests in one session gets a count for each. `listen.ps1` stamps the `taken` file with the time it took
+  the request; if that file is gone, the time in the request's id is used.
+- It then adds one entry to the mod's `usage.json` (`UsageLog`): `request`, `kind`, `day`, `session`, `input`,
+  `output`, `cacheWrite`, `cacheRead`, `tokens` (the four added up), `messages`, `helpers`, `models` (tokens for each
+  model) and `note`. With no session id, or no transcript on this PC, the entry is still added, with `null` counts
+  and a note saying why. A request never gets a second entry.
+- Entries from before this have `weekly_before`, `weekly_after` and a `tokens` figure the chat's helpers reported.
+  They stay as they are, and are shown as "Meter reading, may include other work on the account".
+- **The Summary tab** lists the entries under **AI usage**: the day, the kind, the tokens ("2.9M tokens: 2.3M in /
+  603K out, plus 55.7M reread from cache, 7 helpers") and the note. "in" is new input plus what was written to the
+  cache. The headline and the mod's total leave out what was reread from the cache: a long chat rereads its whole
+  history on every reply, and that figure would swamp the rest. Above the list is the mod's total: one sum counted from transcripts and, when the
+  mod has older entries, a second sum of what the chats reported. The weekly percents are shown per entry and never
+  added up. There is no cost, price or time. With no entries it says "No usage recorded yet".
+- Nothing here can stop a request: the count runs after the request has ended. A `usage.json` that cannot be read is
+  never written over; the Summary tab says so in one line, and nothing is added until it is mended.
+- The count is taken when the `done` file is handled, so the chat's last words after writing that file are not in it.
+  The tests point `MODDERLORDS_CLAUDE_PROJECTS` at a folder of their own in place of `.claude\projects`.
 
 ### Row ids
 
@@ -242,8 +266,8 @@ file is saved in the form above.
   do not.
 - **A `faults.json` that cannot be read** does not stop the mod: the rest of its page loads, and the Faults tab shows
   one line naming the file and what is wrong. Nothing is shown, added or saved until the file is mended or deleted and
-  the Foundry is started again, so the app never writes over it. `usage.json` is written by the chat and never read
-  by the app, so a broken one cannot stop a mod either.
+  the Foundry is started again, so the app never writes over it. A `usage.json` that cannot be read is treated the
+  same way, in one line under **AI usage** on the Summary tab.
 - **Private.** Faults go into no request to the board and no board file. The board text's instructions list our
   module and its faults among the things to leave out, and the board text is written from `assessment.json` alone.
 
@@ -381,9 +405,9 @@ the chat is closed, requests wait in the folder.
 | In `requests\` | Written by | Means |
 |---|---|---|
 | `<id>.json` | app | Waiting |
-| `taken\<id>.json` | listener | A chat has it. If it disappears, the user cancelled |
+| `taken\<id>.json` | listener | A chat has it. Its time is when it was taken. If it disappears, the user cancelled |
 | `progress\<id>.txt` | chat | The last line is shown in the app |
-| `done\<id>.json` | chat | `{ "ok": true, "detail": "…" }` |
+| `done\<id>.json` | chat | `{ "ok": true, "detail": "…", "session": "…" }`. `session` is the chat's Claude Code session id, for the usage count; it may be left out |
 
 ## The update check
 

@@ -68,17 +68,24 @@ public sealed class ProcessTests : IDisposable
     }
 
     [Fact]
-    public void A_map_is_told_the_size_bands_and_every_request_where_to_record_its_usage()
+    public void A_map_is_told_the_size_bands_and_every_request_to_give_its_session_id_for_the_usage_count()
     {
         var mod = new ModStatus { Id = "MyMod" };
         var map = Instructions.Map(_store, mod);
         Assert.Contains("`medium`: 10 to 40", map);
         Assert.Contains("`huge`: over 100", map);
         Assert.Contains("Move it up one size, once", map);
-        foreach (var (text, kind) in new[] { (map, "map"), (Instructions.Review(_store, mod, [], []), "review"), (Instructions.Board(_store, mod, 5, "0.1.9"), "board") })
+        foreach (var text in new[] { map, Instructions.Review(_store, mod, [], []), Instructions.Board(_store, mod, 5, "0.1.9"), Instructions.Fill(_store, mod) })
         {
+            // The app counts the usage from the session's transcript, so all it asks for is the session's id.
             Assert.Contains(_store.UsagePath("MyMod"), text);
-            Assert.Contains($"\"kind\": \"{kind}\"", text);
+            Assert.Contains("CLAUDE_CODE_SESSION_ID", text);
+            Assert.Contains("\"session\": \"the session id\"", text);
+            Assert.Contains("{\"ok\": true, \"detail\": \"one line\"", text);
+            Assert.Contains("never guess", text);
+            Assert.DoesNotContain("weekly", text.Replace("weekly events", ""), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("\"tokens\"", text);
+            Assert.Contains("Don't read your plan's usage meter", text);
         }
     }
 
@@ -169,6 +176,7 @@ public sealed class ProcessTests : IDisposable
         while (!requests.IsListening) await Task.Delay(200, stop.Token);
 
         var sent = requests.Send("MyMod", "map", "Do it. {REQUEST}");
+        var written = DateTimeOffset.UtcNow;
         var heard = JsonSerializer.Deserialize<Request>((await listening).Output, FoundryStore.Json)!;
         Assert.Equal(sent, heard);
         Assert.Contains(sent.Id, File.ReadAllText(heard.Instructions));
@@ -177,7 +185,10 @@ public sealed class ProcessTests : IDisposable
         Assert.Null(requests.TryFinish(sent.Id));
 
         File.WriteAllText(Path.Combine(_store.Root, "requests", "done", sent.Id + ".json"), "{\"ok\":true,\"detail\":\"fine\"}");
-        Assert.Equal(new(true, "fine"), requests.TryFinish(sent.Id));
+        var result = requests.TryFinish(sent.Id)!;
+        Assert.Equal((true, "fine", null), (result.Ok, result.Detail, result.Session));
+        // The listener stamps the request as it takes it, and the usage count starts from there, not from when it was made.
+        Assert.InRange(result.Started!.Value, written, DateTimeOffset.UtcNow);
         Assert.False(requests.IsBusy);
     }
 }
