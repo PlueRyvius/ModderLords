@@ -22,6 +22,7 @@ public static class PartySteps
     {
         InGameTests.Register("bellum.newParty", StepSide.Client, NewParty);
         InGameTests.Register("bellum.leaveParty", StepSide.Server, LeaveParty);
+        InGameTests.Register("bellum.guardParty", StepSide.Server, GuardParty);
         InGameTests.Register("bellum.leadsParty", StepSide.Any, LeadsParty);
         InGameTests.Register("bellum.indenture", StepSide.Any, Indenture);
     }
@@ -87,6 +88,17 @@ public static class PartySteps
             TaleWorlds.CampaignSystem.Settlements.Town.AllTowns.OrderBy(t => t.StringId).First(t => !t.IsUnderSiege && !t.MapFaction.IsAtWarWith(hero.Clan.MapFaction)).Settlement);
         yield return ctx.Until(() => hero.PartyBelongedTo == null, $"{hero.StringId} to leave {party?.StringId}", TimeSpan.FromSeconds(20));
         ctx.Log($"{hero.StringId} waits in {hero.CurrentSettlement?.StringId}, {hero.HeroState}");
+    }
+
+    /// <summary>Server: hero <c>heroId</c>'s party gets a hundred of their culture's best, so no bandit takes them while days pass.</summary>
+    private static IEnumerable<StepWait?> GuardParty(StepContext ctx)
+    {
+        var hero = HeroOf(ctx);
+        var party = hero.PartyBelongedTo;
+        ctx.Assert(party?.LeaderHero == hero, $"{hero.StringId} leads no party");
+        party!.MemberRoster.AddToCounts(hero.Culture.EliteBasicTroop, 100);
+        ctx.Log($"{party.StringId}: {party.MemberRoster.TotalManCount} strong");
+        yield break;
     }
 
     /// <summary>Either side: whether hero <c>heroId</c> leads a party of their own, waited for to be <c>expect</c> ("yes" or "no").</summary>

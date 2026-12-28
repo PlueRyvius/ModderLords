@@ -29,6 +29,7 @@
     { "id": "bellum.leaveParty", "side": "server", "args": { "heroId": "$friend.value" } },
     { "id": "bellum.newParty", "side": "client:1", "args": { "heroId": "$friend.value", "expect": "made" } },
     { "id": "bellum.leadsParty", "side": "server", "args": { "heroId": "$friend.value", "expect": "yes" } },
+    { "id": "bellum.guardParty", "side": "server", "args": { "heroId": "$friend.value" } },
     { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "2" } },
     { "id": "bellum.leadsParty", "side": "server", "args": { "heroId": "$friend.value", "expect": "yes" } },
     { "id": "bellum.leadsParty", "side": "client:1", "args": { "heroId": "$friend.value", "expect": "yes" } },
