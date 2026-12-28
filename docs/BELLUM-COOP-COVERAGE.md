@@ -114,6 +114,8 @@ a party waits for its commander.
 **Terms in one's own civil war** (`Terms`, 1.17.0). The kingdom screen's peace button opens Bellum's choice of terms, and the
 server puts it to the player's council. A player whose house a saved feud holds on a side is told once per loaded campaign,
 and can withdraw: a side Bellum chose can't be told from one the player chose, so nothing is undone for them.
+Bellum counts a rebellion inside a realm that itself broke away as a foreign war, and turns peace votes in those into a
+parley, which a server shows nobody; while the server acts for a player it leaves the vote alone.
 
 **Marriages** (`Weddings`, 1.17.0). Lords' houses offer players marriages through Coop's own offer; the terms are made on the
 server and sent to the PC. A royal heiress married into a player's house carries her claim there.

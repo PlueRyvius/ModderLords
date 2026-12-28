@@ -52,6 +52,13 @@ namespace BellumCivileCoopCompat
             if (Find("CompleteVote", 2) is MethodInfo complete && _resultFor != null)
                 harmony.Patch(complete, prefix: new HarmonyMethod(typeof(Terms), nameof(CompletePrefix)), postfix: new HarmonyMethod(typeof(Terms), nameof(CompletePostfix)));
 
+            // Bellum turns a peace vote in a foreign war into a parley with "the player", and counts a rebellion inside a
+            // realm that itself broke away as one. While the server acts for a player that removed the vote they had just
+            // put to their council, for a parley nobody is shown.
+            var redirect = AccessTools.DeclaredMethod(AccessTools.TypeByName("BellumCivile.Patches.PeaceParleyDecisionRedirector"), "TryQueueAndRetire");
+            if (redirect == null) missing.Add("PeaceParleyDecisionRedirector.TryQueueAndRetire");
+            else harmony.Patch(redirect, prefix: new HarmonyMethod(typeof(Terms), nameof(KeepVotePrefix)));
+
             var feuds = AccessTools.TypeByName(Feuds);
             _feuds = feuds == null ? null : AccessTools.Field(feuds, "_feuds");
             _isSupporter = feuds == null ? null : AccessTools.DeclaredMethod(feuds, "IsPlayerFeudSupporter");
@@ -71,6 +78,13 @@ namespace BellumCivileCoopCompat
             if (__state == null || !(Offers(__instance).FirstOrDefault(o => !__state.Contains(o)) is MakePeaceKingdomDecision decision)) return;
             _proposed++;
             News.Send(News.In(__0), "Your council votes on terms with " + __1.Name + ": " + _termsFor.Invoke(__instance, new object[] { decision }), Colors.Yellow);
+        }
+
+        private static bool KeepVotePrefix(ref bool __result)
+        {
+            if (!Coop.OnServer || AsPlayer.Current == null) return true;
+            __result = false;
+            return false;
         }
 
         private static void CompletePrefix(object __instance, MakePeaceKingdomDecision __0, out bool __state) =>

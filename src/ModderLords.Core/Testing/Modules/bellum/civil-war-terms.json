@@ -1,9 +1,11 @@
 {
   // Terms to end a civil war wait for the player who rules the realm (PeaceOffers). On the server Bellum asked "the player"
   // only when the placeholder ruled, so a player king's war was ended over their head. First refused, then accepted.
+  // In a world of its own: a second rebellion in a landless realm ends the realm, and the war with it.
   "api": 2,
   "name": "civil-war-terms",
   "mode": "coop",
+  "world": "fresh",
   "description": "Rebels offer the player's realm a white peace: the war goes on when the player refuses it, and ends when they accept the next offer.",
   "steps": [
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },

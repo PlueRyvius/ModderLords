@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using ModderLords.Testing;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -29,6 +30,7 @@ public static class HouseSteps
         InGameTests.Register("bellum.giveFief", StepSide.Server, GiveFief);
         InGameTests.Register("bellum.ageWar", StepSide.Server, AgeWar);
         InGameTests.Register("bellum.proposeTerms", StepSide.Client, ProposeTerms);
+        InGameTests.Register("bellum.termsState", StepSide.Server, TermsState);
         InGameTests.Register("bellum.marriageOffer", StepSide.Server, MarriageOffer);
         InGameTests.Register("bellum.acceptMarriage", StepSide.Client, AcceptMarriage);
         InGameTests.Register("bellum.childHeir", StepSide.Server, ChildHeir);
@@ -123,6 +125,25 @@ public static class HouseSteps
         yield break;
     }
 
+    /// <summary>
+    /// Server: what stands between realms <c>a</c> (whose council votes) and <c>b</c>: how Bellum classes the war, the
+    /// votes open in <c>a</c> and the terms Bellum keeps for them. With <c>expect</c>, the class of war it must be.
+    /// </summary>
+    private static IEnumerable<StepWait?> TermsState(StepContext ctx)
+    {
+        var a = KingdomById(ctx.Arg("a")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("a")}'");
+        var b = KingdomById(ctx.Arg("b")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("b")}'");
+        var scores = Behavior("WarScoreBehavior");
+        var war = scores.GetType().GetMethods(Any).First(m => m.Name == "GetActiveWar" && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType == typeof(Kingdom)).Invoke(scores, new object[] { a, b });
+        var kind = war == null ? "none" : Get(war, "ConflictType")?.ToString() ?? "?";
+        var offers = Get(Behavior("InternalPeaceSettlementBehavior"), "_offerDecisions") as IDictionary;
+        ctx.Log($"war {kind}; votes: {string.Join(", ", a.UnresolvedDecisions.Select(d => d.GetType().Name))}; terms kept: {string.Join(", ", offers?.Keys.Cast<string>() ?? new string[0])}; "
+            + $"parley pending {(war == null ? "" : Get(war, "ParleyPending"))}; {a.StringId}: {string.Join(", ", a.Clans.Select(c => c.StringId))}");
+        ctx.Assert(!ctx.HasArg("expect") || kind == ctx.Arg("expect"), $"Bellum classes the war as {kind}");
+        ctx.Report("value", kind);
+        yield break;
+    }
+
     // ---- marriages offered -----------------------------------------------------------------------------------------
 
     /// <summary>
@@ -135,17 +156,25 @@ public static class HouseSteps
         var player = HeroNames.Single(ctx.Arg("heroName"));
         var weddings = FindType(Module + "Weddings") ?? throw new StepFailedException("the compat module offers no marriages");
         var consider = weddings.GetMethod("Consider", Any)!;
+        ctx.Log($"{player.StringId}: {(player.IsFemale ? "woman" : "man")} of {player.Age:0.0}, {player.HeroState}");
+        // Bellum weds nobody under 25, nor a woman over 41, and the harness's character may be either.
+        if (player.Age < 26 || player.Age > 40) player.SetBirthDay(CampaignTime.YearsFromNow(-30));
         if (player.Clan.Renown < 6000) player.Clan.AddRenown(6000 - player.Clan.Renown, false);
-        var said = new List<string>();
         var made = "";
-        foreach (var clan in Clan.All.Where(c => !c.IsEliminated && !c.IsMinorFaction && !c.IsBanditFaction && c.Kingdom != null && c.Leader?.IsAlive == true && !FeudSteps.IsPlayerClan(c)).OrderBy(c => c.StringId))
+        for (var round = 0; round < 2 && made == ""; round++)
         {
-            CharacterRelationManager.SetHeroRelation(player, clan.Leader, 100);
-            var what = (string)consider.Invoke(null, new object[] { clan, player });
-            said.Add(what);
-            if (what.StartsWith("offered")) { made = what; break; }
+            if (round == 1) player.SetBirthDay(CampaignTime.YearsFromNow(-30));
+            var said = new List<string>();
+            foreach (var clan in Clan.All.Where(c => !c.IsEliminated && !c.IsMinorFaction && !c.IsBanditFaction && c.Kingdom != null && c.Leader?.IsAlive == true && !FeudSteps.IsPlayerClan(c)).OrderBy(c => c.StringId))
+            {
+                CharacterRelationManager.SetHeroRelation(player, clan.Leader, 100);
+                var what = (string)consider.Invoke(null, new object[] { clan, player })!;
+                said.Add(what);
+                if (what.StartsWith("offered")) { made = what; break; }
+            }
+            ctx.Log($"at {player.Age:0}, house of tier {player.Clan.Tier}: " + string.Join(", ", said.GroupBy(s => s).Select(g => $"{g.Key} x{g.Count()}")));
+            if (made == "") ctx.Log(WhyNoMatch(player));
         }
-        ctx.Log(string.Join(", ", said.GroupBy(s => s).Select(g => $"{g.Key} x{g.Count()}")));
         ctx.Assert(made != "", "no house made an offer");
         var ids = made.Substring("offered ".Length).Split(new[] { " to " }, StringSplitOptions.None);
         object? Record() => ((IEnumerable)Get(Behavior("PlayerMarriageAgreementBehavior"), "_agreements")!).Cast<object>()
@@ -155,6 +184,40 @@ public static class HouseSteps
         ctx.Report("other", ids[0]);
         ctx.Report("house", ((Clan)Get(Record()!, "Destination")!).StringId);
         ctx.Report("dowry", Get(Record()!, "Dowry")!.ToString());
+    }
+
+    // Bellum's own reasons for turning each pairing with the player's house down, counted.
+    private static string WhyNoMatch(Hero player)
+    {
+        var helper = FindType(B + "BellumMarriageStrategyHelper")!;
+        var contextType = helper.GetNestedType("EvaluationContext", Any)!;
+        MethodInfo Of(Type type, string name, int count) => type.GetMethods(Any).First(m => m.Name == name && m.GetParameters().Length == count);
+        var manager = Behavior("FactionManagerBehavior");
+        var reasons = new List<string>();
+        // The module's own scope: with Coop's alone the module still keeps the player's house out of Bellum's matchmaking.
+        using ((IDisposable)FindType(Module + "AsPlayer")!.GetMethod("Enter", Any)!.Invoke(null, new object[] { player })!)
+        {
+            var ctor = contextType.GetConstructors(Any).First(c => c.GetParameters().Length > 1);
+            var context = ctor.Invoke(ctor.GetParameters().Select((p, i) => i == 0 ? manager : i == 1 ? true : p.DefaultValue).ToArray());
+            foreach (var suitor in Hero.AllAliveHeroes.Where(h => h.IsLord && !h.IsChild && h.Spouse == null && h.IsFemale != player.IsFemale && h.Clan is { IsMinorFaction: false, Kingdom: not null }).ToList())
+            {
+                var alone = Of(helper, "GetOfferParticipantRejectionReason", 3).Invoke(null, new object[] { suitor, false, false })!.ToString();
+                if (alone != "None") { reasons.Add("suitor " + alone); continue; }
+                var own = Of(helper, "GetOfferParticipantRejectionReason", 3).Invoke(null, new object[] { player, true, false })!.ToString();
+                if (own != "None") { reasons.Add("player " + own); continue; }
+                var pair = Of(helper, "GetPairRejectionReason", 5).Invoke(null, new[] { suitor, player, manager, true, (object)false })!.ToString();
+                if (pair != "None") { reasons.Add("pair " + pair); continue; }
+                foreach (var home in new[] { suitor.Clan, player.Clan })
+                {
+                    var where = home == player.Clan ? "player's house: " : "lord's house: ";
+                    var choose = new object?[] { suitor, player, home, null };
+                    if (Of(contextType, "CanChooseHousehold", 4).Invoke(context, choose) is not true) { reasons.Add(where + (choose[3] ?? "not allowed")); continue; }
+                    var match = Of(helper, "EvaluateHousehold", 5).Invoke(null, new[] { suitor, player, context, home, (object)false });
+                    reasons.Add(where + (match == null ? "no match" : $"their side {Math.Round((float)Get(match, "SuitorAcceptance")! / 25) * 25}, blocked {Get(match, "FundingBlocked")}, dowry {Get(match, "Dowry")}"));
+                }
+            }
+        }
+        return string.Join("; ", reasons.GroupBy(r => r).OrderByDescending(g => g.Count()).Take(14).Select(g => $"{g.Key} x{g.Count()}"));
     }
 
     /// <summary>
