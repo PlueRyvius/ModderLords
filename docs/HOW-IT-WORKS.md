@@ -526,6 +526,9 @@ the warning. It isn't checked for a server on a Linux machine, whose saves are n
   - Players need the same versions as the server to join again.
   - It updates to what is on this PC: Steam has to have downloaded a Workshop mod's new version, and other mods you
     replace yourself.
+  - Windows does not let you replace a mod's DLL while the server on this PC uses it. For a mod you replace yourself,
+    press **Stop**, replace the whole mod folder, then press **Launch server**. Copying over a running mod can leave new
+    and old files mixed.
 - **Also export ModderLords.Compat to**: a folder, such as shared Dropbox or OneDrive, that always gets an up-to-date
   copy of the player module for friends to copy into their game.
 - **Gameplay rules** (need Settings sync):

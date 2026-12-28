@@ -668,6 +668,8 @@ How the server runs once it is up. Everything here is saved with the profile.
   checks that the server can start with it, warns the players (now, or 1, 5 or 10 minutes ahead; **Cancel update** calls
   it off), then saves, stops, backs the world up and starts it again. On a Linux machine it leaves the server's game
   version alone, and keeps the old server until the new one is up.
+  Windows locks a mod's DLL while the server on this PC uses it: press **Stop** before you replace a mod by hand, then
+  **Launch server**.
 - **Campaign time**: pause the running server, and **Pause while a player is joining** holds it at Pause from the
   moment a player connects until they reach the map.
 - **Gameplay rules** (need Settings sync): freeze offline players' gold and XP; stop aging while offline (off, own
