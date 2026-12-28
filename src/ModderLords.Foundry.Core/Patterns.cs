@@ -71,7 +71,7 @@ public static class AssessmentCheck
             var row = Find(a, c);
             var fieldsOnly = !(Blank(c.Ours) && Blank(c.OursNote) && Blank(c.Weight))
                 && Blank(c.Pattern) && Blank(c.What) && Blank(c.State) && Blank(c.Fix) && Blank(c.Test) && c.Covers.Count == 0;
-            if (row == null || !TableRows.IsOurs(c.Ours) || !TableRows.IsWeight(c.Weight) || (!fieldsOnly && Patterns.Find(c.Pattern) == null)) { unmatched.Add(c); continue; }
+            if (row == null || !TableRows.IsOursChange(c.Ours) || !TableRows.IsWeight(c.Weight) || (!fieldsOnly && Patterns.Find(c.Pattern) == null)) { unmatched.Add(c); continue; }
             SetFields(row, c);
             if (fieldsOnly) continue;
             row.Pattern = c.Pattern;
@@ -112,7 +112,7 @@ public static class AssessmentCheck
             var row = Blank(c.Id) ? null : Find(a, c);
             if (row == null) problems.Add($"\"{c.Id}\" is not a row of the table.");
             else if (!TableRows.IsWeight(c.Weight)) problems.Add($"{row.Id}: \"{c.Weight}\" is not a known weight.");
-            else if (!TableRows.IsOurs(c.Ours)) problems.Add($"{row.Id}: \"{c.Ours}\" is not a known value for ours.");
+            else if (!TableRows.IsOursChange(c.Ours)) problems.Add($"{row.Id}: \"{c.Ours}\" is not a known value for ours.");
             else SetFields(row, c);
         }
         return problems;
@@ -129,8 +129,9 @@ public static class AssessmentCheck
 
     private static void SetFields(MapRow row, Correction c)
     {
-        row.Ours = Or(TableRows.Plain(c.Ours), row.Ours);
-        row.OursNote = Or(c.OursNote, row.OursNote);
+        // "none" takes a wrong built or partly off the row, and its old note with it.
+        if (TableRows.Plain(c.Ours) == TableRows.None) (row.Ours, row.OursNote) = ("", c.OursNote ?? "");
+        else (row.Ours, row.OursNote) = (Or(TableRows.Plain(c.Ours), row.Ours), Or(c.OursNote, row.OursNote));
         row.Weight = Or(TableRows.Plain(c.Weight), row.Weight);
     }
 

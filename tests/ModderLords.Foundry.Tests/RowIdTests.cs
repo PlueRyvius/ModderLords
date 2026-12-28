@@ -62,7 +62,7 @@ public sealed class RowIdTests : IDisposable
             """);
         var list = _store.LoadFeatures("M");
         Assert.Equal(["R3", "R1", "R2"], list[0].Rows);
-        Assert.Equal((3, 6, "1 in progress · 2 off in Coop"), Feature.Progress(list));
+        Assert.Equal((3, 6, "1 in progress · 2 off in Coop", 0, 0), Feature.Progress(list));
         Assert.Equal([3, 1, 2], Feature.ForBoard(list).Select(f => f.Count));
         Assert.Empty(Feature.Problems(list, _store.LoadAssessment("M")!.Rows));
         Assert.Equal("why", list[2].Note);

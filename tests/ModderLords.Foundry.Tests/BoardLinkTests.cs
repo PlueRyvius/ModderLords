@@ -131,7 +131,7 @@ public sealed class BoardLinkTests : IDisposable
     [Fact]
     public void Progress_is_counted_in_rows()
     {
-        var (working, total, rest) = Feature.Progress([F("A", Feature.Working, 1, 2, 3), F("B", Feature.InProgress, 4), F("C", Feature.Off, 5, 6), F("D", Feature.NotStarted, 7)]);
+        var (working, total, rest, _, _) = Feature.Progress([F("A", Feature.Working, 1, 2, 3), F("B", Feature.InProgress, 4), F("C", Feature.Off, 5, 6), F("D", Feature.NotStarted, 7)]);
         Assert.Equal((3, 7, "1 in progress · 2 off in Coop · 1 not started"), (working, total, rest));
     }
 

@@ -63,7 +63,7 @@ A row also has these fields. All are optional, and a table without them means wh
 | Field | Values | Used for |
 |---|---|---|
 | `weight` | `minor`, `normal`, `major`; empty or `null` means normal | Recorded only. Nothing counts by it yet |
-| `ours`, `oursNote` | `built`, `partly` or empty; a note | Recorded only. No request asks for them yet |
+| `ours`, `oursNote` | `built`, `partly` or empty; a note | What our own module does about the row, by reading. See [Our own module](#our-own-module) |
 | `suites` | A list of in-game test suites | Recorded only. Nothing in the app sets them yet |
 
 `weight` is `major` when a player loses something, is acted on without being asked, or the server cannot run. It is
@@ -80,7 +80,8 @@ A correction in `review.json` names its row by `id`. One without an id is matche
 shows as a risk.
 
 A correction may also give `weight`, `ours` and `oursNote`. One that gives only those needs no `pattern`: the row
-keeps its pattern, its text and its "found by". A value the Foundry does not know stops that correction.
+keeps its pattern, its text and its "found by". A value the Foundry does not know stops that correction. In a
+correction or a fill line, and only there, `"ours": "none"` takes a wrong `built` or `partly` off a row, with its note.
 
 Rows the second pass adds get new ids from the app, whatever id the review gave them.
 
@@ -99,6 +100,39 @@ If a re-map is cancelled or fails after the table was written, the copy stays an
 
 The feature list is not rewritten. A feature that names a row the new table dropped is reported when you publish, so
 ask for the board text again after assessing again.
+
+### Our own module
+
+For some mods we already have a separate Coop module of our own. The Foundry can be told where its **source** is, so
+a map says which rows that module has built already.
+
+- **The folder.** `status.json` holds `oursFolder` and `oursAsked`. The app asks when a mod is added, whichever way
+  it came in (Add mod, a zip or folder, drag and drop, Requested online): Yes and a folder, or No. Not answering
+  leaves `oursAsked` false, and the app asks once more when you press Assess. The Summary tab shows the folder with
+  **Choose folder…** and **Clear**; both count as an answer. Nothing is asked when the app only saves pictures of
+  itself (`--snapshot`).
+- **Not the Maintenance tab's folder.** `ShippedMod.Folder` in `shipped.json` is a built module, read by the update
+  check. `oursFolder` is source code, read by Claude for one new mod. They are related and set separately.
+- **Forks.** A mod we forked, such as Retinues, has no separate module. Answer No: it is mapped as the mod it is.
+- **Reading, never changing.** The standing rules in `connect.md` let a chat read, and never change, the folder a
+  request names as our own module. `connect.md` is written again every time the app starts and every time a request
+  is sent, so a Foundry folder made before this has the new rule.
+- **Map and second pass.** Only when `oursFolder` is set, the instructions name the folder and ask Claude to search
+  it for each row's type and method names and fill in `ours` and `oursNote`. The second pass opens at least ten
+  files in each part of our module, names them in its notes and corrects the values that are wrong. Without a
+  folder the instructions are word for word what they were.
+- **Counts.** They are a reading of the code, not a test, and they stand beside the states you set without changing
+  any. Only rows that need work count (every pattern but `safe`).
+  - Summary: "Our module, by reading: N built, N partly, N nothing, of N rows that need work", when the mod has a
+    folder or any row has a value.
+  - Status: the same for the rows in the feature list under the progress bar, and "by reading: N built, N partly"
+    under each feature. A mod whose table has no `ours` value shows neither.
+  - Table: an **Our module** column, with the note as its tip, and a choice of All rows, Built, Partly built or
+    Nothing yet. Both show under the same condition as the Summary line.
+- **The board.** A feature may be written `in_progress` when any of its rows is `built` or `partly`, and a feature
+  still `not_started` in an existing list may be raised the same way. Other states are kept. Claude never writes
+  `working`: only you set that. Our module, its file names and its faults are on the list of things the board text
+  and the feature list must leave out.
 
 ### Fill in weights
 

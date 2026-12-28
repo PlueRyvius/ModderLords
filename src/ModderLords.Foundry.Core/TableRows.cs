@@ -5,11 +5,28 @@ namespace ModderLords.Foundry;
 /// <summary>Row ids, and the values a row's ours and weight may hold.</summary>
 public static class TableRows
 {
+    /// <summary>Only in a correction or a fill line: takes a wrong "built" or "partly" off a row.</summary>
+    public const string None = "none";
     public const string Built = "built", Partly = "partly", Minor = "minor", Normal = "normal", Major = "major";
 
     /// <summary>A value as it is compared and kept: trimmed and in lower case. Null is empty.</summary>
     public static string Plain(string? value) => (value ?? "").Trim().ToLowerInvariant();
     public static bool IsOurs(string? value) => Plain(value) is "" or Built or Partly;
+    /// <summary>What a correction may give for ours: a row's values, or "none" to clear it.</summary>
+    public static bool IsOursChange(string? value) => IsOurs(value) || Plain(value) == None;
+    /// <summary>True for a row that needs something done: every pattern but "safe".</summary>
+    public static bool NeedsWork(MapRow row) => !"safe".Equals(row.Pattern?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>What our own module does about the rows that need work, as read from its code. Rows that need
+    /// nothing are not counted.</summary>
+    public static OursCount CountOurs(IEnumerable<MapRow> rows)
+    {
+        var (built, partly, nothing) = (0, 0, 0);
+        foreach (var row in rows.Where(NeedsWork))
+            switch (Plain(row.Ours)) { case Built: built++; break; case Partly: partly++; break; default: nothing++; break; }
+        return new(built, partly, nothing);
+    }
+
     /// <summary>Empty counts: it means normal.</summary>
     public static bool IsWeight(string? value) => Plain(value) is "" or Minor or Normal or Major;
 
@@ -50,4 +67,13 @@ public static class TableRows
         foreach (var row in now.Rows)
             if (row.Suites.Count == 0 && old.TryGetValue(Number(row.Id), out var was) && was.Suites is { Count: > 0 }) row.Suites = [.. was.Suites];
     }
+}
+
+/// <summary>Rows that need work, by what our own module does about them as read from its code.</summary>
+public sealed record OursCount(int Built, int Partly, int Nothing)
+{
+    public int Total => Built + Partly + Nothing;
+    public bool Any => Built + Partly > 0;
+    /// <summary>"12 built, 3 partly".</summary>
+    public string Text => $"{Built} built, {Partly} partly";
 }

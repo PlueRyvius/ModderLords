@@ -49,7 +49,40 @@ public sealed class ModVm(ModStatus status) : Observable
     public string Risks => string.Join("\n", (Assessment?.Risks ?? []).Select(r => "•  " + r));
     public string Questions => string.Join("\n", (Assessment?.Questions ?? []).Select(r => "•  " + r));
     public string ProblemText => string.Join("\n", Problems.Take(8).Select(p => "•  " + p)) + (Problems.Count > 8 ? $"\n…and {Problems.Count - 8} more" : "");
-    public IReadOnlyList<RowVm> Rows => (Assessment?.Rows ?? []).Select(r => new RowVm(r)).OrderBy(r => r.Order).ToList();
+    public IReadOnlyList<RowVm> Rows => (Assessment?.Rows ?? []).Where(Shown).Select(r => new RowVm(r)).OrderBy(r => r.Order).ToList();
+    /// <summary>The Table tab's choices for which rows to show, by what our own module does about them.</summary>
+    public static IReadOnlyList<string> OursFilters => Filters;
+    private static readonly string[] Filters = ["All rows", "Built", "Partly built", "Nothing yet"];
+    private string _oursFilter = Filters[0];
+    public string OursFilter { get => _oursFilter; set { if (value == null || _oursFilter == value) return; _oursFilter = value; Raise(); Raise(nameof(Rows)); } }
+    private bool Shown(MapRow row) => Array.IndexOf(Filters, _oursFilter) switch
+    {
+        1 => row.Ours == TableRows.Built,
+        2 => row.Ours == TableRows.Partly,
+        3 => row.Ours.Length == 0 && TableRows.NeedsWork(row),
+        _ => true,
+    };
+    /// <summary>The source folder of our own Coop module for this mod. Setting it, even to none, records that the question was answered.</summary>
+    public void SetOurs(string folder)
+    {
+        (Status.OursFolder, Status.OursAsked) = (folder.Trim(), true);
+        Changed?.Invoke(this);
+        Refresh();
+    }
+    public bool HasOursFolder => Status.OursFolder.Length > 0;
+    public string OursFolderText => HasOursFolder ? Status.OursFolder : Status.OursAsked ? "None: we have no module of our own for this mod" : "Not set yet";
+    /// <summary>True when any row says what our module does about it.</summary>
+    public bool HasOurs => Assessment?.Rows.Any(r => r.Ours.Length > 0) ?? false;
+    /// <summary>Whether the Summary line and the Table tab's column and filter show.</summary>
+    public bool ShowOurs => HasOursFolder || HasOurs;
+    public string OursSummary
+    {
+        get
+        {
+            var c = TableRows.CountOurs(Assessment?.Rows ?? []);
+            return $"Our module, by reading: {c.Built} built, {c.Partly} partly, {c.Nothing} nothing, of {c.Total} {(c.Total == 1 ? "row that needs" : "rows that need")} work";
+        }
+    }
     public string GameTitle => $"This build doesn't match your game ({Status.CheckedGame})";
     public string GameText => string.Join("\n", Status.GameProblems.Take(6).Select(p => "•  " + p))
         + (Status.GameProblems.Count > 6 ? $"\n…and {Status.GameProblems.Count - 6} more" : "")
@@ -74,14 +107,26 @@ public sealed class ModVm(ModStatus status) : Observable
     public event Action<ModVm>? Changed;
     public ObservableCollection<FeatureVm> Features { get; } = [];
     public bool HasFeatures => Features.Count > 0;
-    public string ProgressTitle { get { var (working, total, _) = Feature.Progress(FeatureList); return $"{working} of {total}"; } }
-    public string ProgressRest { get { var (_, _, rest) = Feature.Progress(FeatureList); return "working" + (rest.Length > 0 ? " · " + rest : ""); } }
-    public double ProgressPercent { get { var (working, total, _) = Feature.Progress(FeatureList); return total == 0 ? 0 : 100.0 * working / total; } }
+    public string ProgressTitle { get { var (working, total, _, _, _) = Feature.Progress(FeatureList); return $"{working} of {total}"; } }
+    public string ProgressRest { get { var (_, _, rest, _, _) = Feature.Progress(FeatureList); return "working" + (rest.Length > 0 ? " · " + rest : ""); } }
+    public double ProgressPercent { get { var (working, total, _, _, _) = Feature.Progress(FeatureList); return total == 0 ? 0 : 100.0 * working / total; } }
+    /// <summary>What our own module has built, as read from its code. It stands beside the states above and changes
+    /// none of them. Empty for a mod whose table has no such values.</summary>
+    public string ProgressRead
+    {
+        get
+        {
+            if (!HasOurs) return "";
+            var (_, total, _, built, partly) = Feature.Progress(FeatureList, Assessment);
+            return $"Our module, by reading: {built} built, {partly} partly, of {total} rows. Reading is not a test: only you mark a feature Working.";
+        }
+    }
     public IReadOnlyList<Feature> FeatureList => Features.Select(f => f.Feature).ToList();
     public void LoadFeatures(IEnumerable<Feature> list)
     {
         Features.Clear();
-        foreach (var f in list) Features.Add(new(f, () => { Changed?.Invoke(this); Raise(nameof(ProgressTitle)); Raise(nameof(ProgressRest)); Raise(nameof(ProgressPercent)); }));
+        foreach (var f in list) Features.Add(new(f, () => { Changed?.Invoke(this); Raise(nameof(ProgressTitle)); Raise(nameof(ProgressRest)); Raise(nameof(ProgressPercent)); },
+            () => HasOurs ? Assessment : null));
         Refresh();
     }
     public string History => string.Join("\n", Status.Decisions.Select(d => $"{d.At:d MMM yyyy}  {d.What}"));
@@ -94,6 +139,7 @@ public sealed class ModVm(ModStatus status) : Observable
         Unseen = assessment == null ? [] : Checklist.Unaccounted(parts, assessment);
         Assessment = assessment;
         Problems = assessment == null ? [] : AssessmentCheck.Problems(assessment);
+        foreach (var f in Features) f.Refresh();
         Refresh();
     }
     public void Refresh() => Raise("");
@@ -102,12 +148,14 @@ public sealed class ModVm(ModStatus status) : Observable
 public sealed record AreaVm(string Name, string Answer);
 
 /// <summary>One feature on the Status tab. The state and the note are the user's to set.</summary>
-public sealed class FeatureVm(Feature feature, Action changed) : Observable
+public sealed class FeatureVm(Feature feature, Action changed, Func<Assessment?> read) : Observable
 {
     public Feature Feature { get; } = feature;
     public static IReadOnlyList<string> StateNames { get; } = Feature.States.Select(Feature.Name).ToList();
     public string Label => Feature.Label;
-    public string Detail => Feature.Rows.Count == 1 ? "1 row" : $"{Feature.Rows.Count} rows";
+    /// <summary>The row count and, for a mod whose table says what our module does, how much of it reads as built.</summary>
+    public string Detail => (Feature.Rows.Count == 1 ? "1 row" : $"{Feature.Rows.Count} rows") + (read() is { } a ? $" · by reading: {Feature.Read(a).Text}" : "");
+    public void Refresh() => Raise("");
     public string State
     {
         get => Feature.Name(Feature.State);
@@ -141,6 +189,9 @@ public sealed class RowVm(MapRow row)
     public string Fix => row.Fix;
     public string Test => row.Test;
     public string FoundBy => row.FromReview ? "Second pass" : "First pass";
+    public string Ours => row.Ours switch { TableRows.Built => "Built", TableRows.Partly => "Partly", _ => "" };
+    /// <summary>Null when there is none, so no empty tip shows.</summary>
+    public string? OursNote => string.IsNullOrWhiteSpace(row.OursNote) ? null : row.OursNote;
     public int Order => row.Pattern switch { Patterns.Unknown => 0, "blocked" => 1, "safe" => 3, _ => 2 };
 }
 
@@ -235,6 +286,10 @@ public sealed class MainViewModel : Observable
     public int ModTab { get => _modTab; set => Set(ref _modTab, value); }
     private readonly Board _board = new(new HttpClient());
     private bool _asking, _publishing;
+    /// <summary>Asks whether we have a Coop module of our own for the named mod. It returns its source folder, empty
+    /// for none, or null when the question was not answered. The window sets it; left unset, as it is when the app
+    /// only saves pictures of itself, nothing is ever asked.</summary>
+    public Func<string, string?>? AskOurs { get; set; }
 
     private ProductVersion? _from, _to;
     public ProductVersion? From { get => _from; set => Set(ref _from, value); }
@@ -297,7 +352,7 @@ public sealed class MainViewModel : Observable
         _requests.Prepare();
 
         Add = new(async () => await AddAsync());
-        Assess = new(p => { if ((p as ModVm ?? Mod) is { } m) _ = RequestAsync(m, RequestKind.Map); });
+        Assess = new(p => { if ((p as ModVm ?? Mod) is { } m) { AskAboutOurs(m); _ = RequestAsync(m, RequestKind.Map); } });
         Go = new(() => Decide("Go ahead", Attention.Approved));
         Hold = new(() => Decide("Hold", Attention.OnHold));
         Decline = new(() => Decide("Decline", Attention.Declined));
@@ -397,9 +452,27 @@ public sealed class MainViewModel : Observable
             GuessPage(vm);
             Status = $"Added {added.Name}";
             BuildCards();
+            AskAboutOurs(vm);
         }
         catch (Exception ex) { Status = ex.Message; }
         finally { _adding = false; }
+    }
+
+    /// <summary>Asks once per mod, after it is added, and again before a map if that was never answered: the map is
+    /// where the answer is used. Not answering leaves it to be asked again, or set on the Summary tab.</summary>
+    private void AskAboutOurs(ModVm mod)
+    {
+        if (mod.Status.OursAsked || mod.Busy.Length > 0 || AskOurs?.Invoke(mod.Title) is not { } folder) return;
+        mod.SetOurs(folder);
+    }
+
+    /// <summary>The Summary tab's picker: a folder, or empty for none.</summary>
+    public void SetOurs(string folder)
+    {
+        if (Mod is not { } mod) return;
+        mod.SetOurs(folder);
+        Status = folder.Length > 0 ? $"{mod.Title}: our own module is read from {folder}. Assess again to have the table say what it has built."
+            : $"{mod.Title}: recorded that we have no module of our own for it.";
     }
 
     public async Task AddPathAsync(string path) { Input = path; Tab = ModsTab; await AddAsync(); }

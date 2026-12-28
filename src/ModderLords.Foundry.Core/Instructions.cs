@@ -104,6 +104,50 @@ public static class Instructions
 
         """;
 
+    /// <summary>Added to a map or a second pass only for a mod that has our own module. Empty otherwise, so the
+    /// instructions for every other mod are word for word what they were.</summary>
+    private static string Ours(ModStatus mod, bool review) => string.IsNullOrWhiteSpace(mod.OursFolder) ? "" : $$"""
+
+
+        ## Our own module
+
+        We already have a Coop module of our own for this mod. Its source is in `{{mod.OursFolder.Trim()}}`.
+        Read it; never change anything in it, and never copy the mod's code into it. Our module's file names and its
+        faults are private: they go in the table and your notes, and nowhere public.
+
+        For each row that needs something done, search that folder for the row's type and method names (the names in
+        its `where`, and any others the row's text gives), and open what you find. Then add two fields to the row:
+
+        - `ours`: `built` when our module already does what the row's `fix` asks, `partly` when it does some of it or
+          does it with a fault, and empty when you found nothing.
+        - `oursNote`: a line saying which file of ours does it and, for `partly`, what is missing or wrong. Leave it
+          empty when `ours` is empty.
+
+        This is a reading of the code, not a test: a row that reads as built may still fail in a game. A name that
+        turns up in our module only in a comment or a list is not built.
+
+        {{(review ? """
+        The first table already has `ours` on its rows. Don't take it on trust. Our module is in parts: its top
+        folders or, where it has none, the feature areas of its files. For each part, open at least ten of its files,
+        or all of them when it has fewer, and name the files you opened in `notes`. Check every row those files answer
+        and correct each `ours` or `oursNote` that is wrong, by the row's `id`:
+
+        ```json
+        { "id": "R12", "ours": "partly", "oursNote": "RansomSync.cs sends the offer but never the answer" }
+        ```
+
+        A correction with only `id`, `ours` and `oursNote` needs no `pattern`. To take a wrong `built` or `partly` off
+        a row, write `"ours": "none"`. Give `ours` and `oursNote` on every missing row you add, too.
+        """ : """
+        In the file above, a row then looks like this:
+
+        ```json
+        { "id": "", "what": "...", "pattern": "player-action", "where": "Type::Method", "state": "...", "fix": "...", "test": "...",
+          "weight": "normal", "ours": "built | partly | (empty)", "oursNote": "BribeHandler.cs: sent to the server and checked there", "covers": [] }
+        ```
+        """)}}
+        """.TrimEnd();
+
     private static string Ids(IReadOnlyList<BackgroundPart> parts) => parts.Count == 0 ? "none." : string.Join(", ", parts.Select(p => p.Id)) + ".";
 
     /// <summary><paramref name="existing"/> is the mod's table when it has been mapped before.</summary>
@@ -175,7 +219,7 @@ public static class Instructions
         ```
 
         Leave `id` empty unless a section above gives you ids to keep: the app numbers the rows.
-        """ + Finish(store, mod.Id, RequestKind.Map);
+        """ + Ours(mod, review: false) + Finish(store, mod.Id, RequestKind.Map);
 
     public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen, IReadOnlyList<BackgroundPart> recheck) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
         ## The job
@@ -215,7 +259,7 @@ public static class Instructions
           the wrong one or none, correct it; a correction with only `id` and `weight` needs no `pattern`.
         - Leave `id` out of a missing row: the app numbers it.
         - A missing row may share a `where` with another row. For a data file, use the file name.
-        """ + Finish(store, mod.Id, RequestKind.Review);
+        """ + Ours(mod, review: true) + Finish(store, mod.Id, RequestKind.Review);
 
     /// <summary>The public text for the donation board. It says less than the assessment on purpose.</summary>
     public static string Board(FoundryStore store, ModStatus mod, int rows, string coopVersion) => $$"""
@@ -261,7 +305,12 @@ public static class Instructions
           something done goes in exactly one feature; rows that need nothing are left out.
         - `state` is `not_started`, or `off` for a feature the table says would be turned off or can't be done yet,
           with the reason in `note` in a few plain words (at most {{Feature.MaxNote}} characters). Leave `note` empty otherwise.
-        - If the file is already there, keep the `state` and `note` of every feature you keep: the user set them.
+        - Some rows may have `ours` set to `built` or `partly`: our own module already does that row, or part of it,
+          as read from its code. A feature that would be `not_started` is written `in_progress` when any of its rows
+          has one. Never write `working`: only the user sets that, after seeing it work in a game.
+        - Name features for what a player notices, as above. Don't split or group them by `ours`.
+        - If the file is already there, keep the `state` and `note` of every feature you keep: the user set them. The
+          one exception is a feature still `not_started`, which is raised to `in_progress` by the rule above.
         - The same rules as the text: everyday words, and nothing from the private list below.
 
         - `work`: sort the table's {{rows}} rows into three to six groups a player would understand, biggest first. Leave
@@ -274,6 +323,7 @@ public static class Instructions
         - the mod's author, their permissions, and anything they said or were asked;
         - the recommendation (go, hold or no), the open questions and the upkeep;
         - other people's mods and patches, and anything about Coop's own bugs or its team;
+        - our own module, its file names and its faults: nothing from a row's `ours` or `oursNote`;
         - a cost, a price, a time or a date it would be done by;
         - a promise that it will be built. Say "would" and "may", not "will".
         """ + Finish(store, mod.Id, RequestKind.Board);
