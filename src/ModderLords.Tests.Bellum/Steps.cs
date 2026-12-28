@@ -41,6 +41,8 @@ public static class Steps
         FeudSteps.Register();
         ActionsSteps.Register();
         HouseSteps.Register();
+        SplitSteps.Register();
+        TogetherSteps.Register();
         TalkSteps.Register();
         FiefSteps.Register();
         OutcomeSteps.Register();

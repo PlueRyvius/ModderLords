@@ -97,6 +97,9 @@
         "A treaty Bellum drafts for a realm a player rules is put to that realm as a vote; if the ruler does not answer, Bellum's council decides.",
         "Bellum no longer creates empty kingdoms on a player's game (the black Kingdom screen), and votes no longer lock the ruler in the Kingdom screen.",
         "Its prompts open one at a time and never during a battle.",
+        "Players answer for themselves: awarded fiefs, claim feuds, ultimatums, treason, hostages, elections and another player's demand for a title.",
+        "A realm a player rules has a working court, and the kingdom screen's buttons work, such as abdicating, pacts, giving a fief back and leaving with your lands.",
+        "Players get marriage offers, terms in their own civil war, estates, news about their realm and house, and a regent when their heir is a child.",
         "Made for Bellum Civile 1.5.9; 1.5.1 still works."
       ],
       "needsCompat": true,

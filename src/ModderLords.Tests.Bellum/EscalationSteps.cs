@@ -106,7 +106,7 @@ public static class EscalationSteps
     private static IEnumerable<StepWait?> PlayerFeud(StepContext ctx)
     {
         var realm = Realm(ctx);
-        var mine = HeroNames.Single(ctx.Arg("heroName")).Clan;
+        var mine = ctx.HasArg("clan") ? Clan.All.First(c => c.StringId == ctx.Arg("clan")) : HeroNames.Single(ctx.Arg("heroName")).Clan;
         var feuds = Behavior("ClaimFeudBehavior");
         var titles = Behavior("FeudalTitleBehavior");
         var fabrication = Behavior("FeudalClaimFabricationBehavior");

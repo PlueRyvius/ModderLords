@@ -1,0 +1,28 @@
+{
+  // A player ruler with a grown child abdicates: the child founds a house of their own and rules from it. Bellum plans that
+  // house under an id of its own and finds it by that id afterwards; Coop gives it another one (RealmIds).
+  "api": 2,
+  "name": "abdicate-heir",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "A player abdicates in favour of their grown child, who founds the new ruling house; Bellum's records and the player's PC know it.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.childHeir", "side": "server", "as": "child", "args": { "heroName": "$me.heroName", "adult": "yes" } },
+    { "id": "bellum.takeThrone", "side": "server", "as": "realm", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.abdicate", "side": "client:1", "as": "how" },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 400, "args": { "days": "8" } },
+    { "id": "bellum.ruler", "side": "server", "as": "now", "args": { "kingdom": "$realm.value", "notClan": "$realm.clan" } },
+    { "id": "bellum.ruler", "side": "client:1", "args": { "kingdom": "$realm.value", "notClan": "$realm.clan" } },
+    { "id": "bellum.plannedHouses", "side": "server", "args": { "min": "1" } },
+    { "id": "bellum.newHouse", "side": "server", "as": "house" },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "id": "bellum.newHouse", "side": "client:1", "args": { "expect": "$house.value" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

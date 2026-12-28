@@ -31,6 +31,7 @@ public static class HouseSteps
         InGameTests.Register("bellum.ageWar", StepSide.Server, AgeWar);
         InGameTests.Register("bellum.proposeTerms", StepSide.Client, ProposeTerms);
         InGameTests.Register("bellum.termsState", StepSide.Server, TermsState);
+        InGameTests.Register("bellum.realmKind", StepSide.Any, RealmKind);
         InGameTests.Register("bellum.marriageOffer", StepSide.Server, MarriageOffer);
         InGameTests.Register("bellum.acceptMarriage", StepSide.Client, AcceptMarriage);
         InGameTests.Register("bellum.childHeir", StepSide.Server, ChildHeir);
@@ -144,6 +145,24 @@ public static class HouseSteps
         yield break;
     }
 
+    /// <summary>
+    /// Either side: what Bellum takes realm <c>kingdom</c> for. <c>expect</c>: "rebels" (a civil war's temporary realm) or
+    /// "feud" (a claim feud's, kept off the lists of realms). Coop's own id for it says neither (RealmIds).
+    /// </summary>
+    private static IEnumerable<StepWait?> RealmKind(StepContext ctx)
+    {
+        var realm = KingdomById(ctx.Arg("kingdom")) ?? throw new StepFailedException($"no kingdom '{ctx.Arg("kingdom")}'");
+        var helper = FindType("BellumCivile.BellumKingdomVisibilityHelper")!;
+        bool Is(string test) => helper.GetMethod(test, Any)!.Invoke(null, new object[] { realm }) is true;
+        string Kind() => Is("IsCivilWarShell") ? "rebels" : Is("IsTemporaryFeudKingdom") && Is("ShouldHideFromKingdomLists") ? "feud" : "lasting";
+        var until = DateTime.UtcNow.AddSeconds(30);   // a player's PC learns it with the server's next state
+        while (Kind() != ctx.Arg("expect") && DateTime.UtcNow < until) yield return null;
+        var asked = FindType(Module + "RealmIds")!.GetMethod("Of", Any)!.Invoke(null, new object[] { realm.StringId });
+        ctx.Log($"{realm.StringId} is Bellum's {asked}: {Kind()}");
+        ctx.Assert(Kind() == ctx.Arg("expect") && Is("IsTemporaryBellumKingdom"), $"Bellum takes {realm.StringId} for a {Kind()} realm");
+        ctx.Report("value", asked?.ToString() ?? "");
+    }
+
     // ---- marriages offered -----------------------------------------------------------------------------------------
 
     /// <summary>
@@ -247,7 +266,7 @@ public static class HouseSteps
     private static IEnumerable<StepWait?> ChildHeir(StepContext ctx)
     {
         var player = HeroNames.Single(ctx.Arg("heroName"));
-        var child = Hero.AllAliveHeroes.Where(h => h.IsChild && h.Age > 6 && h.Age < 14 && !h.IsFemale && h.Clan is { } c && c.Kingdom != null && c.Leader != h && !c.IsMinorFaction && !FeudSteps.IsPlayerClan(c)
+        var child = Hero.AllAliveHeroes.Where(h => (ctx.HasArg("adult") ? h.IsLord && h.Age >= 18 && h.Age < 30 && h.Spouse == null : h.IsChild && h.Age > 6 && h.Age < 14) && !h.IsFemale && h.Clan is { } c && c.Kingdom != null && c.Leader != h && !c.IsMinorFaction && !FeudSteps.IsPlayerClan(c)
                 && h.PartyBelongedTo == null).OrderBy(h => h.StringId).FirstOrDefault() ?? throw new StepFailedException("no lord's child to be found");
         child.Father = player.IsFemale ? null : player;
         child.Mother = player.IsFemale ? player : null;
@@ -260,7 +279,7 @@ public static class HouseSteps
     /// <summary>Server: player <c>heroName</c> dies of old age. Reports the dead hero (value).</summary>
     private static IEnumerable<StepWait?> PlayerDies(StepContext ctx)
     {
-        var player = HeroNames.Single(ctx.Arg("heroName"));
+        var player = ctx.HasArg("heroId") ? HeroOf(ctx) : HeroNames.Single(ctx.Arg("heroName"));
         ctx.Assert(player.PartyBelongedTo?.MapEvent == null, "the player is in a battle");
         KillCharacterAction.ApplyByOldAge(player, true);
         yield return ctx.Until(() => player.IsDead, "the player to die", TimeSpan.FromSeconds(20));

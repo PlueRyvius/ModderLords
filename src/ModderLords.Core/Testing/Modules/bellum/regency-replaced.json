@@ -1,0 +1,31 @@
+{
+  // A player's regent dies while the heir is still a child: the player chooses another and the regency goes on (Regencies).
+  "api": 2,
+  "name": "regency-replaced",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "A player who plays on as regent dies too: they choose another regent for the same child, on the server and on their PC.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "bellum.answerSeconds", "side": "server", "args": { "seconds": "180" } },
+    { "id": "bellum.hireCompanion", "side": "server", "as": "friend", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.hireCompanion", "side": "server", "as": "other", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.childHeir", "side": "server", "as": "child", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.playerDies", "side": "server", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.chooseRegent", "side": "client:1", "timeoutSeconds": 120, "args": { "ward": "$child.value", "regent": "$friend.value" } },
+    { "id": "bellum.playedHero", "side": "client:1", "timeoutSeconds": 120, "args": { "expect": "$friend.value" } },
+    { "id": "bellum.regency", "side": "server", "timeoutSeconds": 90, "args": { "heroId": "$friend.value", "ward": "$child.value", "regent": "$friend.value" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "1" } },
+    { "id": "bellum.playerDies", "side": "server", "args": { "heroId": "$friend.value" } },
+    { "id": "bellum.chooseRegent", "side": "client:1", "timeoutSeconds": 120, "args": { "ward": "$child.value", "regent": "$other.value" } },
+    { "id": "bellum.playedHero", "side": "client:1", "timeoutSeconds": 120, "args": { "expect": "$other.value" } },
+    { "id": "bellum.regency", "side": "server", "timeoutSeconds": 90, "args": { "heroId": "$other.value", "ward": "$child.value", "regent": "$other.value" } },
+    { "id": "bellum.regency", "side": "client:1", "timeoutSeconds": 90, "args": { "heroId": "$other.value", "ward": "$child.value", "regent": "$other.value" } },
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

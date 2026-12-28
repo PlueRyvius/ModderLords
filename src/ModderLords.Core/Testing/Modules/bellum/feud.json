@@ -8,6 +8,10 @@
   "steps": [
     { "id": "bellum.startFeud", "side": "server", "as": "feud", "timeoutSeconds": 420 },
     { "id": "bellum.war", "side": "client:1", "args": { "a": "$feud.value", "b": "$feud.other", "expect": "war" } },
+    { "id": "bellum.realmKind", "side": "server", "args": { "kingdom": "$feud.value", "expect": "feud" } },
+    { "id": "bellum.realmKind", "side": "server", "args": { "kingdom": "$feud.other", "expect": "feud" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+    { "id": "bellum.realmKind", "side": "client:1", "args": { "kingdom": "$feud.value", "expect": "feud" } },
     { "compare": "bellum.kingdoms", "sides": ["server", "client:1"] },
     { "id": "bellum.endInternalWar", "side": "server", "timeoutSeconds": 150, "args": { "a": "$feud.value", "b": "$feud.other" } },
     { "id": "bellum.war", "side": "client:1", "args": { "a": "$feud.value", "b": "$feud.other", "expect": "ended" } },
