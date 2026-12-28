@@ -48,6 +48,83 @@ dedicated server as built. The bands are a first guess from three mods:
 mod's `usage.json` (`request`, `kind`, `day`, `weekly_before`, `weekly_after`, `tokens`, `note`), with `null` for what
 it could not read. The app does not show the file yet.
 
+### Row ids
+
+Every row of the table has an `id`: `R1`, `R2` and so on. The app gives them, not Claude. A table without ids gets
+them the first time the app loads it, in the table's order, and the file is saved so they stay. A new row gets the
+next unused number. A number is never given twice: `lastId` in `assessment.json` holds the highest one ever given, so
+the id of a row that has gone is not handed to another row. A second row with the same id, or an id that is not `R`
+and a number, gets a new one. The Table tab shows the id in its first column.
+
+Other files name a row by its id: the feature list, a review's corrections and a fill.
+
+A row also has these fields. All are optional, and a table without them means what it always meant:
+
+| Field | Values | Used for |
+|---|---|---|
+| `weight` | `minor`, `normal`, `major`; empty or `null` means normal | Recorded only. Nothing counts by it yet |
+| `ours`, `oursNote` | `built`, `partly` or empty; a note | Recorded only. No request asks for them yet |
+| `suites` | A list of in-game test suites | Recorded only. Nothing in the app sets them yet |
+
+`weight` is `major` when a player loses something, is acted on without being asked, or the server cannot run. It is
+`minor` when only a notice, a label or a log is affected. Anything else is `normal`. The map and the second pass are
+asked for it on every row.
+
+`weight` and `ours` are read without regard to case and saved in lower case. A value the Foundry does not know is a
+problem with the table, like a row with no known pattern.
+
+### The second pass and row ids
+
+A correction in `review.json` names its row by `id`. One without an id is matched as before: by `where`, plus `row`
+(the row's `what`) when several rows share that place. A correction whose id is not in the table is not applied, and
+shows as a risk.
+
+A correction may also give `weight`, `ours` and `oursNote`. One that gives only those needs no `pattern`: the row
+keeps its pattern, its text and its "found by". A value the Foundry does not know stops that correction.
+
+Rows the second pass adds get new ids from the app, whatever id the review gave them.
+
+### Assessing again
+
+**Assess again** rewrites the table whole. Before the request is sent, the app copies the table to
+`assessment.previous.json`, and the instructions list every id with its row's `where`. Claude gives a row that still
+stands its old `id` and leaves it empty on a new row. When the new table comes back:
+
+- new rows get ids above every id the old table had;
+- a row that kept its id keeps its `suites`, unless the new table names its own;
+- `weight` and `ours` are the new map's;
+- the copy is removed.
+
+If a re-map is cancelled or fails after the table was written, the copy stays and is used the next time.
+
+The feature list is not rewritten. A feature that names a row the new table dropped is reported when you publish, so
+ask for the board text again after assessing again.
+
+### Fill in weights
+
+**Fill in weights**, beside **Write board text** and shown under the same conditions, sends a `fill` request. It is
+for a table made before rows had a weight. Claude reads the table, and only as much of the mod's code as a row
+needs, and writes `fill.json`:
+
+```json
+[ { "id": "R1", "weight": "major" }, { "id": "R2", "weight": "minor" } ]
+```
+
+A line may also hold `ours` and `oursNote`. When the request finishes, the app sets those fields on the rows by id
+and saves the table. A line with an unknown id or value is left out and the status line says how many were. Nothing
+else in the table changes.
+
+### Request kinds
+
+| Kind | Button | When it is sent, finishes or is cancelled |
+|---|---|---|
+| `map` | Assess, Assess again | The mod moves to Map; a finished map starts the second pass; cancel sends it back to Map |
+| `review` | (follows a map) | The mod moves to Second pass, then to Decide; cancel sends it back to Map |
+| `board` | Write board text | The mod's step and attention are left as they are |
+| `fill` | Fill in weights | The mod's step and attention are left as they are |
+
+`RequestKind.KeepsStep` holds the last column. A new kind is added there, so it says which of the two it is.
+
 ### Board text, status and the donation board
 
 A mod's page has four tabs: **Summary**, **Status**, **Table** and **Board text**.
@@ -58,7 +135,16 @@ from the finished table only:
 
 - `board.json`: what the mod does, why it is its size, the work in numbers and what may be switched off in Coop.
 - `features.json`: the table's rows grouped under names a player would use, such as "Settings follow the host". Rows
-  that need nothing done are left out.
+  that need nothing done are left out. Each feature's `rows` holds row ids:
+
+  ```json
+  [ { "label": "Settings follow the host", "rows": ["R8", "R4", "R21"], "state": "not_started", "note": "" } ]
+  ```
+
+  A file from before rows had ids holds numbers there, counted from 1 in the table's order. The app still reads it:
+  on load each number becomes the id of the row at that place, and the file is saved in the new form. The counts on
+  the Status tab and on the board are the same before and after. A number the table has no row for is left as it is
+  and reported as a problem.
 
 Both leave out the author and their permissions, the recommendation, the open questions and anything about other
 people's patches. Writing them does not change the mod's step or your decision.

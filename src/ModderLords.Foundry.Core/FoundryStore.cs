@@ -51,6 +51,10 @@ public sealed class FoundryStore
 
     public string ModDir(string id) => Path.Combine(ModsDir, SafeName(id));
     public string AssessmentPath(string id) => Path.Combine(ModDir(id), "assessment.json");
+    /// <summary>The table as it was before the mod was sent to be mapped again. Gone once the new table is taken in.</summary>
+    public string PreviousAssessmentPath(string id) => Path.Combine(ModDir(id), "assessment.previous.json");
+    /// <summary>What a fill request hands back: a list of row ids with their weight.</summary>
+    public string FillPath(string id) => Path.Combine(ModDir(id), "fill.json");
     public string ReviewPath(string id) => Path.Combine(ModDir(id), "review.json");
     public string BackgroundPath(string id) => Path.Combine(ModDir(id), "background.json");
     public string BoardPath(string id) => Path.Combine(ModDir(id), "board.json");
@@ -73,7 +77,34 @@ public sealed class FoundryStore
         .OrderByDescending(m => m.AddedAt).ToList();
 
     public void Save(ModStatus mod) => Write(Path.Combine(ModDir(mod.Id), "status.json"), mod);
-    public Assessment? LoadAssessment(string id) => Read<Assessment>(AssessmentPath(id));
+
+    /// <summary>The mod's table. Rows without an id are given one here, and the file is saved so the ids stay.</summary>
+    public Assessment? LoadAssessment(string id)
+    {
+        var a = Read<Assessment>(AssessmentPath(id));
+        if (a != null && TableRows.Tidy(a, Read<Assessment>(PreviousAssessmentPath(id)))) Save(id, a);
+        return a;
+    }
+
+    /// <summary>Call before the mod is sent to be mapped again: keeps a copy of the table for <see cref="TakeRemap"/>.</summary>
+    public void KeepPrevious(string id)
+    {
+        if (TakeRemap(id) is { } a) Write(PreviousAssessmentPath(id), a);   // a re-map that never finished is taken in first
+    }
+
+    /// <summary>The table after a map. When a copy of the one before was kept, what the map cannot know (the suites)
+    /// is carried over to the rows that kept their id, and the copy is removed.</summary>
+    public Assessment? TakeRemap(string id)
+    {
+        var a = LoadAssessment(id);
+        if (a == null || Read<Assessment>(PreviousAssessmentPath(id)) is not { } previous) return a;
+        TableRows.Carry(previous, a);
+        Save(id, a);
+        File.Delete(PreviousAssessmentPath(id));
+        return a;
+    }
+
+    public List<Correction> LoadFill(string id) => Read<List<Correction>>(FillPath(id)) ?? [];
     public void Save(string id, Assessment a) => Write(AssessmentPath(id), a);
     public Review? LoadReview(string id) => Read<Review>(ReviewPath(id));
 
@@ -84,7 +115,13 @@ public sealed class FoundryStore
     public string LoadBoard(string id) => File.Exists(BoardPath(id)) ? File.ReadAllText(BoardPath(id)) : "";
     public void SaveBoard(string id, string json) => File.WriteAllText(BoardPath(id), json);
 
-    public List<Feature> LoadFeatures(string id) => Read<List<Feature>>(FeaturesPath(id)) ?? [];
+    /// <summary>The mod's features. A file that names rows by their place in the table is changed to row ids and saved.</summary>
+    public List<Feature> LoadFeatures(string id)
+    {
+        var list = Read<List<Feature>>(FeaturesPath(id)) ?? [];
+        if (list.Any(f => f.Rows.Any(Feature.IsPlace)) && LoadAssessment(id) is { } a && Feature.ToIds(list, a.Rows)) SaveFeatures(id, list);
+        return list;
+    }
     public void SaveFeatures(string id, IReadOnlyList<Feature> list) => Write(FeaturesPath(id), list);
 
     public List<ShippedMod> LoadShipped() => Read<List<ShippedMod>>(ShippedPath)

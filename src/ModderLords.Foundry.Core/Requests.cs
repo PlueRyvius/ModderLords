@@ -5,6 +5,16 @@ namespace ModderLords.Foundry;
 public sealed record Request(string Id, string Mod, string Kind, string Instructions);
 public sealed record RequestResult(bool Ok, string Detail);
 
+/// <summary>The kinds of request. Every new kind says here whether it moves the mod along.</summary>
+public static class RequestKind
+{
+    public const string Map = "map", Review = "review", Board = "board", Fill = "fill";
+
+    /// <summary>True for a side job: sending, finishing or cancelling it leaves the mod's step and attention as they
+    /// were. A map or a review moves the mod along; so does a record from before kinds were kept.</summary>
+    public static bool KeepsStep(string? kind) => kind is Board or Fill;
+}
+
 /// <summary>
 /// How the app asks Claude for work. The app cannot type into a Claude Code chat, so a chat listens instead: it runs
 /// listen.ps1 in the background, which ends as soon as a request file appears. That wakes the chat, which does the work,

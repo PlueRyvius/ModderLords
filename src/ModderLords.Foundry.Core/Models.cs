@@ -48,6 +48,8 @@ public sealed class ShippedMod
 /// <summary>One thing the mod does, matched to a pattern.</summary>
 public sealed class MapRow
 {
+    /// <summary>"R1", "R2"… Given by the app, kept for the row's life and never given to another row.</summary>
+    public string Id { get; set; } = "";
     public string What { get; set; } = "";
     public string Pattern { get; set; } = "";
     /// <summary>Type and method in the mod's code.</summary>
@@ -59,6 +61,13 @@ public sealed class MapRow
     public List<string> Covers { get; set; } = [];
     /// <summary>True when the second pass found it.</summary>
     public bool FromReview { get; set; }
+    /// <summary>What our own module does about it, by reading: "", "built" or "partly". Recorded, not used yet.</summary>
+    public string Ours { get; set; } = "";
+    public string OursNote { get; set; } = "";
+    /// <summary>"minor", "normal" or "major"; empty means normal. Recorded, not counted yet.</summary>
+    public string Weight { get; set; } = "";
+    /// <summary>The in-game test suites that cover this row. Kept by id when the mod is mapped again.</summary>
+    public List<string> Suites { get; set; } = [];
 }
 
 /// <summary>Background parts that were read and need no row, with the reason.</summary>
@@ -85,10 +94,15 @@ public sealed class Assessment
     /// <summary>An answer for each of <see cref="Areas.All"/>, by id.</summary>
     public Dictionary<string, string> Areas { get; set; } = [];
     public List<Cleared> Clear { get; set; } = [];
+    /// <summary>The highest row number ever given in this table, so a dropped row's id is not given again.</summary>
+    public int LastId { get; set; }
 }
 
+/// <summary>A change to one row: in review.json's corrections, or a line of fill.json.</summary>
 public sealed class Correction
 {
+    /// <summary>The row's id. Empty: the row is found by <see cref="Where"/>, as before rows had ids.</summary>
+    public string Id { get; set; } = "";
     public string Where { get; set; } = "";
     public string Pattern { get; set; } = "";
     public string Why { get; set; } = "";
@@ -101,6 +115,10 @@ public sealed class Correction
     public string Test { get; set; } = "";
     /// <summary>Background parts to add to the row.</summary>
     public List<string> Covers { get; set; } = [];
+    /// <summary>Replacements for the row's fields of the same names. Empty keeps the row's.</summary>
+    public string Ours { get; set; } = "";
+    public string OursNote { get; set; } = "";
+    public string Weight { get; set; } = "";
 }
 
 /// <summary>review.json: what the independent second pass hands back.</summary>
@@ -126,7 +144,7 @@ public sealed class JobRecord
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
     public string Mod { get; set; } = "";
     public string What { get; set; } = "";
-    /// <summary>The request's kind: map, review or board. Empty in records from before kinds were kept.</summary>
+    /// <summary>The request's kind, one of <see cref="RequestKind"/>. Empty in records from before kinds were kept.</summary>
     public string Kind { get; set; } = "";
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset? EndedAt { get; set; }

@@ -322,6 +322,7 @@
                                         <TextBlock Style="{StaticResource Heading}" Text="What it does" />
                                         <DataGrid ItemsSource="{Binding Rows}" MaxHeight="480">
                                             <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60" ElementStyle="{StaticResource Wrap}" />
                                                 <DataGridTextColumn Header="What" Binding="{Binding What}" Width="2*" ElementStyle="{StaticResource Wrap}" />
                                                 <DataGridTextColumn Header="Pattern" Binding="{Binding Pattern}" Width="130" ElementStyle="{StaticResource Wrap}" />
                                                 <DataGridTextColumn Header="Fix" Binding="{Binding Fix}" Width="2*" ElementStyle="{StaticResource Wrap}" />
@@ -341,6 +342,7 @@
                                             <Button Content="Accept and publish" Command="{Binding PublishBoard}" FontWeight="Bold" Background="{DynamicResource SuccessBackground}" Margin="0,0,4,0" Visibility="{Binding Mod.HasBoardText, Converter={StaticResource Show}}" ToolTip="Checks the text against the board's limits, saves it and sends it to the board. A mod the board does not have yet is added hidden." />
                                             <Button Content="Copy" Command="{Binding CopyBoard}" Margin="0,0,4,0" Visibility="{Binding Mod.HasBoardText, Converter={StaticResource Show}}" ToolTip="Copies the text, to paste into the board's admin page by hand." />
                                             <Button Content="{Binding Mod.BoardLabel}" Style="{StaticResource UsesClaude}" Command="{Binding WriteBoard}" Visibility="{Binding Mod.CanWriteBoard, Converter={StaticResource Show}}" ToolTip="Uses Claude. It writes the text and the feature list from the finished table." />
+                                            <Button Content="Fill in weights" Style="{StaticResource UsesClaude}" Command="{Binding FillRows}" Margin="4,0,0,0" Visibility="{Binding Mod.CanWriteBoard, Converter={StaticResource Show}}" ToolTip="Uses Claude. It gives every row of the table a weight: minor, normal or major. The mod's step and your decision stay as they are." />
                                             <TextBlock Style="{StaticResource Muted}" Text="{Binding Mod.Published}" VerticalAlignment="Center" Margin="10,0" />
                                         </StackPanel>
                                         <TextBlock Style="{StaticResource Heading}" Text="The text" Visibility="{Binding HasBoardText, Converter={StaticResource Show}}" />
