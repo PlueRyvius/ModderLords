@@ -61,7 +61,7 @@ public sealed class FoundryStore
     public string BackgroundPath(string id) => Path.Combine(ModDir(id), "background.json");
     public string BoardPath(string id) => Path.Combine(ModDir(id), "board.json");
     public string FeaturesPath(string id) => Path.Combine(ModDir(id), "features.json");
-    /// <summary>What each request for this mod used, written by the chat that did it: a list of entries.</summary>
+    /// <summary>What each request for this mod used: a list of entries. The app adds one when a request ends. See <see cref="UsageLog"/>.</summary>
     public string UsagePath(string id) => Path.Combine(ModDir(id), "usage.json");
     /// <summary>What our own module for this mod does wrongly. Private: it never goes to the board.</summary>
     public string FaultsPath(string id) => Path.Combine(ModDir(id), "faults.json");

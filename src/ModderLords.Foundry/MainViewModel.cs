@@ -207,6 +207,30 @@ public sealed class ModVm(ModStatus status) : Observable
         Refresh();
     });
 
+    /// <summary>What each request for this mod used, from usage.json, oldest first.</summary>
+    public IReadOnlyList<UsageVm> Usage { get; private set; } = [];
+    /// <summary>The quiet line under the heading: that there is nothing yet, or why the file could not be shown.</summary>
+    public string UsageNote { get; private set; } = "No usage recorded yet";
+    /// <summary>The mod's tokens. Two sums when it has both kinds of entry, since they are not the same measure.</summary>
+    public string UsageTotal { get; private set; } = "";
+    public void LoadUsage(IReadOnlyList<UsageEntry> entries)
+    {
+        Usage = entries.Select(e => new UsageVm(e)).ToList();
+        var (counted, c, reported, r) = UsageLog.Totals(entries);
+        UsageTotal = string.Join("\n", new[]
+        {
+            c > 0 ? $"Counted from transcripts: {UsageLog.Short(counted)} tokens over {(c == 1 ? "1 request" : $"{c} requests")}" : "",
+            r > 0 ? $"Older, as the chats reported: {UsageLog.Short(reported)} tokens over {(r == 1 ? "1 request" : $"{r} requests")}" : "",
+        }.Where(l => l.Length > 0));
+        UsageNote = entries.Count == 0 ? "No usage recorded yet" : "";
+        Refresh();
+    }
+    public void FailUsage(string why)
+    {
+        (Usage, UsageTotal, UsageNote) = ([], "", "The usage file could not be read, so nothing is shown and nothing is added to it. " + why);
+        Refresh();
+    }
+
     private int Count(string pattern) => Assessment?.Rows.Count(r => r.Pattern == pattern) ?? 0;
     public void SetBusy(string text) { if (Busy == text) return; Busy = text; Refresh(); }
     public void Load(Assessment? assessment, IReadOnlyList<BackgroundPart> parts)
@@ -264,6 +288,16 @@ public sealed class FaultVm(Fault fault, Action changed) : Observable
     /// <summary>The state as the file holds it, for the colour.</summary>
     public string Look => Fault.State;
     public string Note { get => Fault.Note; set { value ??= ""; if (Fault.Note == value) return; Fault.Note = value; Raise(); changed(); } }
+}
+
+/// <summary>One entry of the Summary tab's AI usage list.</summary>
+public sealed class UsageVm(UsageEntry entry)
+{
+    public string Head => (entry.Day.Length > 0 ? entry.Day + " · " : "") + UsageLog.KindName(entry.Kind);
+    public string Amount => UsageLog.Amount(entry);
+    /// <summary>Set only for an entry the chat wrote from the account's meter.</summary>
+    public string Label => entry.Meter ? UsageLog.MeterLabel : "";
+    public string Note => entry.Note?.Trim() ?? "";
 }
 
 /// <summary>One line of the Requested online tab.</summary>
@@ -543,9 +577,31 @@ public sealed class MainViewModel : Observable
         try { vm.Load(_store.LoadAssessment(status.Id), _store.LoadBackground(status.Id)); vm.BoardText = _store.LoadBoard(status.Id); vm.LoadFeatures(_store.LoadFeatures(status.Id)); }
         catch (InvalidDataException ex) { status.Attention = Attention.Failed; status.Note = ex.Message; }
         // Outside the try above: a faults file that cannot be read says so on its own tab, and the mod still loads.
-        // usage.json is written by the chat and never read by the app, so a bad one cannot stop a mod either.
+        // The same goes for usage.json: a bad one becomes a line under "AI usage" on the Summary tab.
         LoadFaults(vm);
+        LoadUsage(vm);
         return vm;
+    }
+
+    /// <summary>Reads usage.json into the mod's Summary tab. A file that cannot be read becomes a line there.</summary>
+    private void LoadUsage(ModVm mod)
+    {
+        try { mod.LoadUsage(UsageLog.Read(_store.UsagePath(mod.Status.Id))); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { mod.FailUsage(ex.Message); }
+    }
+
+    /// <summary>Counts what a finished request used, from the transcript of the session named in its done file, and
+    /// adds the entry to the mod's usage.json. A transcript can be hundreds of megabytes, so it is read off the
+    /// window's thread, and the request has already ended by then: nothing here can hold it up or fail it.</summary>
+    private async Task RecordUsageAsync(JobVm job, ModVm mod, RequestResult result)
+    {
+        try
+        {
+            var (path, id, kind, end) = (_store.UsagePath(mod.Status.Id), job.Job.Id, job.Job.Kind, DateTimeOffset.Now);
+            await Task.Run(() => UsageLog.Record(path, id, kind, result.Session, result.Started, end));
+            if (Mods.Contains(mod)) LoadUsage(mod);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Status = $"{mod.Title}: the request's usage was not recorded. {ex.Message}"; }
     }
 
     /// <summary>Reads faults.json into the mod's Faults tab. A file that cannot be read becomes a line there.</summary>
@@ -705,6 +761,7 @@ public sealed class MainViewModel : Observable
     {
         End(job, result.Ok ? "Done" : "Stopped", result.Detail);
         if (mod == null) return;
+        if (job.Job.Kind.Length > 0) _ = RecordUsageAsync(job, mod, result);
         mod.SetBusy("");
         if (job.Job.Kind == RequestKind.Board) { FinishBoard(mod, result); return; }
         if (job.Job.Kind == RequestKind.Fill) { FinishFill(mod, result); return; }

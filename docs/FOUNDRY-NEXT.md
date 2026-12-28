@@ -137,9 +137,21 @@ their states.
 
 ## Usage in the app
 
-The Summary tab lists the entries in `usage.json` (keys `weekly_before`, `weekly_after` need `[JsonPropertyName]`;
-`tokens` may be null) and totals tokens per mod. It shows the weekly percent per entry and does not sum it: the meter
-resets weekly and other work on the account moves it. No sorting: the mods list has no sort control today.
+**Built.** The account's weekly meter turned out to be the wrong measure: it moves for every chat running at the same
+time. The app now counts each request itself, from the transcript of the session that did it.
+
+- `SessionUsage` (Core) finds `<session id>.jsonl` under `.claude\projects` and sums input, output, cache-write and
+  cache-read tokens over it and its `subagents\agent-*.jsonl` files, once per message id, inside the request's time
+  window, with totals per model.
+- The chat's only part is `"session"` in the `done` file, from `CLAUDE_CODE_SESSION_ID`. `Instructions.Finish` and
+  `connect.md` no longer ask for the meter or a hand-written entry.
+- `UsageLog` (Core) adds the entry to `usage.json` when the `done` file is handled, and reads the list for the
+  Summary tab's **AI usage** block. Old meter entries are kept and labelled; the two kinds are summed apart, and the
+  weekly percents are never summed.
+- Details are in `FOUNDRY.md`, under "Usage".
+
+Not built: sorting the mods list by usage (it has no sort control), and helpers of helpers if Claude Code ever keeps
+their transcripts somewhere other than the session's `subagents` folder.
 
 ## 5a. Record what was read
 
@@ -215,11 +227,12 @@ time.
 - The connected chat becomes a dispatcher. When `listen.ps1` hands over a request, it starts a new session with the
   request's instructions file, `connect.md` and the house rules as the whole brief, then restarts the listener at
   once. It does none of the work itself.
-- The new session does the job as `connect.md` describes: progress lines, the usage entry, the `done` file. The
+- The new session does the job as `connect.md` describes: progress lines and the `done` file, with its own session
+  id in it so the app counts that session's usage. The
   dispatcher writes `done` with `ok: false` only if the session could not be started.
 - Sessions go in the Bannerlord group in the sidebar, titled "Foundry: <mod>, <kind>".
-- `connect.md` (`Requests.ConnectText`) gains the dispatcher's rules, and says the session, not the dispatcher, reads
-  the usage meter before and after.
+- `connect.md` (`Requests.ConnectText`) gains the dispatcher's rules, and says the session id in the `done` file is
+  the session's that did the work, not the dispatcher's.
 - The dispatcher can start a second mod's request while the first runs. The app still blocks a second request for
   the same mod (`MainViewModel.cs:406`), which is right.
 

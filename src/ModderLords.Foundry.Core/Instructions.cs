@@ -60,21 +60,19 @@ public static class Instructions
 
         """;
 
-    private static string Finish(FoundryStore store, string mod, string kind) => $$"""
+    /// <summary>The end of every request: how the app counts its usage, and how to report back.</summary>
+    private static string Finish(FoundryStore store, string mod) => $$"""
 
 
         ## Usage
 
-        The user tracks how much AI usage each mod takes. Before you start, read your plan's weekly usage (percent used,
-        all models) if you have a tool that reports it, and read it again when the work is done. Then add one entry to
-        the list in `{{store.UsagePath(mod)}}` (start the file as `[]` if it isn't there):
-
-        ```json
-        { "request": "{REQUEST}", "kind": "{{kind}}", "day": "{{DateTime.Now:yyyy-MM-dd}}", "weekly_before": 25, "weekly_after": 27, "tokens": 2800000, "note": "" }
-        ```
-
-        `tokens` is what your helpers reported between them, plus your own if you can tell. Use `null` for anything you
-        can't read; never guess. Other work on the account moves the meter too: say so in `note` when you know of any.
+        The user tracks how much AI usage each mod takes. The app counts it itself, from the transcript of the Claude
+        Code session that does this request, helpers included, and adds the entry to `{{store.UsagePath(mod)}}`.
+        Don't read your plan's usage meter, and don't write to that file. All the app needs from you is this session's
+        id, in the `done` file below: the value of the environment variable `CLAUDE_CODE_SESSION_ID`, read in the
+        session that does the work (`$env:CLAUDE_CODE_SESSION_ID` in PowerShell, `$CLAUDE_CODE_SESSION_ID` in bash).
+        If the work is handed whole to another session, it is that session's id. A helper's work is counted with the
+        session that started it.
 
         ## Reporting back
 
@@ -83,7 +81,8 @@ public static class Instructions
         `{{Path.Combine(store.Root, "requests", "taken", "{REQUEST}.json")}}` disappears, the user cancelled: stop.
 
         Last of all, write `{{Path.Combine(store.Root, "requests", "done", "{REQUEST}.json")}}` with
-        `{"ok": true, "detail": "one line"}`, or `"ok": false` and what stopped you. Write it even when you fail.
+        `{"ok": true, "detail": "one line", "session": "the session id"}`, or `"ok": false` and what stopped you. Write
+        it even when you fail. Leave `session` out if you can't read the variable; never guess one.
         """;
 
     /// <summary>How a row's weight is chosen. The same words go to every request that sets one.</summary>
@@ -249,7 +248,7 @@ public static class Instructions
         ```
 
         Leave `id` empty unless a section above gives you ids to keep: the app numbers the rows.
-        """ + Ours(store, mod, review: false) + Finish(store, mod.Id, RequestKind.Map);
+        """ + Ours(store, mod, review: false) + Finish(store, mod.Id);
 
     public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen, IReadOnlyList<BackgroundPart> recheck) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
         ## The job
@@ -289,7 +288,7 @@ public static class Instructions
           the wrong one or none, correct it; a correction with only `id` and `weight` needs no `pattern`.
         - Leave `id` out of a missing row: the app numbers it.
         - A missing row may share a `where` with another row. For a data file, use the file name.
-        """ + Ours(store, mod, review: true) + FaultsAsk(store, mod) + Finish(store, mod.Id, RequestKind.Review);
+        """ + Ours(store, mod, review: true) + FaultsAsk(store, mod) + Finish(store, mod.Id);
 
     /// <summary>The public text for the donation board. It says less than the assessment on purpose.</summary>
     public static string Board(FoundryStore store, ModStatus mod, int rows, string coopVersion) => $$"""
@@ -357,7 +356,7 @@ public static class Instructions
         - our own module, its file names and its faults: nothing from a row's `ours` or `oursNote`;
         - a cost, a price, a time or a date it would be done by;
         - a promise that it will be built. Say "would" and "may", not "will".
-        """ + Finish(store, mod.Id, RequestKind.Board);
+        """ + Finish(store, mod.Id);
 
     /// <summary>Fills in each row's weight on a table that is already made, without mapping the mod again.</summary>
     public static string Fill(FoundryStore store, ModStatus mod) => $$"""
@@ -385,5 +384,5 @@ public static class Instructions
         ```
 
         A line may also hold `ours` and `oursNote`. Leave them out unless this request asks for them.
-        """ + Finish(store, mod.Id, RequestKind.Fill);
+        """ + Finish(store, mod.Id);
 }
