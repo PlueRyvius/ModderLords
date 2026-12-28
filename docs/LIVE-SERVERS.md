@@ -13,7 +13,7 @@ and what they log shows how those patches hold up in real play.
 | 1 | The tab is called **Live Servers**. Not "Official". | "Official" promises too much. "Servers" is too close to the **Server** tab. |
 | 2 | **Compat files get their own releases**, separate from the app: `ModderLords.Compat` and the standalone co-op compat modules. | A server and its players can then use the same version whatever app version each has, and a fix needs no app release. |
 | 3 | One **Update server** button updates the server first and the public list last. | Players are never told to get a version the server does not run yet. |
-| 4 | The server is measured on a private test machine with invited players, then moves to a rented VPS before it is listed publicly. | Everyone who joins sees the server's address, and the load is unknown. |
+| 4 | The first server (Lab Rat 1) runs on the private test machine and is listed from there; it moves to a rented VPS later. (Changed 2026-12-28; it was to move before being listed.) | Everyone who joins sees the server's address, and the load is unknown. |
 | 5 | Joining is the agreement to log. One line by the join button says so; there is no tick box. | These are test servers. The line is what makes joining an informed choice. |
 | 6 | No player cap set by us. | Real load is what we want to learn about. |
 | 7 | Nexus mods stay a manual download. | ModderLords does not download from Nexus. |

@@ -3,5 +3,90 @@
 // The mods are in load order. A compat module (ModderLords.Compat and the co-op compat modules) takes only a version.
 {
   "schemaVersion": 1,
-  "servers": []
+  "servers": [
+    {
+      "id": "lab-rat-1",
+      "name": "Lab Rat 1",
+      "address": "67.145.45.152:4200",
+      "description": "Test server for the newest patches: Modular Smithing 2, Modular Warehouses and Retinues together.",
+      "game": "v1.5.7",
+      "worldStarted": "2026-12-28",
+      "revision": 1,
+      "revisionDate": "2026-12-28",
+      "changes": [
+        "First version."
+      ],
+      "tryThis": [
+        "Forge a weapon and wear it in a battle",
+        "Store items in a warehouse, leave and come back",
+        "Hire and upgrade a retinue"
+      ],
+      "mods": [
+        {
+          "id": "Bannerlord.Harmony",
+          "version": "v2.4.3.251",
+          "workshopId": 2859188632
+        },
+        {
+          "id": "Bannerlord.ButterLib",
+          "version": "v2.12.0",
+          "workshopId": 2859232415
+        },
+        {
+          "id": "Bannerlord.UIExtenderEx",
+          "version": "v3.0.3",
+          "workshopId": 2859222409
+        },
+        {
+          "id": "Bannerlord.MBOptionScreen",
+          "version": "v5.13.1",
+          "workshopId": 2859238197
+        },
+        {
+          "id": "ModularSmithing2",
+          "version": "v0.9.58",
+          "workshopId": 3790263286,
+          "gitHub": {
+            "repo": "PlueRyvius/Modular-Smithing-2-Releases",
+            "tag": "v0.9.58",
+            "asset": "ModularSmithing2-v0.9.58.zip",
+            "sha256": "ec696acdf08c3b9a0b72fa1169de12e65bea7f7caa5d29be34390554aa41f7b6",
+            "size": 464024039
+          }
+        },
+        {
+          "id": "CoopWarehouses",
+          "version": "v0.1.1",
+          "workshopId": 3821032491,
+          "gitHub": {
+            "repo": "PlueRyvius/Modular-Warehouses",
+            "tag": "v0.1.1",
+            "asset": "CoopWarehouses-v0.1.1.zip",
+            "sha256": "cba4c9bca4e0881c4b3c546b0f76c0fc529ea8dedd18763140ab7da144530767",
+            "size": 52104
+          }
+        },
+        {
+          "id": "Retinues",
+          "version": "v2.0.0.16",
+          "gitHub": {
+            "repo": "PlueRyvius/bannerlord-retinues-coop",
+            "tag": "v2.0.0.16-coop.10-pre",
+            "asset": "Retinues-Coop-v2.0.0.16-coop.10-pre.zip",
+            "sha256": "7b58fa318295696b5c6b6ce4a6402b633333bb921c86f7ad340eeee30d044678",
+            "size": 1646048
+          }
+        },
+        {
+          "id": "ModderLords.Compat",
+          "version": "v0.1.70"
+        },
+        {
+          "id": "Coop",
+          "version": "v0.1.9",
+          "workshopId": 3770450698
+        }
+      ]
+    }
+  ]
 }
