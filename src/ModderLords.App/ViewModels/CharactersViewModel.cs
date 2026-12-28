@@ -69,6 +69,8 @@ public partial class CharactersViewModel : ObservableObject
 {
     private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>The window's thread, which makes this object; the server's lines arrive on others.</summary>
+    private readonly System.Windows.Threading.Dispatcher _ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
     private readonly HostViewModel _host;
     private readonly AdminClient _admin;
     private int _refreshQueued;
@@ -77,9 +79,9 @@ public partial class CharactersViewModel : ObservableObject
     {
         _host = host;
         // Through the Console tab like a typed command, so each request and its @ML@ reply sit together there.
-        _admin = new AdminClient(command => Application.Current.Dispatcher.Invoke(() => _host.SendServerCommandAsync(command)));
+        _admin = new AdminClient(command => _ui.Invoke(() => _host.SendServerCommandAsync(command)));
         host.ServerLineObserved += OnServerLine;
-        host.ServerExited += _ => Application.Current.Dispatcher.BeginInvoke(OnServerExited);
+        host.ServerExited += _ => _ui.BeginInvoke(OnServerExited);
         host.PropertyChanged += OnHostChanged;
         LoadBans();
     }
@@ -454,7 +456,7 @@ public partial class CharactersViewModel : ObservableObject
         if (_admin.Observe(line) is not null) return;
         if (!line.Contains(SmokeSignals.ServerEventMarker + "{\"ev\":\"players\"", StringComparison.Ordinal)) return;
         if (Interlocked.Exchange(ref _refreshQueued, 1) == 1) return;
-        Application.Current.Dispatcher.BeginInvoke(async () =>
+        _ui.BeginInvoke(async () =>
         {
             // Coop registers a joining player after the connection event, so give it a moment.
             await Task.Delay(TimeSpan.FromSeconds(2));
@@ -474,6 +476,14 @@ public partial class CharactersViewModel : ObservableObject
         ExportCommand.NotifyCanExecuteChanged();
         ImportCommand.NotifyCanExecuteChanged();
         if (Serving) _ = Refresh();
+    }
+
+    /// <summary>The server was left running on its Linux machine: nobody on this list can be acted on from here now.</summary>
+    internal void OnDisconnected()
+    {
+        _admin.Abandon("Disconnected from the server.");
+        Players.Clear();
+        ListStatus = CompanionStatus = HoldingStatus = Loc.T("Not connected to a server.");
     }
 
     private void OnServerExited()

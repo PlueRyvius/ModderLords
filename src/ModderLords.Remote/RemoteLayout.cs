@@ -44,6 +44,8 @@ public sealed record RemoteLayout(string Profile)
     public string Saves => $"{Data}/Game Saves";
     /// <summary>Names the save backup.sh copies: the one this profile hosts.</summary>
     public string SaveNameFile => $"{Data}/save.name";
+    /// <summary>The profile this server is for, by its full name: the folder has only a short form of it.</summary>
+    public string ProfileNameFile => $"{Data}/profile.name";
     /// <summary>The save backups of one world, as backup.sh names them (see SaveBackups for the Windows side).</summary>
     public string BackupsFor(string saveName) => $"{Data}/ModderLords/save-backups/{saveName}";
     public string BackupTimer => $"modderlords-backup@{Profile}.timer";

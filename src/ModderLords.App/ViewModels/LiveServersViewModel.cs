@@ -250,7 +250,7 @@ public sealed partial class LiveServersViewModel : ObservableObject
     /// </summary>
     private async Task<bool> PrepareAsync(LiveServer server)
     {
-        if (_main.Host?.IsRunning == true) { Message = Loc.T("Stop the server before switching profiles: it is running this profile's mods."); return false; }
+        if (_main.Host is { } host && !host.MayLeave(out var stay)) { Message = stay!; return false; }
         var check = LiveServers.Check(server, await ScanAsync(), LiveServers.ProfileFor(server));
         if (check.State == LiveServerState.NeedsNewerModderLords || check.NoWarSails) { Message = new LiveServerRow(server, check, false).StateDetail; return false; }
 

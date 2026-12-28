@@ -81,6 +81,13 @@ the **Host** tab, press **Add Linux server…** and give its address, user and p
 the server runs** and press **Launch server**. ModderLords sets the machine up and sends Coop and your mods. The
 server keeps running when you close ModderLords, and players join it by address. [More](#hosting-on-a-linux-machine)
 
+### Am I connected to my server, and how do I get back to it?
+<!-- help-keywords: connect, connected, disconnect, reconnect, manage server, not connected, switch profile, leave server, lost the connection -->
+
+In Host mode the line under the top buttons says which server you are connected to, whether it is up and how many are
+playing. A server belongs to the profile it was launched from: open that profile and ModderLords connects to it.
+**Disconnect** leaves a server on a Linux machine running, and **Connect** goes back to it. [More](#hosting-on-a-linux-machine)
+
 ### Start a new world with my mods and War Sails?
 <!-- help-keywords: new world, new save, new campaign, create new world, dlc, war sails, navaldlc, difficulty, vanilla world, no mods in save, generate, create world, load save, existing save -->
 
@@ -562,7 +569,7 @@ the warning. It isn't checked for a server on a Linux machine, whose saves are n
 
 ### Hosting on a Linux machine
 <!-- help-tab: Host -->
-<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save, crash, restarts itself, reboot, logs -->
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, connect, disconnect, join port, already runs, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save, crash, restarts itself, reboot, logs -->
 
 The server can run on a Linux machine instead of this PC: a rented VPS or a spare PC, so it stays up when your PC is
 off. It needs Ubuntu 22.04 or 24.04 or Debian 12 on a 64-bit Intel or AMD processor, and a login as root (or a user
@@ -585,9 +592,19 @@ here.
 - **Joining.** There is no Steam listing for a Linux server. Players join by address, with **Direct IP** in Coop's
   server list: the machine's address and the join port from the **Server** tab. The Server tab hides the Steam
   settings for it. If the machine has a firewall (ufw) on, the join port is opened.
-- **Closing ModderLords** leaves the server running, which is the point of a server elsewhere. When ModderLords opens
-  on that profile again, it reconnects: the Console fills with the server's output from the start of its run, and Stop
-  works again.
+- **Connecting.** The server belongs to the profile it was launched from. Opening that profile connects to it: the
+  Console fills with the server's output from the start of its run, and Stop, Mod settings and the rest work.
+  - The line under the top buttons says what you are connected to, on every tab. When it isn't connected it says why,
+    and **Connect** tries again.
+  - Connecting only watches. It changes nothing on the machine or on this PC, and works without the Coop server package.
+  - Picking the machine under **Where the server runs** in another profile does not connect to the server already
+    there. It says where that other profile would run a server of its own.
+- **Disconnecting.** **Disconnect**, opening another profile and closing ModderLords all leave the server running, and
+  nobody playing notices. Only **Stop** stops it. While it is starting, stopping or restarting, ModderLords asks you to
+  wait.
+- **More than one server on a machine** works when each has its own join port (the **Server** tab). **Launch server**
+  refuses a port that another running server there uses, and names a free one. It also refuses when two profiles' names
+  are so alike that they would share a folder there ("Lab Rat 1" and "lab-rat-1"); rename one.
 - **Mod settings and gameplay rules** work as for a server on this PC: the **Mod settings** tab and the Host tab's
   **Gameplay rules** change the running server, while ModderLords is open.
 - **Bans** made on the **Characters** tab reach the machine at the next launch, and at once while ModderLords is open.
@@ -1033,6 +1050,12 @@ server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|l
   - When a profile is selected (including when the app opens), the app checks the unit over SSH and attaches when it
     is active. Closing the app disposes the host without stopping the server.
   - Skipped for a Linux server: the local port check and this PC's save backups.
+  - Before a launch, `RemoteServerList` reads the machine's servers with one command (state, join port, and the full
+    profile name setup writes to `profile.name`). `Conflict` refuses a join port in use and a folder that belongs to
+    another profile on this PC.
+  - Connecting (`HostViewModel.Connection.cs`) plans with `applySideEffects: false`, and goes on without a plan when this
+    PC cannot make one. `Leave` cancels `LinuxServerHost.Exited`, so the launch flow ends without recording a stop, a
+    crash or a report, and sends the machine nothing. What the left server still says is dropped by its session number.
   - Save backups run on the machine. `backup.sh` keeps the same scheme as `SaveBackups`: the .sav and its session file,
     as `ModderLords/save-backups/<save>/<UTC stamp>-<kind>.sav` in the server's user folder, only when the save changed,
     pruned per kind. The server unit runs it before each start (`ExecStartPre`) and after each stop, and starts

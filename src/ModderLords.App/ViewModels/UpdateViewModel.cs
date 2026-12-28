@@ -138,7 +138,7 @@ public partial class UpdateViewModel : ObservableObject
     internal async Task<bool> InstallAsync(ReleaseInfo release, bool play)
     {
         if (IsBusy) return false;
-        if (_main.Host is { } host && (host.IsRunning || host.IsLaunching))
+        if (_main.Host is { } host && (host.IsRunning || host.IsLaunching) && !host.MayLeave(out _))
         {
             MessageBox.Show(Loc.T("Stop the server before updating. Updating restarts ModderLords."), Loc.T("Update"), MessageBoxButton.OK, MessageBoxImage.Information);
             return false;

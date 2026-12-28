@@ -28,7 +28,8 @@ public class LinuxServerHostTests
         public void Exit(int code) { lock (Gate) { Active = false; Code = code; } _wake.Writer.TryWrite(true); }
         public void DropConnection() { FailNextTail = true; _wake.Writer.TryWrite(true); }
 
-        public bool IsActive() { lock (Gate) return Active; }
+        public volatile bool Unreachable;
+        public bool IsActive() { if (Unreachable) throw new IOException("no route to host"); lock (Gate) return Active; }
         public void Start() { lock (Gate) { Active = true; Starts++; Code = null; } }
         public Func<FakeBox, Task>? StopHook;
         public Task StopAsync(TimeSpan graceful) { if (StopHook is { } hook) return hook(this); Print("stopping"); Exit(0); return Task.CompletedTask; }
@@ -75,6 +76,54 @@ public class LinuxServerHostTests
             if (DateTime.UtcNow > deadline) throw new TimeoutException("condition not met");
             await Task.Delay(10);
         }
+    }
+
+    [Fact]
+    public async Task Leaving_ends_the_wait_and_sends_the_machine_nothing()
+    {
+        var box = new FakeBox { Active = true };
+        var stops = 0;
+        box.StopHook = _ => { stops++; return Task.CompletedTask; };
+        var host = Host(box);
+        var lines = 0;
+        host.LineReceived += _ => Interlocked.Increment(ref lines);
+        Assert.True(await host.AttachAsync());
+        box.Print("one");
+        await Until(() => lines == 1);
+
+        host.Leave();
+        host.Dispose();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.Exited.WaitAsync(Wait));
+        Assert.False(host.IsRunning);
+        Assert.True(box.Active);
+        Assert.Equal(0, stops);
+        Assert.Empty(box.Sent);
+
+        // The next one picks the same run up from its start.
+        using var again = Host(box);
+        var text = new List<string>();
+        again.LineReceived += l => { lock (text) text.Add(l.Text); };
+        Assert.True(await again.AttachAsync());
+        await Until(() => { lock (text) return text.Contains("one"); });
+        Assert.Equal(0, box.Starts);
+    }
+
+    [Fact]
+    public async Task Says_when_the_machine_cannot_be_reached_and_when_it_is_back()
+    {
+        var box = new FakeBox { Active = true };
+        using var host = Host(box);
+        var said = new List<bool>();
+        host.ConnectionChanged += c => { lock (said) said.Add(c); };
+        Assert.True(await host.AttachAsync());
+        box.Unreachable = true;
+        box.DropConnection();
+        await Until(() => { lock (said) return said.Count == 1; });
+        await Task.Delay(50);
+        box.Unreachable = false;
+        await Until(() => { lock (said) return said.Count == 2; });
+        Assert.Equal([false, true], said);
+        Assert.True(host.IsRunning);
     }
 
     [Fact]

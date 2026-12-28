@@ -92,6 +92,11 @@ internal static class RemoteCommands
         using var shell = RemoteShell.Connect(host);
         var setup = new LinuxServerSetup(shell, line => Console.WriteLine("[remote] " + line));
 
+        if (RemoteServerList.Conflict(RemoteServerList.Read(shell), profile.Name, profile.Server.JoinPort, ProfileStore.Exists) is { } conflict)
+            throw new InvalidOperationException(conflict.SameFolder
+                ? $"{name} keeps the server of the profile \"{conflict.Other.Name}\" in the folder \"{profile.Name}\" would use; rename one of the two profiles"
+                : $"{name} already runs \"{conflict.Other.Name}\" on join port {profile.Server.JoinPort}; {conflict.FreeJoinPort} is free");
+
         if (!opts.ContainsKey("skip-provision"))
         {
             var stock = await setup.ProvisionAsync();
@@ -108,7 +113,7 @@ internal static class RemoteCommands
         var modIds = await setup.UploadModsAsync(prepared);
         var spec = RemoteLaunchSpec.From(prepared.Plan, layout, modIds, acceptEula: opts.ContainsKey("accept-eula"));
         foreach (var d in spec.Dropped) Console.WriteLine($"[remote] not used on Linux: {d}");
-        await setup.InstallAsync(layout, spec, modIds, prepared, profile.Server.JoinPort);
+        await setup.InstallAsync(layout, profile.Name, spec, modIds, prepared, profile.Server.JoinPort);
         if (!opts.ContainsKey("accept-eula"))
             Console.WriteLine("[remote] Coop's server terms are not accepted yet: read EULA.md and LICENSE.txt in the Coop server package, then run setup again with --accept-eula");
         Console.WriteLine($"[remote] ready: remote start {name} --profile \"{profile.Name}\"; players join {host.Address}:{profile.Server.JoinPort} (Direct IP)");

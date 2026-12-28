@@ -57,6 +57,9 @@ public sealed class LinuxServerHost : IServerHost
     private List<EngineLine>? _unheard = new();
     private const int MaxUnheard = 200_000;
     public event Action<ResourceSample>? SampleReady;
+    /// <summary>False when the machine cannot be reached, true once it can again. Not raised for the first connection.</summary>
+    public event Action<bool>? ConnectionChanged;
+    private bool _connected = true;
 
     /// <param name="host">The box, as added with <c>remote add</c>.</param>
     /// <param name="profileName">The profile whose server it is (one server per profile on a box).</param>
@@ -139,7 +142,8 @@ public sealed class LinuxServerHost : IServerHost
         var told = false;
         while (!token.IsCancellationRequested)
         {
-            try { await _control.TailAsync(pid, _linesSeen, Emit, token); }
+            // Following again would wait for the next line, so while the machine is away it is first asked whether it is back.
+            try { if (_connected) await _control.TailAsync(pid, _linesSeen, Emit, token); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
             catch (Exception ex)
             {
@@ -148,12 +152,27 @@ public sealed class LinuxServerHost : IServerHost
             }
 
             bool stillRunning;
-            try { stillRunning = await Task.Run(() => _control.IsActive() && _control.MainPid() == pid); }
-            catch { stillRunning = true; }   // cannot reach the box: it may well still be running; keep trying
+            try
+            {
+                stillRunning = await Task.Run(() => _control.IsActive() && _control.MainPid() == pid);
+                Connected(true);
+            }
+            catch   // cannot reach the box: it may well still be running; keep trying
+            {
+                stillRunning = true;
+                Connected(false);
+            }
             if (!stillRunning) { await FinishAsync(); return; }
             try { await Task.Delay(_retryDelay, token); }
             catch (OperationCanceledException) { return; }
         }
+    }
+
+    private void Connected(bool value)
+    {
+        if (_connected == value || _cancel.IsCancellationRequested) return;
+        _connected = value;
+        ConnectionChanged?.Invoke(value);
     }
 
     private void Emit(string text)
@@ -229,6 +248,17 @@ public sealed class LinuxServerHost : IServerHost
             catch (ObjectDisposedException) when (_exit.Task.IsCompleted) { }
         }
         return await Exited;
+    }
+
+    /// <summary>
+    /// Stops watching and says so: <see cref="Exited"/> is cancelled, so whoever waits for the exit goes on without one.
+    /// The server itself keeps running on the box; nothing is sent to it. Then <see cref="Dispose"/> closes the connection.
+    /// </summary>
+    public void Leave()
+    {
+        _running = false;
+        _cancel.Cancel();
+        _exit.TrySetCanceled();
     }
 
     /// <summary>Stops watching. The server itself keeps running on the box.</summary>
