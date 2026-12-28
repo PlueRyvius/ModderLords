@@ -6,6 +6,19 @@ using System.Windows.Threading;
 
 namespace ModderLords.Foundry.App;
 
+/// <summary>Where our own Coop module for a mod is read from: a GitHub repository (with a branch and a folder inside
+/// it), or a local folder, or, with everything empty, nowhere because we have none.</summary>
+public sealed record OursChoice(string Repo = "", string Branch = "", string Path = "", string Folder = "")
+{
+    public static OursChoice Of(ModStatus mod) => new(mod.OursRepo, mod.OursBranch, mod.OursPath, mod.OursFolder);
+    /// <summary>The same choice in the form it is saved in. Throws <see cref="OursCopyException"/> for a name git could not be given.</summary>
+    public OursChoice Checked()
+    {
+        var repo = OursCopy.Repo(Repo);
+        return repo.Length > 0 ? new(repo, OursCopy.Branch(Branch), OursCopy.Folder(Path)) : new(Folder: Folder.Trim());
+    }
+}
+
 /// <summary>One card on the Needs you tab.</summary>
 public sealed record Card(string Title, string Detail, string Action, Command Run);
 
@@ -62,19 +75,34 @@ public sealed class ModVm(ModStatus status) : Observable
         3 => row.Ours.Length == 0 && TableRows.NeedsWork(row),
         _ => true,
     };
-    /// <summary>The source folder of our own Coop module for this mod. Setting it, even to none, records that the question was answered.</summary>
-    public void SetOurs(string folder)
+    /// <summary>Where our own Coop module for this mod is read from. Setting it, even to none, records that the
+    /// question was answered. A repository and a local folder are not kept together: the one set last is the one read.</summary>
+    public void SetOurs(OursChoice choice)
     {
-        (Status.OursFolder, Status.OursAsked) = (folder.Trim(), true);
+        if (OursChoice.Of(Status) with { Folder = "" } != choice with { Folder = "" }) (Status.OursRead, OursRemote) = (null, "");
+        (Status.OursRepo, Status.OursBranch, Status.OursPath, Status.OursFolder, Status.OursAsked) = (choice.Repo, choice.Branch, choice.Path, choice.Folder, true);
         Changed?.Invoke(this);
         Refresh();
     }
-    public bool HasOursFolder => Status.OursFolder.Length > 0;
-    public string OursFolderText => HasOursFolder ? Status.OursFolder : Status.OursAsked ? "None: we have no module of our own for this mod" : "Not set yet";
+    public bool HasOursRepo => Status.OursRepo.Length > 0;
+    public bool HasOursFolder => !HasOursRepo && Status.OursFolder.Length > 0;
+    public string OursFolderText => HasOursRepo ? $"{Status.OursRepo} on GitHub · {(Status.OursBranch.Length > 0 ? "branch " + Status.OursBranch : "its default branch")} · {(Status.OursPath.Length > 0 ? "folder " + Status.OursPath : "the whole repository")}"
+        : HasOursFolder ? Status.OursFolder + "  (local, may be out of date)"
+        : Status.OursAsked ? "None: we have no module of our own for this mod" : "Not set yet";
+    /// <summary>The commit the last map or second pass read. Shown only for a repository.</summary>
+    public string OursReadText => !HasOursRepo ? ""
+        : Status.OursRead is { } read ? $"Last read at commit {Short(read.Commit)}, {read.At.ToLocalTime():d MMM yyyy, HH:mm}. It is fetched again before every Assess."
+        : "Not read yet. It is fetched when you press Assess.";
+    private static string Short(string commit) => commit.Length > 7 ? commit[..7] : commit;
+    /// <summary>The commit the branch is at on GitHub, when the app last managed to ask. Empty: not known. Never saved.</summary>
+    public string OursRemote { get; private set; } = "";
+    public void SetOursRemote(string commit) { if (OursRemote == commit) return; OursRemote = commit; Refresh(); }
+    public bool OursChanged => HasOursRepo && Status.OursRead is { } read && OursRemote.Length > 0 && OursRemote != read.Commit;
+    public string OursChangedText => OursChanged ? $"Our module has changed since it was read: the branch is now at commit {Short(OursRemote)}. Assess again to read the new code." : "";
     /// <summary>True when any row says what our module does about it.</summary>
     public bool HasOurs => Assessment?.Rows.Any(r => r.Ours.Length > 0) ?? false;
     /// <summary>Whether the Summary line and the Table tab's column and filter show.</summary>
-    public bool ShowOurs => HasOursFolder || HasOurs;
+    public bool ShowOurs => HasOursRepo || HasOursFolder || HasOurs;
     public string OursSummary
     {
         get
@@ -286,16 +314,21 @@ public sealed class MainViewModel : Observable
     public int ModTab { get => _modTab; set => Set(ref _modTab, value); }
     private readonly Board _board = new(new HttpClient());
     private bool _asking, _publishing;
-    /// <summary>Asks whether we have a Coop module of our own for the named mod. It returns its source folder, empty
-    /// for none, or null when the question was not answered. The window sets it; left unset, as it is when the app
-    /// only saves pictures of itself, nothing is ever asked.</summary>
-    public Func<string, string?>? AskOurs { get; set; }
+    /// <summary>Asks whether we have a Coop module of our own for the named mod. It returns where its source is (a
+    /// repository, a local folder, or neither for none), or null when the question was not answered. The window sets
+    /// it; left unset, as it is when the app only saves pictures of itself, nothing is ever asked.</summary>
+    public Func<string, OursChoice?>? AskOurs { get; set; }
+    /// <summary>Whether the app may ask GitHub if our module's branch has moved on. Off, as it is when the app only
+    /// saves pictures of itself, nothing is asked.</summary>
+    public bool WatchOurs { get; set; }
+    private readonly OursCopy _ours;
+    private readonly Dictionary<ModVm, DateTime> _oursChecked = [];
 
     private ProductVersion? _from, _to;
     public ProductVersion? From { get => _from; set => Set(ref _from, value); }
     public ProductVersion? To { get => _to; set => Set(ref _to, value); }
     private ModVm? _mod;
-    public ModVm? Mod { get => _mod; set => Set(ref _mod, value); }
+    public ModVm? Mod { get => _mod; set { if (Set(ref _mod, value)) _ = CheckOursAsync(value); } }
     private ShippedVm? _shippedMod;
     public ShippedVm? ShippedMod { get => _shippedMod; set => Set(ref _shippedMod, value); }
     private string _input = "", _status = "Ready", _rules;
@@ -345,6 +378,8 @@ public sealed class MainViewModel : Observable
         _installs = new(store);
         _requests = new(store);
         _intake = new(store, _installs);
+        // The tests of the app itself point this at a folder of bare repositories, so nothing is fetched from GitHub.
+        _ours = new(store, Environment.GetEnvironmentVariable("MODDERLORDS_OURS_REMOTE") is { Length: > 0 } remote ? remote : null);
         _settings = store.LoadSettings();
         Dark = _settings.Dark;
         _rules = store.LoadRules();
@@ -383,6 +418,26 @@ public sealed class MainViewModel : Observable
         _timer.Start();
         Tick();
         _ = RefreshAskedAsync();
+        _ = CheckAllOursAsync();
+    }
+
+    private async Task CheckAllOursAsync() { foreach (var mod in Mods.ToList()) await CheckOursAsync(mod); }
+
+    /// <summary>Asks GitHub, in the background, which commit our module's branch is at, so the Summary tab can say it
+    /// has moved on since it was read. At most once every five minutes for a mod. A failure says nothing: the next
+    /// Assess fetches, and that is where a problem is reported.</summary>
+    private async Task CheckOursAsync(ModVm? mod)
+    {
+        if (!WatchOurs || mod is not { HasOursRepo: true, Status.OursRead: not null }) return;
+        if (_oursChecked.TryGetValue(mod, out var at) && DateTime.UtcNow - at < TimeSpan.FromMinutes(5)) return;
+        _oursChecked[mod] = DateTime.UtcNow;
+        var asked = OursChoice.Of(mod.Status);
+        try
+        {
+            var commit = await Task.Run(() => _ours.RemoteHeadAsync(mod.Status));
+            if (asked == OursChoice.Of(mod.Status)) mod.SetOursRemote(commit);   // not when it was set to something else meanwhile
+        }
+        catch (OursCopyException) { }
     }
 
     private void Reload()
@@ -462,16 +517,23 @@ public sealed class MainViewModel : Observable
     /// where the answer is used. Not answering leaves it to be asked again, or set on the Summary tab.</summary>
     private void AskAboutOurs(ModVm mod)
     {
-        if (mod.Status.OursAsked || mod.Busy.Length > 0 || AskOurs?.Invoke(mod.Title) is not { } folder) return;
-        mod.SetOurs(folder);
+        if (mod.Status.OursAsked || mod.Busy.Length > 0 || AskOurs?.Invoke(mod.Title) is not { } choice) return;
+        SetOurs(mod, choice);
     }
 
-    /// <summary>The Summary tab's picker: a folder, or empty for none.</summary>
-    public void SetOurs(string folder)
+    /// <summary>The Summary tab's buttons: a repository, a local folder, or neither for none.</summary>
+    public void SetOurs(OursChoice choice) { if (Mod is { } mod) SetOurs(mod, choice); }
+
+    private void SetOurs(ModVm mod, OursChoice choice)
     {
-        if (Mod is not { } mod) return;
-        mod.SetOurs(folder);
-        Status = folder.Length > 0 ? $"{mod.Title}: our own module is read from {folder}. Assess again to have the table say what it has built."
+        // A request on its way was given the old place, and its commit is recorded when it ends.
+        if (mod.Busy.Length > 0) { Status = $"{mod.Title}: wait until Claude has finished with it, then set our own module."; return; }
+        try { choice = choice.Checked(); }
+        catch (OursCopyException ex) { Status = $"{mod.Title}: our own module was not changed. {ex.Message}"; return; }
+        mod.SetOurs(choice);
+        _oursChecked.Remove(mod);
+        Status = choice.Repo.Length > 0 ? $"{mod.Title}: our own module is read from {choice.Repo} on GitHub, fetched before every Assess. Assess again to have the table say what it has built."
+            : choice.Folder.Length > 0 ? $"{mod.Title}: our own module is read from {choice.Folder}. Assess again to have the table say what it has built."
             : $"{mod.Title}: recorded that we have no module of our own for it.";
     }
 
@@ -495,6 +557,13 @@ public sealed class MainViewModel : Observable
                 Tick();
                 return;
             }
+            // Our own module is fetched first, so the request never names an old copy. A fetch that fails stops here.
+            var commit = "";
+            if (mod.HasOursRepo)
+            {
+                mod.SetBusy("Fetching our own module from GitHub");
+                commit = await Task.Run(() => _ours.FetchAsync(mod.Status));
+            }
             if (kind == RequestKind.Map) _store.KeepPrevious(mod.Status.Id);   // so the new table's rows can keep what the old ones had
             var text = kind == RequestKind.Map ? Instructions.Map(_store, mod.Status, mod.Assessment) : Instructions.Review(_store, mod.Status, mod.Unseen,
                 mod.Assessment is { } a ? Checklist.Recheck(_store.LoadBackground(mod.Status.Id), a, Random.Shared) : []);
@@ -503,9 +572,21 @@ public sealed class MainViewModel : Observable
             mod.Status.Attention = Attention.Working;
             mod.Status.Note = "";
             _store.Save(mod.Status);
-            Jobs.Insert(0, new(new() { Id = request.Id, Mod = mod.Title, What = kind == RequestKind.Map ? "Map the mod" : "Second pass", Kind = kind }));
+            Jobs.Insert(0, new(new() { Id = request.Id, Mod = mod.Title, What = kind == RequestKind.Map ? "Map the mod" : "Second pass", Kind = kind, OursCommit = commit }));
             SaveJobs();
             Tick();
+            BuildCards();
+        }
+        catch (OursCopyException ex)
+        {
+            mod.SetBusy("");
+            Status = $"{mod.Title} was not sent to Claude, because our own module could not be fetched. {ex.Message}";
+            if (mod.Status.Attention != Attention.Working) return;
+            // The second pass follows the map by itself, so nobody pressed anything: leave it where it can be seen and started again.
+            mod.Status.Attention = Attention.Failed;
+            mod.Status.Note = "Our own module could not be fetched. " + ex.Message;
+            _store.Save(mod.Status);
+            mod.Refresh();
             BuildCards();
         }
         catch (Exception ex) { mod.SetBusy(""); Status = $"{mod.Title} was not sent to Claude: {ex.Message}"; }
@@ -536,6 +617,12 @@ public sealed class MainViewModel : Observable
         if (job.Job.Kind == RequestKind.Board) { FinishBoard(mod, result); return; }
         if (job.Job.Kind == RequestKind.Fill) { FinishFill(mod, result); return; }
         var next = false;
+        if (result.Ok && job.Job.OursCommit.Length > 0 && mod.HasOursRepo)
+        {
+            mod.Status.OursRead = new(job.Job.OursCommit, DateTimeOffset.Now);
+            _oursChecked.Remove(mod);
+            _ = CheckOursAsync(mod);
+        }
         try
         {
             if (!result.Ok) throw new InvalidDataException(result.Detail);

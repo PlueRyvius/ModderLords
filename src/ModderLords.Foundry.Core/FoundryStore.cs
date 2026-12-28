@@ -50,6 +50,8 @@ public sealed class FoundryStore
     }
 
     public string ModDir(string id) => Path.Combine(ModsDir, SafeName(id));
+    /// <summary>The Foundry's own copy of the repository our module for this mod is in. See <see cref="OursCopy"/>.</summary>
+    public string OursDir(string id) => Path.Combine(Root, "ours", SafeName(id));
     public string AssessmentPath(string id) => Path.Combine(ModDir(id), "assessment.json");
     /// <summary>The table as it was before the mod was sent to be mapped again. Gone once the new table is taken in.</summary>
     public string PreviousAssessmentPath(string id) => Path.Combine(ModDir(id), "assessment.previous.json");

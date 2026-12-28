@@ -264,14 +264,19 @@
                                         <TextBlock Style="{StaticResource Heading}" Text="Permission" /><TextBlock Text="{Binding Assessment.Permission}" TextWrapping="Wrap" />
                                         <TextBlock Style="{StaticResource Heading}" Text="Upkeep" /><TextBlock Text="{Binding Assessment.Upkeep}" TextWrapping="Wrap" />
                                         <TextBlock Style="{StaticResource Heading}" Text="Our own module" />
-                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="The source folder of our separate Coop module for this mod, when we have one. Claude reads it, and never changes it, to say which rows are built already. A fork of the mod itself is not set here." />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="The source of our separate Coop module for this mod, when we have one. Claude reads it, and never changes it, to say which rows are built already. Set its GitHub repository and the Foundry fetches it before every Assess. A local folder is for work that is not pushed yet, and can be out of date. A fork of the mod itself is not set here." />
                                         <DockPanel Margin="0,6,0,0">
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                <Button Content="Choose folder…" Click="ChooseOurs_Click" ToolTip="Choose the source folder of our own Coop module for this mod." />
+                                                <Button Content="Set repository…" Click="SetOursRepo_Click" ToolTip="Set the GitHub repository, branch and folder our own Coop module for this mod is in." />
+                                                <Button Content="Choose folder…" Click="ChooseOurs_Click" Margin="4,0,0,0" ToolTip="Choose a local source folder of our own Coop module for this mod. Nothing keeps it up to date." />
                                                 <Button Content="Clear" Click="ClearOurs_Click" Margin="4,0,0,0" ToolTip="Records that we have no module of our own for this mod." />
                                             </StackPanel>
-                                            <TextBlock Text="{Binding OursFolderText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding OursFolderText}" AutomationProperties.Name="Our own module's folder" />
+                                            <TextBlock Text="{Binding OursFolderText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding OursFolderText}" AutomationProperties.Name="Where our own module is read from" />
                                         </DockPanel>
+                                        <TextBlock Style="{StaticResource Muted}" Text="{Binding OursReadText}" Margin="0,4,0,0" Visibility="{Binding OursReadText, Converter={StaticResource Show}}" />
+                                        <Border Background="{DynamicResource WarningBackground}" CornerRadius="3" Padding="8,4" Margin="0,6,0,0" HorizontalAlignment="Left" Visibility="{Binding OursChanged, Converter={StaticResource Show}}">
+                                            <TextBlock Text="{Binding OursChangedText}" TextWrapping="Wrap" />
+                                        </Border>
                                         <TextBlock Text="{Binding OursSummary}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding ShowOurs, Converter={StaticResource Show}}" />
                                         <StackPanel Visibility="{Binding History, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Your decisions" /><TextBlock Text="{Binding History}" /></StackPanel>
                                     </StackPanel></ScrollViewer>

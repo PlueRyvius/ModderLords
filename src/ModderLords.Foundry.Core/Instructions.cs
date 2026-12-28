@@ -104,14 +104,18 @@ public static class Instructions
 
         """;
 
+    /// <summary>Said only of a copy the Foundry fetched itself, so a local folder's text is what it was.</summary>
+    private static string OursFrom(ModStatus mod) => mod.OursRepo.Trim().Length == 0 ? ""
+        : $" That folder is the Foundry's own copy of `{mod.OursRepo.Trim()}`, fetched just before this request, so it is up to date.";
+
     /// <summary>Added to a map or a second pass only for a mod that has our own module. Empty otherwise, so the
     /// instructions for every other mod are word for word what they were.</summary>
-    private static string Ours(ModStatus mod, bool review) => string.IsNullOrWhiteSpace(mod.OursFolder) ? "" : $$"""
+    private static string Ours(FoundryStore store, ModStatus mod, bool review) => OursCopy.Source(store, mod) is not { Length: > 0 } folder ? "" : $$"""
 
 
         ## Our own module
 
-        We already have a Coop module of our own for this mod. Its source is in `{{mod.OursFolder.Trim()}}`.
+        We already have a Coop module of our own for this mod. Its source is in `{{folder}}`.{{OursFrom(mod)}}
         Read it; never change anything in it, and never copy the mod's code into it. Our module's file names and its
         faults are private: they go in the table and your notes, and nowhere public.
 
@@ -219,7 +223,7 @@ public static class Instructions
         ```
 
         Leave `id` empty unless a section above gives you ids to keep: the app numbers the rows.
-        """ + Ours(mod, review: false) + Finish(store, mod.Id, RequestKind.Map);
+        """ + Ours(store, mod, review: false) + Finish(store, mod.Id, RequestKind.Map);
 
     public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen, IReadOnlyList<BackgroundPart> recheck) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
         ## The job
@@ -259,7 +263,7 @@ public static class Instructions
           the wrong one or none, correct it; a correction with only `id` and `weight` needs no `pattern`.
         - Leave `id` out of a missing row: the app numbers it.
         - A missing row may share a `where` with another row. For a data file, use the file name.
-        """ + Ours(mod, review: true) + Finish(store, mod.Id, RequestKind.Review);
+        """ + Ours(store, mod, review: true) + Finish(store, mod.Id, RequestKind.Review);
 
     /// <summary>The public text for the donation board. It says less than the assessment on purpose.</summary>
     public static string Board(FoundryStore store, ModStatus mod, int rows, string coopVersion) => $$"""
