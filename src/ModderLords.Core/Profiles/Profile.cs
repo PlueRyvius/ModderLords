@@ -103,8 +103,9 @@ public sealed class Profile
     public string SaveName { get; set; } = "";
     /// <summary>Load the launcher's own DedicatedServer.ModderLordsCompat module (headless guards) on the server.</summary>
     public bool CompatGuards { get; set; } = true;
-    /// <summary>Also load the shared ModderLords.Compat module (settings sync). Players must install it too; it is part of the handshake.</summary>
-    public bool SettingsSync { get; set; } = false;
+    /// <summary>Also load the shared ModderLords.Compat module (settings sync). Players must install it too; it is part of the
+    /// handshake. On in a new profile; a saved one keeps what it says, since every save writes this.</summary>
+    public bool SettingsSync { get; set; } = true;
     /// <summary>
     /// Compat modules this profile uses in a version of their own (docs/LIVE-SERVERS.md), by module id: "v0.1.71", or "newest".
     /// Null, or a module not named, is the copy that came with ModderLords. Read with <see cref="CompatVersionOf"/>.
