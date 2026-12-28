@@ -53,11 +53,13 @@ export function cleanWhy(text) {
 }
 
 export const FEATURE_STATES = ["working", "in_progress", "off", "blocked", "not_started"];
-const FEATURES = { max: 30, label: 80, note: 120 };
+const FEATURES = { max: 60, label: 80, note: 120 };
 
 /**
  * A mod's public feature list, as the Foundry publishes it: [{ "label", "state", "count", "note" }]. `count` is how
- * many things the feature stands for (1 when left out) and `note` a few public words, such as why one is off.
+ * much the feature counts for by importance (1 when left out, or when it is not a whole number from 1 to 999): the
+ * Foundry adds up the weights of the things it stands for, so a count is not a number of things. `note` is a few
+ * public words, such as why one is off.
  * Returns { value } with only the known fields, or { error }. Everything in it is shown as text.
  */
 export function cleanFeatures(list) {
@@ -78,6 +80,15 @@ export function cleanFeatures(list) {
 export function readFeatures(stored) {
   if (!stored) return [];
   return cleanFeatures(stored).value ?? [];
+}
+
+/**
+ * A share as a whole percent for the card. It never says 0 when something is done, or 100 when something is left.
+ */
+export function share(part, total) {
+  if (!(total > 0) || !(part > 0)) return 0;
+  if (part >= total) return 100;
+  return Math.min(99, Math.max(1, Math.round((part / total) * 100)));
 }
 
 /** A stored "why" as an object, or null when there is none or it cannot be read. */

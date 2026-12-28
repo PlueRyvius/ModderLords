@@ -24,8 +24,13 @@ The key is not the admin token and can do nothing else: no donations, statuses, 
 secret the paths answer 404.
 
 **The feature list.** `features` is `[{ "label", "state", "count", "note" }]` with a state of `working`,
-`in_progress`, `off`, `blocked` or `not_started`. A card that has one shows a bar, "8 of 27 features working in Coop",
-and the list under "What works so far". A board made before it needs `migrate-features.sql` run once.
+`in_progress`, `off`, `blocked` or `not_started`. At most 60 features; a longer list is refused whole. `count` is how
+much the feature counts for by importance, a whole number from 1 to 999 (anything else is read as 1). The Foundry
+adds up the weights of what the feature stands for, so a count is not a number of things. A card that has a list
+shows a bar, "40% working in Coop, by importance", and the list under "What works so far", which opens with one line
+on how the bar is counted. The admin page shows the sums: "4 of 10 working, by importance (40% on the card)". The
+percentage never says 0 once something works, or 100 while something is left. A request body may be 40,000
+characters, which holds 60 full features with a full "why". A board made before it needs `migrate-features.sql` run once.
 
 **Sizes.** A mod is `small`, `medium`, `large` or `huge`; huge is for several mods' worth of work in one. A board made
 before `huge` needs `migrate-huge.sql` run once: the size rule is part of the table, so the script rebuilds the table

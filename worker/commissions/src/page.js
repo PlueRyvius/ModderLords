@@ -1,7 +1,7 @@
 // The board's pages, built on the server. Every value from the database or a form goes through esc(). The public page
 // runs no script of its own; the only script is Cloudflare Turnstile's, when it is set up.
 
-import { findMod, money, readWhy, readFeatures, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from "./data.js";
+import { findMod, money, readWhy, readFeatures, share, PUBLIC_STATUSES, STATUSES, SIZES, AUTHOR_STATUSES, LIMITS } from "./data.js";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -91,7 +91,10 @@ ${w.does ? `<h3>What the mod does</h3><p>${esc(w.does)}</p>` : ""}<h3>Why this s
 
 const STATE_LABEL = { working: "Working", in_progress: "In progress", off: "Off for now", blocked: "Blocked", not_started: "Not started" };
 
-/** How far the patch is: a bar and a line that are always shown, and the feature list, closed until opened. */
+/**
+ * How far the patch is: a bar and a line that are always shown, and the feature list, closed until opened. A feature's
+ * count is how much it matters, not a number of things, so the card gives a share and says how it is counted.
+ */
 function featureBlock(m) {
   const list = readFeatures(m.features);
   if (!list.length) return "";
@@ -99,9 +102,9 @@ function featureBlock(m) {
   const of = (state) => list.filter((f) => f.state === state).reduce((n, f) => n + f.count, 0);
   const working = of("working"), doing = of("in_progress");
   const pct = (n) => Math.round((n / total) * 1000) / 10;
-  return `<div class="feat"><div class="bar two" role="img" aria-label="${working} of ${total} working, ${doing} in progress"><i class="released" style="width:${pct(working)}%"></i><i class="in_progress" style="width:${pct(doing)}%"></i></div>
-<div class="sum"><span><b>${working} of ${total}</b> feature${total === 1 ? "" : "s"} working in Coop</span></div>
-<details class="why"><summary>What works so far</summary><ul class="states">${list.map((f) => `<li><span>${esc(f.label)}${f.note ? `<small>${esc(f.note)}</small>` : ""}</span><em class="st ${f.state}">${STATE_LABEL[f.state]}</em></li>`).join("")}</ul></details></div>`;
+  return `<div class="feat"><div class="bar two" role="img" aria-label="${share(working, total)}% working, ${share(doing, total)}% in progress, by importance"><i class="released" style="width:${pct(working)}%"></i><i class="in_progress" style="width:${pct(doing)}%"></i></div>
+<div class="sum"><span><b>${share(working, total)}%</b> working in Coop, by importance</span></div>
+<details class="why"><summary>What works so far</summary><p>The bar counts each feature by how much it matters in play, so the big ones move it more.</p><ul class="states">${list.map((f) => `<li><span>${esc(f.label)}${f.note ? `<small>${esc(f.note)}</small>` : ""}</span><em class="st ${f.state}">${STATE_LABEL[f.state]}</em></li>`).join("")}</ul></details></div>`;
 }
 
 function modCard(m, supportUrl, wanted = false) {
@@ -209,7 +212,7 @@ function modDetail(m) {
   const working = features.filter((f) => f.state === "working").reduce((n, f) => n + f.count, 0);
   const pct = m.goal_cents > 0 ? Math.min(100, Math.round((m.raised_cents / m.goal_cents) * 100)) : 0;
   return `<div class="top"><h2>${esc(m.name)}</h2><span><span class="badge ${m.status}">${LABEL[m.status]}</span> <span class="badge hidden">${AUTHOR_LABEL[m.author_status]}</span></span></div>
-<div class="meta">${SIZE_LABEL[m.size]} · ${features.length ? `${working} of ${total} features working` : "no feature list yet"} · ${m.why ? "has board text" : "no board text"}${m.status === "hidden" ? "" : ` · <a href="/?mod=${encodeURIComponent(m.name)}">view its card</a>`}</div>
+<div class="meta">${SIZE_LABEL[m.size]} · ${features.length ? `${working} of ${total} working, by importance (${share(working, total)}% on the card)` : "no feature list yet"} · ${m.why ? "has board text" : "no board text"}${m.status === "hidden" ? "" : ` · <a href="/?mod=${encodeURIComponent(m.name)}">view its card</a>`}</div>
 <section class="part"><h3>Donations</h3>
 ${m.goal_cents > 0 ? `<div class="bar" role="img" aria-label="${pct}% of the target"><i class="${m.status === "hidden" ? "funding" : m.status}" style="width:${pct}%"></i></div>` : ""}
 <div class="sum"><span><b>${raisedLine(m)}</b></span><span>${m.backers} donor${m.backers === 1 ? "" : "s"}</span></div>

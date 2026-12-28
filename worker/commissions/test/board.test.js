@@ -391,7 +391,11 @@ test("a published feature list shows on the card, escaped, with its progress and
   const { id } = await (await api(env, "/api/mod", { name: "Proven Steel", size: "large", features: FEATURES })).json();
   await post(env, "/admin/mod", modFields({ id: String(id), name: "Proven Steel" }), { Cookie: await login(env) });
   const page = await (await get(env, "/")).text();
-  assert.ok(page.includes("<b>4 of 10</b> features working in Coop"));
+  assert.ok(page.includes("<b>40%</b> working in Coop, by importance"));
+  assert.ok(page.includes('aria-label="40% working, 50% in progress, by importance"'));
+  assert.ok(page.includes("The bar counts each feature by how much it matters in play"));
+  const admin = await (await get(env, `/admin?mod=${id}`, { Cookie: await login(env) })).text();
+  assert.ok(admin.includes("4 of 10 working, by importance (40% on the card)"));
   assert.ok(page.includes("Guard &lt;b&gt;parties&lt;/b&gt;") && page.includes("Not tested in a Coop battle yet"));
   assert.ok(page.includes('class="st off">Off for now'));
   assert.ok(!page.includes("private fix note") && !page.includes("<script"));
@@ -401,6 +405,31 @@ test("a feature list the board does not understand is refused whole", () => {
   assert.ok(cleanFeatures([{ label: "x", state: "done" }]).error);
   assert.ok(cleanFeatures([{ state: "working" }]).error);
   assert.ok(cleanFeatures("nope").error);
-  assert.ok(cleanFeatures(Array.from({ length: 31 }, () => ({ label: "x", state: "working" }))).error);
+  assert.equal(cleanFeatures(Array.from({ length: 60 }, () => ({ label: "x", state: "working" }))).value.length, 60);
+  assert.ok(cleanFeatures(Array.from({ length: 61 }, () => ({ label: "x", state: "working" }))).error);
+  assert.equal(cleanFeatures([{ label: "x", state: "working", count: 999 }]).value[0].count, 999);
+  assert.equal(cleanFeatures([{ label: "x", state: "working", count: 1000 }]).value[0].count, 1, "the Foundry refuses to send this");
   assert.deepEqual(cleanFeatures([{ label: " x ", state: "working", count: -2 }]).value, [{ label: "x", state: "working", count: 1, note: null }]);
+});
+
+test("sixty full features with a full why fit in one publish, and sixty-one are refused", async () => {
+  const env = envWith({ FOUNDRY_KEY: KEY });
+  const why = {
+    does: "d".repeat(400), why: "w".repeat(700), work: Array.from({ length: 10 }, () => ({ label: "l".repeat(60), count: 999 })),
+    off: Array.from({ length: 8 }, () => "o".repeat(200)), assessed: "2026-12-28", mod_version: "v".repeat(24), coop_version: "c".repeat(24),
+  };
+  assert.ok(JSON.stringify(why).length <= 4000 && JSON.stringify(why).length > 3500, "as long as a why gets");
+  const full = (n) => Array.from({ length: n }, (_, i) => ({ label: String(i).padStart(80, "f"), state: "not_started", count: 999, note: "n".repeat(120) }));
+  const body = { name: "n".repeat(100), link: "https://www.nexusmods.com/mountandblade2bannerlord/mods/10493", size: "huge", why, features: full(60) };
+  assert.ok(JSON.stringify(body).length > 18000, "close to what the old limit of 20,000 allowed");
+  const res = await api(env, "/api/mod", body);
+  assert.equal(res.status, 200);
+  const stored = JSON.parse(env.DB.raw.prepare("SELECT features FROM mods").get().features);
+  assert.deepEqual([stored.length, stored[59].label.length, stored[59].note.length, stored[59].count], [60, 80, 120, 999]);
+
+  const over = await api(env, "/api/mod", { ...body, features: full(61) });
+  assert.equal(over.status, 400);
+  assert.match((await over.json()).error, /more than 60/);
+  assert.equal(JSON.parse(env.DB.raw.prepare("SELECT features FROM mods").get().features).length, 60, "the refused list changed nothing");
+  assert.equal((await api(env, "/api/mod", { name: "x", why: { why: "y".repeat(41000) } })).status, 400, "a body over the limit is refused");
 });

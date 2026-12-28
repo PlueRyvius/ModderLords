@@ -10,7 +10,8 @@ const json = (status, body) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow" },
 });
 
-const MAX_BODY = 20000;
+// Sixty full features with a full "why" come to about 20,000 characters.
+const MAX_BODY = 40000;
 
 export async function handleApi(request, env, url) {
   const key = env.FOUNDRY_KEY;

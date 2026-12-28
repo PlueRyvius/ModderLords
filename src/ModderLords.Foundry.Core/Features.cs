@@ -12,7 +12,9 @@ public sealed class Feature
 {
     public const string Working = "working", InProgress = "in_progress", Off = "off", Blocked = "blocked", NotStarted = "not_started";
     public static readonly IReadOnlyList<string> States = [NotStarted, InProgress, Working, Off, Blocked];
-    public const int MaxLabel = 80, MaxNote = 120, Max = 30;
+    public const int MaxLabel = 80, MaxNote = 120, Max = 60;
+    /// <summary>The board reads a count of this or more as 1, so a feature may not reach it.</summary>
+    public const int CountLimit = 1000;
 
     public string Label { get; set; } = "";
     /// <summary>The ids of the table's rows this stands for: "R8". A file from before rows had ids holds numbers,
@@ -61,6 +63,8 @@ public sealed class Feature
             if (f.Note.Length > MaxNote) problems.Add($"The note on \"{f.Label}\" is over {MaxNote} characters.");
             if (!States.Contains(f.State)) problems.Add($"\"{f.Label}\" has a state the board does not know: {f.State}.");
             if (f.Rows.Count == 0) problems.Add($"\"{f.Label}\" stands for no rows.");
+            if (f.Count(rows) is var count && count >= CountLimit)
+                problems.Add($"\"{f.Label}\" counts for {count} on the board, and the board takes at most {CountLimit - 1} for one feature. Split it into smaller features.");
             foreach (var r in f.Rows)
             {
                 if (!ids.Contains(r)) problems.Add($"\"{f.Label}\" names row {r}, and the table has no such row.");
@@ -70,8 +74,31 @@ public sealed class Feature
         return problems;
     }
 
-    public static IReadOnlyList<BoardFeature> ForBoard(IEnumerable<Feature> list) =>
-        list.Select(f => new BoardFeature(f.Label.Trim(), f.State, Math.Max(1, f.Rows.Count), f.Note.Trim().Length > 0 ? f.Note.Trim() : null)).ToList();
+    /// <summary>How much this feature counts for, by importance: its rows' weights added up (<see cref="TableRows.Weigh"/>),
+    /// rounded up and never below 1. A row the table does not have counts as a normal one, so a table with no weights
+    /// gives the plain number of rows.</summary>
+    public int Count(IReadOnlyList<MapRow>? rows)
+    {
+        var byId = new Dictionary<string, MapRow>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows ?? []) byId.TryAdd(row.Id ?? "", row);
+        return Math.Max(1, (int)Math.Ceiling(Rows.Sum(id => byId.TryGetValue(id, out var row) ? TableRows.Weigh(row.Weight) : 1.0)));
+    }
+
+    /// <summary>The list as the board takes it. Each feature's count is its weighted one, for a table of <paramref name="rows"/>.</summary>
+    public static IReadOnlyList<BoardFeature> ForBoard(IEnumerable<Feature> list, IReadOnlyList<MapRow>? rows = null) =>
+        list.Select(f => new BoardFeature(f.Label.Trim(), f.State, f.Count(rows), f.Note.Trim().Length > 0 ? f.Note.Trim() : null)).ToList();
+
+    /// <summary>Progress by importance, as the board shows it: the weighted counts of the working features, and of all.</summary>
+    public static (int Working, int Total) Importance(IReadOnlyList<Feature> list, IReadOnlyList<MapRow>? rows = null) =>
+        (list.Where(f => f.State == Working).Sum(f => f.Count(rows)), list.Sum(f => f.Count(rows)));
+
+    /// <summary>A share as a whole percent that never says 0 for something or 100 for less than all.</summary>
+    public static int Percent(int part, int total)
+    {
+        if (total <= 0 || part <= 0) return 0;
+        if (part >= total) return 100;
+        return Math.Clamp((int)Math.Round(100.0 * part / total, MidpointRounding.AwayFromZero), 1, 99);
+    }
 
     /// <summary>How many of this feature's rows our own module has built or partly built, as read from its code.
     /// Only rows that need work count. It stands beside <see cref="State"/>, which only the maintainer sets.</summary>

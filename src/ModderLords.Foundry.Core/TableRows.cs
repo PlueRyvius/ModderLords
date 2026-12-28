@@ -29,6 +29,9 @@ public static class TableRows
 
     /// <summary>Empty counts: it means normal.</summary>
     public static bool IsWeight(string? value) => Plain(value) is "" or Minor or Normal or Major;
+    /// <summary>What a row counts for by importance. Normal, empty and anything unknown count 1, so a table with no
+    /// weights counts as its plain rows.</summary>
+    public static double Weigh(string? weight) => Plain(weight) switch { Minor => 0.5, Major => 3, _ => 1 };
 
     private static int Number(string? id) =>
         id?.Trim() is { Length: > 1 } text && text[0] is 'R' or 'r' && int.TryParse(text.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
