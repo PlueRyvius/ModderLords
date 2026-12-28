@@ -30,6 +30,9 @@ it. After a fix, run only the suites it touches; run the whole module once, befo
 
 - **Agents merge only when the maintainer says so**, in chat, for that PR. Before merging, check CI is green and the
   PR is mergeable, and merge that one PR only. A go-ahead for one PR is not a go-ahead for the next.
+- **The public server list needs the maintainer's explicit OK.** `src/ModderLords.Core/live-servers.json` reaches every
+  player as soon as it is on `main`, without a release. Never merge a change to it (a new server, address, mod or
+  revision) unless the maintainer said yes to that change in chat. A standing permission to merge does not cover it.
 - **Close any running ModderLords before building.** A running dev build locks the App's output exe.
 - **A PR that adds or changes a feature updates `docs/HOW-IT-WORKS.md` in the same PR.** Not at release time: Part 1
   is the app's built-in help (Help, F1), so a stale line is wrong help the day the PR merges.
