@@ -72,6 +72,39 @@ the work. The account's weekly meter is not used: it also moves for every other 
 - The count is taken when the `done` file is handled, so the chat's last words after writing that file are not in it.
   The tests point `MODDERLORDS_CLAUDE_PROJECTS` at a folder of their own in place of `.claude\projects`.
 
+### What was read
+
+A map and a second pass each say what they did with the mod's source files, so a gap in the reading can be seen.
+
+- **The list.** `assessment.json` and `review.json` hold `reading`:
+
+  ```json
+  "reading": [ { "file": "Campaign/RansomBehavior.cs", "how": "read" }, { "file": "UI/RansomVM.cs", "how": "searched" } ]
+  ```
+
+  `how` is `read` (the file was opened and read), `searched` (only looked in for names) or `not opened`. `file` is
+  the path inside the mod's source folder. Either slash works, and case does not matter.
+- **It is a self-report.** The chat writes it, and nothing checks it. The Summary tab says so.
+- **The app counts the files.** The source folder is `code`, the decompiled code, when it holds any source file, and
+  `module` otherwise, for a mod that came with its source. Source files are the `.cs` files under it, leaving out
+  any `bin` or `obj` folder (`Reading.Files`). The app gives the chat no list to copy, so a file the chat never
+  mentions shows as not reported.
+- **Counting** (`Reading.Count`). A file named more than once gets the highest of its entries: `read` over
+  `searched` over `not opened`. A `how` the Foundry does not know counts as not reported. An entry that names a file
+  that is not there counts for nothing, and the tab says how many there are.
+- **The second pass** is told, when the request is sent, how the first table's reading counts and the 20 largest
+  files it did not report as `read`, as the place to start. It writes its own `reading` in `review.json`, of what it
+  looked at itself. The app adds that to the table's list (`Reading.Merge`), and a file only ever goes up:
+  `searched` can become `read`, never the other way. A file the map never listed is added.
+- **The map** is asked for an entry for every source file, including the ones it never opened. Helpers report
+  their own lists and the chat that puts the table together combines them, highest first.
+- **The Summary tab** shows, under **What was read**: "Of 1221 files: 264 read, 133 searched, 101 not opened, 723
+  not reported", the line that it is the chat's own report and is not checked, and the eight largest files not yet
+  reported as read, each with its size and what was reported for it. Sizes come from the files on disk.
+- **A table from before this** has no `reading`. Every file shows as not reported, with a quiet line saying why.
+  Nothing is an error, and nothing stops a decision.
+- **Assess again** replaces the list with the new map's. **Fill in weights** leaves it alone.
+
 ### Row ids
 
 Every row of the table has an `id`: `R1`, `R2` and so on. The app gives them, not Claude. A table without ids gets
