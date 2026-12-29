@@ -27,7 +27,16 @@ public class ServerConnectionTests
         public void Start() => Interlocked.Increment(ref Changes);
         public Task StopAsync(TimeSpan graceful) { Interlocked.Increment(ref Changes); return Task.CompletedTask; }
         // Reading the player list is a console command too, and changes nothing.
-        public bool Send(string command) { if (command == "stop") Interlocked.Increment(ref Changes); return true; }
+        public bool Send(string command)
+        {
+            if (command == "stop") Interlocked.Increment(ref Changes);
+            foreach (var l in Answer(command)) _line?.Invoke(l);
+            return true;
+        }
+        /// <summary>What the server prints for a command, and any other line it prints while connected.</summary>
+        public Func<string, IEnumerable<string>> Answer = _ => [];
+        public void Print(string l) => _line!(l);
+        private volatile Action<string>? _line;
         public int? MainPid() => Active ? 4242 : null;
         public int? ExitCode() => 0;
         public RemoteProcessSample? Sample(int pid) => null;
@@ -36,6 +45,7 @@ public class ServerConnectionTests
         public async Task TailAsync(int pid, int skipLines, Action<string> line, CancellationToken cancel)
         {
             Interlocked.Increment(ref Tails);
+            _line = line;
             foreach (var l in Log.Skip(skipLines)) line(l);
             await _wake.Reader.ReadAsync(cancel);
         }
@@ -127,6 +137,32 @@ public class ServerConnectionTests
         Until(() => s.Host.IsServing);
         Assert.Equal(s.Remote, s.Host.ClientProfile.Name);
         Assert.Equal(0, s.Machine.Changes);
+    });
+
+    [Fact]
+    public void The_characters_are_read_again_once_the_admin_commands_are_ready() => Sta(() =>
+    {
+        using var s = new Setup();
+        var ready = false;
+        s.Machine.Log.Remove(Players2);
+        s.Machine.Answer = command =>
+        {
+            if (!command.StartsWith("modderlords.", StringComparison.Ordinal)) return [];
+            var (name, id) = (command.Split(' ')[0]["modderlords.".Length..], command.Split(' ')[1]);
+            return !ready ? [$"[DedicatedServer] no game console command 'modderlords.{name}'"]
+                : [$"@ML@{{\"ev\":\"{name}\",\"req\":\"{id}\",\"ok\":true,\"list\":[{{\"steamId\":\"1\",\"name\":\"Gweth\",\"online\":true}}],\"settlements\":[],\"clans\":[]}}"];
+        };
+        var characters = s.Host.Characters;
+        s.Main.SwitchTo(s.Remote, out _);
+        // The server says it is up a moment before its admin commands exist.
+        Until(() => characters.Headline == ModderLords.Coop.Admin.AdminClient.NotLoaded);
+        Assert.Empty(characters.Players);
+
+        ready = true;
+        s.Machine.Print("[ModderLords.Compat] server admin commands ready; ban list /x/bans.json");
+        Until(() => characters.HoldingStatus.StartsWith("0 town(s)", StringComparison.Ordinal));
+        Assert.Equal("Gweth", Assert.Single(characters.Players).Name);
+        Assert.Equal("", characters.Headline);
     });
 
     [Fact]
