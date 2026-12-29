@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using TaleWorlds.CampaignSystem;
@@ -26,7 +25,6 @@ internal static class SessionSteps
         InGameTests.Register("coop.rejoin", StepSide.Client, Rejoin);
         InGameTests.Register("coop.leave", StepSide.Client, Leave);
         InGameTests.Register("coop.join", StepSide.Client, Join);
-        InGameTests.Register("coop.listening", StepSide.Server, Listening);
     }
 
     // ---- coop.saveWorld -----------------------------------------------------------------------------------------
@@ -47,22 +45,6 @@ internal static class SessionSteps
         ctx.Log($"the server's shutdown save will be kept as test world {world}");
         ctx.Report("keptWorld", world);
         ctx.Report("value", world);
-    }
-
-    // ---- coop.listening -----------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// Server: this PC listens on UDP <c>port</c>. For a suite with its own <c>"joinPort"</c>: a join alone does not
-    /// show the port, since the game is sent to the port the launcher thinks the server is on.
-    /// </summary>
-    private static IEnumerable<StepWait?> Listening(StepContext ctx)
-    {
-        yield return ctx.Until(() => Campaign.Current != null, "the campaign");
-        var arg = ctx.Arg("port");
-        ctx.Assert(int.TryParse(arg, out var port), $"port '{arg}' is not a number");
-        var open = IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Select(e => e.Port).Distinct().ToList();
-        ctx.Assert(open.Contains(port), $"nothing listens on UDP {port}{(open.Contains(4200) ? "; UDP 4200, Coop's own port, is open" : "")}");
-        ctx.Report("value", port.ToString());
     }
 
     // ---- coop.rejoin --------------------------------------------------------------------------------------------

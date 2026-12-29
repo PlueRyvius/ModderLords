@@ -399,10 +399,14 @@ public class TestPlanTests
         Assert.Equal([["core"], ["port"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
         Assert.False(Suite("port", ", \"joinPort\": 4277").CanShare);   // never grouped into another suite's world
 
-        // The built-in one: a port that is not Coop's own, and the step that checks it looks at that port.
-        var suite = TestSuites.Load("session/join-port");
-        Assert.NotEqual(4200, suite.JoinPort);
-        Assert.Equal(suite.JoinPort.ToString(), suite.Steps.Single(s => s.Id == "coop.listening").Args["port"]);
+        // The built-in one: a port that is not Coop's own.
+        Assert.NotEqual(4200, Assert.NotNull(TestSuites.Load("session/join-port").JoinPort));
+
+        // The launcher's check fails when the server stayed on Coop's own port, whatever port the game was sent to.
+        Assert.Equal(StepOutcome.Pass, ModderLords.Coop.Testing.InGameTestRun.JoinPortCheck(4277, [7210, 4277], 1).Outcome);
+        var stayed = ModderLords.Coop.Testing.InGameTestRun.JoinPortCheck(4277, [7210, 4200], 1);
+        Assert.Equal(StepOutcome.Fail, stayed.Outcome);
+        Assert.Contains("UDP 4200, Coop's own, is open", stayed.Message);
     }
 
     [Theory]

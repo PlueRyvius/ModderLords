@@ -611,6 +611,7 @@ ModderLords.Cli test --profile "My Mods" --single-player --mod ModularArmor2 [--
   culture, which the player's game picks when the join makes its character (otherwise the culture is random).
   A suite with `"joinPort"` starts its own launch too: its server uses that port, with Steam off, and no game is kept
   into or out of that launch, because a game joins only the address it was started with. The profile is not changed.
+  The launcher adds a step, `harness.joinPort` on `launcher`: that port is open while the server serves.
   A suite with `"after"` continues the world another
   suite kept with `coop.saveWorld`: it gets the launch after that suite's, its server starts on the kept save (and
   Coop's session file), and it starts with that launch's values (`"$suite/step.key"`). The launcher keeps the save as
@@ -850,7 +851,6 @@ Session, battle, takeover and live steps (`SessionSteps.cs`, `BattleSteps.cs`, `
   suite with `"after"` naming this one starts on it.
 - `coop.rejoin` (player): leaves to the main menu and joins the same server again; reports the hero's name before
   (`before`) and after (`value`).
-- `coop.listening` (server): UDP `port` is open on the server's PC, for a suite with its own `"joinPort"`.
 - `coop.leave`, `coop.join` (player): the two halves of that, which the launcher runs between suites of one Coop run.
 - `battle.placeEnemy` (server): puts the nearest world-made bandit party beside hero `heroName` and holds it there;
   `alone` true moves other parties that could join out of reach. Reports the party id and `men`.

@@ -2,7 +2,8 @@
   // A host's own join port. Coop ignores the port in server-config.json when it is started with /coopsave, so the Server
   // tab's Join port did nothing until PR 586, and no test saw it: every one ran on 4200, where both agree.
   // The launcher sends the game to the port it thinks the server is on, so a join alone would also pass with both on
-  // 4200: coop.listening checks the port itself. Coop decides this, so run it again on each new Coop version.
+  // 4200: the launcher checks the port itself too (harness.joinPort in the report). Coop decides this, so run it again
+  // on each new Coop version.
   "api": 2,
   "name": "join-port",
   "mode": "coop",
@@ -10,7 +11,6 @@
   "joinPort": 4277,
   "description": "A server set to a join port other than 4200 listens on that port, and a player joins it there and plays.",
   "steps": [
-    { "id": "coop.listening", "side": "server", "args": { "port": 4277 } },
     { "id": "game.whoAmI", "side": "client:1", "as": "me" },
     { "id": "hero.addGold", "side": "server", "as": "give", "args": { "heroName": "$me.heroName", "amount": 555 } },
     { "id": "hero.gold", "side": "client:1", "args": { "expected": "$give.gold" } },
