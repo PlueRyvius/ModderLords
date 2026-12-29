@@ -557,6 +557,25 @@ public static class InGameTestRun
         };
     }
 
+    /// <summary>The launcher's own check of a suite's <see cref="TestPlan.JoinPort"/>, on side "launcher".</summary>
+    public const string JoinPortCheckStep = "harness.joinPort";
+
+    /// <summary>
+    /// Whether the serving server listens on the join port its suite asked for, as a step of the report. A join alone
+    /// does not show it: the game is sent to the port the launcher thinks the server is on.
+    /// </summary>
+    /// <param name="openPorts">The UDP ports open on this PC while the server serves.</param>
+    public static StepReport JoinPortCheck(int joinPort, IReadOnlyCollection<int> openPorts, int index) => new()
+    {
+        Index = index,
+        Step = JoinPortCheckStep,
+        Side = "launcher",
+        Outcome = openPorts.Contains(joinPort) ? StepOutcome.Pass : StepOutcome.Fail,
+        Message = openPorts.Contains(joinPort) ? $"UDP {joinPort} is open"
+            : $"nothing listens on UDP {joinPort}, the join port this suite asked for"
+              + (openPorts.Contains(ServerSettings.CoopJoinPort) ? $"; UDP {ServerSettings.CoopJoinPort}, Coop's own, is open" : ""),
+    };
+
     /// <summary>
     /// Copies each save a passed <c>game.keepWorld</c> step reported (values <c>keptSave</c> and <c>keptWorld</c>)
     /// from the game's saves into test-worlds, with a note (<c>&lt;world&gt;.kept.json</c>) saying which run made it.
@@ -1085,8 +1104,15 @@ public static class InGameTestRun
         var responder = CrashResponder.RunAsync(crash, () => serverDump.Writing, say, windowWatch.Token);
         Task? joinWatch = null;
         if (carry is not null) { carry.Game = null; carry.Next = null; }
+        StepReport? portCheck = null;
         var smokeReport = await runner.RunAsync(args =>
         {
+            // The server is serving now, and it may be gone by the time the steps are done.
+            if (testPlan.JoinPort is { } wanted)
+            {
+                portCheck = JoinPortCheck(wanted, System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Select(e => e.Port).ToHashSet(), 0);
+                say($"[ModderLords] join port: {portCheck.Message}");
+            }
             // The other players' games start beside client:1 with the same join, each with its own side in the switch.
             foreach (var side in extraSides)
             {
@@ -1160,6 +1186,8 @@ public static class InGameTestRun
         // A player who had to be new and made no character came back as a hero the world had: the report fails.
         if (newPlayer && testReport is not null && NewPlayerCheck(testReport, smokeReport.GameLogSeen, smokeReport.CharacterStarted) is { } notNew)
             testReport = testReport with { Steps = [.. testReport.Steps, notNew] };
+        if (portCheck is not null && testReport is { Steps.Count: > 0 })
+            testReport = testReport with { Steps = [.. testReport.Steps, portCheck with { Index = testReport.Steps.Max(s => s.Index) + 1 }] };
         say("");
         say(smokeReport.ToText());
         if (testReport is null) say("[ModderLords] the game never reached the campaign map, so no step ran; see the smoke report above.");
@@ -1203,7 +1231,8 @@ public static class InGameTestRun
             say("[ModderLords] " + KeepHeroWorld(testReport, SavePreparer.SavePath(paths, profile.SaveName), Path.Combine(channel.Folder, "hero-world"), world, carry));
         // Both reports count: steps that pass in a game that then crashed, or where Coop logged a fatal error, still fail.
         var passed = testReport?.Passed == true && smokeReport.Overall != Core.Smoke.SmokeVerdict.Fail;
-        return (passed ? 0 : 1, testReport, channel.Folder, testReport is null ? "the game never reached the campaign map" : null);
+        return (passed ? 0 : 1, testReport, channel.Folder, testReport is not null ? null
+            : portCheck is { Outcome: StepOutcome.Fail } ? "the game never reached the campaign map: " + portCheck.Message : "the game never reached the campaign map");
     }
 
     /// <summary>
