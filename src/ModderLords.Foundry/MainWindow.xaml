@@ -280,6 +280,16 @@
                                         </Border>
                                         <TextBlock Text="{Binding OursSummary}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding ShowOurs, Converter={StaticResource Show}}" />
                                         <StackPanel Visibility="{Binding History, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Heading}" Text="Your decisions" /><TextBlock Text="{Binding History}" /></StackPanel>
+                                        <TextBlock Style="{StaticResource Heading}" Text="What was read" />
+                                        <TextBlock Text="{Binding ReadingLine}" TextWrapping="Wrap" AutomationProperties.Name="How many source files were read" />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" Text="The Foundry counts the mod's source files (.cs) itself. What was done with each one is the chat's own report, from the map and the second pass, and nothing checks it." />
+                                        <TextBlock Style="{StaticResource Muted}" Text="{Binding ReadingNote}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding ReadingNote, Converter={StaticResource Show}}" />
+                                        <StackPanel Margin="0,6,0,0" Visibility="{Binding HasReadingLargest, Converter={StaticResource Show}}">
+                                            <TextBlock Style="{StaticResource Muted}" Text="The largest files not reported as read:" />
+                                            <ItemsControl ItemsSource="{Binding ReadingLargest}" Focusable="False" AutomationProperties.Name="The largest files not reported as read">
+                                                <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
                                         <TextBlock Style="{StaticResource Heading}" Text="AI usage" />
                                         <TextBlock Style="{StaticResource Muted}" Text="{Binding UsageNote}" TextWrapping="Wrap" Visibility="{Binding UsageNote, Converter={StaticResource Show}}" />
                                         <TextBlock Text="{Binding UsageTotal}" TextWrapping="Wrap" Visibility="{Binding UsageTotal, Converter={StaticResource Show}}" AutomationProperties.Name="Usage total for this mod" />

@@ -161,6 +161,21 @@ N files: N read, N searched, N not opened, N not reported". A review's list repl
 (`searched` to `read`). It is a self-report with no check; the tab says so. The review instructions name the largest
 files not yet `read` as the place to start.
 
+**Built.**
+
+- `Reading` (Core) finds the source folder (`code` when it holds source, else `module`), lists its `.cs` files
+  outside `bin` and `obj`, counts a `reading` list against them, and merges a second pass's list upward only.
+- `Assessment` and `Review` hold `reading`. `AssessmentCheck.Merge` adds the review's list to the table's, so the
+  second pass still never rewrites the first table.
+- The map is asked for an entry for every source file. The second pass is given the count and the 20 largest files
+  not reported as `read`, made by the app when the request is sent, and asked for its own list.
+- The Summary tab has **What was read**: the count, that it is the chat's own report, and the eight largest files
+  not yet read. A table without `reading` shows every file as not reported.
+- Details are in `FOUNDRY.md`, under "What was read".
+
+Not built: a check of the report against the session's transcript, and counting data files (`.xml`), which the
+background list covers.
+
 ## H. Harness: a result history the Foundry can read
 
 A harness PR, before step 3 (`docs/INGAME-TEST-HARNESS.md:241` has it as designed, not built). Today results are in

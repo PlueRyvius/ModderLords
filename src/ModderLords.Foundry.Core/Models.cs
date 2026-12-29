@@ -114,6 +114,9 @@ public sealed class Assessment
     public List<Cleared> Clear { get; set; } = [];
     /// <summary>The highest row number ever given in this table, so a dropped row's id is not given again.</summary>
     public int LastId { get; set; }
+    /// <summary>What the chat says it did with each source file. Its own report; nothing checks it. A second pass's
+    /// list is merged in, and only ever raises a file. Empty in a table from before this was asked. See <see cref="Foundry.Reading"/>.</summary>
+    public List<ReadEntry> Reading { get; set; } = [];
 }
 
 /// <summary>A change to one row: in review.json's corrections, or a line of fill.json.</summary>
@@ -155,6 +158,8 @@ public sealed class Review
     /// <summary>Only the area answers that change, and parts the first table left out.</summary>
     public Dictionary<string, string> Areas { get; set; } = [];
     public List<Cleared> Clear { get; set; } = [];
+    /// <summary>What the second pass says it did with each source file. Merged into the table's list, upward only.</summary>
+    public List<ReadEntry> Reading { get; set; } = [];
 }
 
 public sealed class JobRecord

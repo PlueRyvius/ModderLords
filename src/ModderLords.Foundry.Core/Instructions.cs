@@ -177,6 +177,77 @@ public static class Instructions
         - Like everything about our module, this file is private. Nothing in it goes anywhere public.
         """.TrimEnd();
 
+    /// <summary>What both a map and a second pass are told about the <c>reading</c> list.</summary>
+    private static string ReadingRules(FoundryStore store, ModStatus mod)
+    {
+        var dir = Reading.SourceDir(store, mod.Id);
+        var count = Reading.Files(dir).Count;
+        return $$"""
+            - The mod's source files are the `.cs` files under `{{dir ?? store.CodeDir(mod.Id)}}`{{(count > 0 ? $" ({count} of them)" : "")}}, leaving out any `bin` or `obj` folder.
+              `file` is the path inside that folder, such as `Campaign/RansomBehavior.cs`.
+            - `how` is one of three words. `{{Reading.Read}}`: you opened the file and read it. `{{Reading.Searched}}`: you only looked for names
+              in it, with a search, and read no more than the lines found. `{{Reading.NotOpened}}`: you never looked at it.
+            - Be honest. The app counts the files itself and shows the user how many were read, searched, not opened
+              and not reported. A file marked `{{Reading.NotOpened}}` is useful to know about; a file wrongly marked `{{Reading.Read}}` hides a gap.
+            - The app gives you no list to copy. Make it from what you did.
+            """;
+    }
+
+    /// <summary>Added to a map: the list of what was read, covering every source file.</summary>
+    private static string ReadingAsk(FoundryStore store, ModStatus mod) => $$"""
+
+
+        ## What you read
+
+        Add `reading` to the file above: one entry for every source file of the mod, saying how far you went with it.
+
+        ```json
+        "reading": [ { "file": "Campaign/RansomBehavior.cs", "how": "read" }, { "file": "UI/RansomVM.cs", "how": "searched" },
+                     { "file": "Properties/AssemblyInfo.cs", "how": "not opened" } ]
+        ```
+
+        {{ReadingRules(store, mod)}}
+        - List every source file, including the ones you never opened.
+        - If helpers did part of the reading, each reports its own list, and whoever puts the table together combines
+          them: for a file in more than one list, the highest wins (`{{Reading.Read}}` over `{{Reading.Searched}}` over `{{Reading.NotOpened}}`).
+        """.TrimEnd();
+
+    /// <summary>Added to a second pass: where to start reading, picked by the app when the request is sent, and the
+    /// second pass's own list.</summary>
+    private static string ReadingReview(FoundryStore store, ModStatus mod, Assessment? first)
+    {
+        var files = Reading.Files(Reading.SourceDir(store, mod.Id));
+        var start = Reading.LargestUnread(files, first?.Reading, Reading.StartWith);
+        var count = Reading.Count(files, first?.Reading);
+        var where = files.Count == 0 ? "The app found no source files to count, so it can name no place to start."
+            : start.Count == 0 ? $"The first table reports all {files.Count} source files as read, so the app can name no place to start. That is its own report: don't take it on trust."
+            : $"""
+            The first table reports, of the mod's {files.Count} source files: {count.Read} read, {count.Searched} searched, {count.NotOpened} not opened, {count.NotReported} not reported.
+            That is its own report, and nothing checked it. These are the largest files it did not report as read. Start
+            your own reading with them:
+
+            {string.Join("\n", start.Select(f => $"- `{f.Path}` ({Reading.Kb(f.Size)}, {Reading.HowText(f.How)})"))}
+            """;
+        return $$"""
+
+
+        ### What was read
+
+        {{where}}
+
+        Add your own `reading` to `{{store.ReviewPath(mod.Id)}}`: an entry for each source file you looked at in this
+        second pass, saying how far you went with it.
+
+        ```json
+        "reading": [ { "file": "Campaign/RansomBehavior.cs", "how": "read" }, { "file": "UI/RansomVM.cs", "how": "searched" } ]
+        ```
+
+        {{ReadingRules(store, mod)}}
+        - List only what you did yourself in this pass, helpers included; don't repeat the first table's list. The app
+          adds yours to it, and a file only ever goes up: `{{Reading.Searched}}` can become `{{Reading.Read}}`, never the other way.
+        """.TrimEnd();
+    }
+
     private static string Ids(IReadOnlyList<BackgroundPart> parts) => parts.Count == 0 ? "none." : string.Join(", ", parts.Select(p => p.Id)) + ".";
 
     /// <summary><paramref name="existing"/> is the mod's table when it has been mapped before.</summary>
@@ -243,14 +314,16 @@ public static class Instructions
               "covers": ["B4", "B7-B9"] }
           ],
           "areas": { {{string.Join(", ", Areas.All.Select(a => $"\"{a.Id}\": \"...\""))}} },
-          "clear": [ { "parts": ["B1"], "why": "only draws an icon" } ]
+          "clear": [ { "parts": ["B1"], "why": "only draws an icon" } ],
+          "reading": [ { "file": "Folder/File.cs", "how": "read | searched | not opened" } ]
         }
         ```
 
         Leave `id` empty unless a section above gives you ids to keep: the app numbers the rows.
-        """ + Ours(store, mod, review: false) + Finish(store, mod.Id);
+        """ + ReadingAsk(store, mod) + Ours(store, mod, review: false) + Finish(store, mod.Id);
 
-    public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen, IReadOnlyList<BackgroundPart> recheck) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
+    /// <summary><paramref name="first"/> is the first table, for what it says was read.</summary>
+    public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen, IReadOnlyList<BackgroundPart> recheck, Assessment? first = null) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
         ## The job
 
         This must be independent of whoever made the first table. If you made it, hand this whole file to a fresh subagent
@@ -272,6 +345,7 @@ public static class Instructions
           "corrections": [ { "id": "the row's id, such as R12", "pattern": "the right pattern", "why": "",
                              "what": "", "state": "", "fix": "", "test": "", "weight": "", "covers": [] } ],
           "areas": {}, "clear": [],
+          "reading": [ { "file": "Folder/File.cs", "how": "read | searched | not opened" } ],
           "summary": "", "size": "", "recommendation": "", "why": "", "risks": null, "questions": null
         }
         ```
@@ -288,7 +362,7 @@ public static class Instructions
           the wrong one or none, correct it; a correction with only `id` and `weight` needs no `pattern`.
         - Leave `id` out of a missing row: the app numbers it.
         - A missing row may share a `where` with another row. For a data file, use the file name.
-        """ + Ours(store, mod, review: true) + FaultsAsk(store, mod) + Finish(store, mod.Id);
+        """ + ReadingReview(store, mod, first) + Ours(store, mod, review: true) + FaultsAsk(store, mod) + Finish(store, mod.Id);
 
     /// <summary>The public text for the donation board. It says less than the assessment on purpose.</summary>
     public static string Board(FoundryStore store, ModStatus mod, int rows, string coopVersion) => $$"""

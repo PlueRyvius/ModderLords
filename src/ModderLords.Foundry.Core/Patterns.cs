@@ -99,6 +99,8 @@ public static class AssessmentCheck
         a.Questions = review.Questions ?? a.Questions;
         foreach (var (id, answer) in review.Areas) a.Areas[id] = Or(answer, a.Areas.GetValueOrDefault(id, ""));
         a.Clear.AddRange(review.Clear);
+        // What the second pass says it read. It can raise a file (searched to read) and never lower one.
+        Reading.Merge(a.Reading ??= [], review.Reading);
         return unmatched;
     }
 

@@ -231,6 +231,30 @@ public sealed class ModVm(ModStatus status) : Observable
         Refresh();
     }
 
+    /// <summary>The mod's source files, counted by the app, largest first.</summary>
+    private IReadOnlyList<SourceFile> _source = [];
+    public void SetSource(IReadOnlyList<SourceFile> files) { _source = files; Refresh(); }
+    private List<ReadEntry>? Read => Assessment?.Reading;
+    /// <summary>"Of 30 files: 12 read, 5 searched, 3 not opened, 10 not reported".</summary>
+    public string ReadingLine => Reading.Line(Reading.Count(_source, Read));
+    /// <summary>Quiet lines under the count: that nothing was reported, and entries that name no file.</summary>
+    public string ReadingNote
+    {
+        get
+        {
+            if (_source.Count == 0) return "";
+            var missing = Reading.Count(_source, Read).Missing;
+            return string.Join("\n", new[]
+            {
+                Read is not { Count: > 0 } ? "This table was made before the chat was asked what it read, so every file is not reported. Assess again to have it say." : "",
+                missing == 1 ? "1 entry names a file that is not there." : missing > 1 ? $"{missing} entries name files that are not there." : "",
+            }.Where(l => l.Length > 0));
+        }
+    }
+    /// <summary>The largest files not yet reported as read: where a gap is most likely to matter.</summary>
+    public IReadOnlyList<string> ReadingLargest => Reading.LargestUnread(_source, Read).Select(f => $"{f.Path}  ·  {Reading.Kb(f.Size)}  ·  {Reading.HowText(f.How)}").ToList();
+    public bool HasReadingLargest => ReadingLargest.Count > 0;
+
     private int Count(string pattern) => Assessment?.Rows.Count(r => r.Pattern == pattern) ?? 0;
     public void SetBusy(string text) { if (Busy == text) return; Busy = text; Refresh(); }
     public void Load(Assessment? assessment, IReadOnlyList<BackgroundPart> parts)
@@ -580,6 +604,8 @@ public sealed class MainViewModel : Observable
         // The same goes for usage.json: a bad one becomes a line under "AI usage" on the Summary tab.
         LoadFaults(vm);
         LoadUsage(vm);
+        // The source files are counted by the app, so a file the chat never mentions still shows.
+        vm.SetSource(Reading.Files(Reading.SourceDir(_store, status.Id)));
         return vm;
     }
 
@@ -714,7 +740,7 @@ public sealed class MainViewModel : Observable
             if (kind == RequestKind.Map) _store.KeepPrevious(mod.Status.Id);   // so the new table's rows can keep what the old ones had
             else File.Delete(_store.FaultsReviewPath(mod.Status.Id));          // so an old second pass's faults are never taken for this one's
             var text = kind == RequestKind.Map ? Instructions.Map(_store, mod.Status, mod.Assessment) : Instructions.Review(_store, mod.Status, mod.Unseen,
-                mod.Assessment is { } a ? Checklist.Recheck(_store.LoadBackground(mod.Status.Id), a, Random.Shared) : []);
+                mod.Assessment is { } a ? Checklist.Recheck(_store.LoadBackground(mod.Status.Id), a, Random.Shared) : [], mod.Assessment);
             var request = _requests.Send(mod.Status.Id, kind, text);
             mod.Status.Step = kind == RequestKind.Map ? Step.Map : Step.Review;
             mod.Status.Attention = Attention.Working;
