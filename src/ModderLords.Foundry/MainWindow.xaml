@@ -194,7 +194,8 @@
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                     <Button Content="{Binding Mod.AssessLabel}" Style="{StaticResource UsesClaude}" Command="{Binding Assess}" Visibility="{Binding Mod.CanAssess, Converter={StaticResource Show}}"
                                             ToolTip="Uses Claude. It maps the mod, then a second pass looks for anything missed." />
-                                    <Button Content="Open folder" Command="{Binding OpenModFolder}" />
+                                    <Button Content="New version…" Click="NewVersion_Click" ToolTip="Take in a newer download of this mod. The files here now move to the mod's previous folder, the Summary tab says what changed, and the table, features and faults stay." />
+                                    <Button Content="Open folder" Command="{Binding OpenModFolder}" Margin="4,0,0,0" />
                                     <Button Content="Remove…" Command="{Binding Remove}" Margin="4,0,0,0" />
                                 </StackPanel>
                                 <StackPanel>
@@ -247,6 +248,32 @@
                                 <TabItem Header="Summary">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10" TextElement.FontWeight="Normal"><StackPanel>
                                         <TextBlock Text="{Binding Assessment.Summary}" TextWrapping="Wrap" />
+                                        <Border Background="{DynamicResource HeaderBackground}" CornerRadius="3" Padding="10,8" Margin="0,10,0,0" Visibility="{Binding ShowVersions, Converter={StaticResource Show}}">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="10,0,0,0" Content="Update the table" Style="{StaticResource UsesClaude}" Visibility="{Binding Mod.CanUpdate, Converter={StaticResource Show}}"
+                                                            Command="{Binding UpdateTable}" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            ToolTip="Uses Claude. It reads only the files the new version changed or added, and the app then adds, changes and drops rows by id. Rows it does not name stay as they are. The mod's step and your decision are not touched, and nothing is published." />
+                                                    <StackPanel>
+                                                        <TextBlock Text="New version" FontWeight="Bold" />
+                                                        <TextBlock Text="{Binding VersionLine}" TextWrapping="Wrap" Visibility="{Binding VersionLine, Converter={StaticResource Show}}" />
+                                                        <TextBlock Text="{Binding VersionCounts}" TextWrapping="Wrap" Visibility="{Binding VersionCounts, Converter={StaticResource Show}}" AutomationProperties.Name="What the new version changed" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <TextBlock Style="{StaticResource Muted}" Text="{Binding VersionNote}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding VersionNote, Converter={StaticResource Show}}" />
+                                                <TextBlock Text="{Binding VersionsProblem}" TextWrapping="Wrap" Foreground="{DynamicResource WarningForeground}" Visibility="{Binding VersionsProblem, Converter={StaticResource Show}}" />
+                                                <StackPanel Margin="0,8,0,0" Visibility="{Binding LastUpdate, Converter={StaticResource Show}}">
+                                                    <TextBlock Text="{Binding LastUpdate}" TextWrapping="Wrap" AutomationProperties.Name="What the last update did to the table" />
+                                                    <TextBlock Style="{StaticResource Muted}" Text="{Binding LastUpdateSummary}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding LastUpdateSummary, Converter={StaticResource Show}}" />
+                                                </StackPanel>
+                                                <StackPanel Margin="0,6,0,0" Visibility="{Binding HasOlderUpdates, Converter={StaticResource Show}}">
+                                                    <TextBlock Style="{StaticResource Muted}" Text="Earlier updates:" />
+                                                    <ItemsControl ItemsSource="{Binding OlderUpdates}" Focusable="False">
+                                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource Muted}" Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
                                         <UniformGrid Rows="1" Margin="0,10">
                                             <UniformGrid.Resources>
                                                 <Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource HeaderBackground}" /><Setter Property="CornerRadius" Value="3" /><Setter Property="Padding" Value="10,6" /><Setter Property="Margin" Value="0,0,6,0" /></Style>

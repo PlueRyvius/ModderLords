@@ -70,6 +70,18 @@ public sealed class FoundryStore
     public string FaultsPath(string id) => Path.Combine(ModDir(id), "faults.json");
     /// <summary>The faults a second pass found while reading our module, before they are merged into the list.</summary>
     public string FaultsReviewPath(string id) => Path.Combine(ModDir(id), "faults-review.json");
+    /// <summary>The version before the one in <c>module</c> and <c>code</c>, with its own <c>module</c> and <c>code</c>. Only one is kept.</summary>
+    public string PreviousDir(string id) => Path.Combine(ModDir(id), "previous");
+    /// <summary>What a new version changed: files, background parts. Written when one is taken in. See <see cref="Versions"/>.</summary>
+    public string ChangedPath(string id) => Path.Combine(ModDir(id), "changed.json");
+    public VersionChange? LoadChanged(string id) => Read<VersionChange>(ChangedPath(id));
+    public void SaveChanged(string id, VersionChange change) => Write(ChangedPath(id), change);
+    /// <summary>What an update request hands back: rows to add, change and drop.</summary>
+    public string UpdatePath(string id) => Path.Combine(ModDir(id), "update.json");
+    /// <summary>What each update did to the table, newest first.</summary>
+    public string UpdateLogPath(string id) => Path.Combine(ModDir(id), "update-log.json");
+    public List<UpdateLogEntry> LoadUpdateLog(string id) => Read<List<UpdateLogEntry>>(UpdateLogPath(id)) ?? [];
+    public void SaveUpdateLog(string id, IReadOnlyList<UpdateLogEntry> log) => Write(UpdateLogPath(id), log.Take(50).ToList());
     public string CodeDir(string id) => Path.Combine(ModDir(id), "code");
     public string ModuleDir(string id) => Path.Combine(ModDir(id), "module");
 

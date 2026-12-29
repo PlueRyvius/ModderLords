@@ -45,17 +45,24 @@ public static class AssessmentCheck
         if (string.IsNullOrWhiteSpace(a.Permission)) problems.Add("Nothing is said about the author's permission or licence.");
         foreach (var area in Areas.All.Where(x => string.IsNullOrWhiteSpace(a.Areas.GetValueOrDefault(x.Id))))
             problems.Add($"{area.Name}: not answered.");
-        foreach (var row in a.Rows)
-        {
-            var name = string.IsNullOrWhiteSpace(row.What) ? "(unnamed row)" : row.What;
-            if (string.IsNullOrWhiteSpace(row.What)) problems.Add("A row does not say what the mod does.");
-            if (!TableRows.IsOurs(row.Ours)) problems.Add($"{name}: \"{row.Ours}\" is not a known value for ours. Use built, partly or nothing.");
-            if (!TableRows.IsWeight(row.Weight)) problems.Add($"{name}: \"{row.Weight}\" is not a known weight. Use minor, normal or major.");
-            if (Patterns.Find(row.Pattern) is not { } pattern) { problems.Add($"{name}: \"{row.Pattern}\" is not a known pattern."); continue; }
-            if (string.IsNullOrWhiteSpace(row.Where)) problems.Add($"{name}: no place in the code is given.");
-            if (pattern.Id != "safe" && string.IsNullOrWhiteSpace(row.Fix)) problems.Add($"{name}: no fix is given.");
-            if (pattern.Id is not "safe" and not Patterns.Unknown && string.IsNullOrWhiteSpace(row.Test)) problems.Add($"{name}: no test is given.");
-        }
+        foreach (var row in a.Rows) problems.AddRange(RowProblems(row));
+        return problems;
+    }
+
+    public static bool IsSize(string? size) => Sizes.Contains(size);
+
+    /// <summary>What is wrong with one row. The same rules hold for a row of a map and for one an update adds or changes.</summary>
+    public static IReadOnlyList<string> RowProblems(MapRow row)
+    {
+        var problems = new List<string>();
+        var name = string.IsNullOrWhiteSpace(row.What) ? "(unnamed row)" : row.What;
+        if (string.IsNullOrWhiteSpace(row.What)) problems.Add("A row does not say what the mod does.");
+        if (!TableRows.IsOurs(row.Ours)) problems.Add($"{name}: \"{row.Ours}\" is not a known value for ours. Use built, partly or nothing.");
+        if (!TableRows.IsWeight(row.Weight)) problems.Add($"{name}: \"{row.Weight}\" is not a known weight. Use minor, normal or major.");
+        if (Patterns.Find(row.Pattern) is not { } pattern) { problems.Add($"{name}: \"{row.Pattern}\" is not a known pattern."); return problems; }
+        if (string.IsNullOrWhiteSpace(row.Where)) problems.Add($"{name}: no place in the code is given.");
+        if (pattern.Id != "safe" && string.IsNullOrWhiteSpace(row.Fix)) problems.Add($"{name}: no fix is given.");
+        if (pattern.Id is not "safe" and not Patterns.Unknown && string.IsNullOrWhiteSpace(row.Test)) problems.Add($"{name}: no test is given.");
         return problems;
     }
 

@@ -20,12 +20,62 @@ public sealed partial class Intake(FoundryStore store, Installs installs)
     [GeneratedRegex(@"^https://steamcommunity\.com/(?:sharedfiles|workshop)/filedetails/\?(?:.*&)?id=(\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex Steam();
 
-    public async Task<ModStatus> AddAsync(string input, Action<string>? progress = null, CancellationToken ct = default)
+    private static string Checked(string input)
     {
         input = input.Trim().Trim('"');
         if (input.Length == 0) throw new InvalidDataException("Paste a link, or choose a zip or folder.");
         if (input.Contains("nexusmods.com", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Nexus needs your sign-in to download. Download the mod there, then drop the zip here.");
+        return input;
+    }
+
+    /// <summary>
+    /// A new version of a mod that is already here, from a link, a zip or a folder as <see cref="AddAsync"/> takes
+    /// them. The new files go through the same steps as a new mod's (the same reader, the same decompiling, the same
+    /// checks), in a folder of their own beside the old ones; only when all of that has worked are the old
+    /// <c>module</c> and <c>code</c> moved to <c>previous</c> and the new ones put in their place
+    /// (<see cref="Versions.TakeIn"/>). If anything fails before that, the mod's folder is as it was. The table,
+    /// the feature list, the faults, the usage and the board text stay. Returns what changed, which is also written
+    /// to changed.json.
+    /// </summary>
+    public async Task<VersionChange> NewVersionAsync(ModStatus mod, string input, Action<string>? progress = null, CancellationToken ct = default)
+    {
+        input = Checked(input);
+        if (!Directory.Exists(store.ModuleDir(mod.Id))) throw new InvalidDataException($"{mod.Name} has no module folder to replace. Remove it and add it as a new mod.");
+        var staging = Path.Combine(store.Root, "staging", Guid.NewGuid().ToString("N")[..8]);
+        var incoming = Path.Combine(store.ModDir(mod.Id), "incoming");
+        try
+        {
+            if (Directory.Exists(incoming)) DeleteTree(incoming);
+            var folder = await LocateAsync(input, staging, progress, ct);
+            progress?.Invoke("Reading the new version");
+            using var reader = ArchiveReader.Open(folder);
+            var modules = FindModules(reader);
+            if (modules.Count == 0) throw new InvalidDataException("No SubModule.xml was found, so this does not look like a Bannerlord mod.");
+            var chosen = modules.FirstOrDefault(m => m.Module.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase));
+            if (chosen.Module == null)
+                throw new InvalidDataException($"That is {string.Join(", ", modules.Select(m => m.Module.Id).Distinct())}, not {mod.Name} ({mod.Id}). Nothing was changed.");
+
+            var next = new ModStatus { Id = mod.Id, Name = mod.Name, Version = chosen.Module.Version };
+            progress?.Invoke("Copying the new version beside the old one");
+            var hasSource = reader.Entries.Any(e => e.Path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase));
+            var prefix = hasSource || chosen.Prefix.Length == 0 ? "" : chosen.Prefix + "\\";
+            var module = Path.Combine(incoming, "module");
+            reader.Extract(module, p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !IsGit(p), p => p[prefix.Length..], ct: ct);
+            var parts = await MakeReadableAsync(next, module, Path.Combine(incoming, "code"), Path.Combine(incoming, "scan.json"), hasSource, progress, ct);
+            progress?.Invoke("Comparing it with the version before");
+            return await Task.Run(() => Versions.TakeIn(store, mod, next, incoming, parts, input), ct);
+        }
+        finally
+        {
+            if (Directory.Exists(staging)) DeleteTree(staging);
+            if (Directory.Exists(incoming)) DeleteTree(incoming);
+        }
+    }
+
+    public async Task<ModStatus> AddAsync(string input, Action<string>? progress = null, CancellationToken ct = default)
+    {
+        input = Checked(input);
 
         var staging = Path.Combine(store.Root, "staging", Guid.NewGuid().ToString("N")[..8]);
         try
@@ -46,7 +96,7 @@ public sealed partial class Intake(FoundryStore store, Installs installs)
                 Source = input,
                 Attention = Attention.Working,
             };
-            if (Directory.Exists(store.ModDir(status.Id))) throw new InvalidDataException($"{status.Name} is already in the list.");
+            if (Directory.Exists(store.ModDir(status.Id))) throw new InvalidDataException($"{status.Name} is already in the list. For a newer download of it, open the mod and press New version….");
 
             progress?.Invoke("Copying it into its own folder");
             // A repository is taken whole, since its code sits beside the module rather than in it.
@@ -58,7 +108,7 @@ public sealed partial class Intake(FoundryStore store, Installs installs)
 
             try
             {
-                await MakeReadableAsync(status, hasSource, progress, ct);
+                store.SaveBackground(status.Id, await MakeReadableAsync(status, store.ModuleDir(status.Id), store.CodeDir(status.Id), Path.Combine(store.ModDir(status.Id), "scan.json"), hasSource, progress, ct));
                 status.Step = Step.Map;
                 status.Attention = Attention.NeedsYou;
             }
@@ -118,15 +168,18 @@ public sealed partial class Intake(FoundryStore store, Installs installs)
         catch (System.Xml.XmlException) { return null; }
     }
 
-    private async Task MakeReadableAsync(ModStatus status, bool hasSource, Action<string>? progress, CancellationToken ct)
+    /// <summary>Decompiles the mod's DLLs in <paramref name="module"/> into <paramref name="code"/> when it came
+    /// without source, checks them against the game, and writes the scan. Returns the background parts. The folders
+    /// are named, so a new version is made readable beside the old one before anything is replaced.</summary>
+    private async Task<IReadOnlyList<BackgroundPart>> MakeReadableAsync(ModStatus status, string module, string code, string scan, bool hasSource, Action<string>? progress, CancellationToken ct)
     {
-        var dlls = Directory.GetFiles(store.ModuleDir(status.Id), "*.dll", SearchOption.AllDirectories);
+        var dlls = Directory.GetFiles(module, "*.dll", SearchOption.AllDirectories);
         foreach (var dll in dlls.Where(IsModCode).DistinctBy(Path.GetFileName))
         {
             using (var stream = File.OpenRead(dll)) status.Files[Path.GetFileName(dll)] = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct));
             if (hasSource) continue;
             progress?.Invoke("Decompiling " + Path.GetFileName(dll));
-            await DecompileAsync(dll, Path.Combine(store.CodeDir(status.Id), Path.GetFileNameWithoutExtension(dll)), ct);
+            await DecompileAsync(dll, Path.Combine(code, Path.GetFileNameWithoutExtension(dll)), ct);
         }
         if (installs.GameRoot is { } root)
         {
@@ -139,19 +192,21 @@ public sealed partial class Intake(FoundryStore store, Installs installs)
             }
         }
         progress?.Invoke("Listing what runs in the background");
-        await Task.Run(() => ListBackground(status), ct);
+        var parts = await Task.Run(() => Background(module), ct);
         progress?.Invoke("Scanning what it changes");
-        await Task.Run(() => Scan(status, ct), ct);
+        await Task.Run(() => Scan(module, scan, ct), ct);
+        return parts;
     }
 
     /// <summary>Also called before a request, for mods added before the Foundry made this list.</summary>
-    public void ListBackground(ModStatus status)
+    public void ListBackground(ModStatus status) => store.SaveBackground(status.Id, Background(store.ModuleDir(status.Id)));
+
+    private IReadOnlyList<BackgroundPart> Background(string module)
     {
-        var module = store.ModuleDir(status.Id);
         var dlls = Directory.GetFiles(module, "*.dll", SearchOption.AllDirectories).Where(IsModCode).DistinctBy(Path.GetFileName);
         var manifest = Directory.EnumerateFiles(module, "SubModule.xml", SearchOption.AllDirectories).OrderBy(p => p.Length).FirstOrDefault();
-        store.SaveBackground(status.Id, Checklist.Read(dlls, installs.GameRoot is { } root ? GameFolders(root) : [], manifest,
-            installs.CoopFiles() is { } coop ? Checklist.PatchTargets(coop) : null));
+        return Checklist.Read(dlls, installs.GameRoot is { } root ? GameFolders(root) : [], manifest,
+            installs.CoopFiles() is { } coop ? Checklist.PatchTargets(coop) : null);
     }
 
     private static IEnumerable<string> GameFolders(string root) =>
@@ -180,9 +235,9 @@ public sealed partial class Intake(FoundryStore store, Installs installs)
     }
 
     /// <summary>ModderLords' own analyzer, as a starting list for the mapping. It is a hint, never the table itself.</summary>
-    private void Scan(ModStatus status, CancellationToken ct)
+    private void Scan(string moduleDir, string into, CancellationToken ct)
     {
-        var manifest = Directory.EnumerateFiles(store.ModuleDir(status.Id), "SubModule.xml", SearchOption.AllDirectories).OrderBy(p => p.Length).FirstOrDefault();
+        var manifest = Directory.EnumerateFiles(moduleDir, "SubModule.xml", SearchOption.AllDirectories).OrderBy(p => p.Length).FirstOrDefault();
         if (manifest == null || installs.GameRoot == null || Installs.Module(Path.GetDirectoryName(manifest)!) is not { HasClientBin: true } module) return;
         var search = Directory.EnumerateDirectories(Path.Combine(installs.GameRoot, "Modules")).Select(d => Path.Combine(d, "bin", "Win64_Shipping_Client"))
             .Append(Path.Combine(installs.GameRoot, "bin", "Win64_Shipping_Client")).Prepend(module.ClientBin).Where(Directory.Exists).ToImmutableArray();
@@ -190,14 +245,9 @@ public sealed partial class Intake(FoundryStore store, Installs installs)
         var game = installs.Versions(Installs.Game).LastOrDefault()?.Version ?? "unknown";
         var report = new OperationAnalyzer(Path.Combine(store.Root, "analysis-cache"))
             .Analyze(new([new(module.Id, module.Version, module.FolderPath, entries)], search, search, game), ct);
-        File.WriteAllText(Path.Combine(store.ModDir(status.Id), "scan.json"), JsonSerializer.Serialize(
+        File.WriteAllText(into, JsonSerializer.Serialize(
             report.Operations.Where(o => o.Side == ExecutionSide.Client).Select(o => new { o.EntryPoint, Authority = o.Authority.ToString(), o.Effects }), FoundryStore.Json));
     }
 
-    private static void DeleteTree(string folder)
-    {
-        // git marks its objects read-only
-        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-        Directory.Delete(folder, recursive: true);
-    }
+    private static void DeleteTree(string folder) => Versions.DeleteTree(folder);
 }

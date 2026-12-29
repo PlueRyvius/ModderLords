@@ -324,6 +324,48 @@ public sealed class ModVm(ModStatus status) : Observable
     public IReadOnlyList<string> ReadingLargest => Reading.LargestUnread(_source, Read).Select(f => $"{f.Path}  ·  {Reading.Kb(f.Size)}  ·  {Reading.HowText(f.How)}").ToList();
     public bool HasReadingLargest => ReadingLargest.Count > 0;
 
+    /// <summary>What the last new version changed, from changed.json. Null for a mod that never had one taken in.</summary>
+    public VersionChange? Changes { get; private set; }
+    /// <summary>What each update request did to the table, from update-log.json, newest first.</summary>
+    public IReadOnlyList<UpdateLogEntry> UpdateLog { get; private set; } = [];
+    /// <summary>Why changed.json or update-log.json could not be read. Nothing is offered while it is set.</summary>
+    public string VersionsProblem { get; private set; } = "";
+    public void SetVersions(VersionChange? changes, IReadOnlyList<UpdateLogEntry> log, string problem = "")
+    {
+        (Changes, UpdateLog, VersionsProblem) = (changes, log, problem);
+        Refresh();
+    }
+    public bool ShowVersions => Changes != null || UpdateLog.Count > 0 || VersionsProblem.Length > 0;
+    /// <summary>"v1.5.10 was taken in on 28 Dec 2026. The files of v1.5.9 are kept in previous."</summary>
+    public string VersionLine => Changes is not { } c ? "" : $"{(c.To.Length > 0 ? c.To : "A new version")} was taken in on {c.At.ToLocalTime():d MMM yyyy}."
+        + (Status.PreviousVersion.Length > 0 ? $" The files of {Status.PreviousVersion} are kept in the mod's previous folder." : "");
+    /// <summary>"Of 1221 source files: 40 changed, 6 added, 2 removed. Of 310 other files: …"</summary>
+    public string VersionCounts => Changes?.Counts() ?? "";
+    /// <summary>What the table needs now, and what taking the version in did to it.</summary>
+    public string VersionNote
+    {
+        get
+        {
+            if (Changes is not { } c) return "";
+            var (gone, added) = (c.Background.Dropped.Count, c.Background.Added.Count);
+            return string.Join("\n", new[]
+            {
+                !c.Any ? "Nothing changed in its source or its other files, so the table needs no update."
+                    : !HasAssessment ? "" : c.TableUpdated ? "The table has been updated for this version."
+                    : $"The table still describes {(c.From.Length > 0 ? c.From : "the version before")}. Update the table has Claude read only the changed and added files. {AssessLabel} maps the whole mod afresh.",
+                gone + added > 0 ? $"Background parts: {gone} gone and taken off the rows that covered them, {added} new. The ids in the table were rewritten to the new list's." : "",
+                c.ReadingDropped > 0 ? $"What was read: {(c.ReadingDropped == 1 ? "1 entry" : $"{c.ReadingDropped} entries")} for changed or removed files {(c.ReadingDropped == 1 ? "was" : "were")} taken off, since the new text has not been read." : "",
+            }.Where(l => l.Length > 0));
+        }
+    }
+    /// <summary>Whether the Update the table button shows: the table still describes the version before.</summary>
+    public bool CanUpdate => HasAssessment && VersionsProblem.Length == 0 && Changes is { Pending: true };
+    public string LastUpdate => UpdateLog.Count > 0 ? UpdateLog[0].Text() : "";
+    public string LastUpdateSummary => UpdateLog.Count > 0 ? UpdateLog[0].Summary : "";
+    /// <summary>Earlier updates, one line each.</summary>
+    public IReadOnlyList<string> OlderUpdates => UpdateLog.Skip(1).Select(e => $"{e.At.ToLocalTime():d MMM yyyy}: {e.Text()}").ToList();
+    public bool HasOlderUpdates => UpdateLog.Count > 1;
+
     private int Count(string pattern) => Assessment?.Rows.Count(r => r.Pattern == pattern) ?? 0;
     public void SetBusy(string text) { if (Busy == text) return; Busy = text; Refresh(); }
     public void Load(Assessment? assessment, IReadOnlyList<BackgroundPart> parts)
@@ -640,6 +682,7 @@ public sealed class MainViewModel : Observable
     public Command RefreshHistory { get; }
     public Command ProposeTests { get; }
     public Command SaveSuites { get; }
+    public Command UpdateTable { get; }
 
     public MainViewModel(FoundryStore store)
     {
@@ -668,6 +711,12 @@ public sealed class MainViewModel : Observable
         ProposeTests = new(() => { if (Mod is { CanProposeTests: true } m) _ = RequestAsync(m, RequestKind.Tests); });
         RefreshHistory = new(() => { ReadHistory(); Status = "Read the in-game results again."; });
         SaveSuites = new(SaveRowSuites);
+        UpdateTable = new(() =>
+        {
+            if (Mod is not { CanUpdate: true } m) return;
+            if (m.Busy.Length > 0) { Status = $"{m.Title}: wait until Claude has finished with it, then update the table."; return; }
+            _ = RequestAsync(m, RequestKind.Update);
+        });
         CopyBoard = new(CopyBoardText);
         PublishBoard = new(async () => await PublishAsync(text: true));
         PublishStatus = new(async () => await PublishAsync(text: false));
@@ -814,7 +863,56 @@ public sealed class MainViewModel : Observable
         LoadUsage(vm);
         // The source files are counted by the app, so a file the chat never mentions still shows.
         vm.SetSource(Reading.Files(Reading.SourceDir(_store, status.Id)));
+        LoadVersions(vm);
         return vm;
+    }
+
+    /// <summary>Reads changed.json and update-log.json into the mod's Summary tab. A file that cannot be read
+    /// becomes a line there, and no update is offered.</summary>
+    private void LoadVersions(ModVm mod)
+    {
+        try { mod.SetVersions(_store.LoadChanged(mod.Status.Id), _store.LoadUpdateLog(mod.Status.Id)); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { mod.SetVersions(null, [], ex.Message); }
+    }
+
+    /// <summary>Said in the New version window before anything is replaced.</summary>
+    public string NewVersionNote => Mod is { } mod ? Versions.Before(_store, mod.Status) : "";
+
+    /// <summary>Takes in a new version of the open mod, from a link, a zip or a folder. The old files move to
+    /// previous and the Summary tab says what changed; the table, the features, the faults and the mod's step stay.
+    /// Refused while Claude is busy with the mod.</summary>
+    public async Task NewVersionAsync(string input)
+    {
+        if (Mod is not { } mod || _adding) return;
+        if (mod.Busy.Length > 0) { Status = $"{mod.Title}: wait until Claude has finished with it, then take in the new version."; return; }
+        _adding = true;
+        mod.SetBusy("Taking in a new version");
+        try
+        {
+            var report = new Progress<string>(s => Status = $"{mod.Title}: {s}…");
+            var change = await Task.Run(() => _intake.NewVersionAsync(mod.Status, input, ((IProgress<string>)report).Report));
+            mod.SetBusy("");
+            ReloadMod(mod);
+            Status = !change.Any ? $"{mod.Title} {change.To}: nothing changed in its source or its other files since {change.From}, so the table needs no update."
+                : $"{mod.Title} is now {change.To}. {change.Counts()}" + (mod.CanUpdate ? " Press Update the table on its Summary tab." : "");
+        }
+        catch (Exception ex) { Status = $"{mod.Title}: {ex.Message}"; }
+        finally { mod.SetBusy(""); _adding = false; }
+    }
+
+    /// <summary>Shows a mod again from its files, after a new version or an update changed several of them.</summary>
+    private void ReloadMod(ModVm mod)
+    {
+        try
+        {
+            ReloadTable(mod);
+            mod.LoadFeatures(_store.LoadFeatures(mod.Status.Id));
+        }
+        catch (InvalidDataException ex) { Status = $"{mod.Title}: {ex.Message}"; }
+        mod.SetTests(InGame.For(mod.Status, _history));
+        mod.SetSource(Reading.Files(Reading.SourceDir(_store, mod.Status.Id)));
+        LoadVersions(mod);
+        BuildCards();
     }
 
     /// <summary>Reads usage.json into the mod's Summary tab. A file that cannot be read becomes a line there.</summary>
@@ -934,8 +1032,20 @@ public sealed class MainViewModel : Observable
                 // An old list is never applied again.
                 if (kind == RequestKind.Fill) File.Delete(_store.FillPath(mod.Status.Id));
                 if (kind == RequestKind.Tests) File.Delete(_store.TestsPath(mod.Status.Id));
+                if (kind == RequestKind.Update)
+                {
+                    File.Delete(_store.UpdatePath(mod.Status.Id));
+                    // Our own module is fetched as for a map, so the update never reads an old copy.
+                    if (mod.HasOursRepo)
+                    {
+                        mod.SetBusy("Fetching our own module from GitHub");
+                        try { await Task.Run(() => _ours.FetchAsync(mod.Status)); }
+                        catch (OursCopyException ex) { mod.SetBusy(""); Status = $"{mod.Title} was not sent to Claude, because our own module could not be fetched. {ex.Message}"; return; }
+                    }
+                }
                 var (what, wanted) = kind switch
                 {
+                    RequestKind.Update => ("Update the table", Instructions.Update(_store, mod.Status, mod.Changes ?? new(), mod.Unseen)),
                     RequestKind.Fill => ("Fill in weights", Instructions.Fill(_store, mod.Status)),
                     RequestKind.Tests => ("Propose test links", Instructions.Tests(_store, mod.Status, mod.Tests.Suites)),
                     _ => ("Board text", Instructions.Board(_store, mod.Status, mod.Total, To?.Version ?? "")),
@@ -1008,6 +1118,7 @@ public sealed class MainViewModel : Observable
         if (job.Job.Kind == RequestKind.Board) { FinishBoard(mod, result); return; }
         if (job.Job.Kind == RequestKind.Fill) { FinishFill(mod, result); return; }
         if (job.Job.Kind == RequestKind.Tests) { FinishTests(mod, result); return; }
+        if (job.Job.Kind == RequestKind.Update) { FinishUpdate(mod, result); return; }
         var next = false;
         if (result.Ok && job.Job.OursCommit.Length > 0 && mod.HasOursRepo)
         {
@@ -1102,6 +1213,21 @@ public sealed class MainViewModel : Observable
                 + (left.Count > 0 ? " Left out: " + string.Join("; ", left) + "." : "");
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { Status = $"The test links for {mod.Title} were not taken in: {ex.Message}"; }
+    }
+
+    /// <summary>Applies update.json to the table: rows added, changed and dropped by id, dropped rows taken out
+    /// of the feature list, and a line kept in update-log.json. It is not the second pass's merge, and like the
+    /// board text it never touches the mod's step or attention. Nothing is published.</summary>
+    private void FinishUpdate(ModVm mod, RequestResult result)
+    {
+        if (!result.Ok) { Status = $"The table for {mod.Title} was not updated: {result.Detail}"; return; }
+        try
+        {
+            var entry = TableUpdates.Apply(_store, mod.Status);
+            ReloadMod(mod);
+            Status = $"{mod.Title}: {entry.Text()}";
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { Status = $"The table for {mod.Title} was not updated: {ex.Message}"; }
     }
 
     private void SaveEdits(ModVm mod)

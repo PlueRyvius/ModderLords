@@ -13,7 +13,7 @@ dotnet run --project src/ModderLords.Foundry
 |---|---|---|
 | **Needs you** | Decisions, failures, and mods a Coop update will break | |
 | **Requested online** | What people asked for on the donation board and in the app, one line per mod; add one or open its page | Dismissing a line |
-| **New mods** | Add a mod, assess it, second pass, decide; write the board text and feature list; mark what works; link rows to in-game tests and see which passed; publish to the board | Build, Prove and Ship; starting in-game tests |
+| **New mods** | Add a mod, assess it, second pass, decide; take in a new version and update the table for it; write the board text and feature list; mark what works; link rows to in-game tests and see which passed; publish to the board | Build, Prove and Ship; starting in-game tests |
 | **Maintenance** | Code check against a Coop or game update; support level; last in-game test | Checking for mod updates; starting in-game tests |
 | **Kit and rules** | The patterns, and the house rules | The shared kit itself |
 | **Activity** | Every job sent to Claude, with progress and Cancel | |
@@ -49,7 +49,7 @@ the work. The account's weekly meter is not used: it also moves for every other 
 
 - The chat gives its session id in the `done` file, as `"session"`: the value of the environment variable
   `CLAUDE_CODE_SESSION_ID`. It reads no meter and writes no usage entry.
-- When the app takes in a `done` file for a map, second pass, board text, fill or test links, it reads
+- When the app takes in a `done` file for a map, second pass, board text, fill, test links or update, it reads
   `%USERPROFILE%\.claude\projects\<project>\<session id>.jsonl` and the helpers' transcripts in
   `<session id>\subagents\agent-*.jsonl` beside it (`SessionUsage`). Each answer is counted once by its message id.
   Only answers stamped between the request being taken and its `done` file being handled count, so a chat that does
@@ -172,6 +172,111 @@ If a re-map is cancelled or fails after the table was written, the copy stays an
 
 The feature list is not rewritten. A feature that names a row the new table dropped is reported when you publish, so
 ask for the board text again after assessing again.
+
+### A new version of a mod
+
+A mod that is already in the Foundry is not added again: **New version…**, beside Assess on the mod's page, takes a
+newer download and keeps everything recorded against the old one. **Update the table** then has Claude read only
+what changed. **Assess again** is still there, as the full redo.
+
+- **New version…** opens a window that says what will happen to the files there now, then takes a zip, a folder or,
+  for a mod that came from GitHub or the Workshop, the same link again. It is refused while Claude is busy with the
+  mod. Dropping a zip of a mod that is already listed says to use this button.
+- **The same intake.** The new files go through the steps a new mod's do (`Intake.NewVersionAsync`): the same
+  archive reader, the same decompiling with `ilspycmd`, the same check against the game, the same background list
+  and scan. They are made ready in `incoming`, inside the mod's folder, beside the old ones. The download must hold
+  a module with the mod's id.
+- **The swap comes last** (`Versions.TakeIn`). Only when all of that has worked do the old `module` and `code` move
+  to `previous` and the new ones take their place. If a move or a write fails, every step is undone and the mod's
+  folder is as it was; the tests hold a file open to prove it. A download that cannot be read, or is another mod,
+  changes nothing.
+- **Only one `previous` is kept.** The one before it is deleted, and the window says so first. The exception: while
+  the table has not been updated since the last new version, `previous` still holds the version the table
+  describes, so it stays, the version in between is not kept, and the comparison is made against `previous`.
+- **What stays.** `assessment.json` (but see the ids below), `features.json`, `faults.json`, `usage.json`,
+  `board.json`, and the mod's step, attention and decisions. In `status.json`, `version`, `files`, the game check
+  and `source` become the new version's, and `previousVersion` is the version in `previous`. `background.json` and
+  `scan.json` are made again.
+- **`changed.json`** says what changed:
+
+  ```json
+  { "from": "v1.5.9", "to": "v1.5.10", "at": "2026-12-28T22:14:01-06:00",
+    "added": ["Campaign/New.cs"], "removed": ["UI/Old.cs"], "changed": ["Campaign/RansomBehavior.cs"], "same": 1213,
+    "data": { "added": [], "removed": [], "changed": ["ModuleData/items.xml"], "same": 310 },
+    "background": { "matched": 201, "dropped": [ { "id": "B4", "kind": "Game event", "what": "DailyTickEvent", "where": "Old::OnDay", "rows": ["R12"], "cleared": false } ],
+                    "added": [ { "id": "B9", "kind": "Patch on the game", "what": "Changes Hero.Gold", "where": "New::Prefix" } ], "uncovered": ["B9"] },
+    "readingDropped": 3, "tableUpdated": false }
+  ```
+
+  - `added`, `removed`, `changed` and `same` are the source files, as [What was read](#what-was-read) counts them:
+    the `.cs` files of `code`, or of `module` for a mod that came with source, without `bin` and `obj`. The paths
+    are inside that folder. Two files are the same when their text is equal once **all whitespace is left out**
+    (`Versions.SourceHash`), so a file that was only laid out again, or decompiled with other line ends, is not a
+    change.
+  - `data` is every other file under `module`, compared byte for byte, since a Bannerlord mod changes what it does
+    through XML too. Left out: debug symbols, the mod's own DLLs (their code is compared as source), and `obj`,
+    `.git` and `.vs` folders. A library DLL the mod carries is data.
+  - `tableUpdated` becomes true when an update request has been taken in. It starts true for a mod with no table.
+- **Background ids.** The background list is numbered afresh on every read, so a new version shifts the ids that
+  every row's `covers` and the table's `clear` hold. When the version is taken in, each old part is matched to a new
+  one by kind, what and where (`Versions.MatchParts`; "which Coop changes too" is left out of the comparison, and
+  parts that share all three are told apart by namespace), and every `covers` and `clear` is rewritten to the new
+  ids. A part that has gone is taken out and listed under `background.dropped` with its old id, the rows that
+  covered it and whether it was cleared. `added` holds the parts only the new version has, and `uncovered` the new
+  ids nothing accounts for. An entry that is not an id is left as it is.
+- **What was read.** The `reading` entries of changed and removed files are taken off the table, because nobody has
+  read the new text; `readingDropped` counts them. The Summary tab's count shows those files as not reported again.
+- **Through the table's own JSON.** The ids and the reading are changed in the file's JSON tree (`TableFile`), so
+  every other field, and any field the Foundry does not know, is as it was.
+- **The Summary tab** has a **New version** box once one has been taken in: when, which version is in `previous`,
+  "Of 1221 source files: 40 changed, 6 added, 2 removed. Of 310 other files: …", what happened to background parts
+  and reading entries, and **Update the table** while the table still describes the old version. When nothing
+  changed in source or data, it says the table needs no update and offers none.
+- **In-game results** need nothing: a pass counts only on the mod's version in `status.json`, so the rows show
+  "Other version" until the suites are run again.
+
+#### Update the table
+
+**Update the table** sends an `update` request. Our own module is fetched first, as for a map. The instructions
+(`Instructions.Update`) give Claude the two versions, the lists from `changed.json` (the first 60 of each, with
+the file named for the rest), where the new source, `previous` and the table are, the background parts that have
+gone and the ones nothing accounts for, and the rules of a map: `unknown` when unsure, never run the mod's files,
+read only the changed and added files and what they touch. It writes `update.json`:
+
+```json
+{ "add": [ { "what": "…", "pattern": "player-action", "where": "Type::Method", "state": "…", "fix": "…", "test": "…", "weight": "normal", "covers": ["B9"] } ],
+  "change": [ { "id": "R12", "fix": "only the fields that change" } ],
+  "drop": [ { "id": "R40", "why": "the feature was removed" } ],
+  "clear": [ { "parts": ["B7"], "why": "only draws an icon" } ],
+  "reading": [ { "file": "Campaign/RansomBehavior.cs", "how": "read" } ],
+  "size": "", "why": "",
+  "summary": "one or two plain sentences on what the new version changed" }
+```
+
+The app takes it in with its own merge (`TableUpdates`), not the second pass's:
+
+- **`change`** names a row by id. Only `what`, `pattern`, `where`, `state`, `fix`, `test`, `covers`, `ours`,
+  `oursNote`, `weight` and `suites` can be set. A text that is given and not empty replaces the row's; a list
+  that is given replaces the row's list; `"ours": "none"` clears it. Everything else on the row stays: its id, its
+  `ours`, `weight` and `suites` when not given, and fields the Foundry does not know. No pattern is needed. The
+  row is never marked as found by the second pass.
+- **`add`** rows get new ids from `lastId`, whatever id the chat wrote. A row that is already in the table (same
+  `where` and `what`) is left out.
+- **`drop`** removes a row by id. Its id is never given again.
+- **Checked like a map's rows** (`AssessmentCheck.RowProblems`): a new row that breaks a rule, and a change that
+  would leave its row with a problem it did not have, are left out and named. A line that names an id the table
+  does not have is ignored and counted.
+- **`clear`** is added to the table's, `reading` is merged upward as a second pass's is, and `size` and `why`
+  replace the table's when given. The size is the chat's count by the map's bands; the app does not work one out.
+- **Features.** Dropped ids are taken out of `features.json`. A feature left with no rows is kept, with its state
+  and note, and named in the result; publishing reports it until it is removed or refilled. New rows are in no
+  feature until the board text is written again, and the result says how many.
+- **Left alone.** The mod's step, attention and decisions, the faults, and the board: nothing is published.
+- **`update-log.json`** keeps what each update did, newest first (at most 50): the versions, the ids added,
+  changed and dropped, the features touched, what was left out, and the chat's `summary`. The Summary tab shows the
+  newest in the New version box, "Updated from v1.5.9 to v1.5.10: 12 rows added, 30 changed, 4 dropped. Features
+  changed: A, B.", with the summary under it and earlier ones below.
+- A request that fails, or writes no `update.json`, changes nothing, and the button stays.
 
 ### Our own module
 
@@ -390,6 +495,7 @@ history").
 | `board` | Write board text | The mod's step and attention are left as they are |
 | `fill` | Fill in weights | The mod's step and attention are left as they are |
 | `tests` | Propose test links | The mod's step and attention are left as they are |
+| `update` | Update the table | The mod's step and attention are left as they are |
 
 `RequestKind.KeepsStep` holds the last column. A new kind is added there, so it says which of the two it is.
 
