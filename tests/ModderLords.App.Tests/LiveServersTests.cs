@@ -73,12 +73,13 @@ public sealed class LiveServersTests : IDisposable
     [Theory]
     [InlineData("v0.1.71", "Join", false)]
     [InlineData("v0.1.70", "Start the game", true)]
-    public void The_button_says_Join_when_starting_the_game_joins(string compat, string button, bool byHand)
+    public void The_card_has_Join_and_no_address_when_starting_the_game_joins(string compat, string button, bool byHand)
     {
         List(1, ("Coop", "v0.1.9"), ("ModderLords.Compat", compat));
         var server = LiveServers.Current.Single();
         var row = new LiveServerRow(server, new LiveServerCheck(server, [], new Profile { VerifiedId = server.Id }, false), true);
         Assert.Equal((button, !byHand), (row.StartText, row.JoinsByItself));
+        Assert.Equal(byHand, row.ShowAddress);
         Assert.Equal(byHand, LiveServersViewModel.HowToJoin(server).Contains("play.example.org:7210"));
     }
 

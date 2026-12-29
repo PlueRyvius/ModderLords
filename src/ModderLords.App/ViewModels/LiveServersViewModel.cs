@@ -107,6 +107,8 @@ public sealed class LiveServerRow
     public bool JoinsByItself => JoinOnLaunch.Works(Server);
     public string StartText => JoinsByItself ? Loc.T("Join") : Loc.T("Start the game");
     public string StartToolTip => JoinsByItself ? Loc.T("Opens this server's profile, starts Bannerlord with it and joins the server.") : Loc.T("Opens this server's profile and starts Bannerlord with it.");
+    /// <summary>Only where the player has to type it: Join takes the game there by itself.</summary>
+    public bool ShowAddress => !JoinsByItself;
     public bool ShowHowToJoin => CanStart && !JoinsByItself;
 
     private static string ModLine(VerifiedMod m, VerifiedModCheck? check)

@@ -701,7 +701,8 @@ If the connection fails, or you left and want back in, choose **Join** and the s
 **Launch client** and **Play** join too while the server's profile is open.
 
 A server that asks for a password, or whose ModderLords.Compat is older than 0.1.71, has **Start the game** instead. In
-the game choose **Join Co-op Sandbox**, then **Direct IP**, and enter the address on the card (**Copy address**).
+the game choose **Join Co-op Sandbox**, then **Direct IP**, and enter the address on the card (**Copy address**). Only
+such a server's card shows an address.
 
 | The card says | What it means |
 |---|---|
