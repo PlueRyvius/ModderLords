@@ -11,10 +11,10 @@
       "description": "Test server for the newest patches: Modular Smithing 2, Modular Warehouses and Retinues together.",
       "game": "v1.5.7",
       "worldStarted": "2026-12-28",
-      "revision": 1,
+      "revision": 2,
       "revisionDate": "2026-12-28",
       "changes": [
-        "First version."
+        "Join now starts the game and joins the server by itself."
       ],
       "tryThis": [
         "Forge a weapon and wear it in a battle",
@@ -79,7 +79,7 @@
         },
         {
           "id": "ModderLords.Compat",
-          "version": "v0.1.70"
+          "version": "v0.1.71"
         },
         {
           "id": "Coop",
