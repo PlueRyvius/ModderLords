@@ -346,6 +346,9 @@ private static IEnumerable<StepWait?> StashCount(StepContext ctx)
 - **Leaving and joining again in Coop:** `coop.rejoin` on `client:1` leaves to the main menu (Coop ends its session
   when the game ends) and joins the same server through Coop's automatic join, waiting for Coop's join-finished
   signal. It fails if the player comes back as a different hero (`session/rejoin`).
+- **Another join port in Coop:** `"joinPort": 4277` starts the suite's server on that port instead of the profile's,
+  with Steam off (ModderLords keeps a server hidden on Steam on UDP 4200). The suite gets a launch and a game of its own.
+  `coop.listening` on `server` (`port`) checks the port is open; a join alone does not show it (`session/join-port`).
 - **More than one player:** a Coop suite that names `client:2` (or `client:3`...) starts that many players' games on
   this PC, all at once, each joining the server as a player of its own and making its own character (`players/two`).
   - Such a suite runs only when its module is picked (`--modules players`) or the suite is named, never in a plain

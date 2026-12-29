@@ -108,7 +108,7 @@ public sealed record TestPlan
     /// one player, already in the world, who stays in it. A suite that checks the join, a new character, a save or two
     /// players, or that names its world (<c>"world": "fresh"</c> included), keeps its own.
     /// </summary>
-    public bool CanShare => Mode == SuiteMode.Coop && (World is null || GoesFirst) && After is null && !NewPlayer && !Takeover && !Continuity
+    public bool CanShare => Mode == SuiteMode.Coop && (World is null || GoesFirst) && After is null && !NewPlayer && !Takeover && !Continuity && JoinPort is null
         && Clients <= 1 && !Steps.Any(s => s.Id is "coop.saveWorld" or "coop.leave" or "coop.rejoin");
     /// <summary>Runs only when named (<c>--suite</c>): it makes something, such as an upgrade world, rather than checking.</summary>
     public bool Manual { get; init; }
@@ -136,6 +136,12 @@ public sealed record TestPlan
     /// makes one, instead of a random one. Use it with <see cref="NewPlayer"/>. A suite with one starts its own launch.
     /// </summary>
     public string? PlayerCulture { get; init; }
+    /// <summary>
+    /// Coop: the join port (UDP) this suite's server listens on instead of the profile's, with Steam off, since a server
+    /// hidden on Steam stays on 4200 (<see cref="Profiles.ServerSettings.VisibilityHoldsJoinPort"/>). A suite with one
+    /// starts its own launch, with a game of its own: a game joins only the address it was started with.
+    /// </summary>
+    public int? JoinPort { get; init; }
     /// <summary>
     /// Coop: the world is a single-player save, imported with the test player taking over its character (this PC's
     /// most recent Steam account, which the test game signs in with).
@@ -306,6 +312,10 @@ public sealed record TestPlan
         if (takeover && (mode != SuiteMode.Coop || world is null or SharedWorld or FreshWorld or FirstInWorld or UpgradeWorld))
             throw new FormatException("a suite with \"takeover\" is a coop suite with a world of its own (a kept single-player save)");
 
+        var joinPort = root["joinPort"]?.GetValue<int>();
+        if (joinPort is not null && mode != SuiteMode.Coop) throw new FormatException("\"joinPort\" is the Coop server's, so it needs \"mode\": \"coop\"");
+        if (joinPort is < 1 or > 65535) throw new FormatException($"\"joinPort\" must be between 1 and 65535, not {joinPort}");
+
         return new TestPlan
         {
             Name = name,
@@ -322,6 +332,7 @@ public sealed record TestPlan
             After = after,
             NewPlayer = root["newPlayer"]?.GetValue<bool>() ?? false,
             PlayerCulture = root["playerCulture"]?.GetValue<string>(),
+            JoinPort = joinPort,
             Takeover = takeover,
         };
     }

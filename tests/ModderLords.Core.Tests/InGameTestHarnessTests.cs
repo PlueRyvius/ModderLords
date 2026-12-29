@@ -153,7 +153,7 @@ public class TestPlanTests
         var picked = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, [], modules: ["sync"]);
         Assert.Equal(["core", "hero-level", "sync-basics"], picked.Select(p => p.Name));
         var none = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, []);
-        Assert.Equal(["core", "parity", "upgrade", "both-perks", "battle", "new-player-setup", "rejoin", "stash", "hero-level", "sync-basics", "save", "reload"], none.Select(p => p.Name));
+        Assert.Equal(["core", "parity", "upgrade", "both-perks", "battle", "new-player-setup", "rejoin", "stash", "hero-level", "sync-basics", "join-port", "save", "reload"], none.Select(p => p.Name));
         var notes = new List<string>();
         var single = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: true, onlyMod: null, withOthers: false, notes, modules: ["sync", "world"]);
         Assert.Equal(["core", "sp-world"], single.Select(p => p.Name));
@@ -391,6 +391,29 @@ public class TestPlanTests
     }
 
     [Fact]
+    public void A_suite_with_its_own_join_port_starts_a_launch_and_checks_that_port()
+    {
+        TestPlan Suite(string name, string more) => TestPlan.Parse("{ \"api\": 2, \"name\": \"" + name + "\", \"mode\": \"coop\"" + more +
+            ", \"steps\": [ { \"id\": \"a\", \"side\": \"server\" } ] }");
+        var launches = SuiteSelection.CoopLaunches([Suite("core", ""), Suite("port", ", \"world\": \"shared\", \"joinPort\": 4277")]);
+        Assert.Equal([["core"], ["port"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
+        Assert.False(Suite("port", ", \"joinPort\": 4277").CanShare);   // never grouped into another suite's world
+
+        // The built-in one: a port that is not Coop's own, and the step that checks it looks at that port.
+        var suite = TestSuites.Load("session/join-port");
+        Assert.NotEqual(4200, suite.JoinPort);
+        Assert.Equal(suite.JoinPort.ToString(), suite.Steps.Single(s => s.Id == "coop.listening").Args["port"]);
+    }
+
+    [Theory]
+    [InlineData("""{ "api": 2, "name": "x", "mode": "singleplayer", "joinPort": 4277, "steps": [ { "id": "a", "side": "game" } ] }""", "needs \"mode\": \"coop\"")]
+    [InlineData("""{ "api": 2, "name": "x", "mode": "coop", "joinPort": 70000, "steps": [ { "id": "a", "side": "server" } ] }""", "between 1 and 65535")]
+    public void A_join_port_is_checked(string json, string expected)
+    {
+        Assert.Contains(expected, Assert.Throws<FormatException>(() => TestPlan.Parse(json)).Message);
+    }
+
+    [Fact]
     public void A_suite_that_continues_another_runs_in_the_launch_after_it_and_reads_its_values()
     {
         var mods = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
@@ -398,11 +421,11 @@ public class TestPlanTests
         var picked = SuiteSelection.Select(TestSuites.LoadAll(), mods, singlePlayer: false, onlyMod: null, withOthers: false, notes, modules: ["session"]);
         // The shared suites ride on core's launch; save needs a fresh world, and reload follows it in a launch of its own.
         var launches = SuiteSelection.CoopLaunches(picked);
-        Assert.Equal([["core", "battle", "new-player-setup", "rejoin"], ["save"], ["reload"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
-        Assert.Equal("save", launches[2][0].After);
+        Assert.Equal([["core", "battle", "new-player-setup", "rejoin"], ["join-port"], ["save"], ["reload"]], launches.Select(l => l.Select(p => p.Name).ToArray()));
+        Assert.Equal("save", launches[3][0].After);
 
         // Its references to the suite before are left as they are, for the values that launch reported.
-        var plan = SuiteSelection.Compose("selected-3", launches[2], SuiteSelection.CoopSetup);
+        var plan = SuiteSelection.Compose("selected-4", launches[3], SuiteSelection.CoopSetup);
         var gold = plan.Steps.First(s => s.Name == "reload/sameHero");
         Assert.Equal("$save/me.heroName", gold.Args["heroName"]);
         Assert.Equal("$save/gold.value", gold.Args["expected"]);

@@ -1580,7 +1580,8 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
   world, and that result counts; the run names it at the end. A suite marked `"world": "first"` starts one of the
   shared worlds, and the suites that do not mind follow it. A suite that needs a fresh world (a new player, two
   players, saving) restarts the server on a fresh copy, and the player's game, still open, goes back to the main menu
-  and joins again. `--fresh-worlds` gives every suite its own.
+  and joins again. A suite can set the server's join port (`"joinPort"`), and then has a game of its own too, since a
+  game joins only the address it was started with. `--fresh-worlds` gives every suite its own.
 - **The test player's character is made once.** The world saved with it is kept between runs, and used while the game,
   the mods' versions and the world are the same; `--new-hero` makes a new one.
 - **More than one player**: a Coop suite that names `client:2` (or higher) starts that many players' games on one PC.
