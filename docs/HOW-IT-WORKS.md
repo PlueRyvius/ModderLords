@@ -733,7 +733,9 @@ read, and stays that way. The highlights:
   A player convicted of treason chooses to submit or defy. Bellum's news about their realm and house reaches each
   player, in the server's language. They can offer terms in their own civil war, lords' houses offer them marriages,
   and a player whose heir is a child plays on as a regent until the heir comes of age. A player ruler can give an estate
-  to another player, and a player who is a lawful heir can challenge the ruler for the crown. Its betrothals of children, marshal's campaigns, army orders and council tasks are not
+  to another player, and a player who is a lawful heir can challenge the ruler for the crown. A companion can lead
+  a clan party only with an estate or an indenture (a paid contract, agreed by talking to them); without one the clan
+  screen says so and makes no party. Its betrothals of children, marshal's campaigns, army orders and council tasks are not
   available in co-op yet.
 - **Improved Garrisons**, **Modular Smithing 2**, **CoopMarriage**, **CoopModPatch** and art packs work. Frameworks
   are kept for Coop's join check.
@@ -1268,7 +1270,8 @@ On top of that channel each supported mod has its own layer:
   player, not its AI, for a side in a claim feud, a vote for a sovereign, terms to end a civil war, and judgment on the
   defeated; from 1.5.9 also for an ultimatum or feud petition of their own, fiefs demanded back, and a prisoner exchange.
   The court of a realm a player rules runs on the server as that player (`CourtRulers`), and a verdict of treason, a
-  hostage's fate or another player's demand for a title is put to the player (`Verdicts`). Its news is offered to each
+  hostage's fate or another player's demand for a title is put to the player (`Verdicts`). The clan screen on a player's PC refuses a
+  companion Bellum would relieve of command, ahead of Coop's own patch (`PartyLeaders`). Its news is offered to each
   connected player as that player (`News`), and heirs follow its law, with a regent for a child (`Regencies`).
   Realms and houses it tells apart by their ids are known by those ids, though Coop gives them others (`RealmIds`).
   Ticks and vote types that newer Bellum versions add are read from its code when the module installs. The parley, voted peace, treaty vote,

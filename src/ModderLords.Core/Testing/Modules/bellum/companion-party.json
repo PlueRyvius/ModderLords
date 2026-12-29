@@ -1,0 +1,42 @@
+{
+  // Bellum lets a companion lead a party only with an estate or an indenture. The clan screen refuses one without, says so,
+  // and leaves the companion where they are; before 1.17.2 the server made the party and Bellum disbanded it. With an
+  // indenture, agreed in conversation and signed on the server, the party is made and stays.
+  "api": 2,
+  "name": "companion-party",
+  "mode": "coop",
+  "description": "A player gives a companion a party: refused with Bellum's reason until they agree an indenture, then made and kept.",
+  "steps": [
+    { "id": "game.whoAmI", "side": "client:1", "as": "me" },
+    { "id": "bellum.agency", "side": "server" },
+    { "id": "bellum.agency", "side": "client:1" },
+    { "id": "hero.addGold", "side": "server", "args": { "heroName": "$me.heroName", "amount": "60000" } },
+    { "id": "bellum.hireCompanion", "side": "server", "as": "friend", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.stateRequest", "side": "client:1" },
+
+    { "id": "bellum.newParty", "side": "client:1", "args": { "heroId": "$friend.value", "expect": "refused" } },
+    { "id": "bellum.leadsParty", "side": "server", "args": { "heroId": "$friend.value", "expect": "no" } },
+
+    { "id": "hero.gold", "side": "server", "as": "before", "args": { "heroName": "$me.heroName" } },
+    { "id": "bellum.talk", "side": "client:1", "args": {
+        "heroId": "$friend.value",
+        "path": "bc_indent_offer|bc_indent_landless|bc_indent_landed|bc_indent_term_1|bc_indent_confirm" } },
+    { "id": "bellum.carried", "side": "server", "args": { "expect": "LordshipBehavior.TrySignIndenture done" } },
+    { "id": "bellum.indenture", "side": "server", "args": { "heroId": "$friend.value", "expect": "yes" } },
+    { "id": "bellum.indenture", "side": "client:1", "args": { "heroId": "$friend.value", "expect": "yes" } },
+    { "id": "bellum.goldSpent", "side": "server", "args": { "heroName": "$me.heroName", "before": "$before.value", "spent": "5000" } },
+
+    { "id": "bellum.leaveParty", "side": "server", "args": { "heroId": "$friend.value" } },
+    { "id": "bellum.newParty", "side": "client:1", "args": { "heroId": "$friend.value", "expect": "made" } },
+    { "id": "bellum.leadsParty", "side": "server", "args": { "heroId": "$friend.value", "expect": "yes" } },
+    { "id": "bellum.guardParty", "side": "server", "args": { "heroId": "$friend.value" } },
+    { "id": "bellum.passDays", "side": "server", "timeoutSeconds": 240, "args": { "days": "2" } },
+    { "id": "bellum.leadsParty", "side": "server", "args": { "heroId": "$friend.value", "expect": "yes" } },
+    { "id": "bellum.leadsParty", "side": "client:1", "args": { "heroId": "$friend.value", "expect": "yes" } },
+
+    { "id": "bellum.compat", "side": "server" },
+    { "id": "bellum.compat", "side": "client:1" },
+    { "id": "game.noErrors", "side": "server", "continueOnFail": true },
+    { "id": "game.noErrors", "side": "client:1", "continueOnFail": true }
+  ]
+}

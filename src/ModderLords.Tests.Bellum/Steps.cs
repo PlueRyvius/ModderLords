@@ -52,6 +52,7 @@ public static class Steps
         HostageSteps.Register();
         SubinfeudationSteps.Register();
         MarriageSteps.Register();
+        PartySteps.Register();
     }
 
     // ---- the compat module ---------------------------------------------------------------------------------------
