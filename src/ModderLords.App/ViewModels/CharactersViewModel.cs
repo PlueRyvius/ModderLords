@@ -74,6 +74,8 @@ public partial class CharactersViewModel : ObservableObject
     private readonly HostViewModel _host;
     private readonly AdminClient _admin;
     private int _refreshQueued;
+    /// <summary>The queued refresh reads the holdings too: the one made when the server came up may have been too early.</summary>
+    private volatile bool _holdingsDue;
 
     public CharactersViewModel(HostViewModel host)
     {
@@ -125,7 +127,10 @@ public partial class CharactersViewModel : ObservableObject
 
     [ObservableProperty] private string _banReason = "";
     /// <summary>What the last action did. Kept apart from <see cref="ListStatus"/> so the refresh after a kick does not hide it.</summary>
-    [ObservableProperty] private string _headline = "Start the server to see its players. Bans can be managed at any time.";
+    [ObservableProperty] private string _headline = StartFirst;
+    private const string StartFirst = "Start the server to see its players. Bans can be managed at any time.";
+    /// <summary>What <see cref="Headline"/> says when the lists could not be read; it goes once they can.</summary>
+    private string _listProblem = StartFirst;
     [ObservableProperty] private string _listStatus = "";
 
     [ObservableProperty]
@@ -151,13 +156,14 @@ public partial class CharactersViewModel : ObservableObject
     private async Task RefreshLists(bool holdings)
     {
         // The commands live in the sync module; a server launched without it would only answer "no such command".
-        if (_host.ClientTarget is { } target && !HostViewModel.ServerCarriesSyncModule(target)) { Headline = AdminClient.NotLoaded; return; }
+        if (_host.ClientTarget is { } target && !HostViewModel.ServerCarriesSyncModule(target)) { ListProblem(AdminClient.NotLoaded); return; }
         IsBusy = true;
         try
         {
             var reply = await _admin.RequestAsync("players", [], ReplyTimeout);
-            if (!reply.Ok) { Headline = Loc.T("The server could not list its players: ") + reply.Error; return; }
+            if (!reply.Ok) { ListProblem(Loc.T("The server could not list its players: ") + reply.Error); return; }
             ShowPlayers(AdminClient.Players(reply));
+            ListProblem("");
 
             reply = await _admin.RequestAsync("companions", [], ReplyTimeout);
             if (reply.Ok) ShowCompanions(AdminCompanion.From(reply));
@@ -168,8 +174,15 @@ public partial class CharactersViewModel : ObservableObject
             if (reply.Ok) ShowHoldings(HoldingsList.From(reply));
             else HoldingStatus = Loc.T("The server could not list the holdings: ") + reply.Error;
         }
-        catch (Exception ex) { Headline = ex.Message; }
+        catch (Exception ex) { ListProblem(ex.Message); }
         finally { IsBusy = false; }
+    }
+
+    /// <summary>Says why the lists could not be read, or, with nothing to say, takes that away again. What a kick or a ban said stays.</summary>
+    private void ListProblem(string problem)
+    {
+        if (problem.Length > 0 || Headline == _listProblem) Headline = problem;
+        _listProblem = problem;
     }
 
     private bool CanEditCompanion() => Serving && SelectedCompanion is not null;
@@ -450,18 +463,21 @@ public partial class CharactersViewModel : ObservableObject
 
     private Task RefreshIfServing() => Serving ? RefreshLists(holdings: false) : Task.CompletedTask;
 
-    /// <summary>Stream-reader thread. A join or leave (the server's own players event) refreshes the list once.</summary>
+    /// <summary>Stream-reader thread. A join or leave (the server's own players event), or the commands becoming usable, refreshes the list once.</summary>
     private void OnServerLine(string line)
     {
         if (_admin.Observe(line) is not null) return;
-        if (!line.Contains(SmokeSignals.ServerEventMarker + "{\"ev\":\"players\"", StringComparison.Ordinal)) return;
+        if (AdminClient.IsReady(line)) _holdingsDue = true;
+        else if (!line.Contains(SmokeSignals.ServerEventMarker + "{\"ev\":\"players\"", StringComparison.Ordinal)) return;
         if (Interlocked.Exchange(ref _refreshQueued, 1) == 1) return;
         _ui.BeginInvoke(async () =>
         {
             // Coop registers a joining player after the connection event, so give it a moment.
             await Task.Delay(TimeSpan.FromSeconds(2));
             Interlocked.Exchange(ref _refreshQueued, 0);
-            if (CanRefresh()) await RefreshLists(holdings: false);
+            var holdings = _holdingsDue;
+            _holdingsDue = false;
+            if (CanRefresh()) await RefreshLists(holdings);
         });
     }
 
@@ -482,6 +498,7 @@ public partial class CharactersViewModel : ObservableObject
     internal void OnDisconnected()
     {
         _admin.Abandon("Disconnected from the server.");
+        ListProblem("");
         Players.Clear();
         ListStatus = CompanionStatus = HoldingStatus = Loc.T("Not connected to a server.");
     }

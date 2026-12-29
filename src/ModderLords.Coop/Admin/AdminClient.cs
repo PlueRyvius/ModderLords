@@ -79,6 +79,12 @@ public sealed class AdminClient
         return end > start ? line[start..end] : null;
     }
 
+    /// <summary>
+    /// Whether this line says the admin commands can be used now (PlayerAdmin logs it). They are registered shortly after
+    /// the server says it is serving, so a request sent between the two is refused.
+    /// </summary>
+    public static bool IsReady(string line) => line.Contains("[ModderLords.Compat] server admin commands ready", StringComparison.Ordinal);
+
     /// <summary>Fails every request still waiting: the server went away and nothing will answer them.</summary>
     public void Abandon(string why)
     {
