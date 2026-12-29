@@ -82,6 +82,10 @@ public sealed class FoundryStore
     public string UpdateLogPath(string id) => Path.Combine(ModDir(id), "update-log.json");
     public List<UpdateLogEntry> LoadUpdateLog(string id) => Read<List<UpdateLogEntry>>(UpdateLogPath(id)) ?? [];
     public void SaveUpdateLog(string id, IReadOnlyList<UpdateLogEntry> log) => Write(UpdateLogPath(id), log.Take(50).ToList());
+    /// <summary>How a mod too big for one reading is cut into parts. Written by the app only. See <see cref="Parts"/>.</summary>
+    public string PartsPath(string id) => Path.Combine(ModDir(id), "parts.json");
+    public PartsFile? LoadParts(string id) => Read<PartsFile>(PartsPath(id));
+    public void SaveParts(string id, PartsFile parts) => Write(PartsPath(id), parts);
     public string CodeDir(string id) => Path.Combine(ModDir(id), "code");
     public string ModuleDir(string id) => Path.Combine(ModDir(id), "module");
 

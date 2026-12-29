@@ -275,6 +275,28 @@ one request. For a mod over 60,000 lines (of `code`, or of source files under `m
 map instructions tell the chat to give one helper each part and merge. The chat's progress lines name the part, and
 the Summary tab shows them. A review may reuse the cut or make its own.
 
+**Built 2026-12-28.**
+
+- `Parts` (Core) counts lines over the files `Reading` counts and, over 60,000, cuts them: sibling files stay
+  together, then namespace, then folders, then the leading word of the file name, then alphabetical runs. Words
+  are joined in alphabetical order and folders are dealt out by size, towards 20,000 lines and never past 25,000.
+- 20,000 was picked from the two mods over the threshold: Bellum Civile comes to 14 parts and RBM to 11, each one
+  a helper can read through. 15,000 gave 19 and 15 parts to merge; 25,000 gave 11 and 9, with parts of up to 31,000 lines.
+- `parts.json` holds each part's files and background ids, and the shared background parts. The app writes it at
+  intake, on a new version, before every map, and on load when the source no longer matches it.
+- The map's instructions for a mod with parts: one helper each part on the chat's own model, what a helper
+  returns, what stays with the chat, and the progress line "Part 3 of 14, Court: done, 41 rows". The second pass is
+  told it may use the cut or make its own. An update names the parts only past 60,000 changed lines. A mod under
+  the threshold gets its instructions unchanged, checked byte for byte against the build before this.
+- The Summary tab's **Parts** block, with each part's latest state while a request runs.
+- Details are in `FOUNDRY.md`, under "Big mods are mapped in parts".
+
+Not built: a cut by meaning (Bellum's parts are mostly alphabetical runs of leading words, so only Court, Feudal
+and Patches are one subject each); splitting a part by its background parts (Bellum's Patches part holds 299 of
+837); keeping a folder together when its files are in two namespaces; per-file line counts in `parts.json`; a
+check that the chat used helpers or the cut at all; one request per part (step D's later version). Checked
+against copies of the four mods' source and a hand-made progress file, not with a real map of a big mod.
+
 ## D. A new session per request
 
 Andy agreed to add this on 2026-12-28. It needs no Foundry change to start, so it can come before step A.

@@ -109,6 +109,8 @@ public sealed partial class Intake(FoundryStore store, Installs installs)
             try
             {
                 store.SaveBackground(status.Id, await MakeReadableAsync(status, store.ModuleDir(status.Id), store.CodeDir(status.Id), Path.Combine(store.ModDir(status.Id), "scan.json"), hasSource, progress, ct));
+                progress?.Invoke("Counting its lines");
+                await Task.Run(() => Parts.TryEnsure(store, status, always: true), ct);   // a big mod is cut into parts; a failure here never stops the intake
                 status.Step = Step.Map;
                 status.Attention = Attention.NeedsYou;
             }

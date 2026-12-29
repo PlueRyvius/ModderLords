@@ -394,6 +394,7 @@ public static class Versions
         (mod.Version, mod.Files, mod.GameProblems, mod.CheckedGame, mod.Source) = (next.Version, next.Files, next.GameProblems, next.CheckedGame, source);
         if (!keep) mod.PreviousVersion = before;
         store.Save(mod);
+        Parts.TryEnsure(store, mod, always: true);   // the cut is of the source now in place; a failure here never undoes the version
         try { if (Directory.Exists(aside)) DeleteTree(aside); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return change;
     }

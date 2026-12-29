@@ -324,6 +324,41 @@ public sealed class ModVm(ModStatus status) : Observable
     public IReadOnlyList<string> ReadingLargest => Reading.LargestUnread(_source, Read).Select(f => $"{f.Path}  ·  {Reading.Kb(f.Size)}  ·  {Reading.HowText(f.How)}").ToList();
     public bool HasReadingLargest => ReadingLargest.Count > 0;
 
+    /// <summary>How the app cut this mod's source into parts, from parts.json. Null for a mod at or under the threshold.</summary>
+    public PartsFile? Cut { get; private set; }
+    /// <summary>The lines of the running request's progress file. Empty when nothing is running for this mod.</summary>
+    private IReadOnlyList<string> _progress = [];
+    public void SetParts(PartsFile? cut) { Cut = cut is { Parts.Count: > 0 } ? cut : null; Refresh(); }
+    public void SetProgress(IReadOnlyList<string> lines)
+    {
+        if (lines.Count == _progress.Count && (lines.Count == 0 || lines[^1] == _progress[^1])) return;
+        _progress = lines;
+        if (HasParts) Refresh();
+    }
+    public bool HasParts => Cut != null;
+    /// <summary>Above the tabs, for a mod with no table yet: its first map is the one that runs in parts.</summary>
+    public bool ShowPartsAbove => HasParts && !HasAssessment;
+    /// <summary>On the Summary tab: at the top while Claude works on the mod, so each part's state can be watched, and
+    /// under "What was read" otherwise.</summary>
+    public bool ShowPartsFirst => HasParts && Busy.Length > 0;
+    public bool ShowPartsBelow => HasParts && Busy.Length == 0;
+    /// <summary>"267,737 lines in 14 parts".</summary>
+    public string PartsLine => Cut is { } cut ? Parts.Line(cut) : "";
+    public string PartsNote => Cut is not { } cut ? "" : $"Over {Parts.Number(Parts.Threshold)} lines, so the app cut the source into parts near {Parts.Number(cut.Target)} lines, by namespace, folder and file name. A map gives one helper each part."
+        + (cut.Shared.Count > 0 ? $" {(cut.Shared.Count == 1 ? "1 background part is" : $"{cut.Shared.Count} background parts are")} in no part's files and stay with the chat that merges." : "");
+    /// <summary>Each part, with what the running request last said of it.</summary>
+    public IReadOnlyList<PartVm> PartRows
+    {
+        get
+        {
+            if (Cut is not { } cut) return [];
+            var states = Parts.States(_progress, cut.Parts);
+            var any = states.Any(s => s.State.Length > 0);
+            return states.Select(s => new PartVm($"{s.Number}", s.Part.Name,
+                $"{Parts.Number(s.Part.Lines)} lines  ·  {s.Part.Files.Count} {(s.Part.Files.Count == 1 ? "file" : "files")}", any ? s.State.Length > 0 ? s.State : "not started" : "", s.State.Length > 0)).ToList();
+        }
+    }
+
     /// <summary>What the last new version changed, from changed.json. Null for a mod that never had one taken in.</summary>
     public VersionChange? Changes { get; private set; }
     /// <summary>What each update request did to the table, from update-log.json, newest first.</summary>
@@ -381,6 +416,9 @@ public sealed class ModVm(ModStatus status) : Observable
 }
 
 public sealed record AreaVm(string Name, string Answer);
+
+/// <summary>One line of the Parts block. <paramref name="State"/> is empty unless a running request has named a part.</summary>
+public sealed record PartVm(string Number, string Name, string Size, string State, bool Named);
 
 /// <summary>One feature on the Status tab. The state and the note are the user's to set.</summary>
 public sealed class FeatureVm(Feature feature, Action changed, Func<Assessment?> read, Func<IReadOnlyList<MapRow>?> rows, Func<InGame?> tests) : Observable
@@ -863,6 +901,8 @@ public sealed class MainViewModel : Observable
         LoadUsage(vm);
         // The source files are counted by the app, so a file the chat never mentions still shows.
         vm.SetSource(Reading.Files(Reading.SourceDir(_store, status.Id)));
+        // A big mod's cut into parts. It is made here for a mod taken in before the app made one.
+        vm.SetParts(Parts.TryEnsure(_store, status));
         LoadVersions(vm);
         return vm;
     }
@@ -911,6 +951,7 @@ public sealed class MainViewModel : Observable
         catch (InvalidDataException ex) { Status = $"{mod.Title}: {ex.Message}"; }
         mod.SetTests(InGame.For(mod.Status, _history));
         mod.SetSource(Reading.Files(Reading.SourceDir(_store, mod.Status.Id)));
+        mod.SetParts(Parts.TryEnsure(_store, mod.Status));
         LoadVersions(mod);
         BuildCards();
     }
@@ -1026,6 +1067,8 @@ public sealed class MainViewModel : Observable
         try
         {
             if (!File.Exists(_store.BackgroundPath(mod.Status.Id))) await Task.Run(() => _intake.ListBackground(mod.Status));
+            // parts.json is the app's: written again before every map, and checked against the source before any other request.
+            mod.SetParts(await Task.Run(() => Parts.TryEnsure(_store, mod.Status, always: kind == RequestKind.Map)));
             if (RequestKind.KeepsStep(kind))
             {
                 // A side job: it reads the finished table and leaves the mod's step and decision alone.
@@ -1105,6 +1148,7 @@ public sealed class MainViewModel : Observable
             if (_requests.TryFinish(job.Job.Id) is { } result) { Finish(job, mod, result); continue; }
             var text = _requests.IsTaken(job.Job.Id) ? _requests.LastProgress(job.Job.Id) ?? "Claude has started" : Connected ? "Waiting its turn" : "Waiting for Claude to be connected";
             mod?.SetBusy(text);
+            mod?.SetProgress(_requests.IsTaken(job.Job.Id) ? _requests.ProgressLines(job.Job.Id) : []);
             if (job.Job.Detail != text) { job.Job.Detail = text; job.Refresh(); }
         }
     }
@@ -1115,6 +1159,7 @@ public sealed class MainViewModel : Observable
         if (mod == null) return;
         if (job.Job.Kind.Length > 0) _ = RecordUsageAsync(job, mod, result);
         mod.SetBusy("");
+        mod.SetProgress([]);
         if (job.Job.Kind == RequestKind.Board) { FinishBoard(mod, result); return; }
         if (job.Job.Kind == RequestKind.Fill) { FinishFill(mod, result); return; }
         if (job.Job.Kind == RequestKind.Tests) { FinishTests(mod, result); return; }
@@ -1326,6 +1371,7 @@ public sealed class MainViewModel : Observable
         End(job, "Cancelled", "");
         if (Mods.FirstOrDefault(m => m.Title == job.Mod) is not { } mod) return;
         mod.SetBusy("");
+        mod.SetProgress([]);
         if (RequestKind.KeepsStep(job.Job.Kind)) return;
         mod.Status.Step = Step.Map;
         mod.Status.Attention = Attention.NeedsYou;

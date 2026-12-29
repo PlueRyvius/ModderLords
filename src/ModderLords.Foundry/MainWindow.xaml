@@ -63,6 +63,33 @@
             <Setter Property="SelectionMode" Value="Single" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
+        <!-- A big mod's cut into parts, and what the running request last said of each. Its data is a mod. -->
+        <DataTemplate x:Key="PartsBlock">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="Parts" />
+                <TextBlock Text="{Binding PartsLine}" TextWrapping="Wrap" AutomationProperties.Name="How many lines and parts this mod has" />
+                <TextBlock Style="{StaticResource Muted}" Text="{Binding PartsNote}" Margin="0,2,0,4" />
+                <ItemsControl ItemsSource="{Binding PartRows}" Focusable="False" Grid.IsSharedSizeScope="True" AutomationProperties.Name="The parts of this mod">
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                        <Grid Margin="0,1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PartNumber" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PartName" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PartSize" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Muted}" Text="{Binding Number}" TextAlignment="Right" Margin="0,0,10,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="0,0,16,0" MaxWidth="420" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Muted}" Text="{Binding Size}" Margin="0,0,16,0" />
+                            <TextBlock x:Name="State" Grid.Column="3" Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Named}" Value="False"><Setter TargetName="State" Property="Foreground" Value="{DynamicResource MutedForeground}" /></DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
     </Window.Resources>
 
     <DockPanel>
@@ -236,6 +263,7 @@
                                 <Border Background="{DynamicResource DangerBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding Problems.Count, Converter={StaticResource Show}}">
                                     <StackPanel><TextBlock Text="The table isn't complete" FontWeight="Bold" /><TextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" /></StackPanel>
                                 </Border>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PartsBlock}" Focusable="False" Margin="0,0,0,8" Visibility="{Binding ShowPartsAbove, Converter={StaticResource Show}}" />
                                 <Border Background="{DynamicResource WarningBackground}" CornerRadius="3" Padding="10" Margin="0,0,0,8" Visibility="{Binding HasUnseen, Converter={StaticResource Show}}">
                                     <StackPanel>
                                         <TextBlock Text="{Binding UnseenTitle}" FontWeight="Bold" />
@@ -274,6 +302,8 @@
                                                 </StackPanel>
                                             </StackPanel>
                                         </Border>
+                                        <!-- While Claude works on the mod the parts are at the top, where their states can be watched. -->
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PartsBlock}" Focusable="False" Visibility="{Binding ShowPartsFirst, Converter={StaticResource Show}}" />
                                         <UniformGrid Rows="1" Margin="0,10">
                                             <UniformGrid.Resources>
                                                 <Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource HeaderBackground}" /><Setter Property="CornerRadius" Value="3" /><Setter Property="Padding" Value="10,6" /><Setter Property="Margin" Value="0,0,6,0" /></Style>
@@ -317,6 +347,7 @@
                                                 <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                         </StackPanel>
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PartsBlock}" Focusable="False" Visibility="{Binding ShowPartsBelow, Converter={StaticResource Show}}" />
                                         <TextBlock Style="{StaticResource Heading}" Text="AI usage" />
                                         <TextBlock Style="{StaticResource Muted}" Text="{Binding UsageNote}" TextWrapping="Wrap" Visibility="{Binding UsageNote, Converter={StaticResource Show}}" />
                                         <TextBlock Text="{Binding UsageTotal}" TextWrapping="Wrap" Visibility="{Binding UsageTotal, Converter={StaticResource Show}}" AutomationProperties.Name="Usage total for this mod" />
