@@ -79,7 +79,7 @@ public sealed class UiState
     public bool SendServerReports { get; set; } = true;
 
     /// <summary>
-    /// "Are you Cool?" at the bottom of the Thank you tab. Off by default; on shows the Host tab's Where the server runs
+    /// "Are you Cool?" at the bottom of the Thank you tab. Off by default; on shows the Host tab's Your servers and Run this profile's server on
     /// choice (a Linux server). A profile already set to a Linux server shows it either way. Per install, not per profile.
     /// </summary>
     public bool AreYouCool { get; set; }

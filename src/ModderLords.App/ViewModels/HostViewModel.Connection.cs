@@ -72,10 +72,16 @@ public partial class HostViewModel
                 ServerLink.Waiting => Loc.F("{0} stopped on {1}. Waiting for it to come back…", name, machine),
                 ServerLink.Starting => Loc.F("Starting {0}…", name),
                 ServerLink.ThisPc => Loc.F("Hosting {0} on this PC", name) + UpText(),
-                _ => _linkProblem.Length > 0 ? _linkProblem
-                    : IsRemote ? Loc.T("Not connected to a server.") : Loc.T("This profile's server is not running."),
+                _ => IdleText(),
             };
         }
+    }
+
+    private string IdleText()
+    {
+        var text = _linkProblem.Length > 0 ? _linkProblem
+            : IsRemote || HintServer is not null ? Loc.T("Not connected to a server.") : Loc.T("This profile's server is not running.");
+        return text + HintText(text);
     }
 
     private string UpText() => " · " + (!IsServing ? Loc.T("loading the world")
@@ -98,6 +104,7 @@ public partial class HostViewModel
         OnPropertyChanged(nameof(ShowConnect));
         ConnectCommand.NotifyCanExecuteChanged();
         DisconnectCommand.NotifyCanExecuteChanged();
+        OnLinkChanged();
     }
 
     /// <summary>Coop's own line when someone joins or leaves, which lists everyone who is on.</summary>

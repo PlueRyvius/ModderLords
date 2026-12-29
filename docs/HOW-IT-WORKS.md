@@ -77,15 +77,16 @@ Tick the server's mods, pick a world on **Saves**, and press **Launch server**. 
 <!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, rent a server, 24/7, always on, another machine, are you cool, cool -->
 
 First tick **Are you Cool?** at the bottom of the **Thank you** tab; until then the Host tab doesn't show it. Then, on
-the **Host** tab, press **Add Linux server…** and give its address, user and password, then pick it under **Where
-the server runs** and press **Launch server**. ModderLords sets the machine up and sends Coop and your mods. The
+the **Host** tab, press **Add Linux server…** and give its address, user and password, check that it is picked under
+**Run this profile's server on**, and press **Launch server**. ModderLords sets the machine up and sends Coop and your mods. The
 server keeps running when you close ModderLords, and players join it by address. [More](#hosting-on-a-linux-machine)
 
 ### Am I connected to my server, and how do I get back to it?
 <!-- help-keywords: connect, connected, disconnect, reconnect, manage server, not connected, switch profile, leave server, lost the connection -->
 
 In Host mode the line under the top buttons says which server you are connected to, whether it is up and how many are
-playing. A server belongs to the profile it was launched from: open that profile and ModderLords connects to it.
+playing. A server belongs to the profile it was launched from. On the **Host** tab, **Your servers** lists them: **Manage**
+opens a server's profile and connects to it.
 **Disconnect** leaves a server on a Linux machine running, and **Connect** goes back to it. [More](#hosting-on-a-linux-machine)
 
 ### Start a new world with my mods and War Sails?
@@ -513,10 +514,14 @@ the warning. It isn't checked for a server on a Linux machine, whose saves are n
 <!-- help-tab: Host -->
 <!-- help-keywords: pause, speed, time, restart, upkeep, update server, update mods, new version, warn players, cancel update, gameplay rules, presets, freeze, protect kingdoms, perks, age, aging, old age, offline, away, while you were away, summary, news, rejoin -->
 
-- **Where the server runs**: **This PC**, or a Linux machine you added with **Add Linux server…**. Saved with the
-  profile; it cannot change while the server runs. It shows only once **Are you Cool?** is ticked at the bottom of the
-  **Thank you** tab, or when the profile already runs on a Linux server.
-  [Hosting on a Linux machine](#hosting-on-a-linux-machine) says how that works.
+- **Your servers**: every server on the Linux machines you added, whether it is up and how many are playing, and a
+  server running on this PC. **Manage** opens a running server's profile and connects to it; **Open** opens a stopped
+  one's. **Refresh** looks again, which also happens every 30 seconds while the tab is open. It shows once **Are you
+  Cool?** is ticked at the bottom of the **Thank you** tab, or a Linux machine was added.
+- **Run this profile's server on**: **This PC**, or a Linux machine you added with **Add Linux server…**. It is the open
+  profile's own setting, and doesn't connect to a server that is already running. Saved with the profile; it cannot
+  change while the server runs. It shows once **Are you Cool?** is ticked, or when the profile already runs on a Linux
+  server. [Hosting on a Linux machine](#hosting-on-a-linux-machine) says how that works.
 - **Campaign time**: Pause, 1x and 2x buttons that work while the server runs. **Pause while a player is joining**
   holds the world still from the moment someone connects until they reach the map, then goes back to the speed it
   ran at.
@@ -569,7 +574,7 @@ the warning. It isn't checked for a server on a Linux machine, whose saves are n
 
 ### Hosting on a Linux machine
 <!-- help-tab: Host -->
-<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, direct ip, address, keeps running, reconnect, connect, disconnect, join port, already runs, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save, crash, restarts itself, reboot, logs -->
+<!-- help-keywords: linux, vps, remote, ssh, headless, ubuntu, debian, add linux server, where the server runs, your servers, manage, direct ip, address, keeps running, reconnect, connect, disconnect, join port, already runs, 24/7, fingerprint, ssh key, scheduled restart, mod settings, ban, save backup, copy to this pc, download save, crash, restarts itself, reboot, logs -->
 
 The server can run on a Linux machine instead of this PC: a rented VPS or a spare PC, so it stays up when your PC is
 off. It needs Ubuntu 22.04 or 24.04 or Debian 12 on a 64-bit Intel or AMD processor, and a login as root (or a user
@@ -577,13 +582,15 @@ that can use sudo without a password). Coop and your mods still have to be on th
 here.
 
 - **Showing it.** Tick **Are you Cool?** at the bottom of the **Thank you** tab. It is saved for this PC, not per
-  profile. Until then the Host tab hides **Where the server runs**, unless the profile already uses a Linux server.
+  profile. Until then the Host tab hides **Your servers** and **Run this profile's server on**, unless you already use a Linux
+  server.
 - **Adding the machine.** On the **Host** tab, press **Add Linux server…**. Give it a name, its address, the SSH port
   (usually 22), the user and the password.
   - ModderLords shows the machine's SSH key to confirm. Your provider's panel usually shows the same key. If it ever
     changes, ModderLords refuses to connect, because that is what someone in the middle would look like.
   - The password is used once, to install a key ModderLords makes for that machine, and is never saved.
-- **Using it.** Pick it under **Where the server runs**, then press **Launch server** as usual.
+- **Using it.** Pick it under **Run this profile's server on**, then press **Launch server** as usual. Adding a machine
+  picks it for the open profile.
   - Each launch first brings the machine up to date. The first time it installs a few packages and downloads
     TaleWorlds' Linux server (about 2 GB), then sends Coop and your mods. Later launches send only what changed.
   - The Console shows each step, then the server's own output, as for a server on this PC. Stop, the console,
@@ -592,13 +599,15 @@ here.
 - **Joining.** There is no Steam listing for a Linux server. Players join by address, with **Direct IP** in Coop's
   server list: the machine's address and the join port from the **Server** tab. The Server tab hides the Steam
   settings for it. If the machine has a firewall (ufw) on, the join port is opened.
-- **Connecting.** The server belongs to the profile it was launched from. Opening that profile connects to it: the
-  Console fills with the server's output from the start of its run, and Stop, Mod settings and the rest work.
+- **Connecting.** The server belongs to the profile it was launched from. **Manage**, under **Your servers** on the Host
+  tab, opens that profile and connects to it: the Console fills with the server's output from the start of its run, and
+  Stop, Mod settings and the rest work. Opening the profile any other way connects too.
   - The line under the top buttons says what you are connected to, on every tab. When it isn't connected it says why,
-    and **Connect** tries again.
+    and **Connect** tries again. When another of your servers is running it names it, with **Manage**.
   - Connecting only watches. It changes nothing on the machine or on this PC, and works without the Coop server package.
-  - Picking the machine under **Where the server runs** in another profile does not connect to the server already
-    there. It says where that other profile would run a server of its own.
+  - Picking the machine under **Run this profile's server on** in another profile says where that profile runs a server
+    of its own. When the machine already runs one of your servers, ModderLords asks whether you meant to manage that one.
+  - A server that no profile on this PC is set to run is listed while it runs, but can't be managed from this PC.
 - **Disconnecting.** **Disconnect**, opening another profile and closing ModderLords all leave the server running, and
   nobody playing notices. Only **Stop** stops it. While it is starting, stopping or restarting, ModderLords asks you to
   wait.
@@ -1011,8 +1020,8 @@ an enabled mod other than SandBox ships `ModuleData\DistanceCaches\settlements_d
 
 ### A server on a Linux machine
 
-`ModderLords.Remote` sets up and runs a profile's server on a Linux machine over SSH, from the Host tab (**Where the
-server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|logs|send|live`.
+`ModderLords.Remote` sets up and runs a profile's server on a Linux machine over SSH, from the Host tab (**Run this
+profile's server on**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|logs|send|servers|live`.
 
 - **Access.** `remote add` uses the password once, to install an SSH key that ModderLords makes. The key is kept in
   `remote\` under the profiles folder, encrypted for the Windows user. The machine's host key is trusted on first use
@@ -1050,8 +1059,13 @@ server runs**) or the CLI: `ModderLords.Cli remote add|setup|start|stop|status|l
   - When a profile is selected (including when the app opens), the app checks the unit over SSH and attaches when it
     is active. Closing the app disposes the host without stopping the server.
   - Skipped for a Linux server: the local port check and this PC's save backups.
-  - Before a launch, `RemoteServerList` reads the machine's servers with one command (state, join port, and the full
-    profile name setup writes to `profile.name`). `Conflict` refuses a join port in use and a folder that belongs to
+  - `RemoteServerList` reads a machine's servers with one command: state, join port, the full profile name setup writes to
+    `profile.name`, the Live Server mark, and from the end of the log whether it is up and how many play (the
+    dedicated server's own pulse line). It changes nothing. `remote servers` prints the same list.
+  - Your servers (`HostViewModel.Servers.cs`) reads every machine at once, in the background, when a profile opens, when
+    the connection changes, and every 30 s while the Host tab is in front. A server belongs to the profile set to run on
+    that machine whose name shortens to its folder. The connected one's line comes from the live connection instead.
+  - Before a launch, `Conflict` refuses a join port in use and a folder that belongs to
     another profile on this PC.
   - Connecting (`HostViewModel.Connection.cs`) plans with `applySideEffects: false`, and goes on without a plan when this
     PC cannot make one. `Leave` cancels `LinuxServerHost.Exited`, so the launch flow ends without recording a stop, a

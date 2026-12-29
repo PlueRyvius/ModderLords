@@ -17,6 +17,7 @@ internal static class RemoteCommands
         "          remote add NAME --host H [--port 22] [--user root] [--identity KEYFILE] [--yes]   (asks for the password once, installs ModderLords' SSH key)\n" +
         "          remote setup NAME --profile P [--accept-eula] [--skip-provision]   (Coop server for a profile on a Linux machine)\n" +
         "          remote start|stop|status NAME --profile P | remote logs NAME --profile P [--follow] | remote send NAME --profile P --command TEXT\n" +
+        "          remote servers [NAME]   (what is on that machine, or on every machine added here)\n" +
         "          remote live NAME --profile P --server ID --revision N [--notice TEXT] [--new-key] [--endpoint URL] | --off   (a Live Server: the machine sends its own reports and crash logs)";
 
     public static async Task<int> RunAsync(string[] args, Dictionary<string, string> opts)
@@ -24,6 +25,7 @@ internal static class RemoteCommands
         var words = Positionals(args);
         var action = words.ElementAtOrDefault(0);
         var name = words.ElementAtOrDefault(1) ?? opts.GetValueOrDefault("name");
+        if (action == "servers") return Servers(name);
         if (action is null || name is null) { Console.Error.WriteLine("commands:\n" + Usage); return 2; }
         try
         {
@@ -156,6 +158,24 @@ internal static class RemoteCommands
         setup.SetLive(layout, new ModderLords.Core.Reports.LiveServerMark(server, revision), key, endpoint, opts.GetValueOrDefault("notice"));
         Console.WriteLine($"[remote] Live Server {server}, revision {revision}: the machine reports each run, sends the logs after a crash, and says every 2 minutes whether the server is up");
         return 0;
+    }
+
+    private static int Servers(string? name)
+    {
+        var hosts = name is null ? RemoteHosts.All() : RemoteHosts.Find(name) is { } one ? [one] : [];
+        if (hosts.Count == 0) return Fail(name is null ? "no Linux machine was added on this PC" : $"no remote host named {name}");
+        var failed = 0;
+        foreach (var host in hosts)
+        {
+            Console.WriteLine($"{host.Name} ({host.Describe()})");
+            try
+            {
+                foreach (var s in RemoteServerList.Read(host))
+                    Console.WriteLine($"  {s.Name,-32} {(s.Serving ? "up" + (s.Players is { } n ? $", {n} playing" : "") : s.Running ? "starting" : "stopped"),-18} port {s.JoinPort?.ToString() ?? "?"}{(s.Live ? "  Live Server" : "")}");
+            }
+            catch (Exception ex) { Console.WriteLine("  could not be reached: " + ex.Message); failed = 1; }
+        }
+        return failed;
     }
 
     private static int Status(LinuxServerSetup setup, RemoteLayout layout, RemoteShell shell)

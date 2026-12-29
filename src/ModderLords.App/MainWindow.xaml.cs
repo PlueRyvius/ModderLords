@@ -88,6 +88,9 @@ public partial class MainWindow : Window
         AttachHost();
         UpdateModeButton();
         RestoreSelectedTab();
+        var servers = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        servers.Tick += (_, _) => RefreshServersInView();
+        servers.Start();
     }
 
     private MainViewModel ViewModel => (MainViewModel)DataContext;
@@ -426,7 +429,15 @@ public partial class MainWindow : Window
         if (header == Loc.T("Live Servers")) _ = ViewModel.Live.Refresh();
         // Mods may have been ticked since: a mod's co-op compat module gets a row there.
         if (header == Loc.T("Server")) ViewModel.Host?.RefreshCompatChoices();
+        if (header == Loc.T("Host")) RefreshServersInView();
         UiStateStore.Save(_ui);
+    }
+
+    /// <summary>Your servers on the Host tab, read again while somebody is looking at it: when the tab opens, then every 30 seconds.</summary>
+    private void RefreshServersInView()
+    {
+        if (WindowState != WindowState.Minimized && ViewModel.Host is { ShowYourServers: true } host && Tabs.SelectedItem is TabItem { Header: string header } && header == Loc.T("Host"))
+            _ = host.RefreshServers();
     }
 
     // ---- theme -----------------------------------------------------------------------------------------

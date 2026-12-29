@@ -1,6 +1,6 @@
 # Your servers
 
-Status: **agreed 2026-12-28; part 1 of the build order is built.** Written 2026-12-28 after the maintainer tried to manage the first Live Server (Lab Rat 1,
+Status: **agreed 2026-12-28; both parts of the build order are built.** Written 2026-12-28 after the maintainer tried to manage the first Live Server (Lab Rat 1,
 on a Linux machine) from the app and could not tell how to connect to it.
 
 ## The problem
@@ -73,6 +73,8 @@ When nothing is connected but a server is running on one of your machines, the l
   > potato is already running **Lab Rat 1**. What do you want to do?
   > **Manage Lab Rat 1** · **Run !Modular there too** · **Cancel**
 
+  Only servers this PC can manage are asked about; the launch check covers the rest.
+
   Manage puts the choice back as it was, then opens the other profile. Adding a new machine asks the same.
 
 ### Launch server
@@ -86,7 +88,7 @@ Before a launch on a Linux machine sends anything, it stops with a reason when:
 ## How it works underneath
 
 **Reading a machine's servers.** One SSH command per machine returns, for each folder in `/opt/modderlords/servers`
-(not `.old` or `.new`): the unit's state, start time, join port, profile name, Live Server mark, and the last
+(not `.old` or `.new`): the unit's state, join port, profile name, Live Server mark, and the last
 state and player count from its log. The log is read from the end, with a limit, so a large one costs little.
 
 - New `RemoteServerList` in `ModderLords.Remote`, with the parsing apart from the SSH so it can be tested.

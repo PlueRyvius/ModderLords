@@ -251,7 +251,7 @@ about the players' game, which is the copy the host is handing out.
 - **Coop's terms**: Coop's server will not start until its host accepts Coop's EULA and licence. ModderLords shows
   both in full in a window of their own and starts the server once you agree; it never accepts them for you.
 - **Safety**: a server on this PC is tied to the launcher, so it can never linger headless if the launcher closes; errors
-  are logged instead of crashing the app. A server on a Linux machine (Host tab, **Where the server runs**) is meant to
+  are logged instead of crashing the app. A server on a Linux machine (Host tab, **Run this profile's server on**) is meant to
   keep running, and the launcher reconnects to it.
 - **Server guards** (the bundled `DedicatedServer.ModderLordsCompat` module): single-player mods that open inquiries or
   screens on the headless server get their pop-ups answered and their screen pushes swallowed instead of crashing.
@@ -652,7 +652,9 @@ Under **Advanced** there is one more:
 
 How the server runs once it is up. Everything here is saved with the profile.
 
-- **Where the server runs**: **This PC**, or a Linux machine (a VPS or a spare PC on Ubuntu 22.04/24.04 or Debian 12)
+- **Your servers**: every server on the Linux machines you added and one running on this PC, whether it is up and how many
+  are playing. **Manage** opens a running server's profile and connects to it, without changing or restarting anything.
+- **Run this profile's server on**: **This PC**, or a Linux machine (a VPS or a spare PC on Ubuntu 22.04/24.04 or Debian 12)
   added with **Add Linux server…**. It shows once **Are you Cool?** is ticked at the bottom of the **Thank you** tab.
   The password is used once, to install ModderLords' own SSH key, and never saved.
   Each launch brings the machine up to date (TaleWorlds' Linux server, Coop and your mods; only what changed is sent).

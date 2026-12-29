@@ -200,6 +200,7 @@ public partial class HostViewModel : ObservableObject
         RefreshServerLocations();
         RefreshCompatChoices();
         _ = Connect();
+        _ = RefreshServers();
         LiveSettings.Log ??= s => Application.Current.Dispatcher.BeginInvoke(() => AddLine(LogCategory.Tool, "[ModderLords] " + s));
         try { LiveSettings.OnProfileSelected(Profile.Name); }
         catch (Exception ex) { Messages.Add("mod settings: " + ex.Message); }
@@ -1010,7 +1011,7 @@ public partial class HostViewModel : ObservableObject
         var autoCreateWorld = false;
         try
         {
-            // A Linux server (Where the server runs, on the Host tab). One that is already running is reconnected to,
+            // A Linux server (Run this profile's server on, on the Host tab). One that is already running is reconnected to,
             // never set up again: setting up stops the running server first.
             var remote = RemoteHostOf(launchProfile);
             await _leftCleanup;
@@ -2389,7 +2390,7 @@ public partial class HostViewModel : ObservableObject
 
     // ---- where the server runs ---------------------------------------------------------------------------
 
-    /// <summary>One choice under Where the server runs: <see cref="Value"/> is "" for this PC, or a Linux machine's name.</summary>
+    /// <summary>One choice under Run this profile's server on: <see cref="Value"/> is "" for this PC, or a Linux machine's name.</summary>
     public sealed record ServerLocation(string Label, string Value);
 
     public ObservableCollection<ServerLocation> ServerLocations { get; } = new();
@@ -2403,24 +2404,32 @@ public partial class HostViewModel : ObservableObject
         {
             // Emptying the list makes the box report "nothing chosen", which is not the host picking This PC.
             if (_refreshingLocations) return;
-            var next = string.IsNullOrEmpty(value) ? null : value;
-            if (next == Profile.Server.RemoteHost) return;
-            Profile.Server.RemoteHost = next;
-            // What was last said is about the machine picked before.
-            if (!IsRunning) { _look++; _lookingAt = _waitingFor = null; _linkProblem = ""; }
-            Main.IsDirty = true;
-            RaiseServerLocation();
-            // The saves' versions are this PC's or the machine's, by where the server runs.
-            try { RefreshSaves(LaunchSession.ResolvePaths(Profile)); }
-            catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] could not list the saves: " + ex.Message); }
+            var (before, wasDirty) = (Profile.Server.RemoteHost, Main.IsDirty);
+            if (SetServerLocation(value)) _ = CheckPickedMachine(before, wasDirty);
         }
+    }
+
+    /// <summary>Changes the profile's choice without asking anything. False when it already was that.</summary>
+    private bool SetServerLocation(string? value)
+    {
+        var next = string.IsNullOrEmpty(value) ? null : value;
+        if (next == Profile.Server.RemoteHost) return false;
+        Profile.Server.RemoteHost = next;
+        // What was last said is about the machine picked before.
+        if (!IsRunning) { _look++; _lookingAt = _waitingFor = null; _linkProblem = ""; }
+        Main.IsDirty = true;
+        RaiseServerLocation();
+        // The saves' versions are this PC's or the machine's, by where the server runs.
+        try { RefreshSaves(LaunchSession.ResolvePaths(Profile)); }
+        catch (Exception ex) { AddLine(LogCategory.Tool, "[ModderLords] could not list the saves: " + ex.Message); }
+        return true;
     }
 
     /// <summary>The profile's server runs on a Linux machine: the Server tab hides what only a Windows server has.</summary>
     public bool IsRemote => !string.IsNullOrEmpty(Profile.Server.RemoteHost);
 
     /// <summary>
-    /// Show Where the server runs: only once "Are you Cool?" is ticked on the Thank you tab, or when the profile already
+    /// Show Run this profile's server on: only once "Are you Cool?" is ticked on the Thank you tab, or when the profile already
     /// runs on a Linux server (so it can be switched back to This PC).
     /// </summary>
     public bool ShowServerLocation
@@ -2459,8 +2468,13 @@ public partial class HostViewModel : ObservableObject
         }
     }
 
+    /// <summary>Whose setting it is: the open profile's, not that of a server which is already running somewhere.</summary>
+    public string ServerLocationNote => Loc.F("For the open profile, {0}: where its server runs from the next launch. It does not connect to another server. Saved with the profile (Save, or Launch); it cannot change while the server is running.", Profile.Name);
+
     internal void RaiseServerLocation()
     {
+        OnPropertyChanged(nameof(ServerLocationNote));
+        OnPropertyChanged(nameof(ShowYourServers));
         OnPropertyChanged(nameof(ServerLocationValue));
         OnPropertyChanged(nameof(IsRemote));
         OnPropertyChanged(nameof(RemoteNote));
@@ -2496,6 +2510,8 @@ public partial class HostViewModel : ObservableObject
         var window = new AddLinuxServerWindow { Owner = Application.Current.MainWindow };
         if (window.ShowDialog() != true || window.Added is not { } host) return;
         RefreshServerLocations();
+        _machines.Remove(host.Name);   // one added again may be at another address
+        _ = RefreshServers();
         if (!IsRunning) ServerLocationValue = host.Name;
         AddLine(LogCategory.Tool, $"[ModderLords] added the Linux machine {host.Name} ({host.Describe()})");
     }

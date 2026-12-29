@@ -49,6 +49,11 @@ public class ServerConnectionTests
         public readonly FakeMachine Machine = new();
         public readonly MainViewModel Main;
         public readonly List<RemoteServer> Servers = [];
+        public readonly List<IReadOnlyList<string>> Asked = [];
+        public MachineChoice Answer = new(null, Keep: true);
+        /// <summary>This test's machine only: others may be left in the shared list of machines.</summary>
+        public ServerRow Row(string name) => Assert.Single(Host.YourServers, r => r.Machine == Box && r.Name == name);
+        public bool Lists(string name) => Host.YourServers.Any(r => r.Machine == Box && r.Name == name);
         public string Remote => "Remote " + Tag;
         public string Local => "Local " + Tag;
         public string Box => "box-" + Tag;
@@ -64,8 +69,6 @@ public class ServerConnectionTests
                 Directory.CreateDirectory(Path.Combine(Root, "Modules", id));
                 File.WriteAllText(Path.Combine(Root, "Modules", id, "SubModule.xml"), $"<Module><Name value='{id}'/><Id value='{id}'/><Version value='v1.0.0'/><SubModules/></Module>");
             }
-            // Port 9 on this PC: the settings mirror, which these tests do not look at, fails at once.
-            RemoteHosts.Save(new RemoteHost(Box, "127.0.0.1", 9, "root", "fingerprint"));
             foreach (var (name, box) in new[] { (Remote, Box), (Local, null) })
             {
                 var p = new Profile { Name = name, GameRoot = Root, DedicatedServerRoot = Path.Combine(Root, "no-server") };
@@ -74,9 +77,16 @@ public class ServerConnectionTests
             }
             Servers.Add(new RemoteServer(RemoteHosts.Slug(Remote), Remote, true, 4200));
             Main = new MainViewModel(false) { Profile = ProfileStore.Load(Local)! };
+            // The machine is added after the stand-ins below: Host mode looks at every machine at once, and one another test
+            // left behind would be looked for on the network.
+            Directory.CreateDirectory(RemoteHosts.Dir);
+            File.Delete(Path.Combine(RemoteHosts.Dir, "hosts.json"));
             Main.Mode = AppMode.Host;
             Host.ReadServers = _ => Servers;
             Host.CreateRemoteControl = (_, _) => Machine;
+            Host.AskAboutMachine = (_, _, others) => { Asked.Add(others); return Answer; };
+            // Port 9 on this PC: the settings mirror, which these tests do not look at, fails at once.
+            RemoteHosts.Save(new RemoteHost(Box, "127.0.0.1", 9, "root", "fingerprint"));
         }
 
         public void Dispose()
@@ -107,7 +117,7 @@ public class ServerConnectionTests
         Assert.Equal(s.Local, s.Main.Profile.Name);
         Assert.False(s.Host.IsRunning);
         Until(() => !s.Host.IsLaunching);
-        Assert.Equal("This profile's server is not running.", s.Host.LinkText);
+        Until(() => s.Host.LinkText == $"Not connected to a server. {s.Remote} is running on {s.Box}.");
         Assert.True(s.Host.LaunchCommand.CanExecute(null));
 
         // And back, without a pause: the run it left must not get in the way of the new connection.
@@ -217,6 +227,158 @@ public class ServerConnectionTests
             Assert.Equal(s.Box, (box.SelectedItem as HostViewModel.ServerLocation)?.Value);
         }
         Assert.Equal(s.Box, s.Main.Profile.Server.RemoteHost);
+    });
+
+    [Fact]
+    public void Your_servers_lists_what_can_be_managed_opened_or_only_seen() => Sta(() =>
+    {
+        using var s = new Setup();
+        s.Servers[0] = s.Servers[0] with { Serving = true, Players = 2, Live = true };
+        s.Servers.Add(new RemoteServer("old-test", null, true, 4300));
+        s.Servers.Add(new RemoteServer("left-over", null, false, 4200));
+        s.Host.RefreshServersCommand.Execute(null);
+        Until(() => s.Lists("old-test") && !s.Host.IsReadingServers);
+
+        var lab = s.Row(s.Remote);
+        Assert.Equal((true, false, true, "Up · 2 players"), (lab.CanManage, lab.CanOpen, lab.IsLive, lab.Status));
+        var old = s.Row("old-test");
+        Assert.False(old.CanManage || old.CanOpen || old.CanDisconnect);
+        Assert.Contains("No profile on this PC", old.Tip);
+        Assert.False(s.Lists("left-over"));   // stopped, and nobody here to open it for
+
+        // Stopped, it can still be opened.
+        s.Servers[0] = s.Servers[0] with { Running = false, Serving = false, Players = null };
+        s.Host.RefreshServersCommand.Execute(null);
+        Until(() => s.Row(s.Remote).CanOpen);
+        Assert.Equal("Stopped", s.Row(s.Remote).Status);
+
+        s.Host.ReadServers = _ => throw new IOException("no route to host");
+        s.Host.RefreshServersCommand.Execute(null);
+        Until(() => s.Lists(s.Box));
+        Assert.Equal((true, "no route to host"), (s.Row(s.Box).IsProblem, s.Row(s.Box).Tip));
+        Assert.Equal(0, s.Machine.Changes);
+    });
+
+    [Fact]
+    public void Manage_opens_the_servers_profile_and_connects_and_the_list_says_so() => Sta(() =>
+    {
+        using var s = new Setup();
+        s.Host.RefreshServersCommand.Execute(null);
+        Until(() => s.Lists(s.Remote));
+        s.Host.ManageServerCommand.Execute(s.Row(s.Remote));
+        Until(() => s.Host.IsServing);
+        Assert.Equal(s.Remote, s.Main.Profile.Name);
+        Until(() => s.Row(s.Remote) is { IsConnected: true, CanDisconnect: true, CanManage: false, Status: "Up · 2 players" });
+
+        s.Host.DisconnectCommand.Execute(null);
+        Until(() => !s.Host.IsLaunching && s.Row(s.Remote).CanManage);
+        s.Host.ManageServerCommand.Execute(s.Row(s.Remote));   // its profile is already open
+        Until(() => s.Host.IsServing);
+        Assert.False(s.Main.IsDirty);
+        Assert.Equal(0, s.Machine.Changes);
+    });
+
+    [Fact]
+    public void A_machine_that_is_off_holds_up_neither_the_others_nor_the_question() => Sta(() =>
+    {
+        using var s = new Setup();
+        using var off = new ManualResetEventSlim();
+        var looks = 0;
+        RemoteHosts.Save(new RemoteHost("off-" + s.Tag, "127.0.0.1", 9, "root", "fingerprint"));
+        s.Host.ReadServers = h => { if (h.Name == s.Box) { Interlocked.Increment(ref looks); return s.Servers; } off.Wait(TimeSpan.FromSeconds(30)); throw new IOException("timed out"); };
+        s.Host.RefreshServersCommand.Execute(null);
+        Until(() => s.Lists(s.Remote));
+        s.Host.RefreshServersCommand.Execute(null);   // and again while the other is still being tried
+        Until(() => Volatile.Read(ref looks) == 2);
+        s.Answer = new MachineChoice(null, Keep: false);
+        s.Host.ServerLocationValue = s.Box;
+        Until(() => s.Asked.Count == 1);
+        Assert.True(s.Host.IsReadingServers);
+        off.Set();
+        Until(() => !s.Host.IsReadingServers);
+        Assert.Contains(s.Host.YourServers, r => r.IsProblem && r.Machine == "off-" + s.Tag);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Picking_a_machine_that_runs_another_server_offers_to_manage_that_one(bool listed) => Sta(() =>
+    {
+        using var s = new Setup();
+        s.Answer = new MachineChoice(s.Remote, Keep: false);
+        if (listed) { s.Host.RefreshServersCommand.Execute(null); Until(() => s.Lists(s.Remote) && !s.Host.IsReadingServers); }
+        else s.Main.IsDirty = false;
+        // Not read before: the choice counts as an edit by then, and the question about unsaved changes is not for a test.
+        s.Host.ServerLocationValue = s.Box;
+        if (!listed) s.Answer = new MachineChoice(null, Keep: false);
+        Until(() => s.Asked.Count == 1);
+        Assert.Equal([s.Remote], s.Asked[0]);
+        if (listed)
+        {
+            Until(() => s.Host.IsServing);
+            Assert.Equal(s.Remote, s.Main.Profile.Name);
+            Assert.False(s.Main.IsDirty);
+        }
+        else Until(() => s.Main.Profile.Server.RemoteHost is null);
+        Assert.Null(ProfileStore.Load(s.Local)!.Server.RemoteHost);
+        Assert.Equal(0, s.Machine.Changes);
+    });
+
+    [Fact]
+    public void Running_another_server_there_too_keeps_the_choice_and_cancel_puts_it_back() => Sta(() =>
+    {
+        using var s = new Setup();
+        s.Host.RefreshServersCommand.Execute(null);
+        Until(() => s.Lists(s.Remote) && !s.Host.IsReadingServers);
+        s.Host.ServerLocationValue = s.Box;
+        Until(() => s.Asked.Count == 1);
+        For(TimeSpan.FromMilliseconds(100));
+        Assert.Equal((s.Box, true), (s.Main.Profile.Server.RemoteHost, s.Main.IsDirty));
+
+        s.Host.ServerLocationValue = "";
+        s.Main.IsDirty = false;
+        s.Answer = new MachineChoice(null, Keep: false);
+        s.Host.ServerLocationValue = s.Box;
+        Until(() => s.Asked.Count == 2 && s.Main.Profile.Server.RemoteHost is null);
+        Assert.Equal("", s.Host.ServerLocationValue);
+        Assert.False(s.Main.IsDirty);
+        Assert.Equal(s.Local, s.Main.Profile.Name);
+
+        // Nothing else runs there: nothing to ask.
+        s.Servers.Clear();
+        s.Host.RefreshServersCommand.Execute(null);
+        Until(() => !s.Lists(s.Remote) && !s.Host.IsReadingServers);
+        s.Host.ServerLocationValue = s.Box;
+        For(TimeSpan.FromMilliseconds(200));
+        Assert.Equal(2, s.Asked.Count);
+    });
+
+    [Fact]
+    public void The_line_points_at_a_running_server_of_another_profile() => Sta(() =>
+    {
+        using var s = new Setup();
+        s.Host.RefreshServersCommand.Execute(null);
+        Until(() => s.Lists(s.Remote));
+        Assert.Equal($"Not connected to a server. {s.Remote} is running on {s.Box}.", s.Host.LinkText);
+        Assert.True(s.Host.ShowManageHint);
+        s.Host.ManageServerCommand.Execute(s.Host.HintServer);
+        Until(() => s.Host.IsServing);
+        Assert.False(s.Host.ShowManageHint);
+        s.Host.DisconnectCommand.Execute(null);
+        Until(() => !s.Host.IsLaunching);
+        Assert.False(s.Host.ShowManageHint);   // its own server: that is what Connect is for
+        Assert.True(s.Host.ShowConnect);
+    });
+
+    [Fact]
+    public void The_question_has_a_button_for_every_server() => Sta(() =>
+    {
+        var window = new MachineInUseWindow("potato", "!Modular", ["Lab_Rat 1", "Winter"]);
+        var manage = ((System.Windows.Controls.StackPanel)window.FindName("ManageButtons")).Children.OfType<System.Windows.Controls.Button>().ToList();
+        Assert.Equal(["Manage Lab_Rat 1", "Manage Winter"], manage.Select(b => ((System.Windows.Controls.TextBlock)b.Content).Text));
+        Assert.Equal(new MachineChoice(null, false), window.Choice);
+        manage[1].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(new MachineChoice("Winter", false), window.Choice);
     });
 
     [Theory]

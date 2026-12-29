@@ -6,7 +6,10 @@ namespace ModderLords.Remote;
 /// A server set up on a Linux machine. <paramref name="ProfileName"/> is null for one set up before the machine kept
 /// it. <paramref name="Running"/> is also true while it starts, stops, or waits to start again after a crash.
 /// </summary>
-public sealed record RemoteServer(string Slug, string? ProfileName, bool Running, int? JoinPort)
+/// <param name="Serving">The world is loaded and players can join.</param>
+/// <param name="Players">How many were on when the server last said so; null before it has.</param>
+/// <param name="Live">It is one of ModderLords' Live Servers (docs/LIVE-SERVERS.md).</param>
+public sealed record RemoteServer(string Slug, string? ProfileName, bool Running, int? JoinPort, bool Serving = false, int? Players = null, bool Live = false)
 {
     /// <summary>What to call it: its profile's name, or the short one its folder has.</summary>
     public string Name => ProfileName ?? Slug;
@@ -20,13 +23,19 @@ public sealed record ServerConflict(RemoteServer Other, bool SameFolder, int Fre
 /// <summary>The servers on a Linux machine, read with one command. Only reads: nothing there is started or changed.</summary>
 public static class RemoteServerList
 {
-    /// <summary>A block of lines per server folder. assemble.sh's .old and .new folders are not servers.</summary>
+    /// <summary>
+    /// A block of lines per server folder. assemble.sh's .old and .new folders are not servers. LAST is the newest sign of
+    /// life in this run's log: Coop's line once the world is up, or the pulse it writes every few seconds, which has the
+    /// number of players. Only the end of the log is read, as it can be large.
+    /// </summary>
     internal static readonly string Command =
         $"for d in {RemoteLayout.Root}/servers/*/; do n=$(basename \"$d\"); case \"$n\" in *.old|*.new|'*') continue;; esac; " +
         "v=/var/lib/modderlords/$n; echo \"SERVER $n\"; " +
         "echo \"STATE $(systemctl show -p ActiveState --value \"modderlords-coop@$n.service\")\"; " +
         "echo \"NAME $(head -n 1 \"$v/profile.name\" 2>/dev/null)\"; " +
-        "echo \"PORT $(sed -n 's/^ *\"port\" *: *\\([0-9][0-9]*\\).*/\\1/p' \"$v/server-config.json\" 2>/dev/null | head -n 1)\"; done";
+        "echo \"PORT $(sed -n 's/^ *\"port\" *: *\\([0-9][0-9]*\\).*/\\1/p' \"$v/server-config.json\" 2>/dev/null | head -n 1)\"; " +
+        "[ -f \"$v/live-server.json\" ] && echo LIVE yes; " +
+        "echo \"LAST $(tail -c 200000 \"$v/server.log\" 2>/dev/null | grep -aoE 'SERVING|pulse: .* players=[0-9]+' | tail -n 1 | sed 's/.* players=/players=/')\"; done";
 
     public static IReadOnlyList<RemoteServer> Read(RemoteShell shell)
     {
@@ -44,17 +53,26 @@ public static class RemoteServerList
     internal static IReadOnlyList<RemoteServer> Parse(string output)
     {
         var list = new List<RemoteServer>();
+        var active = false;
         foreach (var raw in output.Split('\n'))
         {
             var parts = raw.Trim().Split(' ', 2);
             var value = parts.Length == 2 ? parts[1].Trim() : "";
             if (parts[0] == "SERVER") { if (value.Length > 0) list.Add(new RemoteServer(value, null, false, null)); continue; }
             if (list.Count == 0) continue;
+            if (parts[0] == "STATE") active = value == "active";
             list[^1] = parts[0] switch
             {
                 "STATE" => list[^1] with { Running = value is not ("" or "inactive" or "failed") },
                 "NAME" => list[^1] with { ProfileName = value.Length > 0 ? value : null },
                 "PORT" => list[^1] with { JoinPort = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var port) ? port : null },
+                "LIVE" => list[^1] with { Live = true },
+                // The log of a stopped or crashed server still ends with these.
+                "LAST" when active && value.Length > 0 => list[^1] with
+                {
+                    Serving = true,
+                    Players = value.StartsWith("players=", StringComparison.Ordinal) && int.TryParse(value["players=".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null,
+                },
                 _ => list[^1],
             };
         }
