@@ -1570,7 +1570,10 @@ suite's steps on each side (give an item, enter a town, use the stash, compare b
   sheet of stills, go in the run folder's evidence (the `video` module).
 
 Each run leaves a report, evidence and each side's logs in a run folder; the newest 50 are kept, and a crash dump
-for a week. Test mode is off unless the launch switches
+for a week. Each suite's result is also added to a results history (`tests\history.jsonl`, `Core/Testing/TestHistory.cs`),
+one line per suite with its module, the game and Coop versions and the version of each mod it requires. That file is
+never pruned, and its folder can be a share several PCs write to (`test --history-dir`, or
+`MODDERLORDS_TEST_HISTORY_DIR`). Test mode is off unless the launch switches
 it on. [INGAME-TEST-HARNESS.md](INGAME-TEST-HARNESS.md) has the details.
 
 ## Crash and desync reports

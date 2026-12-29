@@ -187,6 +187,13 @@ Add one history file, appended per suite run: module-qualified suite name, pass 
 versions, and the id and version of each mod the module requires. Say whether a failed `end` check fails the suites
 of that run. The file's folder is a setting, so it can sit on a share both PCs see (decision 3).
 
+**Built 2026-12-28.** `history.jsonl`, one line per suite and launch; the format is in
+`docs/INGAME-TEST-HARNESS.md` ("Results history"). The folder is `test --history-dir DIR`, else
+`MODDERLORDS_TEST_HISTORY_DIR`, else the tests folder. A failed `end` check changes no suite's result and marks every
+line of its launch `endFailed`; `launchFailed` does the same for a failure that is the launcher's own. Step 3 reads it
+with `TestHistory.Read(folder)` and `TestHistory.Latest(entries)` (ModderLords.Core), and counts a suite as passed
+only by `TestHistoryEntry.Passed`. Nothing in the Foundry reads it yet.
+
 ## 3. Link rows to in-game tests
 
 **Change.**
