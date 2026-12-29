@@ -86,6 +86,8 @@ public sealed class SyncSubModule : MBSubModuleBase
         catch (Exception ex) { Log.Warn("live settings init failed: " + ex.GetBaseException().Message); }
         try { JoinRefusalNotice.Arm(); }
         catch (Exception ex) { Log.Warn("join refusal note failed to arm: " + ex.GetBaseException().Message); }
+        try { JoinOnLaunch.Init(); }
+        catch (Exception ex) { Log.Warn("join on launch failed to set up: " + ex.GetBaseException().Message); }
         try { ModderLords.Testing.TestHost.Init(); }
         catch (Exception ex) { Log.Warn("test run setup failed: " + ex.GetBaseException().Message); }
     }
@@ -103,6 +105,9 @@ public sealed class SyncSubModule : MBSubModuleBase
         base.OnApplicationTick(dt);
         // Inert unless the launcher started this game for a test run (ModderLords.Testing.TestHost).
         ModderLords.Testing.TestHost.Tick();
+        // Inert unless the launcher named a server to join.
+        try { JoinOnLaunch.Tick(dt); }
+        catch (Exception ex) { Log.Warn("join on launch failed: " + ex.GetBaseException().Message); }
         _sinceTick += dt;
         _sinceVerify += dt;
         _sinceRelay += dt;
@@ -160,6 +165,7 @@ public sealed class SyncSubModule : MBSubModuleBase
             _adapterRelayTick = bridge?.GetMethod("RelayTick", BindingFlags.Public | BindingFlags.Static);
             _adapterVerify = bridge?.GetMethod("VerificationSummary", BindingFlags.Public | BindingFlags.Static);
             _adapterTraceFlush = bridge?.GetMethod("TraceFlush", BindingFlags.Public | BindingFlags.Static);
+            JoinOnLaunch.Ready(bridge?.GetMethod("Join", BindingFlags.Public | BindingFlags.Static));
             _beforeCampaign = bridge?.GetMethod("BeforeCampaign", BindingFlags.Public | BindingFlags.Static);
             bridge?.GetMethod("InitializeOperations", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, null);
             // Before any campaign loads: a stored menu is reopened the moment a save finishes loading.

@@ -70,6 +70,18 @@ public sealed class LiveServersTests : IDisposable
         return main.Live;
     }
 
+    [Theory]
+    [InlineData("v0.1.71", "Join", false)]
+    [InlineData("v0.1.70", "Start the game", true)]
+    public void The_button_says_Join_when_starting_the_game_joins(string compat, string button, bool byHand)
+    {
+        List(1, ("Coop", "v0.1.9"), ("ModderLords.Compat", compat));
+        var server = LiveServers.Current.Single();
+        var row = new LiveServerRow(server, new LiveServerCheck(server, [], new Profile { VerifiedId = server.Id }, false), true);
+        Assert.Equal((button, !byHand), (row.StartText, row.JoinsByItself));
+        Assert.Equal(byHand, LiveServersViewModel.HowToJoin(server).Contains("play.example.org:7210"));
+    }
+
     [Fact]
     public void Getting_ready_fetches_what_is_missing_and_opens_a_profile_of_its_own() => Sta(async () =>
     {

@@ -87,16 +87,16 @@
                                     <Button Content="{Binding GetReadyText}" Command="{Binding DataContext.GetReadyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                             FontWeight="Bold" Background="{DynamicResource SuccessBackground}" Padding="12,3" Margin="0,0,8,0"
                                             Visibility="{Binding CanGetReady, Converter={StaticResource BoolToVis}}" />
-                                    <Button Content="{l:T 'Start the game'}" Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                    <Button Content="{Binding StartText}" Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                             FontWeight="Bold" Background="{DynamicResource SuccessBackground}" Padding="12,3" Margin="0,0,8,0"
-                                            ToolTip="{l:T 'Opens this server\&#x27;s profile and starts Bannerlord with it.'}"
+                                            ToolTip="{Binding StartToolTip}"
                                             Visibility="{Binding CanStart, Converter={StaticResource BoolToVis}}" />
                                     <TextBox Text="{Binding Address, Mode=OneTime}" IsReadOnly="True" MinWidth="170" VerticalContentAlignment="Center" Margin="0,0,4,0"
                                              AutomationProperties.Name="{l:T 'Address'}" />
                                     <Button Content="{l:T 'Copy address'}" Command="{Binding DataContext.CopyAddressCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Padding="8,3" />
                                 </WrapPanel>
                                 <TextBlock Text="{l:T 'To join: start the game, choose Join Co-op Sandbox, then Direct IP, and enter the address.'}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                           Visibility="{Binding CanStart, Converter={StaticResource BoolToVis}}" />
+                                           Visibility="{Binding ShowHowToJoin, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedForeground}" Margin="0,8,0,0"
                                            Text="{l:T 'This is a test server. By joining, you agree that its logs, player names included, are sent to ModderLords.'}" />
 

@@ -15,6 +15,9 @@ public static class Bridge
         var guards = LoadMenuGuard.Install();
         return CharacterTakeoverHook.Install() is { } takeover ? guards + "; " + takeover : guards;
     }
+    /// <summary>Joins a server, as Coop's own Direct IP button does: the same message, with no password.</summary>
+    public static void Join(System.Net.IPAddress address, int port) =>
+        global::Common.Messaging.MessageBroker.Instance.Publish(null, new global::GameInterface.Services.UI.Messages.AttemptJoin(address, port));
     /// <summary>Test runs only (the submodule calls it for client:2 and later): this game joins as a player of its own.</summary>
     public static string InstallTestPlayerId(int slot) => TestPlayerId.Install(slot);
 

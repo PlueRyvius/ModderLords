@@ -106,7 +106,7 @@ server's password and join. [More](#hosting)
 ### Join one of ModderLords' own servers?
 <!-- help-keywords: live server, live servers, lab rat, test server, official server, public server, join -->
 
-Open the **Live Servers** tab, press **Get ready to join** on a server's card, then **Start the game**. The tab is there
+Open the **Live Servers** tab, press **Get ready to join** on a server's card, then **Join**. The tab is there
 while a server is running. [More](#the-live-servers-tab)
 
 ### Get Bannerlord Coop?
@@ -693,8 +693,15 @@ Each card shows what the server is for, what changed last, what to try, its mods
    - Workshop mods come through the usual subscribe window. Steam may need a moment; press the button again after.
    - A mod that is only on Nexus gets a link on the card. Download that version, drop the file on the window, and press
      the button again.
-2. Press **Start the game**. It opens that profile and starts Bannerlord with the server's mods.
-3. In the game choose **Join Co-op Sandbox**, then **Direct IP**, and enter the address on the card (**Copy address**).
+2. Press **Join**. It opens that profile, starts Bannerlord with the server's mods, and joins the server from the main
+   menu. If Coop shows something there first, answer it and the join goes on. Its **Additional Modules Detected** notice
+   comes up on every start until you choose **Don't Show Again**.
+
+If the connection fails, or you left and want back in, choose **Join** and the server's name in the game's main menu.
+**Launch client** and **Play** join too while the server's profile is open.
+
+A server that asks for a password, or whose ModderLords.Compat is older than 0.1.71, has **Start the game** instead. In
+the game choose **Join Co-op Sandbox**, then **Direct IP**, and enter the address on the card (**Copy address**).
 
 | The card says | What it means |
 |---|---|
@@ -1446,8 +1453,13 @@ compares, fetches, writes the profile and keeps its mods unchanged. [LIVE-SERVER
   (`Builds`), so Update server sees a new build of the same version as a change. In the **Mods** tab each such copy in the
   store is a row of its own (`DownloadedMods.BuildOf`, `ModuleCopies.Distinct`) once the profile names the mod. They are
   added after `ModuleSelector.Pick`, so having one never changes which copy loads.
+- **The game joins by itself.** `JoinOnLaunch` (Core) adds `/modderlords-join host:port name` to the game's command line
+  for every launch of a listed Live Server's profile. `JoinOnLaunch` in ModderLords.Compat reads it, waits until the
+  main menu has had no question open for 1.5 s, and publishes Coop's `AttemptJoin`, the message Coop's own Direct IP
+  button sends. It joins once per game; a main menu entry does it again. Coop's `/autoconnect` is not used, because it
+  rewrites `engine_config.txt`.
 - **Launch client** plans a Live Server's profile as a player's, also on a PC that has the dedicated server installed.
-- **Looking again** happens when the tab opens, on **Get ready to join**, on **Start the game** and before the game starts,
+- **Looking again** happens when the tab opens, on **Get ready to join**, on **Join** and before the game starts,
   where a network that hangs is given up after 10 seconds.
 - **Trying a server before it is listed:** name a list of your own in the environment variable `MODDERLORDS_LIVE_SERVERS`. It is
   read in place of the bundled and downloaded ones.
