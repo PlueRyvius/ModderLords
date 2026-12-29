@@ -145,6 +145,7 @@ public static class UsageLog
     public static string KindName(string kind) => kind switch
     {
         RequestKind.Map => "Map", RequestKind.Review => "Second pass", RequestKind.Board => "Board text", RequestKind.Fill => "Fill in weights",
+        RequestKind.Tests => "Test links",
         { Length: > 0 } => kind, _ => "Request",
     };
 

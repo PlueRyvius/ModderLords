@@ -109,6 +109,18 @@ public sealed class Feature
         return TableRows.CountOurs(assessment.Rows.Where(r => mine.Contains(r.Id)));
     }
 
+    /// <summary>Of this feature's rows that need work, how many passed in game (<see cref="InGame.Row"/>).</summary>
+    public (int Passed, int Total) Tested(IReadOnlyList<MapRow>? rows, InGame results)
+    {
+        var mine = Rows.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return results.Count((rows ?? []).Where(r => mine.Contains(r.Id)));
+    }
+
+    /// <summary>True when every row of the feature that needs work passed in game and the feature is not Working
+    /// yet. It is an offer: only the maintainer's click sets the state.</summary>
+    public bool OfferWorking(IReadOnlyList<MapRow>? rows, InGame results) =>
+        State != Working && Tested(rows, results) is { Total: > 0 } count && count.Passed == count.Total;
+
     /// <summary>"9 of 27 working · 4 in progress · …", counted in rows, and beside it how many of the features' rows
     /// the <paramref name="assessment"/> says our own module has built or partly built. A row in two features is
     /// counted once there.</summary>

@@ -211,6 +211,25 @@ only by `TestHistoryEntry.Passed`. Nothing in the Foundry reads it yet.
 
 **Done when.** After a `bellum` module run, Bellum's linked rows show "passed in game" and the rest show no suite.
 
+**Built 2026-12-28.**
+
+- `InGame` (Core) lists a mod's suites from `TestSuites.Modules()`, resolves the names in a row's `suites`
+  (`module/suite`, or a bare name only one suite has), reads the history with `TestHistory.Read` and `Latest`, and
+  gives each row a state: no suite, unknown suite, failed, not run, other version, passed.
+- The current Coop version is the newest one in the history, since the Foundry is not on the game PC.
+- The history folder is `MODDERLORDS_TEST_HISTORY_DIR`, else `testHistoryDir` in the Foundry's `settings.json`, else
+  the harness's tests folder. It is read at start, when a mod is added and on Refresh.
+- Table tab: an In game column, a pane for the selected row with a suite picker, and **Save links**, which writes
+  only that row's `suites` through the file's own JSON (`TableFile`) and refuses when the file changed.
+- Request kind `tests` and **Propose test links**: `tests.json` is merged by row id, `suites` only.
+- Status tab: "N of M rows passed in game" per feature and in the heading, and **Mark working** when all of a
+  feature's rows passed.
+- Details are in `FOUNDRY.md`, under "In-game tests".
+
+Not built: checked against a real `bellum` run (the check used a hand-made history); a filter for the suite list
+(Bellum has 72); telling a pass on a newer mod version from one on an older; reading the history off the window's
+thread, which a slow share would want.
+
 ## 5b. Update instead of redo
 
 After A, 1, 3 and 4, so their fields survive.
