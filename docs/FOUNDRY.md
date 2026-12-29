@@ -105,6 +105,61 @@ A map and a second pass each say what they did with the mod's source files, so a
   Nothing is an error, and nothing stops a decision.
 - **Assess again** replaces the list with the new map's. **Fill in weights** leaves it alone.
 
+### Big mods are mapped in parts
+
+A mod with more than 60,000 lines of source (`Parts.Threshold`) is too much for one reading, so the app cuts it
+into parts and the map gives one helper each part. It is still one request and one chat.
+
+- **Lines** are counted by the app over the same files as [What was read](#what-was-read): the `.cs` files of
+  `code`, or of `module` for a mod that came with source, without `bin` and `obj`.
+- **The cut** (`Parts.Cut`) is made from the files alone, so the same files always give the same parts:
+  1. Files that share a stem are never separated: `Ransom.cs`, `RansomVM.cs`, `RansomBehavior.cs`,
+     `RansomPatch.cs` and `Ransom.Offers.cs`, anywhere under the same top namespace. They live where the biggest
+     of them does.
+  2. Files are grouped by namespace, read from the file's `namespace` line. A file without one goes with its folder.
+  3. A namespace over the limit is split by the folders under it, and those by theirs.
+  4. What is still over the limit sits in one folder, as decompiled code does. Its files are grouped by the leading
+     word of their names ("Court" of `CourtAgendaBehavior`, past the mod's own name), together with those of every
+     other such folder of the same top namespace. A word still over the limit is cut into alphabetical runs.
+  5. Words are joined with their neighbours, in alphabetical order, until a part is near the target. Folders and
+     whole namespaces are dealt out by size instead: the biggest first, each to the part with the fewest lines.
+  6. A part left under a quarter of the target joins the smallest part it fits in.
+- **Sizes.** The target is 20,000 lines (`Parts.Target`) and the limit a quarter more. No part is over the limit
+  unless one file, with its siblings, is. Bellum Civile (268,000 lines) comes to 14 parts and RBM (197,000) to 11.
+- **Names** come from a part's biggest pieces: "Court", "Marriage, lordship, marshal and others", "Terrain
+  (RBMAI)". They say where the lines are, not what the part means, and a name never holds a colon.
+- **Background parts.** A part holds the ids of the background parts whose `where` names a type in its files: the
+  file called after the type, else a file that declares it. The rest (data files, required mods, server files) are
+  listed as `shared`, and stay with the chat that merges.
+- **`parts.json`**, in the mod's folder:
+
+  ```json
+  { "lines": 267737, "target": 20000, "made": "2026-12-28T22:47:23-06:00", "version": "v1.5.9",
+    "source": { "files": 1221, "bytes": 11340953 },
+    "parts": [ { "id": "P1", "name": "Court", "lines": 24089, "files": ["Mod/Court/CourtAgendaBehavior.cs"], "background": ["B3", "B4"] } ],
+    "shared": ["B1"] }
+  ```
+
+  Only the app writes it: when a mod is added, when a new version is taken in, and again before every map. It is
+  also made when the app loads a mod whose file is missing or was made from other source (another version, another
+  number of files or bytes in `source`, or a newer `background.json`). A mod at or under the threshold has no file,
+  and one it had is removed.
+- **The map's instructions** gain a section for a mod with parts: the parts with their names and line counts, the
+  path of `parts.json` for the files (they are not written out), one helper for each part on the same model as the
+  chat, what a helper returns (rows for its files, its background ids accounted for, its `reading` list, its
+  answers for the areas, and anything it saw that belongs to another part), and what stays with the chat: the
+  shared background parts, the links between parts and the one table.
+- **Progress lines.** The chat appends a line when a helper starts and when one finishes, in this form:
+  `Part 3 of 14, Court: done, 41 rows`. The app takes a line that begins "Part N of M" as the latest state of part
+  N (`Parts.States`) and passes over any other line. The name and the total are not checked.
+- **The second pass** is told that the cut exists and where, and that it may use it or make its own: being
+  independent of the first table matters more than matching its parts. It still gets the largest files not read.
+- **An update** names the parts only when the changed and added files together hold more than 60,000 lines.
+- **A mod under the threshold** gets the instructions it always got, word for word.
+- **The Summary tab** has **Parts** for a mod with parts: "267,737 lines in 14 parts", then each part with its
+  lines and files. While Claude works on the mod the block moves to the top of the tab and each part shows its
+  latest state, or "not started". A mod with no table yet has no tabs, so the block is on the mod's page.
+
 ### Row ids
 
 Every row of the table has an `id`: `R1`, `R2` and so on. The app gives them, not Claude. A table without ids gets
@@ -609,7 +664,7 @@ the chat is closed, requests wait in the folder.
 |---|---|---|
 | `<id>.json` | app | Waiting |
 | `taken\<id>.json` | listener | A chat has it. Its time is when it was taken. If it disappears, the user cancelled |
-| `progress\<id>.txt` | chat | The last line is shown in the app |
+| `progress\<id>.txt` | chat | The last line is shown in the app. For a mod in parts, so is the last line of each part: see [Big mods are mapped in parts](#big-mods-are-mapped-in-parts) |
 | `done\<id>.json` | chat | `{ "ok": true, "detail": "…", "session": "…" }`. `session` is the chat's Claude Code session id, for the usage count; it may be left out |
 
 ## The update check

@@ -248,6 +248,137 @@ public static class Instructions
         """.TrimEnd();
     }
 
+    /// <summary>The cut a mod's instructions may name: the one in parts.json, when the mod has one with parts in
+    /// it. Null for a mod at or under the threshold, whose instructions are then word for word what they were.
+    /// The app writes the file before the request is sent; a file that cannot be read counts as none.</summary>
+    private static PartsFile? Cut(FoundryStore store, ModStatus mod)
+    {
+        try { return store.LoadParts(mod.Id) is { Parts.Count: > 0 } parts ? parts : null; }
+        catch (InvalidDataException) { return null; }
+    }
+
+    private static string PartList(PartsFile cut) => string.Join("\n", cut.Parts.Select((p, i) =>
+        $"- Part {i + 1} of {cut.Parts.Count}, `{p.Id}`, {p.Name}: {Parts.Number(p.Lines)} lines in {p.Files.Count} {(p.Files.Count == 1 ? "file" : "files")}, "
+        + (p.Background.Count == 1 ? "1 background part" : $"{p.Background.Count} background parts")));
+
+    private static string SharedIds(PartsFile cut) => cut.Shared.Count == 0 ? "There are none for this mod."
+        : cut.Shared.Count <= UpdateListMax ? $"They are {string.Join(", ", cut.Shared)}."
+        : $"There are {cut.Shared.Count}; the list is in the file.";
+
+    /// <summary>Added to a map only for a mod the app has cut into parts: one helper each part, what a helper
+    /// returns, what stays with the chat that merges, and the progress line the app reads. Empty otherwise.</summary>
+    private static string PartsAsk(FoundryStore store, ModStatus mod) => Cut(store, mod) is not { } cut ? "" : $$"""
+
+
+        ## A big mod: map it in parts
+
+        This mod has {{Parts.Number(cut.Lines)}} lines of source, which is more than one reading holds. The app has cut it into
+        {{cut.Parts.Count}} parts, each near {{Parts.Number(cut.Target)}} lines, by namespace, folder and file name. The cut is in
+        `{{store.PartsPath(mod.Id)}}`. Each part there has its `id`, `name` and `lines`, its `files` (paths inside
+        `{{Reading.SourceDir(store, mod.Id) ?? store.CodeDir(mod.Id)}}`) and `background`: the ids of the parts of
+        `background.json` that are in its files. Don't change that file: the app makes it.
+
+        {{PartList(cut)}}
+
+        Give each part to one helper, and merge what they return. Don't read a part yourself in place of a helper.
+
+        - **The helpers.** One helper for each part, as many at once as you can follow. A helper that reads the mod's
+          code runs on the same model as you: never give the reading to a smaller or faster one.
+        - **What a helper is given.** Everything in this file above "The job" (the rules for the mod's files, how
+          Coop runs, the patterns and the background areas), "The job" itself, its part's number, id and name, and the
+          path of the file above, from which it takes its own list of files and background ids. Don't paste the file
+          list into its brief.
+        - **What a helper does.** It reads every file of its part and maps it as "The job" says. The cut goes by
+          names, not by meaning, so a helper may open a file of another part to understand its own. It writes no
+          file in the mod's folder.
+        - **What a helper returns.**
+          - The rows for its files, written as the table's rows are, each with its `weight` and with `covers` for
+            the background parts it belongs to.
+          - Every id in its part's `background` list, accounted for: in a row's `covers`, or as one to clear, with
+            the reason.
+          - Its `reading` list: one entry for every file of its part, and one for any file of another part it
+            opened, each saying honestly how far it went.
+          - What it found for each background area, or that the area does not come up in its part.
+          - Anything it saw that belongs to another part: a call into another part's file, state that two parts
+            share, a question only another part's code can answer. It names the file and what to look for.
+        - **What stays with you.**
+          - The background parts that are in no part's files, under `shared` in that file: data files, required
+            mods, server files. {{SharedIds(cut)}} Account for each one yourself.
+          - The links between parts. Follow up what the helpers reported about other parts, and look for what only
+            shows when the parts are put together: two parts writing the same state, a start-up step in one part
+            that a feature in another relies on.
+          - One table. Take out a row two helpers both wrote, write one answer for each background area from
+            theirs, count the rows for the size, and write the summary. Combine the `reading` lists as described
+            below; every source file of the mod must be in the result.
+          - Checking the mod against the installed game, its licence, and the modules it requires.
+        - **Progress.** Besides your own lines, append a line to the progress file named under "Reporting back" each
+          time a helper starts and each time one finishes. Begin it exactly as the list above does, with the part's
+          number and name, then a colon and what happened. The app shows the latest line of each part:
+
+          ```
+          Part 3 of {{cut.Parts.Count}}, {{cut.Parts[Math.Min(2, cut.Parts.Count - 1)].Name}}: started
+          Part 3 of {{cut.Parts.Count}}, {{cut.Parts[Math.Min(2, cut.Parts.Count - 1)].Name}}: done, 41 rows
+          ```
+
+          A helper that fails or runs out of room gets a line too ("failed", and why), and its part is given to a
+          new helper: a part nobody read is a hole in the table.
+        """.TrimEnd();
+
+    /// <summary>Added to a second pass only for a mod the app has cut into parts: that the cut is there, and that
+    /// the second pass may use it or make its own. Empty otherwise.</summary>
+    private static string PartsReview(FoundryStore store, ModStatus mod) => Cut(store, mod) is not { } cut ? "" : $$"""
+
+
+        ### A big mod: the cut into parts
+
+        This mod has {{Parts.Number(cut.Lines)}} lines of source. For the map, the app cut it into {{cut.Parts.Count}} parts, each near
+        {{Parts.Number(cut.Target)}} lines, by namespace, folder and file name, and the map was asked to give one helper each part.
+        The cut is in `{{store.PartsPath(mod.Id)}}`: each part with its `files` and the ids of the background parts
+        in them, and under `shared` the background parts that are in no part's files.
+
+        {{PartList(cut)}}
+
+        You will need helpers for a mod this size, and how you divide it is yours to decide. You may use the same
+        cut, or make your own. A cut of your own (by feature, by what a player does, or across the app's lines) reads
+        the mod differently from the map and is more likely to find what fell between its parts. Being independent
+        of the first table matters more than matching its parts. Either way:
+
+        - A helper that reads the mod's code runs on the same model as you, and none of them sees the first table
+          before it has made its own list.
+        - What falls between parts is yours: what the helpers report about other parts, and what only shows when
+          the parts are put together.
+        - Don't change that file. If you use the app's parts, you may append progress lines in the form
+          "Part 3 of {{cut.Parts.Count}}, {{cut.Parts[Math.Min(2, cut.Parts.Count - 1)].Name}}: done, 4 missing rows", and the app shows them beside each part.
+        """.TrimEnd();
+
+    /// <summary>Added to an update only when the changed and added files hold more lines than a mod needs to be
+    /// cut into parts, and the app has cut this one. Empty otherwise.</summary>
+    private static string PartsUpdate(FoundryStore store, ModStatus mod, VersionChange change)
+    {
+        if (Cut(store, mod) is not { } cut) return "";
+        var lines = Parts.Lines(Reading.SourceDir(store, mod.Id), change.Changed.Concat(change.Added));
+        return lines <= Parts.Threshold ? "" : $$"""
+
+
+        ## A big update: read it in parts
+
+        The changed and added files hold {{Parts.Number(lines)}} lines, which is more than one reading holds. The app has cut the
+        new version's source into {{cut.Parts.Count}} parts, each near {{Parts.Number(cut.Target)}} lines, in `{{store.PartsPath(mod.Id)}}`: each
+        part with its `files` and the ids of the background parts in them. Don't change that file.
+
+        {{PartList(cut)}}
+
+        - Give one helper each part that holds changed or added files. A file's part is the one whose `files` lists
+          it. A helper reads only the changed and added files of its part, and what they touch. A helper that reads
+          the mod's code runs on the same model as you.
+        - Each helper returns the rows to add, change and drop for its files, its `reading` list, and anything it
+          saw that belongs to another part. A removed file is in no part: the rows in removed files are yours.
+        - You put the one `update.json` together, and the links between parts are yours.
+        - Append a progress line each time a helper starts and finishes, in the form
+          "Part 3 of {{cut.Parts.Count}}, {{cut.Parts[Math.Min(2, cut.Parts.Count - 1)].Name}}: done, 6 rows changed". The app shows the latest line of each part.
+        """.TrimEnd();
+    }
+
     private static string Ids(IReadOnlyList<BackgroundPart> parts) => parts.Count == 0 ? "none." : string.Join(", ", parts.Select(p => p.Id)) + ".";
 
     /// <summary><paramref name="existing"/> is the mod's table when it has been mapped before.</summary>
@@ -320,7 +451,7 @@ public static class Instructions
         ```
 
         Leave `id` empty unless a section above gives you ids to keep: the app numbers the rows.
-        """ + ReadingAsk(store, mod) + Ours(store, mod, review: false) + Finish(store, mod.Id);
+        """ + PartsAsk(store, mod) + ReadingAsk(store, mod) + Ours(store, mod, review: false) + Finish(store, mod.Id);
 
     /// <summary><paramref name="first"/> is the first table, for what it says was read.</summary>
     public static string Review(FoundryStore store, ModStatus mod, IReadOnlyList<BackgroundPart> unseen, IReadOnlyList<BackgroundPart> recheck, Assessment? first = null) => "# Second pass: find what the map missed\n\n" + Common(store, mod) + $$"""
@@ -362,7 +493,7 @@ public static class Instructions
           the wrong one or none, correct it; a correction with only `id` and `weight` needs no `pattern`.
         - Leave `id` out of a missing row: the app numbers it.
         - A missing row may share a `where` with another row. For a data file, use the file name.
-        """ + ReadingReview(store, mod, first) + Ours(store, mod, review: true) + FaultsAsk(store, mod) + Finish(store, mod.Id);
+        """ + ReadingReview(store, mod, first) + PartsReview(store, mod) + Ours(store, mod, review: true) + FaultsAsk(store, mod) + Finish(store, mod.Id);
 
     /// <summary>The public text for the donation board. It says less than the assessment on purpose.</summary>
     public static string Board(FoundryStore store, ModStatus mod, int rows, string coopVersion) => $$"""
@@ -576,7 +707,7 @@ public static class Instructions
         - A line that names an id the table does not have is ignored and counted. A new or changed row that breaks
           a rule above is left out, and the user is told.
         - This changes only the table. It does not move the mod along, decide anything or publish anything.
-        """ + Ours(store, mod, review: false) + Finish(store, mod.Id);
+        """ + PartsUpdate(store, mod, change) + Ours(store, mod, review: false) + Finish(store, mod.Id);
     }
 
     /// <summary>Proposes which in-game test suites cover which rows. The chat cannot see the suites' files, so what

@@ -72,6 +72,13 @@ public sealed class Requests(FoundryStore store)
         catch (IOException) { return null; } // being written
     }
 
+    /// <summary>Every line of the request's progress file, oldest first. Empty when there is none or it is being written.</summary>
+    public IReadOnlyList<string> ProgressLines(string id)
+    {
+        try { return File.Exists(Progress(id)) ? File.ReadAllLines(Progress(id)) : []; }
+        catch (IOException) { return []; }
+    }
+
     /// <summary>The result once the chat has reported it, else null.</summary>
     public RequestResult? TryFinish(string id)
     {
