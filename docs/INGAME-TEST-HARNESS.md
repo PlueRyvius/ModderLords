@@ -61,7 +61,7 @@ passed, `mods.started` would have passed too, and both installs said v0.9.49. On
 | 15 | **A single-player run mode**: just the game, no Coop server. Steps run on side `game`. Same run folder, agent, waits and evidence. | Most mod development is single player, and a Coop launch is slow. |
 | 16 | **A clean world per suite by default.** A suite marked `continuity` can use the built-in `game.saveAndReload` step: save, reload (in Coop: restart the server on that save and rejoin), and later steps check what survived. | Isolation by default; save/load bugs need a deliberate reload. |
 | 17 | **Worlds are created and cached per mod set** (the mod list with each mod's install fingerprint, decision 23); this builds v1's decision 1. | Overhaul mods change world generation, so a vanilla `.sav` doesn't load or doesn't mean the same thing. |
-| 18 | **Results are recorded across runs**: pass or fail per suite, against each mod's id, version and install fingerprint, the Coop version and the game version, in a history file with a summary table. | That history is the compatibility matrix. Later it could feed the Coodsz compat records; v2 only stores it. |
+| 18 | **Results are recorded across runs**: pass or fail per suite, against each mod's id, version and install fingerprint, the Coop version and the game version, in a history file with a summary table. **The file is built (2026-12-28), with the required mods' ids and versions; fingerprints and the table are not.** | That history is the compatibility matrix. Later it could feed the Coodsz compat records; v2 only stores it. |
 | 19 | **A suite can opt in to sharing a world** (`"world": "shared"`): it runs on the world the previous suite left, with no reset. Fresh stays the default; the core suite and `continuity` suites always get a fresh world. A shared suite must not assume starting values: it reads "before" and checks the change. The report says which suites shared a world. | In Coop a reset is a server restart and a rejoin, about a minute per suite; most suites touch state no other suite reads. |
 | 20 | ~~A mod's test DLL names its entry type with an assembly attribute.~~ **Replaced by decision 30** (2026-11-08): ModderLords owns every test DLL, so the entry type is fixed by name. | |
 | 21 | **`--mod X` stays narrow**: the core suite, X's own suites and the suites that require X. `--with-others` adds every other applicable suite. The report marks a suite that also failed in the last recorded run without X as "already failing", so a new failure points at X. | The development loop stays fast; the core suite still catches another mod going quiet or a desync, and the full run (no `--mod`) is the one before a release. |
@@ -238,13 +238,71 @@ ModderLords.Cli test --profile "My Host" --suite stash,smithing/ammo      # seve
 
 ### Results history (decision 18)
 
-> **Designed, not built yet:** nothing writes `history.jsonl`, and `test --history` does not exist.
+**Built 2026-12-28** (`Core/Testing/TestHistory.cs`), as far as the file and its reader. Not built: the summary table
+(`test --history`), install fingerprints, and the `--package` archive's SHA-256.
 
-- Every run appends one line per suite to `<data>\tests\history.jsonl`: run id, time, suite, outcome, game version,
-  Coop version (or none), ModderLords version, every enabled mod's id, version and install fingerprint, and with
-  `--package` the archive's SHA-256.
-- `ModderLords.Cli test --history` prints the summary table: one row per suite and mod set, the last outcome, and
-  when it last passed. The run folders stay the evidence.
+The run folders cannot answer "what was the last result of each suite": only the newest 50 are kept, their reports
+name a suite without its module (`takeover-check` is in two modules), and they record no mod version. The history
+can.
+
+- **The file** is `history.jsonl`, JSON Lines, UTF-8. Every launch that reaches a report appends one line per suite
+  it was made of. A launch that never reached the campaign map has no report and adds nothing. The closing `end`
+  check is not a suite and gets no line.
+- **Where:** the tests folder (`<data>\tests\`) unless told otherwise: `test --history-dir DIR`, else the environment
+  variable `MODDERLORDS_TEST_HISTORY_DIR` (which the Tests tab's runs read too), else the tests folder. Point both PCs
+  at one shared folder and they write one file.
+- **It only grows.** The 50-run retention deletes run folders only, never this file, and nothing prunes it. A line is
+  about 350 bytes.
+- **Two writers:** a writer holds the file for its one write (readers are not shut out), and one that finds it held
+  tries again for about 4 seconds. A launch's lines go down together. A history that cannot be written (the share is
+  away) is said in the run's output and changes nothing else: the run and its exit code do not depend on it.
+
+One line, wrapped here:
+
+```json
+{"v":1,"run":"20261228-060000-selected-ab12","at":"2026-12-28T05:01:30Z","module":"session","suite":"takeover-check",
+ "name":"session/takeover-check","result":"pass","game":"v1.5.7","coop":"v0.1.9","modderlords":"0.1.63","mode":"coop",
+ "pc":"ETHERCAT","mods":[{"id":"Retinues","version":"v2.0.1"}],"endFailed":false,"launchFailed":false}
+```
+
+| Field | What |
+|---|---|
+| `v` | The line's format, 1. A reader leaves out a line of a format it does not know. |
+| `run` | The launch's run id: its folder under the tests folder, while that is kept. A Coop run of several launches has several ids. |
+| `at` | When the launch ended, UTC, to the second. |
+| `module`, `suite`, `name` | The test module, the suite, and `module/suite`. A suite file that names no module has `""` and its bare name. An upgrade suite's copy is `suite@version`. |
+| `result` | `pass`, `fail` or `skipped`: the suite's own steps only (below). |
+| `game`, `coop`, `modderlords` | The versions the server reported (single player: the game); `null` when unknown. `coop` is `null` in single player. |
+| `mode` | `coop` or `singleplayer`, as a suite's `"mode"` names them. |
+| `pc` | The machine's name. |
+| `mods` | Each mod the suite requires (its module's `requires` and its own), with the version this run loaded: the one the profile picked, read from that copy's `SubModule.xml`, or the `--package` copy's. `null` when it has no version or the profile does not have it. Empty for a suite that requires nothing. |
+| `endFailed` | The launch's closing `end` check ran and did not pass. |
+| `launchFailed` | The launch failed outside every suite's steps and outside the `end` check: the launcher's own check (`harness.newPlayer`), or Coop's smoke report failing after every step passed (the game crashed afterwards, or Coop logged a fatal error). |
+
+**`result`**, in the report's terms:
+
+- `pass`: every step of the suite passed, or failed as marked known-failing.
+- `fail`: a step failed, gave no result (a crash or a hang), or passed while marked known-failing.
+- `skipped`: the suite did not run to an answer. The run stopped before it (an earlier suite's game crashed), or was
+  cancelled before or part way through it with nothing failed.
+
+**A failed `end` check does not change any suite's `result`, and fails all of them for a reader.** The check reads
+the errors shown since the core suite's own check, on every side, and cannot say which suite they came from. The run
+already treats it so: it fails the launch and the run's exit code, running the suites again alone does not settle it
+(`SuiteSelection.RerunsSettle`), and the report's own `suites:` line still gives each suite its own PASS or FAIL. So
+each line keeps its suite's result and every line of that launch has `endFailed: true`. `launchFailed` is the same
+for the two failures that are the launcher's and not a step's. **Count a suite as passed only when `result` is
+`pass` and `endFailed` and `launchFailed` are both false** (`TestHistoryEntry.Passed`). An `end` check that never
+ran, because the run stopped first, sets neither: the suite that stopped the run is `fail` and the rest are
+`skipped`.
+
+A suite that fails in a shared world and runs again alone has two lines, one per launch, and the later one is its
+result.
+
+**Reading it:** `TestHistory.Read(folder)` gives the entries in file order, leaving out any line that is not a whole
+entry (half written, damaged, another `v`); fields it does not know are passed over. `TestHistory.Latest(entries)`
+gives the newest entry of each `module/suite`: the latest `at`, and of two at the same second the later line. A
+`skipped` entry never replaces a `pass` or `fail`. Names compare without case. The run folders stay the evidence.
 
 ### Questions settled with the maintainer
 
@@ -460,7 +518,7 @@ folders, three of them went into the server's list for a profile that had them o
 ## Running it
 
 ```powershell
-ModderLords.Cli test --profile "My Host" --suite stash [--world NAME | --new-world] [--new-hero] [--keep-client] [--keep-server]
+ModderLords.Cli test --profile "My Host" --suite stash [--world NAME | --new-world] [--new-hero] [--keep-client] [--keep-server] [--history-dir DIR]
 ```
 
 `--keep-server` leaves the server running for a person to play on after the suites: the CLI stays, keeps reading the
@@ -480,6 +538,7 @@ the server too. `--keep-client` leaves the game open.
 4. Once the game is on the campaign map, the steps run in order. Then the game and server are closed.
 5. `report.txt` / `report.json`, `evidence\`, both sides' result files, the server console and the smoke test's log
    slices are all in the run folder. The exit code is 0 only when every step passed (or failed as known).
+6. Each suite's result is added to the results history, `history.jsonl` (Results history, above).
 
 Built-in suites: `stash` (the 0.1.7 stash doubling), `sync-basics` (gold given on the server reaches the player),
 `hero-level` (a level set with the character editor's `modderlords.edit` command reaches the player),
@@ -857,6 +916,8 @@ All JSON Lines, one writer per file, UTF-8.
 | `evidence\...` | games | dumps and screenshots; `evidence\video\` holds clips and contact sheets (`video.*` steps) |
 | `report.txt`, `report.json` | launcher | the outcome |
 
+Beside the run folders, not in one: `history.jsonl`, one line per suite and launch (Results history, above).
+
 A game's switch value is `folder|side|token`; it refuses a run whose `run.json` token differs, and a server switch
 on a player's game (or the reverse).
 
@@ -868,11 +929,12 @@ on a player's game (or the reverse).
 | `.../Testing/StepRunner.cs`, `TestAgent.cs` | Runs a step's waits; reads control lines, writes results. TaleWorlds-free, linked into the tests. |
 | `.../Testing/TestHost.cs`, `BuiltInSteps.cs` | The game's part: the switch, screenshot, versions; the built-in steps. |
 | `.../Testing/VideoSteps.cs` | Filming: `video.*` (ffmpeg on a background thread), `camera.set` and `mission.immortal` (applied every frame from `TestHost.Tick`), `hero.equip`. |
-| `src/ModderLords.Core/Testing/` | Suite parsing, the sequencer, the run folder, the report, the catalog (`test --list`); the test modules in `Modules/<module>/`. |
+| `src/ModderLords.Core/Testing/` | Suite parsing, the sequencer, the run folder, the report, the results history (`TestHistory.cs`), the catalog (`test --list`); the test modules in `Modules/<module>/`. |
 | `src/ModderLords.Core/Smoke/SmokeRunner.cs` | `WhileOnMap` and `ExtraLaunchArguments`: the test runs inside the smoke test's join. |
 | `src/ModderLords.Coop/Testing/InGameTestRun.cs` | The run: suite selection, launches, worlds, reports. Shared by the CLI and the Tests tab. |
 | `src/ModderLords.Cli/Program.cs` (`test`) | Flag parsing, `--list`, `--package-check` and `--api-check`. |
 | `tests/ModderLords.Core.Tests/InGameTestHarnessTests.cs` | Suite parsing, waits, and the sequencer against the real agent through a real run folder. |
+| `tests/ModderLords.Core.Tests/TestHistoryTests.cs` | The results history: its lines, the `end` check's mark, appending, reading back. |
 
 ## What the first runs taught
 
@@ -915,7 +977,7 @@ The first battle (`smithing.yumiBattle`, 2026-11-19) took a day of runs; these a
   installed 0.1.7 (`HeroLevelChanged`, fixed by #263), and the stash put-back lives in that adapter.
 - Creating and caching a world per mod set (decision 1), and `test world save`; for now a world is a `.sav` you put in
   `test-worlds`.
-- The results history (`history.jsonl`, `test --history`).
+- The results history's summary table (`test --history`), and install fingerprints in its lines. The file is written.
 - "TEST MODE" in the server's player list (decision 6); the log lines are there.
 - The delivery-quest and Living Economy suites.
 - Everything in v2 (above) that the build order has not reached.

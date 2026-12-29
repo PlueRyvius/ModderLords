@@ -23,7 +23,7 @@ using ModderLords.Coop.Config;
 //   import-save --from NAME|PATH [--as NAME] [--overwrite] [--takeover [STEAMID]]
 //   smoke    --profile NAME [--save NAME] [--steady SECONDS] [--no-time] [--keep-client] [--keep-server]
 //   smoke    --attach --server-log PATH [--server-commands PATH] (--profile-file PATH | --profile NAME) [--join-host H] [--join-port N] [--steady SECONDS] [--no-time] [--keep-client]
-//   test     --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--new-hero] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check
+//   test     --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--new-hero] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] [--history-dir DIR] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check
 //   authority --mod ID [--all] [--json] [--out PATH]
 //   trace-diff --mod ID --trace-server FILE --trace-client FILE [--coop-client-log FILE] [--all] [--json] [--out PATH]
 //   triage   BUNDLE.zip|FOLDER [--json]
@@ -50,7 +50,7 @@ if (!opts.TryGetValue("cmd", out var cmd))
     Console.WriteLine("commands: catalog | sync --mods Id[:Role],... [--remove-all] | launch [--mods ...] [--save NAME] [--port N] [--join-port N] [--region EU] [--dry-run] [--quiet-engine] [--stop-after S]");
     Console.WriteLine("          play --profile NAME|--profile-file PATH [--dry-run]   (start the player's own game with a profile's mods)");
     Console.WriteLine("          smoke --profile NAME [--save NAME] [--steady SECONDS] [--keep-client] [--keep-server]   (start the server, join it with this PC's game, report)");
-    Console.WriteLine("          test --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--new-hero] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check   (run in-game checks on server + this PC's game; docs/INGAME-TEST-HARNESS.md)");
+    Console.WriteLine("          test --profile NAME --suite NAME|PATH[,NAME...] [--world NAME | --new-world] [--new-hero] [--fresh-worlds] [--keep-client] [--keep-server] [--minimized] [--skip-api-check] [--package ZIP [--package-version V]] [--history-dir DIR] | test --profile NAME --api-check [--single-player] | test --package ZIP --package-check   (run in-game checks on server + this PC's game; docs/INGAME-TEST-HARNESS.md)");
     Console.WriteLine("          analyze --profile NAME [--root DedicatedServer] [--json] [--cache-dir PATH]   (read-only operation analysis)");
     Console.WriteLine("          launch --create-world NAME [--create-world-timeout S] [--data-dir PATH] [--world-log PATH] [--bundle-root PATH]   (generate, save, exit)");
     Console.WriteLine("          saves | import-save --from NAME|PATH [--as NAME] [--overwrite] [--takeover [STEAMID]]   (seed the server with a world the real game built)");
@@ -568,6 +568,8 @@ switch (cmd)
             NewHero = opts.ContainsKey("new-hero"),
             Package = opts.GetValueOrDefault("package"),
             PackageVersion = opts.GetValueOrDefault("package-version"),
+            // Where history.jsonl is (TestHistory): this, else MODDERLORDS_TEST_HISTORY_DIR, else the tests folder.
+            HistoryDir = opts.GetValueOrDefault("history-dir") is { } historyDir && historyDir != "true" ? historyDir : null,
         }, Console.WriteLine, testCancel.Token);
         return result.ExitCode;
     }

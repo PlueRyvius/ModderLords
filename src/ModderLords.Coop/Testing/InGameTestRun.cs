@@ -55,6 +55,11 @@ public sealed record InGameTestOptions
     public bool PackageCheckOnly { get; init; }
     /// <summary>The mod under test and its unpacked copy, once <see cref="Package"/> is unpacked.</summary>
     public (string ModId, string Folder)? PackagePin { get; init; }
+    /// <summary>
+    /// The folder of the results history (TestHistory); null for MODDERLORDS_TEST_HISTORY_DIR, else the tests folder.
+    /// It can be a share that several PCs write to.
+    /// </summary>
+    public string? HistoryDir { get; init; }
 }
 
 /// <summary>How a run ended: the exit code the CLI returns, every launch's report and run folder, and why it stopped early.</summary>
@@ -147,6 +152,8 @@ public static class InGameTestRun
                     var one = testPlan.SinglePlayer
                         ? await RunSinglePlayer(profile, testPlan, options, say, cancel)
                         : await RunCoop(profile, testPlan, options, say, cancel);
+                    if (one.Report is not null)
+                        RecordHistory(options, one.Report, [testPlan], InstalledMods(profile, testPlan.SinglePlayer, say), testPlan.SinglePlayer, one.ExitCode, say);
                     return Collect(one);
                 }
                 if (names.Count > 1 && !testPlan.RunsIn(options.SinglePlayer))
@@ -219,7 +226,9 @@ public static class InGameTestRun
             }
             if (options.World is { } runWorld) spWorld = SuiteSelection.SaveFor(runWorld);
             var composed = SuiteSelection.Compose("selected", chosen, (suite, i) => SuiteSelection.SinglePlayerSetup(suite, i, spWorld)) with { Loads = loads };
-            return Collect(await RunSinglePlayer(profile, composed, options, say, cancel));
+            var ran = await RunSinglePlayer(profile, composed, options, say, cancel);
+            if (ran.Report is not null) RecordHistory(options, ran.Report, chosen, installed, singlePlayer: true, ran.ExitCode, say);
+            return Collect(ran);
         }
 
         // Coop: each fresh world restarts the server on a fresh copy, and the player's game, started once, goes back to
@@ -337,6 +346,7 @@ public static class InGameTestRun
             if (one.Report is not null)
             {
                 reports.Add(one.Report);
+                RecordHistory(options, one.Report, launches[n], installed, singlePlayer: false, one.ExitCode, say);
                 foreach (var suite in launches[n])
                 {
                     valuesBy[suite.Name] = one.Report.Values;
@@ -378,6 +388,25 @@ public static class InGameTestRun
             if (one.Folder is not null) folders.Add(one.Folder);
             return new InGameTestResult(one.ExitCode, reports, folders, one.Problem);
         }
+    }
+
+    /// <summary>
+    /// Appends a launch's suites to the results history (TestHistory): one line each, in the folder
+    /// <see cref="InGameTestOptions.HistoryDir"/> names, else MODDERLORDS_TEST_HISTORY_DIR, else the tests folder.
+    /// Whatever goes wrong is said and nothing more: a run never fails because its history could not be written.
+    /// </summary>
+    /// <param name="mods">The profile's mods and their versions (<see cref="InstalledMods"/>); null when they could not be read.</param>
+    public static void RecordHistory(InGameTestOptions options, TestReport report, IReadOnlyList<TestPlan> suites,
+        IReadOnlyDictionary<string, string?>? mods, bool singlePlayer, int launchExitCode, Action<string> say, string? testsFolder = null)
+    {
+        try
+        {
+            var folder = TestHistory.Folder(options.HistoryDir, testsFolder ?? Path.Combine(ProfileStore.RootDir, "tests"));
+            var entries = TestHistory.Entries(report, suites, mods ?? new Dictionary<string, string?>(), singlePlayer, launchExitCode, Environment.MachineName);
+            if (TestHistory.Append(folder, entries) is { } problem) say("[ModderLords] " + problem);
+            else if (entries.Count > 0) say($"[ModderLords] results history: {entries.Count} suite(s) added to {Path.Combine(folder, TestHistory.FileName)}");
+        }
+        catch (Exception ex) { say("[ModderLords] the results history was not written: " + ex.Message); }
     }
 
     /// <summary>

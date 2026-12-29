@@ -22,6 +22,7 @@ it is asked for, plus `core`. Everything ships with ModderLords; no other mod ca
 | The Tests tab | `src/ModderLords.App/ViewModels/TestsViewModel.cs`, its `TabItem` in `MainWindow.xaml` |
 | Unit tests | `tests/ModderLords.Core.Tests/InGameTestHarnessTests.cs`, `ModuleFingerprintTests.cs` |
 | Run folders (results, evidence) | `%LOCALAPPDATA%\ModderLords\tests\<runId>\` |
+| The results history (every suite's results, kept) | `%LOCALAPPDATA%\ModderLords\tests\history.jsonl`, or the folder `--history-dir` or `MODDERLORDS_TEST_HISTORY_DIR` names |
 
 ## 2. The loop
 
@@ -58,6 +59,10 @@ ModderLords.Cli test --profile "My Host" --suite retinues/recruit,retinues/capta
     `game-log-tail-<side>.txt` (the game's own logs), `mods-fingerprint-<side>.txt`.
   - `coop-<side>.log`, `server-console.log` and the smoke report's log slices, in Coop.
   - Only the newest 50 runs are kept, and a crash dump only for 7 days; copy a run elsewhere to keep it.
+- **Every suite's result is also kept** in `history.jsonl` beside the run folders: one line per suite and launch,
+  with its module, the game and Coop versions and the version of each mod it requires. It is never pruned. Put it on
+  a folder both PCs see with `--history-dir DIR` or `MODDERLORDS_TEST_HISTORY_DIR`. The format, and what a failed
+  closing check means for a line, are in `docs/INGAME-TEST-HARNESS.md` ("Results history").
 - **A one-off suite file** (`--suite <path>`) is the quickest way to try a step before giving it a home in a module.
 - **Single player** takes about a minute (it creates a world by code each run). **Coop** takes a few minutes to start the game once,
   then about a minute per fresh world (the server restarts and the game rejoins; shared suites need none) and needs a Host profile, the dedicated server, and Coop's automatic join (no server password).
