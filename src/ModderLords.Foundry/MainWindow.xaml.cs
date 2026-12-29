@@ -22,6 +22,14 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) == true) await Vm.AddPathAsync(dialog.FolderName);
     }
 
+    /// <summary>Takes in a newer download of the open mod. The window says what happens to the files there now
+    /// before anything is chosen.</summary>
+    private async void NewVersion_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm.Mod is not { } mod) return;
+        if (new NewVersionDialog(this, mod.Title, mod.Status.Version, Vm.NewVersionNote, mod.Status.Source).Ask() is { } input) await Vm.NewVersionAsync(input);
+    }
+
     /// <summary>Asked when a mod is added. Null: not answered, so it is asked again later.</summary>
     public OursChoice? AskOurs(string mod) => new OursDialog(this, mod, new(), asking: true, ChooseOurs).Ask();
 

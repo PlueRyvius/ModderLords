@@ -246,6 +246,26 @@ After A, 1, 3 and 4, so their fields survive.
   change, and leaves the mod's step and attention alone. Dropped ids leave feature lists; the app says which
   features changed.
 
+**Built 2026-12-28.**
+
+- **New version…** on a mod's page takes a zip, a folder or the mod's own link (`Intake.NewVersionAsync`). The new
+  files are made ready beside the old ones with the same steps as a new mod; the swap to `previous` is last and is
+  undone if it fails. Only one `previous` is kept.
+- `Versions` (Core) writes `changed.json`: source files by a hash that ignores whitespace, other files under
+  `module` byte for byte, and what happened to the background parts.
+- Old background parts are matched to new by kind, what and where; `covers` and `clear` are rewritten in the
+  table's own JSON, and parts that went are listed. `reading` entries of changed and removed files are taken off.
+- Request kind `update` (`Instructions.Update`, `RequestKind.KeepsStep`) and its own merge (`TableUpdates`):
+  add, change and drop by id, checked like a map's rows, through the JSON tree so untouched fields stay.
+- Dropped ids leave `features.json`; an emptied feature is kept and named. `update-log.json` keeps each result,
+  and the Summary tab shows it in a New version box with **Update the table**.
+- Details are in `FOUNDRY.md`, under "A new version of a mod".
+
+Not built: a size worked out by the app (the update chat gives it, by the map's bands); changed answers for the
+background areas (`areas`) in an update; placing new rows in features (write the board text again); a diff view
+of a changed file; keeping more than one earlier version; checking for new versions of a mod by itself. Checked
+with Proven Steel and made-up versions of it, not with a real new release of a mod.
+
 ## 5c. Split big mods in the app
 
 One chat takes one request: `listen.ps1` hands over one file and exits, the app blocks a second request per mod

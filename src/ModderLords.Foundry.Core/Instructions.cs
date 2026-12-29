@@ -460,6 +460,125 @@ public static class Instructions
         A line may also hold `ours` and `oursNote`. Leave them out unless this request asks for them.
         """ + Finish(store, mod.Id);
 
+    /// <summary>How many paths or parts of one list an update's instructions spell out. The rest are in changed.json.</summary>
+    public const int UpdateListMax = 60;
+
+    private static string Listed(IReadOnlyList<string> items, string file)
+    {
+        if (items.Count == 0) return "none.";
+        var shown = string.Join("\n", items.Take(UpdateListMax).Select(i => "- " + i));
+        return "\n\n" + shown + (items.Count > UpdateListMax ? $"\n- …and {items.Count - UpdateListMax} more: the whole list is in `{file}`." : "");
+    }
+
+    private static string Part(PartRef p) => $"`{p.Id}` {p.Kind}: {p.What} ({p.Where})";
+
+    /// <summary>Brings a table to a new version of the mod by reading only what changed. <paramref name="uncovered"/>
+    /// is the background parts no row covers and nothing clears, as the table stands when the request is sent.</summary>
+    public static string Update(FoundryStore store, ModStatus mod, VersionChange change, IReadOnlyList<BackgroundPart> uncovered)
+    {
+        var previous = store.PreviousDir(mod.Id);
+        var source = Reading.SourceDir(store, mod.Id) ?? store.CodeDir(mod.Id);
+        var oldSource = Reading.SourceDir(Path.Combine(previous, "code"), Path.Combine(previous, "module")) ?? Path.Combine(previous, "code");
+        var changedFile = store.ChangedPath(mod.Id);
+        var fresh = change.Background.Added.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return $"# Update a mod's table for a new version\n\n" + Common(store, mod) + $$"""
+        ## The job
+
+        This mod was mapped at version {{(change.From.Length > 0 ? change.From : "(not recorded)")}}. Version {{(change.To.Length > 0 ? change.To : "(not recorded)")}} has now been taken in. Bring
+        the table up to date by reading only what changed. Don't map the mod again.
+
+        - The table: `{{store.AssessmentPath(mod.Id)}}`. Every row has an `id`. Don't change this file: the app applies
+          what you write.
+        - The new version's source: `{{source}}`.
+        - The version before: `{{previous}}`, with its own `module` and `code`. Its source is `{{oldSource}}`.
+          Compare a changed file with its old text there where that helps.
+        - What changed, worked out by the app: `{{changedFile}}`. A source file counts as changed when its text
+          differs once all whitespace is left out. The paths are inside the source folders above.
+
+        Source files changed ({{change.Changed.Count}}): {{Listed(change.Changed, changedFile)}}
+
+        Source files added ({{change.Added.Count}}): {{Listed(change.Added, changedFile)}}
+
+        Source files removed ({{change.Removed.Count}}): {{Listed(change.Removed, changedFile)}}
+
+        {{change.Same}} source files did not change.
+
+        Other files under `module` (XML and the like, compared byte for byte) are under `data` in that file. A mod
+        changes what it does through its data too, so look at these as well. Changed ({{change.Data.Changed.Count}}): {{Listed(change.Data.Changed, changedFile)}}
+
+        Added ({{change.Data.Added.Count}}): {{Listed(change.Data.Added, changedFile)}}
+
+        Removed ({{change.Data.Removed.Count}}): {{Listed(change.Data.Removed, changedFile)}}
+
+        How to work:
+
+        - Read every changed and added file, and what those files touch: a caller or a base class in an unchanged
+          file, when a change cannot be judged without it. Don't read or re-map the unchanged files otherwise.
+        - For each changed or removed file, find the rows whose `where` is in it, and decide whether each still stands
+          as written, needs changing, or is gone.
+        - The same rules as a map hold. Match each new thing to a pattern, and use `unknown` whenever you are not
+          sure: a wrong match is worse. Never run the mod's files. Check anything new against the installed game
+          and the installed Coop, as a map does.
+        - Give every new row a `weight`: {{WeightRule}}.
+
+        ## Background parts
+
+        The background list was made again for the new version, and the app has already rewritten the ids in every
+        row's `covers` and in `clear` to the new list's. `{{store.BackgroundPath(mod.Id)}}` is the new list.
+
+        Parts of the old version that are gone ({{change.Background.Dropped.Count}}), with their old ids. They were
+        taken out of `covers` and `clear`. A row that covered one may be gone too, or may need changing: {{Listed([.. change.Background.Dropped.Select(p => Part(p)
+            + (p.Rows.Count > 0 ? $", covered by {string.Join(", ", p.Rows)}" : p.Cleared ? ", was cleared" : ", was not accounted for"))], changedFile)}}
+
+        Parts no row covers and nothing clears ({{uncovered.Count}}), with their new ids. Account for each one: in
+        the `covers` of a row you add or change, or in `clear` with the reason it needs no row. Never clear a part
+        you did not read: {{Listed([.. uncovered.Select(p => $"`{p.Id}` {p.Kind}: {p.What} ({p.Where})" + (fresh.Contains(p.Id) ? ", new in this version" : ""))], store.BackgroundPath(mod.Id))}}
+
+        ## What to write
+
+        Write `{{store.UpdatePath(mod.Id)}}`:
+
+        ```json
+        {
+          "add": [ { "what": "plain English", "pattern": "player-action", "where": "Type::Method", "state": "what it reads or writes",
+                     "fix": "what we would do", "test": "how we would prove it", "weight": "minor | normal | major", "covers": ["B4"] } ],
+          "change": [ { "id": "R12", "fix": "only the fields that change" } ],
+          "drop": [ { "id": "R40", "why": "the feature was removed in this version" } ],
+          "clear": [ { "parts": ["B7"], "why": "only draws an icon" } ],
+          "reading": [ { "file": "Folder/File.cs", "how": "read | searched | not opened" } ],
+          "size": "",
+          "why": "",
+          "summary": "one or two plain sentences on what the new version changed"
+        }
+        ```
+
+        - `add`: a row for each new thing the mod does that matters in Coop. Leave `id` out: the app numbers it.
+          A new row needs everything a map's row needs: every pattern but `safe` needs a `fix`, and every pattern
+          but `safe` and `unknown` needs a `test`.
+        - `change`: a row that still stands but whose text, place, pattern or `covers` is no longer right. Name it
+          by `id` and give only the fields that change; the row keeps every other field. No `pattern` is needed
+          unless the pattern changes. A text field left empty keeps the row's. A list you give (`covers`) replaces
+          the row's whole list, so repeat what still holds. A method that only moved or was renamed is a change of
+          `where`, not a drop and an add: things are recorded against the row's id.
+        - `drop`: a row for something the new version no longer does, with the reason. Don't drop a row because you
+          did not read its file. A dropped row takes its `covers` with it: put a part that is still there in
+          another row's `covers`, or in `clear`.
+        - `clear` is added to the table's. Use the new ids.
+        - `reading`: an entry for each source file you looked at in this update, as a map gives them. The app has
+          taken the old entries of the changed and removed files off, since their new text had not been read, and
+          adds yours; a file only ever goes up.
+        - `size` and `why`: count the rows that need something done after your changes, by the same bands and the
+          same rule for moving up one size that a map uses (`small` under 10, `medium` 10 to 40, `large` 40 to 100,
+          `huge` over 100; up one size, once, for shared-battle work, for creating parties, clans or heroes during
+          play, or for code that can't load on a dedicated server as built). Give `size` only when it is no longer
+          the table's, with the new count and reason in `why`. Leave both empty otherwise.
+        - Empty lists are a fine answer when the new version changed nothing that matters in Coop. Say so in `summary`.
+        - A line that names an id the table does not have is ignored and counted. A new or changed row that breaks
+          a rule above is left out, and the user is told.
+        - This changes only the table. It does not move the mod along, decide anything or publish anything.
+        """ + Ours(store, mod, review: false) + Finish(store, mod.Id);
+    }
+
     /// <summary>Proposes which in-game test suites cover which rows. The chat cannot see the suites' files, so what
     /// each one checks is written out here, from the suites built into ModderLords.</summary>
     public static string Tests(FoundryStore store, ModStatus mod, IReadOnlyList<ModSuite> suites) => $$"""

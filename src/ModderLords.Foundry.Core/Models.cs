@@ -18,6 +18,8 @@ public sealed class ModStatus
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string Version { get; set; } = "";
+    /// <summary>The version the files in <c>previous</c> are, once a new version has been taken in. See <see cref="Versions"/>.</summary>
+    public string PreviousVersion { get; set; } = "";
     public string Source { get; set; } = "";
     /// <summary>The mod's Nexus or Workshop page, which is how the donation board knows the mod. Empty: matched by name.</summary>
     public string Page { get; set; } = "";

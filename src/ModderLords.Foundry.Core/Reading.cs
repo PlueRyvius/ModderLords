@@ -39,7 +39,7 @@ public static class Reading
     private static string Plain(string? value) => string.Join(' ', (value ?? "").ToLowerInvariant().Split([' ', '-', '_'], StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>A path as it is compared: forward slashes, lower case, nothing in front.</summary>
-    private static string Key(string? file)
+    public static string Key(string? file)
     {
         var path = (file ?? "").Trim().Replace('\\', '/').ToLowerInvariant();
         while (path.StartsWith("./", StringComparison.Ordinal)) path = path[2..];
@@ -48,13 +48,10 @@ public static class Reading
 
     /// <summary>The folder a mod's source is in: <c>code</c>, the decompiled code, when it holds any; else
     /// <c>module</c>, for a mod that came with its source. Null when the mod has neither.</summary>
-    public static string? SourceDir(FoundryStore store, string id)
-    {
-        var code = store.CodeDir(id);
-        if (Files(code).Count > 0) return code;
-        var module = store.ModuleDir(id);
-        return Directory.Exists(module) ? module : null;
-    }
+    public static string? SourceDir(FoundryStore store, string id) => SourceDir(store.CodeDir(id), store.ModuleDir(id));
+
+    /// <summary>The same choice for any pair of folders, such as a version kept in <c>previous</c>.</summary>
+    public static string? SourceDir(string code, string module) => Files(code).Count > 0 ? code : Directory.Exists(module) ? module : null;
 
     /// <summary>Every source file under a folder, largest first. Empty for no folder or one that cannot be read.</summary>
     public static IReadOnlyList<SourceFile> Files(string? dir)

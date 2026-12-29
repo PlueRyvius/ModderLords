@@ -232,7 +232,29 @@ public static class TableFile
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private static string? Key(JsonObject o, string name) => o.Select(p => p.Key).FirstOrDefault(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
+    /// <summary>The name a field has in this object, whatever its case. Null when it has none.</summary>
+    public static string? Key(JsonObject o, string name) => o.Select(p => p.Key).FirstOrDefault(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A JSON file as a tree, so that it can be changed without losing a field the app does not know.
+    /// Throws <see cref="InvalidDataException"/> for a file that is not a JSON object.</summary>
+    public static JsonObject Load(string path)
+    {
+        try { return JsonNode.Parse(File.ReadAllBytes(path), null, Loose) as JsonObject ?? throw new InvalidDataException($"{path} is not a table."); }
+        catch (JsonException ex) { throw new InvalidDataException($"{path} is not valid JSON: {ex.Message}", ex); }
+    }
+
+    public static void Save(string path, JsonObject root)
+    {
+        File.WriteAllText(path + ".tmp", root.ToJsonString(FoundryStore.Json));
+        File.Move(path + ".tmp", path, overwrite: true);
+    }
+
+    /// <summary>The table's rows, by the name the file gives the list. Null when it has none.</summary>
+    public static JsonArray? Rows(JsonObject root) => Key(root, "rows") is { } key ? root[key] as JsonArray : null;
+
+    /// <summary>A field's text; empty when it is missing or not text.</summary>
+    public static string Text(JsonObject o, string name) =>
+        Key(o, name) is { } key && o[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text ?? "" : "";
 
     /// <summary>
     /// Sets the <c>suites</c> of the rows named in <paramref name="byRow"/> (row id → names) and nothing else. With
