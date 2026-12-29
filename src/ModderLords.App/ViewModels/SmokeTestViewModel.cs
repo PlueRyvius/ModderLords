@@ -71,7 +71,7 @@ public partial class SmokeTestViewModel : ObservableObject
         var runner = new SmokeRunner(new SmokeOptions
         {
             GameRoot = gameRoot,
-            JoinPort = _host.ClientProfile.Server.JoinPort,
+            JoinPort = _host.ClientProfile.Server.JoinPortInUse,
             SteadyFor = TimeSpan.FromSeconds(steady),
             CloseClientWhenDone = CloseGameWhenDone,
             SendServerCommand = RunCampaignTime ? command => dispatcher.Invoke(() => _host.SendServerCommandAsync(command)) : null,

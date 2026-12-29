@@ -1,0 +1,22 @@
+<UserControl x:Class="ModderLords.App.Controls.JoinPortNote"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:ModderLords.App.Localization"
+             xmlns:vm="clr-namespace:ModderLords.App.ViewModels">
+    <UserControl.Resources>
+        <vm:JoinPortNoteConverter x:Key="JoinPortNote" />
+    </UserControl.Resources>
+    <!-- The Server tab's note while the join port typed there is not the one the server opens
+         (ServerSettings.VisibilityHoldsJoinPort says why). The data context is the HostViewModel. -->
+    <TextBlock x:Name="Note" Foreground="{DynamicResource WarningForeground}" TextWrapping="Wrap"
+               Text="{l:T 'Players join on UDP 4200, not the join port above. Coop can only use another port when Steam visibility is Public or Steam discoverability is off.'}">
+        <TextBlock.Visibility>
+            <MultiBinding Converter="{StaticResource JoinPortNote}">
+                <Binding Path="Profile.Server.JoinPort" />
+                <Binding Path="Profile.Server.Steam" />
+                <Binding Path="Profile.Server.Visibility" />
+                <Binding Path="IsRemote" />
+            </MultiBinding>
+        </TextBlock.Visibility>
+    </TextBlock>
+</UserControl>

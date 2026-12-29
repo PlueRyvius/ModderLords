@@ -34,8 +34,15 @@ public sealed class LaunchPlan
     public required IReadOnlyList<string> ModuleIds { get; init; }
     public int EnginePort { get; init; } = 7210;
     public string Region { get; init; } = "EU";
-    /// <summary>Save to auto-load via /coopsave. Null = whatever server-config.json says.</summary>
+    /// <summary>Save to auto-load. Null = whatever server-config.json says.</summary>
     public string? SaveName { get; init; }
+    /// <summary>
+    /// Leave the save and password to server-config.json instead of passing /coopsave and /cooppassword. Needed for a
+    /// join port of the host's own: /coopsave puts Coop's server in its "in-game Host" mode, which listens on UDP 4200
+    /// whatever the file says (seen on Coop v0.1.9, 2026-12-25). <see cref="Config.ServerConfig.Write"/> must have
+    /// written the same save, port and password.
+    /// </summary>
+    public bool ServeFromConfigFile { get; init; }
     public string? Password { get; init; }
     public ServerVisibility? Visibility { get; init; }
     public IReadOnlyDictionary<string, string> ExtraEnvironment { get; init; } = new Dictionary<string, string>();
@@ -48,6 +55,7 @@ public sealed class LaunchPlan
         EnginePort = EnginePort,
         Region = Region,
         SaveName = SaveName,
+        ServeFromConfigFile = ServeFromConfigFile,
         Password = Password,
         Visibility = Visibility,
         ExtraEnvironment = new Dictionary<string, string>(ExtraEnvironment, StringComparer.OrdinalIgnoreCase) { [name] = value },
@@ -58,8 +66,8 @@ public sealed class LaunchPlan
     public IReadOnlyList<string> Arguments()
     {
         var args = new List<string> { "TaleWorlds.Starter.DotNetCore.dll", ModuleToken, "/dedicatedcustomserver", EnginePort.ToString(), Region, "0" };
-        if (SaveName is not null) { args.Add("/coopsave"); args.Add(SaveName); }
-        if (!string.IsNullOrEmpty(Password)) { args.Add("/cooppassword"); args.Add(Password); }
+        if (SaveName is not null && !ServeFromConfigFile) { args.Add("/coopsave"); args.Add(SaveName); }
+        if (!string.IsNullOrEmpty(Password) && !ServeFromConfigFile) { args.Add("/cooppassword"); args.Add(Password); }
         if (Visibility is { } v)
         {
             args.Add("/coopvisibility");

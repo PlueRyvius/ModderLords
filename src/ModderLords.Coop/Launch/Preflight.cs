@@ -25,14 +25,18 @@ public static class Preflight
 {
     public sealed record Problem(string Message, bool Blocking);
 
-    public static IReadOnlyList<Problem> Run(ServerPaths paths, int joinPort, int enginePort, bool modsSelected)
+    /// <param name="portsOnThisPc">False for a server on another machine: this PC's ports say nothing about it.</param>
+    public static IReadOnlyList<Problem> Run(ServerPaths paths, int joinPort, int enginePort, bool modsSelected, bool portsOnThisPc = true)
     {
         var list = new List<Problem>();
 
         foreach (var p in paths.Validate()) list.Add(new Problem(p, true));
 
+        // Coop takes any number as it is and then serves where nobody can join.
+        if (joinPort is < 1 or > 65535) list.Add(new Problem($"The join port on the Server tab is {joinPort}; it must be between 1 and 65535 (Coop's own is 4200).", true));
+
         var udp = new HashSet<int>();
-        try { foreach (var ep in IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners()) udp.Add(ep.Port); } catch { }
+        if (portsOnThisPc) try { foreach (var ep in IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners()) udp.Add(ep.Port); } catch { }
         if (udp.Contains(joinPort)) list.Add(new Problem($"UDP port {joinPort} (join port) is already in use. Another server running?", true));
         if (udp.Contains(enginePort)) list.Add(new Problem($"UDP port {enginePort} (engine port) is already in use.", true));
 
