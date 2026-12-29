@@ -2894,7 +2894,7 @@ public partial class MainViewModel : ObservableObject
                 // Its own server's versions are on this PC once it ran; a refused join elsewhere may have chosen another.
                 if (!Host!.IsRunning) await DownloadCompatChoicesAsync(clientLog);
                 if (!Host!.SyncLauncherData()) return;
-                var client = Host.PrepareClientLaunch();
+                var client = Joining(Host.PrepareClientLaunch(), Host.ClientProfile);
                 AppendClientLaunchLog(clientLog, client.Plan.Describe());
                 foreach (var message in client.Messages) AppendClientLaunchLog(clientLog, message);
                 var process = ClientLaunchSession.Start(client.Plan, note => { Log(LogCategory.Tool, "[ModderLords] " + note); AppendClientLaunchLog(clientLog, note); });
@@ -2914,7 +2914,7 @@ public partial class MainViewModel : ObservableObject
             // Before Prepare, so a compat module installed now is found rather than reported missing.
             LogCompanionInstalls(InstallCompanionModules(Profile));
             await DownloadCompatChoicesAsync(clientLog);
-            var prepared = ClientLaunchSession.Prepare(Profile);
+            var prepared = Joining(ClientLaunchSession.Prepare(Profile), Profile);
 
             foreach (var m in prepared.Messages) Log(LogCategory.Tool, "[ModderLords] " + m);
             AppendClientLaunchLog(clientLog, prepared.Plan.Describe());
@@ -2934,6 +2934,10 @@ public partial class MainViewModel : ObservableObject
             AppendClientLaunchLog(clientLog, "FAILED\n" + ex);
         }
     }
+
+    /// <summary>For a Live Server's profile the game also joins that server (<see cref="JoinOnLaunch"/>).</summary>
+    internal static ClientLaunchSession.Prepared Joining(ClientLaunchSession.Prepared prepared, Profile profile) =>
+        JoinOnLaunch.Arguments(profile) is { Count: > 0 } join ? prepared with { Plan = prepared.Plan with { ExtraArguments = join } } : prepared;
 
     /// <summary>Before the game starts: the versions of ModderLords' modules this profile chose, or a refused join chose for it.</summary>
     private async Task DownloadCompatChoicesAsync(string? clientLog)

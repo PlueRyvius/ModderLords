@@ -824,8 +824,7 @@ the [commissions board](docs/HOW-IT-WORKS.md#the-commissions-board) at that mod;
 ### Live Servers
 
 ModderLords' own test servers, one card each, while there is one. **Get ready to join** gets the exact mods the server
-runs and makes a separate profile for it; **Start the game** starts Bannerlord with it, and **Copy address** gives what to
-enter under **Direct IP**. By joining, you agree that the server's logs, player names included, are sent to ModderLords.
+runs and makes a separate profile for it; **Join** starts Bannerlord with it and joins the server. By joining, you agree that the server's logs, player names included, are sent to ModderLords.
 [More](docs/HOW-IT-WORKS.md#the-live-servers-tab)
 
 ### Share

@@ -103,6 +103,11 @@ public sealed class LiveServerRow
     public bool CanGetReady => State is LiveServerState.NotSetUp or LiveServerState.UpdateNeeded && !Check!.NoWarSails;
     public string GetReadyText => State == LiveServerState.UpdateNeeded ? Loc.T("Update") : Loc.T("Get ready to join");
     public bool CanStart => State is LiveServerState.Ready;
+    /// <summary>Starting the game also joins the server.</summary>
+    public bool JoinsByItself => JoinOnLaunch.Works(Server);
+    public string StartText => JoinsByItself ? Loc.T("Join") : Loc.T("Start the game");
+    public string StartToolTip => JoinsByItself ? Loc.T("Opens this server's profile, starts Bannerlord with it and joins the server.") : Loc.T("Opens this server's profile and starts Bannerlord with it.");
+    public bool ShowHowToJoin => CanStart && !JoinsByItself;
 
     private static string ModLine(VerifiedMod m, VerifiedModCheck? check)
     {
@@ -241,7 +246,7 @@ public sealed partial class LiveServersViewModel : ObservableObject
         if (await PrepareAsync(server)) Message = Loc.F("Ready. {0}", HowToJoin(server));
     });
 
-    internal static string HowToJoin(LiveServer server) =>
+    internal static string HowToJoin(LiveServer server) => JoinOnLaunch.Works(server) ? Loc.T("Press Join to start the game and join.") :
         Loc.F("Start the game, choose Join Co-op Sandbox, then Direct IP, and enter {0}.", server.Address);
 
     /// <summary>

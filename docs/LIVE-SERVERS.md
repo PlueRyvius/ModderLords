@@ -30,7 +30,8 @@ and what they log shows how those patches hold up in real play.
    - our own mods and compat files, from their GitHub releases, checked by SHA-256;
    - Workshop mods, through the existing subscribe window;
    - Nexus mods, as a link. The player drops the zip on the window.
-3. Starts the game and joins with **Direct IP**, using the card's **Copy address** button.
+3. Presses **Join**: the game starts and joins the server by itself. (Before ModderLords.Compat 0.1.71: starts the game
+   and joins with **Direct IP**, using the card's **Copy address** button.)
 
 When the server's list changes, the card says **Update needed** and names what changed. The player's other profiles are
 not touched.
@@ -174,8 +175,6 @@ Run it again with the next `--revision` at each change. **Update server** on the
   prove who owns a code. Its own PR, once the tab works.
 - **"Can players reach my server?"**, a check of the join port from outside the host's network. It needs a machine to test
   from, such as the VPS.
-- One-click join. Coop has `/autoconnect`, which only our smoke test uses. It rewrites the player's graphics
-  configuration file and leaves it read-only, so the file must be put back every time.
 - Following Workshop updates automatically. Steam serves only the newest version, so until then an updated Workshop mod
   means pressing **Update server**.
 - Several servers on one machine. This needs the custom join port fix (PlueRyvius/ModderLords#586), which has not been
