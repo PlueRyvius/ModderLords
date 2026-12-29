@@ -15,11 +15,11 @@ public sealed record RequestResult(bool Ok, string Detail, string? Session = nul
 /// <summary>The kinds of request. Every new kind says here whether it moves the mod along.</summary>
 public static class RequestKind
 {
-    public const string Map = "map", Review = "review", Board = "board", Fill = "fill";
+    public const string Map = "map", Review = "review", Board = "board", Fill = "fill", Tests = "tests";
 
     /// <summary>True for a side job: sending, finishing or cancelling it leaves the mod's step and attention as they
     /// were. A map or a review moves the mod along; so does a record from before kinds were kept.</summary>
-    public static bool KeepsStep(string? kind) => kind is Board or Fill;
+    public static bool KeepsStep(string? kind) => kind is Board or Fill or Tests;
 }
 
 /// <summary>

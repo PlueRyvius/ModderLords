@@ -459,4 +459,48 @@ public static class Instructions
 
         A line may also hold `ours` and `oursNote`. Leave them out unless this request asks for them.
         """ + Finish(store, mod.Id);
+
+    /// <summary>Proposes which in-game test suites cover which rows. The chat cannot see the suites' files, so what
+    /// each one checks is written out here, from the suites built into ModderLords.</summary>
+    public static string Tests(FoundryStore store, ModStatus mod, IReadOnlyList<ModSuite> suites) => $$"""
+        # Propose which in-game tests cover which rows
+
+        Mod: {{mod.Name}} ({{mod.Id}} {{mod.Version}})
+        Mod's folder: {{store.ModDir(mod.Id)}}
+
+        ## The job
+
+        `{{store.AssessmentPath(mod.Id)}}` is the finished table of what this mod does that matters in Bannerlord Coop.
+        Every row has an `id`. We have in-game test suites for this mod: scripted checks that run inside a real game.
+        They are listed below, each with what it checks and the steps it runs. Say which suites cover which rows.
+
+        A suite covers a row when the suite would fail if what the row's `fix` asks for were missing or broken. A
+        suite that only touches the same part of the game does not cover it. Decide from the row's own text (`what`,
+        `where`, `fix`, `test`) and from the suite's description and steps as given here: you have no other account
+        of the suites, so don't look for their files. Read nothing of the mod's code, and don't change the table: the
+        app applies your list. When you are not sure a suite covers a row, leave it out. A row with no suite is a
+        useful answer, because it shows what still has no test.
+
+        Write `{{store.TestsPath(mod.Id)}}`:
+
+        ```json
+        { "rows": [ { "id": "R12", "suites": ["{{(suites.Count > 0 ? suites[0].Name : "module/suite")}}"] } ], "none": ["R3", "R7"] }
+        ```
+
+        - `rows`: one line for each row that at least one suite covers, with every suite that covers it.
+        - `none`: the ids of the rows that need something done and that no suite covers.
+        - Every row that needs something done (every pattern but `safe`) goes in exactly one of the two. Leave the
+          `safe` rows out.
+        - Name a suite exactly as it is written below, as `module/suite`.
+        - A row may already have `suites` in the table. The app replaces them with yours for every row you put in
+          `rows`, so repeat the ones that still hold. A row you put in `none`, or leave out, keeps what it has.
+        - This only links tests to rows. It says nothing about whether they passed, and it never changes a feature's
+          state: the app reads the results itself, and only the user marks a feature as working.
+
+        ## The suites for this mod
+
+        {{string.Join("\n\n", suites.GroupBy(s => s.Module).Select(g => $"### `{g.Key}`: {g.First().ModuleTitle}\n\n"
+            + (g.First().ModuleDescription.Length > 0 ? g.First().ModuleDescription + "\n\n" : "")
+            + string.Join("\n", g.Select(s => $"- `{s.Name}`: {(s.Description.Length > 0 ? s.Description : "(no description)")} Steps: {(s.Steps.Length > 0 ? s.Steps : "none")}."))))}}
+        """ + Finish(store, mod.Id);
 }

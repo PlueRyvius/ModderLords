@@ -320,6 +320,7 @@
                                                 <TextBlock TextWrapping="Wrap"><Run Text="{Binding ProgressTitle, Mode=OneWay}" FontSize="20" /><Run Text="  " /><Run Text="{Binding ProgressRest, Mode=OneWay}" Foreground="{DynamicResource MutedForeground}" /></TextBlock>
                                                 <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Height="8" Margin="0,6,0,10" AutomationProperties.Name="Features working" />
                                                 <TextBlock Style="{StaticResource Muted}" Text="{Binding ProgressRead}" TextWrapping="Wrap" Margin="0,-4,0,10" Visibility="{Binding ProgressRead, Converter={StaticResource Show}}" />
+                                                <TextBlock Style="{StaticResource Muted}" Text="{Binding ProgressTested}" TextWrapping="Wrap" Margin="0,-4,0,10" Visibility="{Binding ProgressTested, Converter={StaticResource Show}}" AutomationProperties.Name="Rows passed in game" />
                                             </StackPanel>
                                         </DockPanel>
                                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4" Visibility="{Binding HasFeatures, Converter={StaticResource Show}}">
@@ -337,7 +338,10 @@
                                                                 <TextBox DockPanel.Dock="Right" Width="260" VerticalAlignment="Center" Text="{Binding Note, UpdateSourceTrigger=LostFocus}" MaxLength="120" ToolTip="A few public words, such as why it is off. Shown on the board." AutomationProperties.Name="Public note" />
                                                                 <StackPanel VerticalAlignment="Center">
                                                                     <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
-                                                                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Detail}" />
+                                                                    <WrapPanel>
+                                                                        <TextBlock Style="{StaticResource Muted}" Text="{Binding Detail}" VerticalAlignment="Center" />
+                                                                        <Button Content="Mark working" Command="{Binding MarkWorking}" Margin="8,0,0,0" Padding="8,0" VerticalAlignment="Center" Visibility="{Binding OfferWorking, Converter={StaticResource Show}}" ToolTip="Every row of this feature that needs work passed in game. This sets its state to Working, as the list on the right does. Nothing goes to the board until you press Publish status." />
+                                                                    </WrapPanel>
                                                                 </StackPanel>
                                                             </DockPanel>
                                                         </Border>
@@ -363,11 +367,28 @@
                                             <TextBlock Text="Our module, by reading:" VerticalAlignment="Center" Margin="0,0,6,0" />
                                             <ComboBox ItemsSource="{x:Static local:ModVm.OursFilters}" SelectedItem="{Binding OursFilter}" MinWidth="130" VerticalAlignment="Center" AutomationProperties.Name="Show rows by what our module does" />
                                         </StackPanel>
-                                        <DataGrid ItemsSource="{Binding Rows}" MaxHeight="480">
+                                        <StackPanel Margin="0,0,0,6" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                            <TextBlock Style="{StaticResource Muted}" Text="{Binding HistoryLine}" TextWrapping="Wrap" AutomationProperties.Name="Where in-game results are read from" />
+                                            <DockPanel Margin="0,4,0,0">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                    <Button Content="Refresh" Command="{Binding RefreshHistory}" ToolTip="Reads the in-game results again. They are read when the Foundry starts and when you press this, and never watched." />
+                                                    <Button Content="Results folder…" Click="ChooseHistory_Click" Margin="4,0,0,0" ToolTip="Choose the folder that holds the test harness's history.jsonl: a share both PCs see, or a copy of it. It applies to every mod." />
+                                                    <Button Content="Use default" Click="DefaultHistory_Click" Margin="4,0,0,0" Visibility="{Binding HistorySet, Converter={StaticResource Show}}" ToolTip="Reads the results from the harness's own tests folder on this PC again." />
+                                                    <Button Content="Propose test links" Style="{StaticResource UsesClaude}" Command="{Binding ProposeTests}" Margin="4,0,0,0" Visibility="{Binding Mod.CanProposeTests, Converter={StaticResource Show}}" ToolTip="Uses Claude. It proposes which in-game suites cover which rows, and the app sets only those rows' suites. Rows it does not name keep the links you made. It cannot mark anything as working." />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Mod.SuitesLine}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                        <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" MaxHeight="480">
                                             <DataGrid.Columns>
                                                 <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60" ElementStyle="{StaticResource Wrap}" />
                                                 <DataGridTextColumn Header="What" Binding="{Binding What}" Width="2*" ElementStyle="{StaticResource Wrap}" />
                                                 <DataGridTextColumn Header="Pattern" Binding="{Binding Pattern}" Width="130" ElementStyle="{StaticResource Wrap}" />
+                                                <DataGridTextColumn Header="In game" Binding="{Binding InGame}" Width="100" Visibility="{Binding DataContext.ShowTests, Source={x:Reference OursFilterBar}, Converter={StaticResource Show}}">
+                                                    <DataGridTextColumn.ElementStyle>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Wrap}"><Setter Property="ToolTip" Value="{Binding InGameWhy}" /></Style>
+                                                    </DataGridTextColumn.ElementStyle>
+                                                </DataGridTextColumn>
                                                 <DataGridTextColumn Header="Our module" Binding="{Binding Ours}" Width="90" Visibility="{Binding DataContext.ShowOurs, Source={x:Reference OursFilterBar}, Converter={StaticResource Show}}">
                                                     <DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock" BasedOn="{StaticResource Wrap}"><Setter Property="ToolTip" Value="{Binding OursNote}" /></Style>
@@ -379,6 +400,60 @@
                                                 <DataGridTextColumn Header="Found by" Binding="{Binding FoundBy}" Width="90" ElementStyle="{StaticResource Wrap}" />
                                             </DataGrid.Columns>
                                         </DataGrid>
+                                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="Select a row to read its texts in full and to link it to in-game tests." Visibility="{Binding HasDetail, Converter={StaticResource Show}, ConverterParameter=not}" />
+                                        <StackPanel Visibility="{Binding HasDetail, Converter={StaticResource Show}}">
+                                            <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="3" Padding="10" Margin="0,8,0,0" DataContext="{Binding Detail}">
+                                                <StackPanel>
+                                                    <TextBlock TextWrapping="Wrap"><Run Text="{Binding Id, Mode=OneWay}" FontWeight="Bold" /><Run Text="  " /><Run Text="{Binding What, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"><Run Text="{Binding Pattern, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Where, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding State, Converter={StaticResource Show}}"><Run Text="Reads or writes: " Foreground="{DynamicResource MutedForeground}" /><Run Text="{Binding State, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock TextWrapping="Wrap" Margin="0,4,0,0"><Run Text="Fix: " Foreground="{DynamicResource MutedForeground}" /><Run Text="{Binding Fix, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock TextWrapping="Wrap" Margin="0,4,0,0"><Run Text="Test: " Foreground="{DynamicResource MutedForeground}" /><Run Text="{Binding Test, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Ours, Converter={StaticResource Show}}"><Run Text="Our module, by reading: " Foreground="{DynamicResource MutedForeground}" /><Run Text="{Binding Ours, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock Style="{StaticResource Heading}" Text="In-game tests" />
+                                                    <TextBlock Text="{Binding InGameText}" TextWrapping="Wrap" AutomationProperties.Name="This row in game" />
+                                                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" Text="Tick the suites that would fail if this row's fix were missing. The row has passed in game when every ticked suite's latest run passed, on this version of the mod and the current Coop." />
+                                                    <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="No in-game test module needs this mod, so there is nothing to tick." Visibility="{Binding NoGroups, Converter={StaticResource Show}}" />
+                                                    <Border Background="{DynamicResource WarningBackground}" CornerRadius="3" Padding="8,4" Margin="0,6,0,0" Visibility="{Binding HasGone, Converter={StaticResource Show}}">
+                                                        <StackPanel>
+                                                            <TextBlock Text="Linked, but not a suite of this mod. Untick to drop the link when you save." TextWrapping="Wrap" />
+                                                            <ItemsControl ItemsSource="{Binding Gone}" Focusable="False">
+                                                                <ItemsControl.ItemTemplate><DataTemplate>
+                                                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                                        <CheckBox IsChecked="{Binding On}" Content="{Binding Label}" VerticalAlignment="Center" />
+                                                                        <TextBlock Text="{Binding Result}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                                                    </StackPanel>
+                                                                </DataTemplate></ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                                                        <ItemsControl.ItemTemplate><DataTemplate>
+                                                            <StackPanel Margin="0,8,0,0">
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                                <Border BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" Margin="0,2,0,0">
+                                                                    <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                                                                        <ItemsControl ItemsSource="{Binding Suites}" Focusable="False" Margin="6,2">
+                                                                            <ItemsControl.ItemTemplate><DataTemplate>
+                                                                                <DockPanel Margin="0,2">
+                                                                                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding On}" Content="{Binding Label}" Width="230" VerticalAlignment="Center" ToolTip="{Binding Name}" />
+                                                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Result}" Width="300" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Result}" />
+                                                                                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Description}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
+                                                                                </DockPanel>
+                                                                            </DataTemplate></ItemsControl.ItemTemplate>
+                                                                        </ItemsControl>
+                                                                    </ScrollViewer>
+                                                                </Border>
+                                                            </StackPanel>
+                                                        </DataTemplate></ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                        <Button Content="Save links" FontWeight="Bold" Command="{Binding DataContext.SaveSuites, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="Writes this row's ticked suites to assessment.json, and nothing else in that file. If the file changed since the table was read, nothing is written and the table is read again." />
+                                                        <TextBlock Style="{StaticResource Muted}" Text="Saves only this row's suites." VerticalAlignment="Center" Margin="10,0,0,0" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
                                     </StackPanel></ScrollViewer>
                                 </TabItem>
                                 <TabItem Header="Board text">

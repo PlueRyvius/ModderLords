@@ -39,6 +39,14 @@ public partial class MainWindow : Window
     private void ChooseOurs_Click(object sender, RoutedEventArgs e) { if (ChooseOurs(this) is { } folder) Vm.SetOurs(new OursChoice(Folder: folder)); }
     private void ClearOurs_Click(object sender, RoutedEventArgs e) => Vm.SetOurs(new OursChoice());
 
+    private void ChooseHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Choose the folder that holds the in-game results (history.jsonl)" };
+        if (Directory.Exists(Vm.HistoryFolder)) dialog.InitialDirectory = Vm.HistoryFolder;
+        if (dialog.ShowDialog(this) == true) Vm.SetHistoryFolder(dialog.FolderName);
+    }
+    private void DefaultHistory_Click(object sender, RoutedEventArgs e) => Vm.SetHistoryFolder("");
+
     private void Window_DragOver(object sender, DragEventArgs e)
     {
         e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;

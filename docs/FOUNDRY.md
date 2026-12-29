@@ -13,7 +13,7 @@ dotnet run --project src/ModderLords.Foundry
 |---|---|---|
 | **Needs you** | Decisions, failures, and mods a Coop update will break | |
 | **Requested online** | What people asked for on the donation board and in the app, one line per mod; add one or open its page | Dismissing a line |
-| **New mods** | Add a mod, assess it, second pass, decide; write the board text and feature list; mark what works; publish to the board | Build, Prove and Ship; setting a feature's state from in-game tests |
+| **New mods** | Add a mod, assess it, second pass, decide; write the board text and feature list; mark what works; link rows to in-game tests and see which passed; publish to the board | Build, Prove and Ship; starting in-game tests |
 | **Maintenance** | Code check against a Coop or game update; support level; last in-game test | Checking for mod updates; starting in-game tests |
 | **Kit and rules** | The patterns, and the house rules | The shared kit itself |
 | **Activity** | Every job sent to Claude, with progress and Cancel | |
@@ -49,7 +49,7 @@ the work. The account's weekly meter is not used: it also moves for every other 
 
 - The chat gives its session id in the `done` file, as `"session"`: the value of the environment variable
   `CLAUDE_CODE_SESSION_ID`. It reads no meter and writes no usage entry.
-- When the app takes in a `done` file for a map, second pass, board text or fill, it reads
+- When the app takes in a `done` file for a map, second pass, board text, fill or test links, it reads
   `%USERPROFILE%\.claude\projects\<project>\<session id>.jsonl` and the helpers' transcripts in
   `<session id>\subagents\agent-*.jsonl` beside it (`SessionUsage`). Each answer is counted once by its message id.
   Only answers stamped between the request being taken and its `done` file being handled count, so a chat that does
@@ -121,7 +121,7 @@ A row also has these fields. All are optional, and a table without them means wh
 |---|---|---|
 | `weight` | `minor`, `normal`, `major`; empty or `null` means normal | How much the row counts on the Status tab and the board. See [Counting by importance](#counting-by-importance) |
 | `ours`, `oursNote` | `built`, `partly` or empty; a note | What our own module does about the row, by reading. See [Our own module](#our-own-module) |
-| `suites` | A list of in-game test suites | Recorded only. Nothing in the app sets them yet |
+| `suites` | A list of in-game test suites, each as `module/suite` | Which tests cover the row. See [In-game tests](#in-game-tests) |
 
 `weight` is `major` when a player loses something, is acted on without being asked, or the server cannot run. It is
 `minor` when only a notice, a label or a log is affected. Anything else is `normal`. The map and the second pass are
@@ -318,6 +318,69 @@ A line may also hold `ours` and `oursNote`. When the request finishes, the app s
 and saves the table. A line with an unknown id or value is left out and the status line says how many were. Nothing
 else in the table changes.
 
+### In-game tests
+
+A row can be linked to the in-game test suites that cover it, and the Foundry then says whether those suites passed.
+It runs nothing in a game itself: it reads what the test harness wrote (`docs/INGAME-TEST-HARNESS.md`, "Results
+history").
+
+- **The suites.** They come from the test modules built into ModderLords (`TestSuites.Modules()`), not from files:
+  every suite whose requirements, its module's included, name the mod's id (`InGame.SuitesFor`). For Bellum Civile
+  that is the `bellum` module. A mod no module needs has no suites, and its pages say nothing about in-game tests.
+- **Names.** A row's `suites` holds names as `module/suite`, which is also what the history calls a suite. A bare
+  name is taken only when one suite of the mod has it. A name that is no suite of the mod (misspelt, in two modules,
+  or a suite that has gone) is shown as such on the row and is never dropped by the app.
+- **The results.** `history.jsonl` is read from one folder: the one in `MODDERLORDS_TEST_HISTORY_DIR` when that is
+  set (the harness's own variable), else the Foundry's setting (`testHistoryDir` in `settings.json` in the Foundry
+  folder), else `%LOCALAPPDATA%\ModderLords\tests`. The games run on another PC, so the folder is a share both PCs
+  see, or a copy made by hand. It is read when the Foundry starts, when a mod is added and when you press
+  **Refresh**. Nothing watches it.
+- **The current Coop version.** The Foundry is not on the PC the games run on, so it takes the newest Coop version
+  any result in the history was run on: the highest, when every one reads as a version, else the one of the latest
+  result (`InGame.CurrentCoop`). The Table tab names it, so it is clear what "current" means.
+- **A row's state** (`InGame.Row`). Only a suite's latest result counts (`TestHistory.Latest`); a skipped run is not
+  a result. A row is as good as its worst suite:
+
+  | State | Means |
+  |---|---|
+  | No suite | The row names no suite |
+  | Unknown suite | A name it holds is no suite of this mod |
+  | Failed | A suite's latest run failed, or its steps passed and the launch's closing check or the launch itself failed |
+  | Not run | A suite has no result yet |
+  | Other version | A suite passed, but on another version of the mod or of Coop, in single player, or with no version recorded. The reason says which |
+  | Passed | Every suite passed, on the mod's version in `status.json` and the current Coop version |
+
+  Versions are compared as numbers when both read as versions, so `v1.5.9` and `1.5.9.0` are the same. A mod with
+  no version in `status.json` has no row that passed.
+- **The Table tab.** Above the table: where the results are read from, how many there are and the current Coop
+  version, with **Refresh**, **Results folder…** and, once a folder is set, **Use default**. The table has an **In
+  game** column, with the reason as its tip, for a mod that has suites or links. Select a row and a pane under the
+  table shows its texts in full, its state in game, and a tick list of the mod's suites grouped by test module, each
+  with its latest result. A linked name that is no suite is listed apart, ticked, so it can be unticked. **Save
+  links** writes that row's `suites` to `assessment.json` and nothing else: the file is changed through its own JSON
+  (`TableFile.SetSuites`), so a field the app does not know stays. If the file changed since the table was read,
+  nothing is written, the table is read again, and the status line says so. Nothing is saved while Claude is busy
+  with the mod.
+- **Propose test links**, on the Table tab, sends a `tests` request. Claude is given the table and, for every suite
+  of the mod, its description and the steps it runs, because it cannot see the suites' files. It writes `tests.json`:
+
+  ```json
+  { "rows": [ { "id": "R12", "suites": ["bellum/treaty-vote"] } ], "none": ["R3", "R7"] }
+  ```
+
+  The app sets `suites` on the rows named in `rows`, by id, and nothing else (`InGame.Plan`). A row's suites are
+  replaced only when the chat names it with at least one suite of the mod, so a row you linked by hand and the chat
+  does not name keeps its links, and so does a row named with no usable suite. `none` is only a list: it changes
+  nothing. Lines for rows the table does not have and names that are no suite are left out, and the status line says
+  how many.
+- **The Status tab.** Once any row names a suite, each feature says "3 of 11 rows passed in game" (of its rows that
+  need work), and the heading has "Passed in game: N of M rows" with the versions it was counted on, under the "by
+  reading" line. A feature whose rows all passed, and that is not Working, gets a **Mark working** button. It sets
+  the state exactly as the list beside it does, and publishes nothing.
+- **Only you make a feature Working.** Nothing a chat writes can: a `tests` request links tests, and the board
+  request never writes `working`. A pass in game is an offer, taken with one click.
+- **Not published.** Links and results go to no board file and no request to the board.
+
 ### Request kinds
 
 | Kind | Button | When it is sent, finishes or is cancelled |
@@ -326,6 +389,7 @@ else in the table changes.
 | `review` | (follows a map) | The mod moves to Second pass, then to Decide; cancel sends it back to Map |
 | `board` | Write board text | The mod's step and attention are left as they are |
 | `fill` | Fill in weights | The mod's step and attention are left as they are |
+| `tests` | Propose test links | The mod's step and attention are left as they are |
 
 `RequestKind.KeepsStep` holds the last column. A new kind is added there, so it says which of the two it is.
 
@@ -465,7 +529,7 @@ code, so it stays out of this repository.
 ## Checking the UI without using the desktop
 
 ```powershell
-ModderLordsFoundry.exe --snapshot <folder> [--check] [--light] [--mod-tab <n>] [--height <n>] [--assess <path>]
+ModderLordsFoundry.exe --snapshot <folder> [--check] [--light] [--mod-tab <n>] [--row <id>] [--height <n>] [--assess <path>]
 ```
 
-This saves a picture of every tab with the window off screen. `--mod-tab` opens that tab of the mod's page: 0 is Summary, 1 Status, 2 Table, 3 Board text, 4 Faults. `--height` makes the window that tall, to see the foot of a long tab. `--assess` needs a listening chat.
+This saves a picture of every tab with the window off screen. `--mod-tab` opens that tab of the mod's page: 0 is Summary, 1 Status, 2 Table, 3 Board text, 4 Faults. `--row` selects that row on the Table tab (`--row R12`), so its pane shows. `--height` makes the window that tall, to see the foot of a long tab. `--assess` needs a listening chat.

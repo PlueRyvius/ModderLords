@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
+using ModderLords.Core.Testing;
 
 namespace ModderLords.Foundry.App;
 
@@ -62,12 +63,80 @@ public sealed class ModVm(ModStatus status) : Observable
     public string Risks => string.Join("\n", (Assessment?.Risks ?? []).Select(r => "•  " + r));
     public string Questions => string.Join("\n", (Assessment?.Questions ?? []).Select(r => "•  " + r));
     public string ProblemText => string.Join("\n", Problems.Take(8).Select(p => "•  " + p)) + (Problems.Count > 8 ? $"\n…and {Problems.Count - 8} more" : "");
-    public IReadOnlyList<RowVm> Rows => (Assessment?.Rows ?? []).Where(Shown).Select(r => new RowVm(r)).OrderBy(r => r.Order).ToList();
+    /// <summary>The rows shown. The list is kept until the table or the filter changes, so the grid keeps its
+    /// place and its selected row while other things on the page are refreshed.</summary>
+    public IReadOnlyList<RowVm> Rows => _rows ??= (Assessment?.Rows ?? []).Where(Shown).Select(r => new RowVm(r, row => ShowTests ? Tests.Row(row) : null)).OrderBy(r => r.Order).ToList();
+    private IReadOnlyList<RowVm>? _rows;
+    private string _selected = "";
+    private RowDetailVm? _detail;
+    /// <summary>The row whose texts and test links show under the table.</summary>
+    public RowVm? SelectedRow
+    {
+        get => _selected.Length == 0 ? null : Rows.FirstOrDefault(r => r.Id == _selected);
+        set { var id = value?.Id ?? ""; if (id == _selected) return; _selected = id; _detail = null; Raise(); Raise(nameof(Detail)); Raise(nameof(HasDetail)); }
+    }
+    public void SelectRow(string id) => SelectedRow = Rows.FirstOrDefault(r => r.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+    public RowDetailVm? Detail => _detail ??= SelectedRow is { } row ? new RowDetailVm(row.Row, Tests) : null;
+    public bool HasDetail => SelectedRow != null;
+    /// <summary>Builds the row list again, keeping the selected row when it is still shown.</summary>
+    private void Rebuild()
+    {
+        var keep = _selected;
+        (_rows, _detail) = (null, null);
+        Refresh();
+        // The grid clears its selection when its list is replaced; put it back.
+        if (_selected != keep && Rows.Any(r => r.Id == keep)) { _selected = keep; Raise(nameof(SelectedRow)); Raise(nameof(Detail)); Raise(nameof(HasDetail)); }
+    }
+
+    /// <summary>The mod's in-game test suites and what the results history says of them. Read when the mod is
+    /// loaded and when Refresh is pressed; never watched.</summary>
+    public InGame Tests { get; private set; } = new(status.Id, status.Version, [], []);
+    /// <summary>The file's mark when the table was read, so a save from the UI never goes over a file that changed since.</summary>
+    public string? TableStamp { get; set; }
+    public void SetTests(InGame tests)
+    {
+        Tests = tests;
+        RowSaved();
+    }
+    /// <summary>After a row's suites were saved: its line, its pane and the counts are shown again.</summary>
+    public void RowSaved()
+    {
+        _detail = null;
+        foreach (var r in _rows ?? []) r.Refresh();
+        foreach (var f in Features) f.Refresh();
+        Refresh();
+    }
+    public bool HasSuites => Tests.Suites.Count > 0;
+    public bool HasLinks => InGame.AnyLinked(Assessment?.Rows);
+    /// <summary>Whether the Table tab's In game column shows. A mod with no suites and no links shows nothing.</summary>
+    public bool ShowTests => HasSuites || HasLinks;
+    public bool CanProposeTests => Busy.Length == 0 && HasAssessment && HasSuites;
+    public string SuitesLine
+    {
+        get
+        {
+            var modules = Tests.Suites.Select(s => s.Module).Distinct().ToList();
+            return !HasSuites ? "No in-game test module needs this mod, so there is no suite to link its rows to."
+                : $"{(Tests.Suites.Count == 1 ? "1 in-game suite needs" : $"{Tests.Suites.Count} in-game suites need")} this mod ({string.Join(", ", modules)}). Select a row to link it.";
+        }
+    }
+    /// <summary>The in-game count beside "built, by reading". Empty for a mod no row of which names a suite.</summary>
+    public string ProgressTested
+    {
+        get
+        {
+            if (!HasLinks) return "";
+            var mine = FeatureList.SelectMany(f => f.Rows).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var (passed, total) = Tests.Count((Assessment?.Rows ?? []).Where(r => mine.Contains(r.Id)));
+            return $"Passed in game: {passed} of {total} {(total == 1 ? "row" : "rows")}, on {(Tests.ModVersion.Length > 0 ? "this mod's version, " + Tests.ModVersion + "," : "no known version of the mod,")} and "
+                + (Tests.Coop.Length > 0 ? $"Coop {Tests.Coop}, the newest Coop in the results history." : "no Coop version: the results history names none.");
+        }
+    }
     /// <summary>The Table tab's choices for which rows to show, by what our own module does about them.</summary>
     public static IReadOnlyList<string> OursFilters => Filters;
     private static readonly string[] Filters = ["All rows", "Built", "Partly built", "Nothing yet"];
     private string _oursFilter = Filters[0];
-    public string OursFilter { get => _oursFilter; set { if (value == null || _oursFilter == value) return; _oursFilter = value; Raise(); Raise(nameof(Rows)); } }
+    public string OursFilter { get => _oursFilter; set { if (value == null || _oursFilter == value) return; _oursFilter = value; Raise(); Rebuild(); } }
     private bool Shown(MapRow row) => Array.IndexOf(Filters, _oursFilter) switch
     {
         1 => row.Ours == TableRows.Built,
@@ -156,7 +225,7 @@ public sealed class ModVm(ModStatus status) : Observable
     {
         Features.Clear();
         foreach (var f in list) Features.Add(new(f, () => { Changed?.Invoke(this); Raise(nameof(ProgressTitle)); Raise(nameof(ProgressRest)); Raise(nameof(ProgressPercent)); },
-            () => HasOurs ? Assessment : null, () => Assessment?.Rows));
+            () => HasOurs ? Assessment : null, () => Assessment?.Rows, () => HasLinks ? Tests : null));
         Refresh();
     }
     public string History => string.Join("\n", Status.Decisions.Select(d => $"{d.At:d MMM yyyy}  {d.What}"));
@@ -264,7 +333,7 @@ public sealed class ModVm(ModStatus status) : Observable
         Assessment = assessment;
         Problems = assessment == null ? [] : AssessmentCheck.Problems(assessment);
         foreach (var f in Features) f.Refresh();
-        Refresh();
+        Rebuild();
     }
     public void Refresh() => Raise("");
 }
@@ -272,7 +341,7 @@ public sealed class ModVm(ModStatus status) : Observable
 public sealed record AreaVm(string Name, string Answer);
 
 /// <summary>One feature on the Status tab. The state and the note are the user's to set.</summary>
-public sealed class FeatureVm(Feature feature, Action changed, Func<Assessment?> read, Func<IReadOnlyList<MapRow>?> rows) : Observable
+public sealed class FeatureVm(Feature feature, Action changed, Func<Assessment?> read, Func<IReadOnlyList<MapRow>?> rows, Func<InGame?> tests) : Observable
 {
     public Feature Feature { get; } = feature;
     public static IReadOnlyList<string> StateNames { get; } = Feature.States.Select(Feature.Name).ToList();
@@ -280,12 +349,17 @@ public sealed class FeatureVm(Feature feature, Action changed, Func<Assessment?>
     /// <summary>The row count and, for a mod whose table says what our module does, how much of it reads as built.</summary>
     public string Detail => (Feature.Rows.Count == 1 ? "1 row" : $"{Feature.Rows.Count} rows")
         + (Feature.Count(rows()) is var count && count != Feature.Rows.Count ? $" · counts as {count} by importance" : "")
-        + (read() is { } a ? $" · by reading: {Feature.Read(a).Text}" : "");
+        + (read() is { } a ? $" · by reading: {Feature.Read(a).Text}" : "")
+        + (tests() is { } t && Feature.Tested(rows(), t) is var (passed, total) ? $" · {passed} of {total} {(total == 1 ? "row" : "rows")} passed in game" : "");
+    /// <summary>True when every row of the feature that needs work passed in game and it is not Working yet.</summary>
+    public bool OfferWorking => tests() is { } t && Feature.OfferWorking(rows(), t);
+    /// <summary>Sets the state to Working, exactly as the list beside it does. Nothing is published.</summary>
+    public Command MarkWorking => new(() => { if (OfferWorking) State = Feature.Name(Feature.Working); });
     public void Refresh() => Raise("");
     public string State
     {
         get => Feature.Name(Feature.State);
-        set { var state = Feature.States.FirstOrDefault(s => Feature.Name(s) == value); if (state == null || state == Feature.State) return; Feature.State = state; Raise(); Raise(nameof(Look)); changed(); }
+        set { var state = Feature.States.FirstOrDefault(s => Feature.Name(s) == value); if (state == null || state == Feature.State) return; Feature.State = state; Raise(); Raise(nameof(Look)); Raise(nameof(OfferWorking)); changed(); }
     }
     public string Look => Feature.State;
     public string Note { get => Feature.Note; set { if (Feature.Note == value) return; Feature.Note = value; Raise(); changed(); } }
@@ -339,8 +413,61 @@ public sealed class AskedVm(Asked asked, ModVm? mod)
     public string Action => Mod != null ? "Open" : CanAdd ? "Add" : Asked.Link.Length > 0 ? "Open page" : "";
 }
 
-public sealed class RowVm(MapRow row)
+/// <summary>One suite in a row's picker: ticked when the row is linked to it.</summary>
+public sealed class SuitePickVm(string name, string label, string description, string result, bool on) : Observable
 {
+    /// <summary>What goes into the row's suites: module/suite, or the name as written for one that is no suite now.</summary>
+    public string Name { get; } = name;
+    public string Label { get; } = label;
+    public string Description { get; } = description;
+    /// <summary>The suite's latest result and its date, from the results history.</summary>
+    public string Result { get; } = result;
+    private bool _on = on;
+    public bool On { get => _on; set => Set(ref _on, value); }
+}
+
+public sealed record SuiteGroupVm(string Title, IReadOnlyList<SuitePickVm> Suites);
+
+/// <summary>The pane under the table for the selected row: its texts, and the in-game suites it is linked to.</summary>
+public sealed class RowDetailVm
+{
+    public MapRow Row { get; }
+    public RowDetailVm(MapRow row, InGame tests)
+    {
+        Row = row;
+        var result = tests.Row(row);
+        InGameText = result.Text;
+        var linked = result.Suites.Where(s => s.Name != null).Select(s => s.Name!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A linked name that is no suite of this mod now stays listed, ticked, until the maintainer unticks it.
+        Gone = result.Suites.Where(s => s.Name == null).Select(s => new SuitePickVm(s.Written, s.Written, "", s.Text, true)).ToList();
+        Groups = tests.Suites.GroupBy(s => s.Module).Select(g => new SuiteGroupVm($"{g.First().ModuleTitle} ({g.Key})",
+            g.OrderByDescending(s => linked.Contains(s.Name)).Select(s => new SuitePickVm(s.Name, s.Suite, s.Description, tests.Suite(s.Name).Text, linked.Contains(s.Name))).ToList())).ToList();
+    }
+    public string Id => Row.Id;
+    public string What => Row.What;
+    public string Where => Row.Where;
+    public string Pattern => Patterns.Find(Row.Pattern)?.Name ?? Row.Pattern;
+    public string State => Row.State;
+    public string Fix => Row.Fix;
+    public string Test => Row.Test;
+    public string Ours => Row.Ours.Length == 0 ? "" : (Row.Ours == TableRows.Built ? "Built" : "Partly built") + (string.IsNullOrWhiteSpace(Row.OursNote) ? "" : ": " + Row.OursNote);
+    public string InGameText { get; }
+    public IReadOnlyList<SuitePickVm> Gone { get; }
+    public bool HasGone => Gone.Count > 0;
+    public IReadOnlyList<SuiteGroupVm> Groups { get; }
+    public bool NoGroups => Groups.Count == 0;
+    /// <summary>The ticked names, as they are saved.</summary>
+    public List<string> Chosen => [.. Groups.SelectMany(g => g.Suites).Concat(Gone).Where(s => s.On).Select(s => s.Name)];
+}
+
+public sealed class RowVm(MapRow row, Func<MapRow, RowResult?> test) : Observable
+{
+    public MapRow Row => row;
+    /// <summary>"Passed", "Failed", "Not run"… Empty for a mod that shows nothing about in-game tests.</summary>
+    public string InGame => test(row)?.Short ?? "";
+    /// <summary>The reason, as the tip. Null when there is none, so no empty tip shows.</summary>
+    public string? InGameWhy => test(row)?.Text;
+    public void Refresh() => Raise("");
     public string Id => row.Id;
     public string What => row.What;
     public string Pattern => Patterns.Find(row.Pattern)?.Name ?? row.Pattern;
@@ -454,6 +581,14 @@ public sealed class MainViewModel : Observable
     public bool WatchOurs { get; set; }
     private readonly OursCopy _ours;
     private readonly Dictionary<ModVm, DateTime> _oursChecked = [];
+    /// <summary>The in-game results history, as last read. It is read when the app starts, when a mod is added and
+    /// when Refresh is pressed; never watched.</summary>
+    private IReadOnlyList<TestHistoryEntry> _history = [];
+    private string _historyLine = "";
+    /// <summary>Where the results are read from, how many there are, and which Coop version counts as current.</summary>
+    public string HistoryLine { get => _historyLine; private set => Set(ref _historyLine, value); }
+    /// <summary>True when the folder is the Foundry's own setting, so there is something to set back.</summary>
+    public bool HistorySet => _settings.TestHistoryDir.Length > 0;
 
     private ProductVersion? _from, _to;
     public ProductVersion? From { get => _from; set => Set(ref _from, value); }
@@ -502,6 +637,9 @@ public sealed class MainViewModel : Observable
     public Command PublishStatus { get; }
     public Command RefreshAsked { get; }
     public Command UseAsked { get; }
+    public Command RefreshHistory { get; }
+    public Command ProposeTests { get; }
+    public Command SaveSuites { get; }
 
     public MainViewModel(FoundryStore store)
     {
@@ -527,6 +665,9 @@ public sealed class MainViewModel : Observable
         OpenFolder = new(() => Open(_store.Root));
         WriteBoard = new(() => { if (Mod is { CanWriteBoard: true } m) _ = RequestAsync(m, RequestKind.Board); });
         FillRows = new(() => { if (Mod is { CanWriteBoard: true } m) _ = RequestAsync(m, RequestKind.Fill); });
+        ProposeTests = new(() => { if (Mod is { CanProposeTests: true } m) _ = RequestAsync(m, RequestKind.Tests); });
+        RefreshHistory = new(() => { ReadHistory(); Status = "Read the in-game results again."; });
+        SaveSuites = new(SaveRowSuites);
         CopyBoard = new(CopyBoardText);
         PublishBoard = new(async () => await PublishAsync(text: true));
         PublishStatus = new(async () => await PublishAsync(text: false));
@@ -540,6 +681,7 @@ public sealed class MainViewModel : Observable
         MarkTested = new(MarkAsTested);
         SaveRules = new(() => { _store.SaveRules(Rules); RulesSaved = true; Status = "House rules saved"; });
         CancelJob = new(p => { if (p is JobVm j) Cancel(j); });
+        LoadHistory();
         Reload();
     }
 
@@ -593,6 +735,70 @@ public sealed class MainViewModel : Observable
         BuildCards();
     }
 
+    /// <summary>Reads the results history from its folder, and says where that is and what it holds.</summary>
+    private void LoadHistory()
+    {
+        var folder = InGame.Folder(_settings.TestHistoryDir);
+        var path = Path.Combine(folder, TestHistory.FileName);
+        _history = TestHistory.Read(folder);
+        var coop = InGame.CurrentCoop(_history);
+        HistoryLine = $"In-game results are read from {path}"
+            + (InGame.FromEnvironment() != null ? $" (set by {TestHistory.FolderVariable})" : _settings.TestHistoryDir.Length == 0 ? " (the default folder)" : "")
+            + (!File.Exists(path) ? ": there is no such file yet." : $": {(_history.Count == 1 ? "1 result" : $"{_history.Count} results")}, read at {DateTime.Now:HH:mm}.")
+            + (coop.Length > 0 ? $" The current Coop version is taken to be {coop}, the newest one in it." : "");
+        Raise(nameof(HistorySet));
+    }
+
+    /// <summary>Reads the history again and shows every mod against it.</summary>
+    private void ReadHistory()
+    {
+        LoadHistory();
+        foreach (var mod in Mods) mod.SetTests(InGame.For(mod.Status, _history));
+    }
+
+    /// <summary>The folder button on the Table tab. Empty sets it back to the default. The harness's own variable,
+    /// when it is set, still comes first.</summary>
+    public void SetHistoryFolder(string folder)
+    {
+        _settings.TestHistoryDir = folder.Trim();
+        _store.Save(_settings);
+        ReadHistory();
+        Status = InGame.FromEnvironment() is { } named ? $"Saved, but {TestHistory.FolderVariable} is set, so the results are still read from {named}."
+            : folder.Trim().Length > 0 ? $"In-game results are now read from {folder.Trim()}." : "In-game results are read from the default folder again.";
+    }
+    public string HistoryFolder => InGame.Folder(_settings.TestHistoryDir);
+
+    /// <summary>Shows the table as the file now holds it, and marks the file so a later save can tell if it changed.</summary>
+    private void ReloadTable(ModVm mod)
+    {
+        mod.Load(_store.LoadAssessment(mod.Status.Id), _store.LoadBackground(mod.Status.Id));
+        mod.TableStamp = TableFile.Stamp(_store.AssessmentPath(mod.Status.Id));
+    }
+
+    /// <summary>Saves the selected row's ticked suites, and nothing else, to assessment.json. If the file changed
+    /// since the table was read, nothing is written: the table is read again and the status line says so.</summary>
+    private void SaveRowSuites()
+    {
+        if (Mod is not { Detail: { } detail } mod) return;
+        if (mod.Busy.Length > 0) { Status = $"{mod.Title}: wait until Claude has finished with it, then save the row's test links."; return; }
+        try
+        {
+            var chosen = detail.Chosen;
+            var (outcome, stamp) = TableFile.SetSuites(_store.AssessmentPath(mod.Status.Id), new Dictionary<string, IReadOnlyList<string>> { [detail.Id] = chosen }, mod.TableStamp ?? "");
+            if (outcome != TableFile.Outcome.Saved)
+            {
+                ReloadTable(mod);
+                Status = $"{mod.Title}: nothing was saved, because the table's file changed since it was read. It has been read again; look at {detail.Id} and save once more.";
+                return;
+            }
+            detail.Row.Suites = chosen;
+            mod.TableStamp = stamp;
+            mod.RowSaved();
+            Status = $"{mod.Title}: {detail.Id} is linked to {(chosen.Count == 0 ? "no suite" : chosen.Count == 1 ? "1 suite" : $"{chosen.Count} suites")}.";
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { Status = $"{mod.Title}: the test links were not saved. {ex.Message}"; }
+    }
+
     private ModVm LoadMod(ModStatus status)
     {
         var vm = new ModVm(status);
@@ -600,6 +806,8 @@ public sealed class MainViewModel : Observable
         vm.FaultsChanged += SaveFaults;
         try { vm.Load(_store.LoadAssessment(status.Id), _store.LoadBackground(status.Id)); vm.BoardText = _store.LoadBoard(status.Id); vm.LoadFeatures(_store.LoadFeatures(status.Id)); }
         catch (InvalidDataException ex) { status.Attention = Attention.Failed; status.Note = ex.Message; }
+        vm.TableStamp = TableFile.Stamp(_store.AssessmentPath(status.Id));
+        vm.SetTests(InGame.For(status, _history));
         // Outside the try above: a faults file that cannot be read says so on its own tab, and the mod still loads.
         // The same goes for usage.json: a bad one becomes a line under "AI usage" on the Summary tab.
         LoadFaults(vm);
@@ -672,6 +880,7 @@ public sealed class MainViewModel : Observable
             var report = new Progress<string>(s => Status = s + "…");
             var input = Input;
             var added = await Task.Run(() => _intake.AddAsync(input, ((IProgress<string>)report).Report));
+            ReadHistory();
             var vm = LoadMod(added);
             Mods.Insert(0, vm);
             Mod = vm;
@@ -722,10 +931,17 @@ public sealed class MainViewModel : Observable
             if (RequestKind.KeepsStep(kind))
             {
                 // A side job: it reads the finished table and leaves the mod's step and decision alone.
-                var fill = kind == RequestKind.Fill;
-                if (fill) File.Delete(_store.FillPath(mod.Status.Id));   // so an old list is never applied again
-                var side = _requests.Send(mod.Status.Id, kind, fill ? Instructions.Fill(_store, mod.Status) : Instructions.Board(_store, mod.Status, mod.Total, To?.Version ?? ""));
-                Jobs.Insert(0, new(new() { Id = side.Id, Mod = mod.Title, What = fill ? "Fill in weights" : "Board text", Kind = kind }));
+                // An old list is never applied again.
+                if (kind == RequestKind.Fill) File.Delete(_store.FillPath(mod.Status.Id));
+                if (kind == RequestKind.Tests) File.Delete(_store.TestsPath(mod.Status.Id));
+                var (what, wanted) = kind switch
+                {
+                    RequestKind.Fill => ("Fill in weights", Instructions.Fill(_store, mod.Status)),
+                    RequestKind.Tests => ("Propose test links", Instructions.Tests(_store, mod.Status, mod.Tests.Suites)),
+                    _ => ("Board text", Instructions.Board(_store, mod.Status, mod.Total, To?.Version ?? "")),
+                };
+                var side = _requests.Send(mod.Status.Id, kind, wanted);
+                Jobs.Insert(0, new(new() { Id = side.Id, Mod = mod.Title, What = what, Kind = kind }));
                 SaveJobs();
                 Tick();
                 return;
@@ -791,6 +1007,7 @@ public sealed class MainViewModel : Observable
         mod.SetBusy("");
         if (job.Job.Kind == RequestKind.Board) { FinishBoard(mod, result); return; }
         if (job.Job.Kind == RequestKind.Fill) { FinishFill(mod, result); return; }
+        if (job.Job.Kind == RequestKind.Tests) { FinishTests(mod, result); return; }
         var next = false;
         if (result.Ok && job.Job.OursCommit.Length > 0 && mod.HasOursRepo)
         {
@@ -814,6 +1031,7 @@ public sealed class MainViewModel : Observable
                 if (faults != null) Status = $"{mod.Title}: {faults}";
             }
             mod.Load(assessment, _store.LoadBackground(mod.Status.Id));
+            mod.TableStamp = TableFile.Stamp(_store.AssessmentPath(mod.Status.Id));
             if (mod.Problems.Count > 0) throw new InvalidDataException($"The table is not complete ({mod.Problems.Count} problems).");
             next = mod.Status.Step == Step.Map;
             if (!next) { mod.Status.Step = Step.Decide; mod.Status.Attention = Attention.NeedsYou; }
@@ -852,12 +1070,38 @@ public sealed class MainViewModel : Observable
             var problems = AssessmentCheck.Fill(assessment, lines);
             _store.Save(mod.Status.Id, assessment);
             mod.Load(assessment, _store.LoadBackground(mod.Status.Id));
+            mod.TableStamp = TableFile.Stamp(_store.AssessmentPath(mod.Status.Id));
             var left = assessment.Rows.Count(r => r.Weight.Length == 0);
             Status = lines.Count == 0 ? $"Claude reported done, but wrote no weights for {mod.Title}."
                 : problems.Count > 0 ? $"The weights for {mod.Title} were filled in, but {problems.Count} lines were left out: {problems[0]}"
                 : $"The weights for {mod.Title} are filled in." + (left > 0 ? $" {left} rows still have none." : "");
         }
         catch (InvalidDataException ex) { Status = $"The weights for {mod.Title} were not filled in: {ex.Message}"; }
+    }
+
+    /// <summary>Applies tests.json to the table by row id: only a row's suites, and only for the rows the chat
+    /// names with a suite of this mod. Like the board text, it never touches the mod's step, its attention or a
+    /// feature's state.</summary>
+    private void FinishTests(ModVm mod, RequestResult result)
+    {
+        if (!result.Ok) { Status = $"The test links for {mod.Title} were not proposed: {result.Detail}"; return; }
+        try
+        {
+            var assessment = _store.LoadAssessment(mod.Status.Id) ?? throw new InvalidDataException("the mod has no table.");
+            var links = _store.LoadTests(mod.Status.Id) ?? throw new InvalidDataException("Claude reported done, but wrote no tests.json.");
+            var plan = InGame.Plan(assessment, links, mod.Tests.Suites);
+            TableFile.SetSuites(_store.AssessmentPath(mod.Status.Id), plan.Changes);
+            ReloadTable(mod);
+            var left = new[]
+            {
+                plan.UnknownRows > 0 ? $"{plan.UnknownRows} named no row of the table" : "",
+                plan.UnknownSuites > 0 ? $"{plan.UnknownSuites} suite names are not suites of this mod" : "",
+                plan.LeftAlone > 0 ? $"{plan.LeftAlone} rows were named with no usable suite and keep what they had" : "",
+            }.Where(l => l.Length > 0).ToList();
+            Status = $"Test links for {mod.Title}: {(plan.Changes.Count == 1 ? "1 row" : $"{plan.Changes.Count} rows")} linked, {plan.None} listed as having no suite."
+                + (left.Count > 0 ? " Left out: " + string.Join("; ", left) + "." : "");
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { Status = $"The test links for {mod.Title} were not taken in: {ex.Message}"; }
     }
 
     private void SaveEdits(ModVm mod)

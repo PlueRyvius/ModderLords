@@ -57,6 +57,9 @@ public sealed class FoundryStore
     public string PreviousAssessmentPath(string id) => Path.Combine(ModDir(id), "assessment.previous.json");
     /// <summary>What a fill request hands back: a list of row ids with their weight.</summary>
     public string FillPath(string id) => Path.Combine(ModDir(id), "fill.json");
+    /// <summary>What a tests request hands back: which in-game suites cover which rows.</summary>
+    public string TestsPath(string id) => Path.Combine(ModDir(id), "tests.json");
+    public TestLinks? LoadTests(string id) => Read<TestLinks>(TestsPath(id));
     public string ReviewPath(string id) => Path.Combine(ModDir(id), "review.json");
     public string BackgroundPath(string id) => Path.Combine(ModDir(id), "background.json");
     public string BoardPath(string id) => Path.Combine(ModDir(id), "board.json");
@@ -195,6 +198,8 @@ public sealed class FoundryStore
 public sealed class FoundrySettings
 {
     public bool Dark { get; set; } = true;
-
+    /// <summary>The folder the in-game results history (history.jsonl) is read from. Empty: the harness's own
+    /// tests folder on this PC. See <see cref="InGame.Folder"/>.</summary>
+    public string TestHistoryDir { get; set; } = "";
 
 }
