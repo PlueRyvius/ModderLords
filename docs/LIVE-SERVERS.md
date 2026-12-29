@@ -50,7 +50,7 @@ and none is stacked. Reviewed on 2026-12-27 for faults and for improvements; the
 ### 1. Compat files as their own releases: built
 
 How it works: [HOW-IT-WORKS.md](HOW-IT-WORKS.md#compat-files-on-their-own). How to make one: [RELEASING.md](RELEASING.md#compat-files-on-their-own).
-The repository for them, `PlueRyvius/ModderLords-Compat`, does not exist until the maintainer publishes the first one.
+They are published in `PlueRyvius/ModderLords-Compat`; the first was `BellumCivile.CoopCompat` v1.17.2.
 What was planned:
 
 The modules, each with its own version: `ModderLords.Compat`, `BellumCivile.CoopCompat` and `BetterEconomy.CoopCompat`.

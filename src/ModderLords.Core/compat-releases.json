@@ -3,5 +3,21 @@
 // Append only. A listed version never changes or disappears; to pull one back, set "withdrawn" to the reason.
 {
   "schemaVersion": 1,
-  "releases": []
+  "releases": [
+    {
+      "module": "BellumCivile.CoopCompat",
+      "version": "v1.17.2",
+      "gitHub": {
+        "repo": "PlueRyvius/ModderLords-Compat",
+        "tag": "BellumCivile.CoopCompat-v1.17.2",
+        "asset": "BellumCivile.CoopCompat-v1.17.2.zip",
+        "sha256": "8de2b4f4df4c4fad5cc00496606c522f2d07ac48d5b6223da5a3c4d77a818ec0",
+        "size": 293783
+      },
+      "minModderLords": "1.27.0",
+      "commit": "e9ff84cd4a742a6c00b02ad9fab7f2a88dbdd35b",
+      "date": "2026-12-28",
+      "notes": "A companion without an estate or indenture is refused a clan party, with the reason, instead of being disbanded and left a fugitive."
+    }
+  ]
 }
