@@ -262,6 +262,7 @@ public static class InGameTestRun
         var keptBy = new Dictionary<string, string>(StringComparer.Ordinal);
         var valuesBy = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
         var failedShared = new List<string>();
+        int? JoinPortOf(int i) => launches[i].Select(p => p.JoinPort).FirstOrDefault(p => p is not null);
         string LaunchName(int i) => planned == 1 ? "selected" : $"selected-{i + 1}";
         // Every fresh world has no hero for the test player, so each join would make a character (about 35 s). When
         // enough launches start from the run's world, a setup-only launch makes one first, and the server's save of it
@@ -291,6 +292,7 @@ public static class InGameTestRun
             {
                 Loads = loads, NewPlayer = StartsAsNewPlayer(launches[n]),
                 PlayerCulture = launches[n].Select(p => p.PlayerCulture).FirstOrDefault(c => c is not null),
+                JoinPort = JoinPortOf(n),
             };
             var launchOptions = ForLaunch(options, launches[n]);
             if (launches[n][0].After is { } after)
@@ -310,6 +312,7 @@ public static class InGameTestRun
                 heroPending = false;
                 say($"[ModderLords] making this run's hero save: the server starts on {runWorld}, the player's game makes its character, and the server's save of it starts each later suite");
                 carry.NextName = composed.Name;
+                carry.NextJoinPort = composed.JoinPort;
                 carry.MakeHero = true;
                 var heroRun = SuiteSelection.Compose("hero-world", [HeroSuite], SuiteSelection.CoopSetup) with { Loads = loads };
                 var made = await RunCoop(LoadProfile(options), heroRun, options, say, cancel, null, carry);
@@ -325,6 +328,8 @@ public static class InGameTestRun
             var fresh = LoadProfile(options);
             var keptNow = new Dictionary<string, string>(StringComparer.Ordinal);
             carry.NextName = n + 1 < launches.Count ? (HeroFirst(n + 1) ? "hero-world" : LaunchName(n + 1)) : null;
+            // The hero save launch runs on the profile's own port, whatever the suite after it asks for.
+            carry.NextJoinPort = n + 1 < launches.Count && !HeroFirst(n + 1) ? JoinPortOf(n + 1) : null;
             var rejoining = carry.Game is { HasExited: false };
             var one = await RunCoop(fresh, composed, launchOptions, say, cancel, keptNow, carry);
             if (rejoining && carry.RejoinFailed && !cancel.IsCancellationRequested)
@@ -771,6 +776,8 @@ public static class InGameTestRun
     {
         /// <summary>The next launch's plan name, so this launch hands its game over to it; null on the last launch.</summary>
         public string? NextName { get; set; }
+        /// <summary>The next launch's own join port (<see cref="TestPlan.JoinPort"/>); null for the profile's.</summary>
+        public int? NextJoinPort { get; set; }
         /// <summary>The game kept at the main menu, already told to go on in <see cref="Next"/>'s run folder.</summary>
         public System.Diagnostics.Process? Game { get; set; }
         public FileTestRunChannel.Reservation? Next { get; set; }
@@ -845,6 +852,13 @@ public static class InGameTestRun
             if (carry?.Config is { } config) say("[ModderLords] " + config.Restore());
         }
         if (profile.Server.Password.Length > 0) return Stop("This server has a password, and Coop's automatic join cannot send one. Clear it for the test.");
+        if (testPlan.JoinPort is { } joinPort)
+        {
+            // In memory only, as the save name below. Steam off: a server hidden on Steam stays on Coop's own port.
+            profile.Server.JoinPort = joinPort;
+            profile.Server.Steam = false;
+            say($"[ModderLords] this launch's server uses join port {joinPort}, with Steam off");
+        }
         var paths = options.Paths ?? LaunchSession.ResolvePaths(profile);
 
         // Every run starts from the same world, copied fresh over the last run's copy.
@@ -984,7 +998,8 @@ public static class InGameTestRun
         // launch hands no game on to the next.
         var extraSides = Enumerable.Range(2, Math.Max(0, testPlan.Clients - 1)).Select(n => "client:" + n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
         var extras = new List<(string Side, System.Diagnostics.Process Game)>();
-        var handOver = carry?.NextName is not null && extraSides.Count == 0;
+        // Nor does one before a launch on another join port: a kept game joins only the address it was started with.
+        var handOver = carry?.NextName is not null && extraSides.Count == 0 && carry.NextJoinPort == testPlan.JoinPort;
         ClientLaunchSession.Prepared client;
         try { client = ServerMatchedClient.Prepare(prepared, profile); }
         catch (Exception ex) { return Stop("client plan: " + ex.Message); }
