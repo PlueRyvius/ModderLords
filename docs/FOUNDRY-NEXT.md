@@ -1,6 +1,7 @@
 # Foundry: next steps
 
-2026-12-28. A plan, not yet built. Second draft: the first was checked against the code on `origin/main` (a5cf164)
+2026-12-28. Status on 2026-12-29: steps A, 1, 1b, 2, 4, usage in the app, 5a, H, 3, 5b and 5c are merged; a step's own
+"Not built" lines say what it left out. Second draft: the first was checked against the code on `origin/main` (a5cf164)
 by an independent agent, and its findings are worked in. What it changed is listed at the end.
 
 It comes from mapping Bellum Civile, a mod we already ship a Coop module for: the Status tab opened at 0 of 510, the

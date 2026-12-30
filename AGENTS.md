@@ -1,7 +1,8 @@
 # Notes for coding agents
 
-ModderLords is a Bannerlord mod loader (Player mode) with Bannerlord Coop dedicated-server hosting (Host mode).
-C#/.NET 10, WPF app. Read `README.md` for what it does and `docs/DEVELOPMENT.md` for how it is built.
+ModderLords is a Bannerlord mod loader that also hosts the Bannerlord Coop dedicated server. C#/.NET 10, WPF app.
+**Start with `docs/PROJECT.md`**: what it is, its parts, how a change ships, and the traps. `README.md` has every tab and
+setting, and `docs/DEVELOPMENT.md` how it is built.
 
 ## Releasing
 
