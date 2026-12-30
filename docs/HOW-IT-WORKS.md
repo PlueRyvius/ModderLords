@@ -1153,9 +1153,10 @@ reason on screen and in a pop-up, and writes it to no log the player's ModderLor
 game's `InformationManager.DisplayMessageInternal` and `OnShowInquiry` events (no patch). When the reason names
 `ModderLords.Compat` or a bundled co-op compat module, it writes `ModLogs\ModderLords.update-request-client.json`
 with the game's pid and each module's server and client version. ModderLords watches for that file while a game it
-started runs (`ClientUpdateRequest`). Then it reinstalls and restarts the game, or updates itself and restarts with
-`--play`, which starts the game once the window is up. When the profile chose a version of the module itself, it only
-says so: a restart would load that version again.
+started runs (`ClientUpdateRequest`). It asks the game's window to close and kills the game only when that has not
+worked after 20 seconds (`GameClose`): Coop writes a crash report for a killed game. Then it reinstalls and restarts
+the game, or updates itself and restarts with `--play`, which starts the game once the window is up. When the profile
+chose a version of the module itself, it only says so: a restart would load that version again.
 
 Inside the adapter:
 
