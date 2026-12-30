@@ -1,7 +1,9 @@
 # Live Servers
 
 Status: designed 2026-12-27 with the maintainer. **"A server that looks after itself", "Compat files as their
-own releases", "The Compat files choice", "The Live Servers tab" and "Update server" are built.** No compat release is published and no server is listed yet. The rest is a plan, and each part starts on the maintainer's go-ahead.
+own releases", "The Compat files choice", "The Live Servers tab" and "Update server" are built.** The first server, Lab Rat 1, is listed,
+and the first compat release is published (both 2026-12-28). Still open: the checks under "Before a public listing", and
+"Later", where each part starts on the maintainer's go-ahead.
 
 Test servers run by ModderLords that anyone can join from the app. Their mod list changes often, as patches are made,
 and what they log shows how those patches hold up in real play.

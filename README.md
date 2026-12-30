@@ -2,18 +2,18 @@
 
 **A mod loader for Mount & Blade II: Bannerlord.** Pick a set of mods, put them in the order you want, and launch
 the game — without the TaleWorlds launcher. Mods load from wherever they already live, whether that is your game's
-`Modules` folder or a Steam Workshop subscription. Installed mods are never rewritten or moved, and Player mode
-leaves your launcher's own mod list alone. Ambiguous copies and custom mod folders use a private launch view.
+`Modules` folder or a Steam Workshop subscription. Installed mods are never rewritten or moved. If your
+TaleWorlds launcher's mod list has to change, ModderLords shows you each change first and backs the old list up.
+Ambiguous copies and custom mod folders use a private launch view.
 
 It also **hosts the Bannerlord Coop dedicated server**, using the untouched official server from the Steam Workshop.
-That half is kept out of the way unless you ask for it: see [Player mode and Host mode](#player-mode-and-host-mode).
 
 Works on Mount & Blade II: Bannerlord v1.5.7 with Bannerlord Coop v0.1.9 (and v0.1.8). Bannerlord v1.4.8 with Coop v0.1.7 still
 works: ModderLords picks the Coop build that fits the game version you have installed.
 
 ![The Mods tab: every mod found on this PC, with tick boxes, load order and per-mod compatibility, and the engine's resolved load order on the right](docs/images/mods-tab.png)
 
-**New here?** [How ModderLords works](docs/HOW-IT-WORKS.md) is the overview: every feature in plain words, then how it works underneath.
+**New here?** [How ModderLords works](docs/HOW-IT-WORKS.md) is the overview: every feature in plain words, then how it works underneath. [The project page](docs/PROJECT.md) says where the project stands, in three pages.
 
 **Prefer to watch?** The [setup video](https://www.youtube.com/watch?v=dyRXLNTYopo) (6 minutes) goes from the download to playing with mods, then to hosting a Coop server and joining it.
 
