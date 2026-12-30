@@ -54,7 +54,7 @@ Size limit: 8,000 characters. To add something, shorten or remove something else
 | `src/ModderLords.Remote` | Servers on Linux machines, over SSH |
 | `src/ModderLords.Compat` | **Not the module of the same name.** It holds the server guards, which stop pop-ups and screens crashing the server. Module id: `DedicatedServer.ModderLordsCompat` |
 | `src/ModderLords.CompatSync` and `.Coop` | The module the server and players load. Module id: `ModderLords.Compat`. Only the `.Coop` half touches Coop. |
-| `coop-compat/` | Standalone co-op modules for Bellum Civile and Living Economy |
+| `coop-compat/` | Co-op modules for Bellum Civile and Living Economy, shipped with the app. **Change these**, not the older copies in `CompatSync.Coop`, which stay off when these are loaded. |
 | `src/ModderLords.Foundry` | The maintainer's tool; not in releases |
 | `worker/`, `tools/report-triage` | Online services: reports, compat records, commissions board |
 
@@ -73,12 +73,12 @@ dotnet test tests/ModderLords.App.Tests/ModderLords.App.Tests.csproj
 
 **How a change reaches players**
 
-An agent merges a pull request only when the maintainer says so for that one, even if it's green.
+The package script refuses a release whose module changed without a new version. An agent merges a pull request only when the maintainer says so for that one, even if it's green.
 
 | You changed | How it ships | Version to raise |
 |---|---|---|
 | The app, or the server guards | App release | `Directory.Build.props` |
-| `ModderLords.Compat` (`CompatSync`) | App release, or a compat release on its own | `src/ModderLords.CompatSync/_Module/SubModule.xml` |
+| `ModderLords.Compat` (`CompatSync`, `CompatSync.Coop`, `Operations` or `src/Shared`) | App release, or a compat release on its own | `src/ModderLords.CompatSync/_Module/SubModule.xml` |
 | A module in `coop-compat/` | The same two ways | Its own `SubModule.xml` |
 | `compat-db.json`, `verified-profiles.json`, `compat-releases.json` or `live-servers.json`, in `src/ModderLords.Core` | **On merge, with no release.** The app fetches them when it next starts; the server list, also when its tab opens. | None |
 
