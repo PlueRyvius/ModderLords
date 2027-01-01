@@ -1,15 +1,17 @@
 # Compat kit: plan
 
-Status: **plan only, nothing built; the decisions below are open.** Written 2027-01-01 against `origin/main` 90a4b7c, Coop 0.1.9 (installed) and the
+Status: **plan only, nothing built. The four decisions below were made by the maintainer on 2027-01-01, as recommended.** Written 2027-01-01 against `origin/main` 90a4b7c, Coop 0.1.9 (installed) and the
 unmerged branch `feat/coop-next-api` (c9bd57f).
 
 Each mod's Coop compat is to be a module of its own. Every such module needs the same plumbing: is this a Coop session,
 who are the players, act as one of them, send a message. Today each module has its own copy. The kit is one copy of that
 plumbing, in source, compiled into every module that uses it.
 
-## Decisions for the maintainer
+## Decisions
 
-| # | Question | Recommended | Why |
+Made 2027-01-01. Each went with the recommendation.
+
+| # | Question | Decided | Why |
 |---|---|---|---|
 | 1 | Shared source, or a shared module that every compat module depends on? | **Shared source** | Each module stays one download that works without ModderLords. A shared module would have to match every compat module's version on every PC |
 | 2 | Which module uses it first? | **Living Economy** | It is small, most of the kit's code is already in it, and it has an in-game suite. Fourberie comes second, as a move and not an experiment |
