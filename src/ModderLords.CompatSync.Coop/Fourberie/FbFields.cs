@@ -118,6 +118,12 @@ internal static class FbFields
     };
 
     /// <summary>
+    /// Whether one of <see cref="Handlers"/> runs on the campaign clock: those, and only those, have "Tick" in their name
+    /// (FourberieSurfaceTests checks it against the events they are registered on). A player's game skips them in co-op.
+    /// </summary>
+    internal static bool IsTimed(string method) => method.Contains("Tick");
+
+    /// <summary>
     /// Event handlers Fourberie registers that are deliberately NOT run per player: one-time setup (menus and dialogs,
     /// the new-game reset) and things that only happen on a player's own game (menus opening, inventory screens,
     /// missions). FourberieSurfaceTests checks that every registered handler is in one list or the other.

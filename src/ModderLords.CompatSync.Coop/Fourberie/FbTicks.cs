@@ -6,9 +6,13 @@ using System.Reflection;
 namespace ModderLords.CompatSync.Coop.Fourberie;
 
 /// <summary>
-/// fourb-ticks (docs/FOURBERIE-LAYER-PLAN.md). Coop never ticks a player's game, so every one of Fourberie's timers,
-/// incomes and schemes runs on the server, where "the player" is an idle stand-in. Each handler below runs instead once
-/// per player, as that player, with that player's book.
+/// fourb-ticks (docs/FOURBERIE-LAYER-PLAN.md). Fourberie's timers, incomes and schemes belong to the server, where "the
+/// player" is an idle stand-in. Each handler below runs there instead once per player, as that player, with that
+/// player's book.
+///
+/// Coop 0.1.9 stops only the per-party, per-settlement, per-hero and per-clan ticks on a player's game; the general
+/// hourly, daily and weekly events still fire there. So a player's game skips every timed handler during a co-op
+/// session (SkipOnCoopClient), or each would count twice.
 ///
 /// Periodic ticks and the player's own movements/actions run for connected players only: an offline player's empire
 /// freezes (maintainer decision). World events (deaths, wars, clans and kingdoms ending) reach every book, so nobody
@@ -22,11 +26,14 @@ internal static class FbTicks
     private static readonly Dictionary<MethodBase, FbFields.Reach> Reaches = new Dictionary<MethodBase, FbFields.Reach>();
     /// <summary>The handler this prefix is invoking itself right now; that one call is let through, and only that one.</summary>
     [ThreadStatic] private static MethodBase? _invoking;
-    private static long _runs, _placeholderSkips, _errors, _suspendedSkips;
+    private static long _runs, _placeholderSkips, _errors, _suspendedSkips, _clientSkips;
     private static readonly HashSet<string> Warned = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>Where the players and their books come from; set on the server only. Null = the prefix lets everything through.</summary>
     internal static IFbFanOutHost? Host { get; set; }
+
+    /// <summary>Whether this is a player's game in a live co-op session; set on players' games only.</summary>
+    internal static Func<bool>? IsCoopClient { get; set; }
 
     internal static void Bind(IEnumerable<(MethodInfo Method, FbFields.Reach Reach)> found)
     {
@@ -70,6 +77,16 @@ internal static class FbTicks
         }
         return false;
     }
+
+    /// <summary>Prefix on every timed handler on a player's game: the server runs it for this player. Single player runs it as written.</summary>
+    internal static bool SkipOnCoopClient()
+    {
+        if (IsCoopClient?.Invoke() != true) return true;
+        _clientSkips++;
+        return false;
+    }
+
+    internal static string ClientSummary() => $"timed handlers left to the server {_clientSkips}";
 
     internal static string Summary() => $"handler runs {_runs} (for {_placeholderSkips} stand-in run(s) skipped), failures {_errors}, suspended books skipped {_suspendedSkips}";
 }
