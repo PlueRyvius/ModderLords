@@ -1,0 +1,15 @@
+{
+  // The same world loaded by a new server: what the self-test wrote must still be there.
+  "api": 2,
+  "name": "selftest-check",
+  "mode": "coop",
+  "after": "selftest-run",
+  "description": "After a save and reload, the layer's self-test finds both stand-in players' books and ledger parties again.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "fourb.selfTest", "side": "server", "timeoutSeconds": 200, "args": {"mode": "check"}},
+    {"id": "fourb.noTrouble", "side": "server", "args": {"allow": "a player's change was not applied"}, "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "args": {"allow": "a player's change was not applied"}, "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

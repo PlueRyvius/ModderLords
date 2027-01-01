@@ -1,0 +1,23 @@
+{
+  // The basics: every part of the layer is on where it should be, the player's book and ledger parties exist.
+  "api": 2,
+  "name": "starts",
+  "mode": "coop",
+  "world": "shared",
+  "description": "The layer's components are on for the server and the player, the player has a book and ledger parties on the server, and neither side logged trouble.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "fourb.components", "side": "server", "args": {"on": "books|ticks|prompts|ledgers|relay|models|effects|pvp", "expect": "for bandit followers without a book"}},
+    {"id": "fourb.components", "side": "client:1", "args": {"on": "ticks|mirror|prompts|ledgers|relay|gaps|effects|crime|leave|pvp"}},
+    {"id": "fourb.counter", "side": "server", "args": {"text": "books", "moreThan": 0}},
+    {"id": "fourb.counter", "side": "client:1", "args": {"text": "server messages", "moreThan": 0}},
+    {"id": "fourb.ledger", "side": "server", "as": "gang", "args": {"heroName": "$me.heroName", "role": "fb_crimebase_party"}},
+    {"id": "fourb.ledger", "side": "client:1", "args": {"role": "fb_crimebase_party"}},
+    {"id": "fourb.ledger", "side": "server", "as": "trainees", "args": {"heroName": "$me.heroName", "role": "fb_saboteurs_party"}},
+    {"id": "fourb.ledger", "side": "client:1", "args": {"role": "fb_saboteurs_party"}},
+    {"id": "fourb.pvp", "side": "server", "args": {"expected": "false"}},
+    {"id": "fourb.noTrouble", "side": "server", "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

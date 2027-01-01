@@ -15,6 +15,7 @@
     <Project Path="src/ModderLords.Hook/ModderLords.Hook.csproj" />
     <Project Path="src/ModderLords.ServerReporter/ModderLords.ServerReporter.csproj" />
     <Project Path="src/ModderLords.Tests.Bellum/ModderLords.Tests.Bellum.csproj" />
+    <Project Path="src/ModderLords.Tests.Fourberie/ModderLords.Tests.Fourberie.csproj" />
     <Project Path="src/ModderLords.Tests.Retinues/ModderLords.Tests.Retinues.csproj" />
     <Project Path="src/ModderLords.Tests.Smithing/ModderLords.Tests.Smithing.csproj" />
     <Project Path="src/ModderLords.Tests.Taom/ModderLords.Tests.Taom.csproj" />

@@ -93,9 +93,10 @@ passed, `mods.started` would have passed too, and both installs said v0.9.49. On
 ```
 src/ModderLords.Core/Testing/Modules/          (built in, embedded in the launcher; `test --list` lists every suite)
   core/  stash/  sync/  perks/  parity/  world/  session/  players/  messages/  aging/  away/   (ModderLords' own)
-  retinues/  smithing/  taom/  bellum/  the-armor/                                         (a mod's own module)
+  retinues/  smithing/  taom/  bellum/  fourberie/  the-armor/                              (a mod's own module)
     each: module.json plus one .json per suite
 src/ModderLords.Tests.Bellum/                  (bellum's steps: reads Bellum and its compat module by reflection only)
+src/ModderLords.Tests.Fourberie/               (fourberie's steps: reads Fourberie and its layer by reflection only)
 src/ModderLords.Tests.Retinues/                (retinues' steps: references Retinues' DLL at compile time only)
 src/ModderLords.Tests.Smithing/                (smithing's steps: references MS2's DLL at compile time only)
 src/ModderLords.Tests.Taom/                    (taom's steps: references TAOM.dll at compile time only)

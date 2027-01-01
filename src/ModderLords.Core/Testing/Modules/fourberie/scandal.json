@@ -1,0 +1,29 @@
+{
+  // town_scansuccess is the end of a successful scandal: gold from the town, its owner's influence gone, loyalty down
+  // 40. The town is no player's, so the players-against-players rule (off by default) must not refuse it.
+  "api": 2,
+  "name": "scandal",
+  "mode": "coop",
+  "world": "shared",
+  "description": "A scandal against a town that is no player's is applied on the server once and not refused.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "fourb.pvp", "side": "server", "args": {"expected": "false"}},
+    {"id": "fourb.pickTown", "side": "server", "as": "town", "args": {"heroName": "$me.heroName"}},
+    {"id": "party.toTownGate", "side": "server", "args": {"heroName": "$me.heroName", "town": "$town.value"}},
+    {"id": "settlement.enter", "side": "client:1", "args": {"town": "$town.value"}},
+    {"id": "fourb.number", "side": "server", "as": "gold", "args": {"what": "gold", "heroName": "$me.heroName"}},
+    {"id": "fourb.number", "side": "server", "as": "loyalty", "args": {"what": "loyalty", "town": "$town.value"}},
+    {"id": "fourb.counter", "side": "server", "as": "refused", "args": {"text": "refused", "after": "player changes applied"}},
+    {"id": "fourb.menuOption", "side": "client:1", "args": {"menu": "town_scansuccess", "option": "town_fb_nice"}},
+    {"id": "fourb.number", "side": "server", "as": "paid", "args": {"what": "gold", "heroName": "$me.heroName", "within": "2", "from": "$gold.value", "change": "$town.scandalGold"}},
+    {"id": "fourb.number", "side": "client:1", "args": {"what": "gold", "heroName": "$me.heroName", "from": "$paid.value"}},
+    {"id": "fourb.number", "side": "server", "as": "fell", "args": {"what": "loyalty", "town": "$town.value", "from": "$loyalty.value", "change": "-40"}},
+    {"id": "fourb.number", "side": "client:1", "args": {"what": "loyalty", "town": "$town.value", "from": "$fell.value"}},
+    {"id": "fourb.number", "side": "server", "args": {"what": "influence", "town": "$town.value", "from": "0"}},
+    {"id": "fourb.counter", "side": "server", "args": {"text": "refused", "after": "player changes applied", "expected": "$refused.value"}},
+    {"id": "fourb.noTrouble", "side": "server", "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}
