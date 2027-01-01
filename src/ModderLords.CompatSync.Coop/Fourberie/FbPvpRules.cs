@@ -54,6 +54,19 @@ internal static class FbPvpRules
         return true;
     }
 
+    /// <summary>
+    /// A gold transfer's arguments (giver hero and party, recipient hero and party, amount) with a positive amount: the
+    /// game writes a settlement paying a hero as the hero giving the settlement a negative amount, and then the giver is
+    /// the one who pays nothing.
+    /// </summary>
+    internal static object?[] PaidForward(object?[] gold)
+    {
+        if (gold.Length < 5 || gold[4] is not int amount || amount >= 0 || amount == int.MinValue) return gold;
+        var forward = (object?[])gold.Clone();
+        (forward[0], forward[1], forward[2], forward[3], forward[4]) = (gold[2], gold[3], gold[0], gold[1], -amount);
+        return forward;
+    }
+
     /// <summary>Within a tenth of the price: a town's numbers can differ a little between a player's PC and the server.</summary>
     internal static bool IsAbout(int paid, int price) => price > 0 && Math.Abs((long)paid - price) * 10 <= price;
 

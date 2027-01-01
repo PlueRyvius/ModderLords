@@ -85,6 +85,9 @@ internal static class FbEffects
         if (!Recorded.TryGetValue(__originalMethod, out var entry)) return true;
         // The player's own party destroying something: Coop already sends that to the server.
         if (__originalMethod.Name == "Apply" && __originalMethod.DeclaringType == typeof(DestroyPartyAction) && ReferenceEquals(__args[0], PartyBase.MainParty)) return true;
+        // Lowering a clan's influence makes the game take Steward XP from its leader. The server's own influence change does
+        // that there, so it is not sent as well (and Fourberie itself never takes XP).
+        if (__originalMethod.DeclaringType == typeof(Hero) && __args.Length == 2 && __args[1] is float xp && xp < 0f) return true;
         if (!FbRecordGate.TryEnter()) return true;
         __state = true;
         if (EncodeCall(__originalMethod, __instance, AsThisPlayer(__originalMethod, __args, Hero.MainHero)) is not { } op) return true;
@@ -345,7 +348,7 @@ internal static class FbEffects
     {
         switch (method.DeclaringType?.Name, method.Name)
         {
-            case ("GiveGoldAction", _): return values[4] is int gold && gold >= 0 && gold <= 10_000_000;
+            case ("GiveGoldAction", _): return values[4] is int gold && FbEffectWire.IsBelievableGold(gold);
             // Both heroes or it is refused here and counted: Coop would skip it and this would still call it applied.
             case ("ChangeRelationAction", _): return values[0] is Hero && values[1] is Hero && values[2] is int relation && Math.Abs(relation) <= 100;
             case ("CharacterRelationManager", _): return values[0] is Hero && values[1] is Hero && values[2] is int value && Math.Abs(value) <= 100;
