@@ -65,6 +65,7 @@ public static class Steps
         BallistaSteps.Register();
         LookSteps.Register();
         DyeStressSteps.Register();
+        StealthSteps.Register();
         QuietNotice();
     }
 
@@ -790,7 +791,8 @@ public static class Steps
     {
         var ac = item.ArmorComponent;
         var armor = ac == null ? "-" : $"{ac.HeadArmor}/{ac.BodyArmor}/{ac.ArmArmor}/{ac.LegArmor}";
-        return $"{item.Weight.ToString("0.###", Inv)} kg, armor {armor}, value {item.Value}, '{item.Name}', quality {record.TierId}, recipe {record.RecipeCanonical}";
+        var stealth = ac == null ? "" : $", stealth {ac.StealthFactor}{(item.IsStealthItem ? " flagged" : "")}";
+        return $"{item.Weight.ToString("0.###", Inv)} kg, armor {armor}{stealth}, value {item.Value}, '{item.Name}', quality {record.TierId}, recipe {record.RecipeCanonical}";
     }
 
     /// <summary>After a reload: the item <c>item</c> still exists with the <c>weight</c> and <c>armor</c> reported before.</summary>
