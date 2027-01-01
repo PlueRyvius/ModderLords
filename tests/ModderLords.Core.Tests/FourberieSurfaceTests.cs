@@ -231,7 +231,8 @@ public sealed class FourberieSurfaceTests
         using var module = Module(dll);
         var behavior = module.GetType(FbFields.Behavior);
         var create = behavior.Methods.Single(m => m.Name == "CreateVirtualParty");
-        Assert.True(create.IsStatic && create.Parameters.Count == 2 && create.Parameters[0].ParameterType.FullName == "System.String"
+        Assert.True(create.IsStatic && create.Parameters.Count == 3 && create.Parameters[0].ParameterType.FullName == "System.String"
+            && create.Parameters[2].ParameterType.FullName == "TaleWorlds.CampaignSystem.Clan"
             && create.ReturnType.FullName == "TaleWorlds.CampaignSystem.Party.MobileParty");
         var roles = FbLedgerRoles.Ids.ToHashSet(StringComparer.Ordinal);
         foreach (var body in AllBodies(module))
@@ -243,6 +244,8 @@ public sealed class FourberieSurfaceTests
                 // The role id is the string pushed for the first argument: the nearest ldstr before the name's TextObject.
                 var role = list.Take(k).Reverse().Where(i => i.OpCode == OpCodes.Ldstr).Select(i => (string)i.Operand).Skip(1).FirstOrDefault();
                 Assert.True(role != null && roles.Contains(role), Owner(body) + " asks CreateVirtualParty for '" + role + "'");
+                // The layer makes ledgers for the player's clan because every caller does.
+                Assert.True(list[k - 1].Operand is MethodReference { Name: "get_PlayerClan" }, Owner(body) + " asks CreateVirtualParty for a clan other than the player's");
             }
         }
     }
@@ -383,6 +386,6 @@ public sealed class FourberieSurfaceTests
         var manifest = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(dll)!, "..", "..", "SubModule.xml"));
         if (!File.Exists(manifest)) return;
         // Not a gate (the layer binds by name and checks each member); a reminder to re-review when Fourberie updates.
-        Assert.Contains("v1.4.8.2", File.ReadAllText(manifest));
+        Assert.Contains("v1.5.7.8", File.ReadAllText(manifest));
     }
 }

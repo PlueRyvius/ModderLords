@@ -36,7 +36,7 @@ internal static class FbFields
     {
         (Behavior, "_BanditryMissionStarted"), (Behavior, "_isBanditryMission"), (Behavior, "_processchck"),
         (Behavior, "_textObjectAlley"), (Behavior, "_targetSab"), (Behavior, "_influenceCost"), (Behavior, "_stash"),
-        (Behavior, "_fortune"), (Behavior, "_equipSwitch"), (Behavior, "_equipBckup"), (Behavior, "_kingval"),
+        (Behavior, "_equipSwitch"), (Behavior, "_equipBckup"), (Behavior, "_kingval"),
         (Behavior, "_clanval"), (Behavior, "_clanval2"), (Behavior, "_playerEncounterRoster"), (Behavior, "_AiEncounterRoster"),
         (Behavior, "_playerEncounterRosterXP"), (Behavior, "_isDisguisedGuard"), (Behavior, "_sceneString"),
         ("Fourberie.FourbBanditBehavior", "_partyTemp"), ("Fourberie.FourbBanditBehavior", "_mapAction"),
