@@ -156,6 +156,9 @@ public static class ServerRelay
         /// <summary>The player standing in as "the player" on this thread, or null outside any scope.</summary>
         internal static Hero? CurrentHero => _current;
 
+        /// <summary>The player standing in for Coop's own code on this thread, whether this class or Coop put them there; null for nobody.</summary>
+        internal static Hero? StandIn => Resolved?.GetValue(null) as Hero;
+
         /// <summary>True while some call is running with one player standing in as "the player".</summary>
         internal static bool Active => _depth > 0;
 

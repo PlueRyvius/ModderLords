@@ -296,6 +296,14 @@ public sealed class FourberieSurfaceTests
     }
 
     [Fact]
+    public void TheDailyCrimeChangeIsAnsweredForThePlayerAskedAboutNotSummed()
+    {
+        // Coop asks once per player: a sum would give every player everyone's crime.
+        var crime = Assert.Single(FbModelTable.Methods, m => m.Method == "GetDailyCrimeRatingChange");
+        Assert.Equal(FbModelTable.Kind.Asked, crime.Kind);
+    }
+
+    [Fact]
     public void EveryScopedModelMethodExistsWithAReturnTypeTheLayerHandles()
     {
         if (FourberieDll() is not { } dll) return;

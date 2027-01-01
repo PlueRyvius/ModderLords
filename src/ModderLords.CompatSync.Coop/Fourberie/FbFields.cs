@@ -196,10 +196,10 @@ internal static class FbGapsTable
     };
 }
 
-/// <summary>Fourberie model methods the server answers as their owner, or summed over players (FbModels).</summary>
+/// <summary>Fourberie model methods the server answers as their owner, as the player Coop is asking for, or summed over players (FbModels).</summary>
 internal static class FbModelTable
 {
-    internal enum Kind { Clan, Party, Follower, PartyBase, Survival, Stance, Summed }
+    internal enum Kind { Clan, Party, Follower, PartyBase, Survival, Stance, Asked, Summed }
 
     /// <summary>(model type, method, parameter count, how its owner is found).</summary>
     internal static readonly (string Type, string Method, int Params, Kind Kind)[] Methods =
@@ -217,6 +217,6 @@ internal static class FbModelTable
         ("Fourberie.FModelDiplo", "IsAtConstantWar", 2, Kind.Stance),
         ("Fourberie.FModelLoyalty", "CalculateLoyaltyChange", 2, Kind.Summed),
         ("Fourberie.FModelSecurity", "CalculateSecurityChange", 2, Kind.Summed),
-        ("Fourberie.FModelCrime", "GetDailyCrimeRatingChange", 2, Kind.Summed),
+        ("Fourberie.FModelCrime", "GetDailyCrimeRatingChange", 2, Kind.Asked),
     };
 }

@@ -1290,7 +1290,8 @@ On top of that channel each supported mod has its own layer:
   without restarting the game is accepted again from the new connection. When the module is loaded, ModderLords.Compat's own Living Economy layer stays off.
   Settings sync still carries Living Economy's settings from the host.
 - **Fourberie**: each player's books, crimes, prompts and effects run on the server as that player and are mirrored
-  back to them.
+  back to them. Crime ratings are Coop's own, kept per player; Fourberie's part of the daily change comes from that
+  player's book.
 - **Bellum Civile**: Peace Parley is replaced by Coop's peace vote, and a treaty for a player's realm becomes a vote.
   Votes Bellum adds reach players, and kingdoms players rule stay in step. A player's clan, a minor faction to the game,
   counts as a noble house in Bellum's code, and a fief their realm takes is deliberated before its vote. Bellum asks the

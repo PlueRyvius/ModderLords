@@ -281,6 +281,19 @@ public sealed class FbBookCodecTests
     }
 
     [Fact]
+    public void AnOlderSavesCrimeRatingsAreIgnoredAndNotWrittenBack()
+    {
+        var refs = new FakeRefs();
+        var problems = new List<string>();
+        var back = FbBookCodec.Decode(JObject.Parse("""{"CrimeValue":{"1":2},"ml_crime":{"empire":40.5}}"""), Shape, refs, problems, _ => null);
+        Assert.Empty(problems);
+        Assert.Equal(2, ((Dictionary<int, int>)back[0]!)[1]);
+        back[6] = false;
+        back[7] = 0f;
+        Assert.Null(Encode(refs, back, problems)["ml_crime"]);
+    }
+
+    [Fact]
     public void AnObjectThatNoLongerExistsIsDroppedWithAProblem()
     {
         var refs = new FakeRefs();

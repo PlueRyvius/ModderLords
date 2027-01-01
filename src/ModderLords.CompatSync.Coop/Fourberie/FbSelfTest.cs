@@ -192,25 +192,28 @@ internal static class FbSelfTest
         }
         Expect(FbTicks.Summary().Contains("failures 0"), "no tick handler threw after loading (" + FbTicks.Summary() + ")");
         Models(a, b, seed: false);
-        var kingdom = Kingdom.All.First(k => !k.IsEliminated);
-        Expect(FbCrime.Of(a.StringId, kingdom.StringId) > 0, $"the first player's crime with {kingdom.StringId} came back with the save ({FbCrime.Of(a.StringId, kingdom.StringId)})");
-        Expect(FbCrime.Of(b.StringId, kingdom.StringId) == 0, "the second player's crime is still clean");
+        Crime(a, b);
     }
 
     // ---- crime (phase 6b) ----------------------------------------------------------------------------------------
 
-    /// <summary>A crime in one player's run is that player's: not the other player's, not the shared number Coop sends to all.</summary>
+    /// <summary>
+    /// The daily crime change, asked the way Coop asks it (the player standing in, no book entered), carries that player's
+    /// territories only. Ratings themselves are Coop's, kept for real players, so stand-in lords cannot show a crime landing.
+    /// </summary>
     private static void Crime(Hero a, Hero b)
     {
-        var kingdom = Kingdom.All.First(k => !k.IsEliminated);
-        var shared = kingdom.MainHeroCrimeRating;
-        using (FbBooks.Enter(a, a.PartyBelongedTo)) TaleWorlds.CampaignSystem.Actions.ChangeCrimeRatingAction.Apply(kingdom, 40f, false);
-        Expect(Math.Abs(FbCrime.Of(a.StringId, kingdom.StringId) - 40f) < 0.01f, $"a crime in the first player's run is theirs ({FbCrime.Of(a.StringId, kingdom.StringId)})");
-        Expect(FbCrime.Of(b.StringId, kingdom.StringId) == 0, "the second player's crime did not change");
-        Expect(Math.Abs(kingdom.MainHeroCrimeRating - shared) < 0.01f, $"the shared number every player's game gets did not change ({shared} -> {kingdom.MainHeroCrimeRating})");
-        Expect(BookOf(a)?[FbCrime.Section]?[kingdom.StringId] != null, "the crime rating is in the first player's book");
-        FbCrime.Daily();
-        Expect(FbCrime.Of(a.StringId, kingdom.StringId) < 40f, $"vanilla's daily crime change ran for the player (40 -> {FbCrime.Of(a.StringId, kingdom.StringId)})");
+        var faction = (BookOf(a)?["_territoryList"] as JArray)?.Select(t => Settlement.Find((string?)t ?? "")?.MapFaction).FirstOrDefault(f => f != null);
+        if (faction == null) { Fail("the first player has no territory to check the daily crime change with"); return; }
+        List<string> Asked(Hero? hero)
+        {
+            using var scope = hero == null ? null : new ServerRelay.PlayerScope(hero, hero.PartyBelongedTo);
+            return Lines(Campaign.Current!.Models.CrimeModel.GetDailyCrimeRatingChange(faction, true));
+        }
+        var (forA, forB, forNobody) = (Asked(a), Asked(b), Asked(null));
+        Expect(forA.Any(l => l.Contains("(F) Territories")), $"the first player's daily crime with {faction.StringId} counts their territories ({string.Join(" | ", forA)})");
+        Expect(!forB.Any(l => l.Contains("(F) Territories") || l.Contains("(F) Fourberie")), $"the second player's does not ({string.Join(" | ", forB)})");
+        Expect(!forNobody.Any(l => l.Contains("(F)")), $"asked for nobody, it has no Fourberie lines ({string.Join(" | ", forNobody)})");
     }
 
     // ---- effects (phase 6) ---------------------------------------------------------------------------------------
