@@ -1145,6 +1145,10 @@ them without a restart. It covers three kinds of mod:
   sends it to its players itself, so Settings sync never sends these to players. The Settings column shows
   `own settings (listed by the mod)`.
 
+ModderLords adds one object of its own when Fourberie is active: **Fourberie Coop Settings**, with **Players May Act
+Against Each Other** (off by default). While it is off, the server refuses what one player does to another through
+Fourberie.
+
 The **Settings** column on the Mods tab tells you in advance what the scan expects: `MCM`, `own settings (N values)`,
 both, or `none found` (hover for the class names). If a mod's settings class is missed or a data class is picked up by
 mistake, add its full type name to `SettingsTypes` or `IgnoreSettingsTypes` in your compat record

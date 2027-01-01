@@ -282,6 +282,7 @@ internal static class FbEffects
                 for (var i = 0; i < parameters.Length; i++)
                     if (!Decode(parameters[i].ParameterType, op.Args[i + offset], hero, me, parameters[i].Name, problems, out values[i])) return Unread(parameters[i].Name, op.Args[i + offset]);
                 if (!Plausible(method, values)) return "not believable (" + FbRefusals.Short(op.Args.ToString(Newtonsoft.Json.Formatting.None)) + ")";
+                if (FbPvp.RefuseCall(hero, method, instance, values) is { } refused) return refused;
                 method.Invoke(instance, values);
                 return null;
             }
@@ -299,6 +300,7 @@ internal static class FbEffects
                 };
                 var prop = target?.GetType().GetProperty(property);
                 if (target == null || prop == null) return target == null ? "not found on the server" : "no such number";
+                if (FbPvp.RefuseDelta(hero, target, op.Amount) is { } refused) return refused;
                 prop.SetValue(target, Convert.ToSingle(prop.GetValue(target)) + op.Amount);
                 return null;
             }
