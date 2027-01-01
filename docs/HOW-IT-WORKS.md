@@ -138,6 +138,22 @@ tab, which is on in a new profile; an older profile may have it off. Players get
 Retinues 2.0's settings are there too, in its own sections; Retinues saves them to the server's `Documents\Retinues\settings.ini` and sends them to players itself.
 [More](#settings-sync)
 
+### Stop players acting against each other in Fourberie, or allow it?
+<!-- help-keywords: fourberie, pvp, player vs player, players against each other, murder, kidnap, blackmail, robbery, sabotage, prison break, alley, workshop, bandit followers, contract, scheme -->
+<!-- help-tab: Mod settings -->
+
+It is off unless you turn it on. On **Mod settings**, pick **Fourberie Coop Settings** and change **Players May Act
+Against Each Other**, live or before the next launch.
+
+- **Off**: the server refuses a player's Fourberie schemes, robberies, sabotage and prison breaks against another player
+  or what their clan owns, and keeps their alleys, workshops and bandit followers theirs. No contract names another
+  player's clan. The player who tried gets one line saying why. Money and agents already spent on a refused scheme are
+  not given back.
+- **On**: ModderLords does not step in.
+
+Bribing another player and finding out where they are stay possible either way. The setting covers Fourberie only, not
+wars, battles or the game's own prison break.
+
 ### Host a world I started in single player?
 <!-- help-keywords: import save, import world, campaign, single player save, seed, modded world, existing save -->
 
@@ -741,7 +757,8 @@ read, and stays that way. The highlights:
 - **The Age of Men (TAOM)**: worlds can be created and hosted, and TAOM's per-player features run on the server for
   each player.
 - **Bannerlord Living Economy**: the server runs the economy; each player's towns, gold and menu actions are their own.
-- **Fourberie**: each player runs their own criminal empire; a few of its fights are not available in co-op.
+- **Fourberie**: each player runs their own criminal empire; a few of its fights are not available in co-op. Players
+  cannot act against each other through it unless the host allows it on **Mod settings**.
 - **Bellum Civile**: its votes, peace and treaties go through Coop's kingdom votes. Players can be awarded fiefs and
   lobby lords before the vote. They are asked before they join a feud, when their realm elects its ruler, when rebels
   offer their realm peace, and how to judge the houses they defeat. Made for Bellum 1.5.9, where they are also asked
@@ -1311,7 +1328,10 @@ On top of that channel each supported mod has its own layer:
   Settings sync still carries Living Economy's settings from the host.
 - **Fourberie**: each player's books, crimes, prompts and effects run on the server as that player and are mirrored
   back to them. Crime ratings are Coop's own, kept per player; Fourberie's part of the daily change comes from that
-  player's book.
+  player's book. Whether players may act against each other (`FourberieCoopSettings`, off by default, registered through
+  `StaticSettingsSource.Own`) is decided in `FbPvp` from the server's own value: when a scheme is reported or comes due,
+  when a contract is offered, when reported gold, kills, captures, alleys, destroyed parties and lowered town numbers are
+  replayed, and when Coop is asked to free a prisoner.
 - **Bellum Civile**: Peace Parley is replaced by Coop's peace vote, and a treaty for a player's realm becomes a vote.
   Votes Bellum adds reach players, and kingdoms players rule stay in step. A player's clan, a minor faction to the game,
   counts as a noble house in Bellum's code, and a fief their realm takes is deliberated before its vote. Bellum asks the

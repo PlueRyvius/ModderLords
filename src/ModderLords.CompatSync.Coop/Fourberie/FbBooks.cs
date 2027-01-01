@@ -270,11 +270,16 @@ internal static class FbBooks
                 for (var i = 0; i < decoded.Length; i++) values[_schema!.Persisted[i]] = decoded[i];
                 FbLedgers.Apply(key, merged[FbLedgers.Section], problems);
                 if (problems.Count > 0 && Warned.Add(key + "|report")) Report(key, "a reported change", problems);
+                FbPvp.CheckBook(hero, party);
                 _reports++;
                 return new TaomActionOutcome(true, "");
             }
             case "answer":
-                return FbPrompts.Answer(hero, party, args);
+            {
+                var answered = FbPrompts.Answer(hero, party, args);
+                FbPvp.CheckBook(hero, party);   // a contract taken from a prompt
+                return answered;
+            }
             case "relay":
                 return FbRelay.Run(hero, party, args);
             case "effects":

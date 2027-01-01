@@ -250,6 +250,27 @@ public sealed class FourberieSurfaceTests
         }
     }
 
+    /// <summary>What FbPvp patches or calls by name; one that moved would leave players unprotected with only a log line.</summary>
+    [Fact]
+    public void EveryPlacePlayersAreKeptApartExistsWithItsShape()
+    {
+        if (FourberieDll() is not { } dll) return;
+        using var module = Module(dll);
+        foreach (var (type, method, parameters, returns) in new[]
+        {
+            ("Fourberie.FourberieBehavior", "FSchMain", "System.Int32", "System.Void"),
+            ("Fourberie.FourberieBehavior", "AbortScheme", "System.Int32", "System.Void"),
+            ("Fourberie.FourbContractBehavior", "GetVictimHero", "TaleWorlds.CampaignSystem.Hero", "TaleWorlds.CampaignSystem.Hero"),
+            ("Fourberie.FourbContractBehavior", "ContractAborted", "System.Boolean,System.Int32", "System.Void"),
+        })
+        {
+            var m = module.GetType(type)?.Methods.SingleOrDefault(x => x.Name == method);
+            Assert.True(m != null, type + "." + method + " not found");
+            Assert.Equal(parameters, string.Join(",", m!.Parameters.Select(p => p.ParameterType.FullName)));
+            Assert.Equal(returns, m.ReturnType.FullName);
+        }
+    }
+
     [Fact]
     public void RelayedAndBlockedMethodsExistWithTheirShapes()
     {

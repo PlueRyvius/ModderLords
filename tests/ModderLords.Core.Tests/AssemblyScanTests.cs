@@ -45,7 +45,7 @@ public sealed class AssemblyScanTests
         Assert.False(r.UsesMcm);
         Assert.StartsWith("own settings (", r.SettingsSummary);
         Assert.Contains("ModderLords.Core.Tests.FakeMcmSettings (1 value)", r.SettingsClasses);   // its generic base is local, not from an MCM assembly
-        Assert.Equal(9, r.SettingsValueCount);
+        Assert.Equal(10, r.SettingsValueCount);   // the fakes' 9, and FourberieCoopSettings, which this project compiles in
     }
 
     [Fact]

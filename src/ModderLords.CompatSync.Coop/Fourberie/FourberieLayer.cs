@@ -81,6 +81,7 @@ public static class FourberieLayer
         new FbCrimeComponent(),
         new FbEscapeComponent(),
         new FbLeaveComponent(),
+        new FbPvpComponent(),
     };
 
     private static bool _done;
