@@ -39,6 +39,18 @@ public class DifferentSaveCheckTests
         Assert.Equal("jardin", Last("jardin 1", Hosted("jardin"), Hosted("jardin 1", served: false)));
     }
 
+    private static string? Continue(string? save, params LaunchRecord[] history) => DifferentSaveCheck.ToContinue(history, "default", save, OnDisk);
+
+    [Fact] public void Opening_goes_back_to_the_save_launched_last() => Assert.Equal("jardin 1", Continue("jardin", Hosted("jardin"), Hosted("jardin 1")));
+    [Fact] public void Opening_with_no_save_picked_takes_the_last() => Assert.Equal("jardin", Continue("", Hosted("jardin")));
+    [Fact] public void Opening_changes_nothing_when_the_last_is_picked() => Assert.Null(Continue("jardin", Hosted("jardin 1"), Hosted("jardin")));
+    [Fact] public void Opening_keeps_a_save_never_launched() => Assert.Null(Continue("world_1", Hosted("jardin")));
+    [Fact] public void Opening_keeps_a_name_with_no_save_yet() => Assert.Null(Continue("deleted", Hosted("deleted"), Hosted("jardin")));
+    [Fact] public void Opening_keeps_the_pick_when_the_last_save_is_gone() => Assert.Null(Continue("jardin", Hosted("jardin"), Hosted("deleted")));
+    [Fact] public void Opening_ignores_other_profiles_and_games() =>
+        Assert.Null(Continue("jardin", Hosted("jardin"), Hosted("jardin 1", profile: "other"), Hosted("jardin 1", kind: LaunchRecord.Game)));
+    [Fact] public void Opening_stays_on_a_new_world_whose_first_start_failed() => Assert.Null(Continue("world_1", Hosted("jardin"), Hosted("world_1", served: false)));
+
     [Fact]
     public void A_saves_folder_that_is_not_there_has_none() =>
         Assert.Empty(DifferentSaveCheck.SavesIn(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));

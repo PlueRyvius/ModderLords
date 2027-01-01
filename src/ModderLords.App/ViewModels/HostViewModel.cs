@@ -306,6 +306,21 @@ public partial class HostViewModel : ObservableObject
         LoadRemoteVersions();
     }
 
+    /// <summary>
+    /// When ModderLords opens: picks the save this profile launched last (<see cref="DifferentSaveCheck.ToContinue"/>), so
+    /// Launch server goes on where the host was, and says so when another one was picked.
+    /// </summary>
+    internal void ContinueLastSave()
+    {
+        var was = Profile.SaveName;
+        if (DifferentSaveCheck.ToContinue(LaunchHistory.Load(), Profile.Name, was, Saves.Select(s => s.Name).ToList()) is not { } last) return;
+        SelectedSave = Saves.First(s => s.Name == last);
+        // Short: the status line is cut off in a narrow window. The Console has the whole of it.
+        Main.Status = string.IsNullOrWhiteSpace(was) ? Loc.F("Continuing '{0}'", last) : Loc.F("Continuing '{0}', not '{1}'", last, was);
+        AddLine(LogCategory.Tool, $"[ModderLords] Launch server continues '{last}', the save this profile launched last"
+            + (string.IsNullOrWhiteSpace(was) ? "" : $". '{was}' was picked; pick it on the Saves tab to host it instead"));
+    }
+
     partial void OnSelectedSaveChanged(SaveRow? value)
     {
         if (value is not null) Profile.SaveName = value.Name;
@@ -1002,7 +1017,7 @@ public partial class HostViewModel : ObservableObject
             ProfileStore.Save(Profile);
             Main.IsDirty = false;
         }
-        var launchProfile = ProfileStore.Snapshot(Profile);
+        var launchProfile = LaunchSnapshot();
         var experimentalCompat = Main.ExperimentalCompat;
         ProfileChangeLog.Did(launchProfile.Name, attach ? "reconnect to the server" : newWorld ? "launch the server with a new world" : "launch the server",
             saveName: launchProfile.SaveName);
@@ -1089,7 +1104,9 @@ public partial class HostViewModel : ObservableObject
                 return launchProfile;
             }
 
-            var chosenVersion = Saves.FirstOrDefault(r => r.Name.Equals(launchProfile.SaveName, StringComparison.OrdinalIgnoreCase))?.ChosenVersion?.Version;
+            // An older version picked while the server ran waits for the host's own launch, like another save does.
+            var chosenVersion = _restartSave is not null ? null
+                : Saves.FirstOrDefault(r => r.Name.Equals(launchProfile.SaveName, StringComparison.OrdinalIgnoreCase))?.ChosenVersion?.Version;
             // A version on a Linux machine is put in place there, by the setup before the server starts.
             if (!attach && chosenVersion is { IsCurrent: false, OnMachine: false } && remote is null)
             {
@@ -1694,6 +1711,16 @@ public partial class HostViewModel : ObservableObject
     private readonly System.Windows.Threading.DispatcherTimer _restartTimer;
     private DateTime? _restartDueAt;
     private bool _restarting;
+    /// <summary>During a scheduled restart: the save that was running, which is hosted again whatever is picked now.</summary>
+    internal string? _restartSave;
+
+    /// <summary>The profile as it is launched. What is picked on the Saves tab stays picked there.</summary>
+    internal Profile LaunchSnapshot()
+    {
+        var snapshot = ProfileStore.Snapshot(Profile);
+        if (!string.IsNullOrWhiteSpace(_restartSave)) snapshot.SaveName = _restartSave;
+        return snapshot;
+    }
     private bool _warned10, _warned1;
 
     partial void OnIsServingChanged(bool value)
@@ -1738,7 +1765,8 @@ public partial class HostViewModel : ObservableObject
             else if (!_warned1 && left <= TimeSpan.FromMinutes(1)) { _warned1 = true; await WarnRestart("1 minute"); }
             return;
         }
-        await RestartAsync("scheduled restart");
+        // Nobody may be there: the world that runs now comes back, not one clicked on the Saves tab since.
+        await RestartAsync("scheduled restart", _runningProfile?.SaveName);
     }
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
@@ -2394,7 +2422,7 @@ public partial class HostViewModel : ObservableObject
             Loc.F("This launch hosts another save than last time.\n\nLast time: {0}\n(server started {1})\n\nThis launch: {2}\n\nPlayers get the characters they have in the save you host. The other save is not changed. To host it again, press Cancel and pick it on the Saves tab.\n\nHost '{2}'?",
                 last.Save, last.StartedUtc.ToLocalTime().ToString("g"), save));
         DecisionRecord.Record("host.launch.differentSave", _restarting ? "warned" : go ? "allowed" : "refused",
-            _restarting ? "A restart hosts another save than last time; nobody was asked." : go ? "The host chose to host another save than last time." : "The host cancelled: it was another save than last time.",
+            _restarting ? "A restart hosts another save than last time; it does not ask." : go ? "The host chose to host another save than last time." : "The host cancelled: it was another save than last time.",
             ("save", save), ("lastSave", last.Save));
         return go;
     }

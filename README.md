@@ -575,7 +575,8 @@ Workshop update or after Steam re-downloaded the server.
 
 Every `.sav` in the server's save folder with the character, level, day and the community mods it was written with.
 Selecting one sets it as the save to host, also while a server runs; when that is another save than this profile hosted
-last, **Launch server** asks before hosting it. The box below lists differences between that save and your current mod set.
+last, **Launch server** asks before hosting it. ModderLords opens with the profile open last and the save it launched
+last, so **Launch server** goes on where you were. The box below lists differences between that save and your current mod set.
 The engine loads such a save anyway and logs *module mismatch ... Forcing load anyway*; the tool never rewrites a save.
 
 A save started with **Campaign** (Story Mode) instead of **Sandbox** cannot be hosted: the server has no StoryMode
@@ -665,8 +666,8 @@ How the server runs once it is up. Everything here is saved with the profile.
   a server on this PC, and the machine does the scheduled restarts and save backups itself, so they happen while
   ModderLords is closed. It also starts the server again after a crash (at most 3 times in 15 minutes) or a reboot, and
   keeps each run's log for 14 days. The Saves tab lists the backups there, and can copy one to this PC.
-- **Server upkeep**: **Restart every N hours** stops the server (the stop saves the campaign) and launches it again;
-  the Console and every player get a warning 10 minutes and 1 minute before. **Also export ModderLords.Compat to**
+- **Server upkeep**: **Restart every N hours** stops the server (the stop saves the campaign) and launches it again
+  with the same world, whatever is picked on the Saves tab; the Console and every player get a warning 10 minutes and 1 minute before. **Also export ModderLords.Compat to**
   keeps an up-to-date copy of the client module in a folder you choose (a shared Dropbox or OneDrive folder, say), so
   friends can copy it into their game.
 - **Update server**: restarts a running server with the newest mods and compat files on this PC. It shows what changes and

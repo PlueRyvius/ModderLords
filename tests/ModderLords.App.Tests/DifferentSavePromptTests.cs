@@ -41,6 +41,27 @@ public class DifferentSavePromptTests
         finally { Directory.Delete(saves, true); }
     });
 
+    [Fact]
+    public void A_scheduled_restart_launches_the_save_that_ran_and_leaves_the_pick() => Sta(() =>
+    {
+        var main = new MainViewModel(false) { Mode = AppMode.Host, Profile = new Profile { Name = "Restart save", SaveName = "picked since" } };
+        main.Host!._restartSave = "running";
+        Assert.Equal("running", main.Host.LaunchSnapshot().SaveName);
+        Assert.Equal("picked since", main.Profile.SaveName);
+        main.Host._restartSave = null;
+        Assert.Equal("picked since", main.Host.LaunchSnapshot().SaveName);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void The_profile_open_last_opens_again()
+    {
+        Assert.Equal("B", MainViewModel.ProfileToOpen(["b", "A"], ["A", "B"]));
+        Assert.Equal("A", MainViewModel.ProfileToOpen(["gone", "B"], ["A", "B"]));
+        Assert.Equal("A", MainViewModel.ProfileToOpen([], ["A", "B"]));
+        Assert.Equal("default", MainViewModel.ProfileToOpen([], []));
+    }
+
     private static void Sta(Func<Task> test)
     {
         Exception? failure = null;

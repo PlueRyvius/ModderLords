@@ -29,6 +29,25 @@ public static class DifferentSaveCheck
         return savesOnDisk.FirstOrDefault(s => LaunchHistory.Code(s) == last.Save) is { } name ? new LastHosted(name, last.StartedUtc) : null;
     }
 
+    /// <summary>
+    /// The save to select when ModderLords opens, so that Launch server goes on with the world launched last; null to
+    /// leave <paramref name="saveName"/> as it is. A save this profile never launched stays picked: it is a new or an
+    /// imported world. So does a name with no save yet, and everything when the last save is gone. Any launch counts,
+    /// also one that failed: a new world whose first start crashed is still the one the host was at.
+    /// </summary>
+    public static string? ToContinue(IEnumerable<LaunchRecord> history, string profile, string? saveName, IReadOnlyCollection<string> savesOnDisk)
+    {
+        var profileCode = LaunchHistory.Code(profile);
+        var mine = history.Where(l => l.Kind == LaunchRecord.Server && l.Save is not null && l.Profile == profileCode).ToList();
+        if (mine.Count == 0) return null;
+        if (!string.IsNullOrWhiteSpace(saveName))
+        {
+            var code = LaunchHistory.Code(saveName);
+            if (mine[^1].Save == code || mine.All(l => l.Save != code) || savesOnDisk.All(s => LaunchHistory.Code(s) != code)) return null;
+        }
+        return savesOnDisk.FirstOrDefault(s => LaunchHistory.Code(s) == mine[^1].Save);
+    }
+
     /// <summary>The names of the saves in <paramref name="savesDir"/>; none when it cannot be read.</summary>
     public static IReadOnlyCollection<string> SavesIn(string savesDir)
     {
