@@ -363,6 +363,27 @@ public sealed class FourberieSurfaceTests
         }
     }
 
+    [Fact]
+    public void FollowerAnswersAreStillTheOnesTheLayerGivesItself()
+    {
+        if (FourberieDll() is not { } dll) return;
+        using var module = Module(dll);
+        // The server answers these without running them, so their only state must be the follower list (and the label).
+        void Check(string type, string method, float amount, params string[] calls)
+        {
+            var body = module.GetType("Fourberie." + type).Methods.Single(m => m.Name == method).Body.Instructions;
+            Assert.Equal(amount, Assert.Single(body, i => i.OpCode == OpCodes.Ldc_R4).Operand);
+            Assert.Equal("_banditsFollowers", Assert.Single(body.Select(i => i.Operand).OfType<FieldReference>(), f => f.Name != "_hordeCallStr").Name);
+            Assert.Equal(calls, body.Select(i => i.Operand).OfType<MethodReference>().Select(r => r.Name));
+        }
+        Check("FModelHelperSpeed", "CalculateBaseSpeed", FbFollowerRules.HordeCallSpeed, "Contains", "get_IsCurrentlyAtSea", "Add");
+        Check("FModelPartyTransition", "GetTransitionTimeDisembarking", FbFollowerRules.TransitionHours, "Contains", "Hours", "get_BaseModel", "GetTransitionTimeDisembarking");
+        Check("FModelPartyTransition", "GetTransitionTimeForEmbarking", FbFollowerRules.TransitionHours, "Contains", "Hours", "get_BaseModel", "GetTransitionTimeForEmbarking");
+        Assert.Equal(new[] { "get_BaseModel", "CalculateBaseSpeed", "CalculateBaseSpeed" },
+            module.GetType("Fourberie.FModelMapSpeed").Methods.Single(m => m.Name == "CalculateBaseSpeed").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Select(r => r.Name));
+        Assert.Contains(module.GetType("Fourberie.FModelHelperSpeed").Fields, f => f.Name == "_hordeCallStr" && f.IsStatic);
+    }
+
     /// <summary>
     /// Every place a server-run Fourberie handler can ask the player something. Each was reviewed for what the AI should
     /// pick when nobody answers (FbPrompts.AiAnswer): affirmative when available, else negative; first options of a list.

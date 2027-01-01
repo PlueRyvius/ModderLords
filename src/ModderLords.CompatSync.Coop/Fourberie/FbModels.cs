@@ -1,11 +1,12 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using HarmonyLib;
 using ModderLords.CompatSync;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Core;
 using TaleWorlds.Localization;
@@ -18,12 +19,17 @@ namespace ModderLords.CompatSync.Coop.Fourberie;
 /// loyalty and security (the bandits a player supports nearby), the daily crime change, the horde's food, speed and
 /// power. On the server "the player" is an idle stand-in with an empty book, so none of that applied to anyone.
 ///
-/// Owned answers run as their owner: a clan's gold as the player who leads it, a player's party as that player, a bandit
-/// follower as the player whose book lists it, a stance as the player who rules one side. The daily crime change names no
+/// Owned answers run as their owner: a clan's gold as the player who leads it, a player's party as that player, a stance
+/// as the player who rules one side. The daily crime change names no
 /// player, but Coop asks it once per player with that player standing in, so it is answered from that player's book.
 /// World answers that every player's activity feeds (town loyalty and security) are the plain answer plus each
 /// connected player's contribution, one line "(F) Fourberie". Only on the server; a player's game already answers with
 /// its own book. Offline players' empires freeze here too: only connected players count.
+///
+/// Entering a book swaps statics every thread reads, and the game moves parties in parallel (RealTick), on worker threads
+/// and the game thread together. So a book is entered only on the game thread and never while parties move; any other call
+/// keeps the plain answer. Bandit followers' speed is asked for exactly there, so follower answers enter no book at all:
+/// they come from a published copy of every connected player's follower list (FbOwners.IsFollower).
 /// </summary>
 internal static class FbModels
 {
@@ -32,11 +38,51 @@ internal static class FbModels
     private static readonly Dictionary<MethodBase, FbModelTable.Kind> Kinds = new Dictionary<MethodBase, FbModelTable.Kind>();
     [ThreadStatic] private static MethodBase? _invoking;
     private static readonly HashSet<string> Warned = new HashSet<string>(StringComparer.Ordinal);
-    private static long _owned, _summed, _errors;
+    private static long _owned, _summed, _errors, _followers, _plain;
+    private static int _gameThread;
+    private static volatile bool _partiesMoving;
+    private static Func<MBGameModel<PartySpeedModel>, PartySpeedModel>? _speedBase;
+    private static TextObject? _hordeCall;
 
     internal static void Bind(IEnumerable<(MethodInfo Method, FbModelTable.Kind Kind)> found)
     {
         foreach (var (m, k) in found) Kinds[m] = k;
+        _gameThread = Thread.CurrentThread.ManagedThreadId;   // the layer installs on the game thread, via Bridge.Tick
+    }
+
+    /// <summary>What a follower's speed answer needs: the model under Fourberie's, and Fourberie's own label for the bonus.</summary>
+    internal static void BindFollowerSpeed(MethodInfo baseModel, TextObject? label)
+    {
+        _speedBase = (Func<MBGameModel<PartySpeedModel>, PartySpeedModel>)Delegate.CreateDelegate(typeof(Func<MBGameModel<PartySpeedModel>, PartySpeedModel>), baseModel);
+        _hordeCall = label;
+    }
+
+    /// <summary>True when a book may be entered: on the game thread, with no parallel party movement running.</summary>
+    internal static bool MaySwap => !_partiesMoving && Thread.CurrentThread.ManagedThreadId == _gameThread;
+
+    // ---- party movement (CampaignTickCacheDataStore.RealTick) -----------------------------------------------------
+
+    internal static void MovingPrefix() => _partiesMoving = true;
+
+    internal static void MovingFinalizer() => _partiesMoving = false;
+
+    // ---- bandit followers: any thread, no book ---------------------------------------------------------------------
+
+    internal static bool FollowerSpeedPrefix(PartySpeedModel __instance, MobileParty __0, bool __1, int __2, int __3, ref ExplainedNumber __result)
+    {
+        if (!FourberieLayer.IsServer || !FbOwners.IsFollower(__0)) return true;
+        __result = _speedBase!(__instance).CalculateBaseSpeed(__0, __1, __2, __3);
+        __result.Add(FbFollowerRules.SpeedBonus(__0.IsCurrentlyAtSea), _hordeCall);
+        Interlocked.Increment(ref _followers);
+        return false;
+    }
+
+    internal static bool FollowerTimePrefix(MobileParty __0, ref CampaignTime __result)
+    {
+        if (!FourberieLayer.IsServer || !FbOwners.IsFollower(__0)) return true;
+        __result = CampaignTime.Hours(FbFollowerRules.TransitionHours);
+        Interlocked.Increment(ref _followers);
+        return false;
     }
 
     // ---- prefixes, one per return type --------------------------------------------------------------------------
@@ -62,17 +108,10 @@ internal static class FbModels
         return false;
     }
 
-    internal static bool TimePrefix(object? __instance, object?[] __args, MethodBase __originalMethod, ref CampaignTime __result)
+    internal static bool StancePrefix(object? __instance, object?[] __args, MethodBase __originalMethod, ref DiplomacyModel.DiplomacyStance? __result)
     {
         if (!Take(__instance, __args, __originalMethod, out var result)) return true;
-        __result = (CampaignTime)result!;
-        return false;
-    }
-
-    internal static bool StancePrefix(object? __instance, object?[] __args, MethodBase __originalMethod, ref TaleWorlds.CampaignSystem.ComponentInterfaces.DiplomacyModel.DiplomacyStance? __result)
-    {
-        if (!Take(__instance, __args, __originalMethod, out var result)) return true;
-        __result = (TaleWorlds.CampaignSystem.ComponentInterfaces.DiplomacyModel.DiplomacyStance?)result;
+        __result = (DiplomacyModel.DiplomacyStance?)result;
         return false;
     }
 
@@ -88,6 +127,11 @@ internal static class FbModels
         if (!FourberieLayer.IsServer || !Kinds.TryGetValue(method, out var kind)) return false;
         try
         {
+            if (!MaySwap)
+            {
+                if (kind == FbModelTable.Kind.Summed ? FbOwners.Players.Count > 0 : OwnerOf(kind, args) != null) Interlocked.Increment(ref _plain);
+                return false;
+            }
             if (kind == FbModelTable.Kind.Summed) return Sum(instance, args, method, out result);
             var owner = OwnerOf(kind, args);
             if (owner == null || FbBooks.Current == owner.StringId || FbBooks.IsSuspended(owner.StringId)) return false;
@@ -139,7 +183,6 @@ internal static class FbModels
     {
         FbModelTable.Kind.Clan => args[0] is Clan c ? FbOwners.ByClan(c) : null,
         FbModelTable.Kind.Party => args[0] is MobileParty p ? FbOwners.ByParty(p) : null,
-        FbModelTable.Kind.Follower => args[0] is MobileParty f ? FbOwners.ByFollower(f) : null,
         FbModelTable.Kind.PartyBase => args[0] is PartyBase pb && pb.MobileParty != null ? FbOwners.ByParty(pb.MobileParty) : null,
         FbModelTable.Kind.Survival => (args[1] as CharacterObject)?.HeroObject is { } h && FbOwners.IsPlayer(h) ? h
             : args[0] is PartyBase sp && sp.MobileParty != null ? FbOwners.ByParty(sp.MobileParty) : null,
@@ -149,59 +192,67 @@ internal static class FbModels
         _ => null,
     };
 
-    internal static string Summary() => $"model answers as their owner {_owned}, summed over players {_summed}" + (_errors > 0 ? $", failed {_errors}" : "");
+    internal static string Summary() => $"model answers as their owner {_owned}, summed over players {_summed}, for followers {Interlocked.Read(ref _followers)}, left plain while parties move {Interlocked.Read(ref _plain)}" + (_errors > 0 ? $", failed {_errors}" : "");
 }
 
 /// <summary>
-/// Server: who owns what, for FbModels. Rebuilt at most once a second (models are asked thousands of times a second).
+/// Server: who owns what, for FbModels. Rebuilt at most once a second (models are asked thousands of times a second), on
+/// the game thread only, and published whole (FbSnapshot), because other threads read it while parties move.
 /// Followers come from each player's book (_banditsFollowers).
 /// </summary>
 internal static class FbOwners
 {
-    private static DateTime _builtAt = DateTime.MinValue;
-    private static List<Hero> _players = new List<Hero>();
-    private static Dictionary<Hero, MobileParty?> _parties = new Dictionary<Hero, MobileParty?>();
-    private static Dictionary<Clan, Hero> _byClan = new Dictionary<Clan, Hero>();
-    private static Dictionary<MobileParty, Hero> _byParty = new Dictionary<MobileParty, Hero>();
-    private static Dictionary<MobileParty, Hero> _byFollower = new Dictionary<MobileParty, Hero>();
+    /// <summary>Filled while it is built, never changed after.</summary>
+    private sealed class Maps
+    {
+        public readonly List<Hero> Players = new List<Hero>();
+        public readonly Dictionary<Hero, MobileParty?> Parties = new Dictionary<Hero, MobileParty?>();
+        public readonly Dictionary<Clan, Hero> ByClan = new Dictionary<Clan, Hero>();
+        public readonly Dictionary<MobileParty, Hero> ByParty = new Dictionary<MobileParty, Hero>();
+        public HashSet<MobileParty> Followers = new HashSet<MobileParty>();
+    }
 
-    internal static IReadOnlyList<Hero> Players { get { Refresh(); return _players; } }
+    private static readonly FbSnapshot<Maps> Snapshot = new FbSnapshot<Maps>(new Maps(), Build);
 
-    internal static MobileParty? PartyOf(Hero hero) { Refresh(); return _parties.TryGetValue(hero, out var p) ? p : hero.PartyBelongedTo; }
-    internal static bool IsPlayer(Hero hero) { Refresh(); return _parties.ContainsKey(hero); }
-    internal static Hero? ByClan(Clan clan) { Refresh(); return _byClan.TryGetValue(clan, out var h) ? h : null; }
-    internal static Hero? ByParty(MobileParty party) { Refresh(); return _byParty.TryGetValue(party, out var h) ? h : null; }
-    internal static Hero? ByFollower(MobileParty party) { Refresh(); return _byFollower.TryGetValue(party, out var h) ? h : null; }
+    private static Maps Current { get { Refresh(); return Snapshot.Now; } }
+
+    internal static IReadOnlyList<Hero> Players => Current.Players;
+
+    internal static MobileParty? PartyOf(Hero hero) => Current.Parties.TryGetValue(hero, out var p) ? p : hero.PartyBelongedTo;
+    internal static bool IsPlayer(Hero hero) => Current.Parties.ContainsKey(hero);
+    internal static Hero? ByClan(Clan clan) => Current.ByClan.TryGetValue(clan, out var h) ? h : null;
+    internal static Hero? ByParty(MobileParty party) => Current.ByParty.TryGetValue(party, out var h) ? h : null;
+
+    /// <summary>True when this party is in some connected player's _banditsFollowers.</summary>
+    internal static bool IsFollower(MobileParty? party) => party != null && Current.Followers.Contains(party);
 
     /// <summary>The connected player who rules this faction, if one does.</summary>
-    internal static Hero? RulerOf(IFaction? faction)
+    internal static Hero? RulerOf(IFaction? faction) => faction?.Leader is { } leader && IsPlayer(leader) ? leader : null;
+
+    /// <summary>Server, every frame: parties move in parallel, where nothing may rebuild, so keep the maps fresh from here.</summary>
+    internal static void ServerTick()
     {
-        if (faction?.Leader is not { } leader) return null;
-        Refresh();
-        return _parties.ContainsKey(leader) ? leader : null;
+        if (FourberieLayer.IsServer && FbBooks.Bound && Campaign.Current != null) Refresh();
     }
 
     private static void Refresh()
     {
-        if ((DateTime.UtcNow - _builtAt).TotalSeconds < 1) return;
-        _builtAt = DateTime.UtcNow;
-        var connected = FbBooks.Connected();
-        _players = connected.Select(p => p.Hero).ToList();
-        _parties = new Dictionary<Hero, MobileParty?>();
-        _byClan = new Dictionary<Clan, Hero>();
-        _byParty = new Dictionary<MobileParty, Hero>();
-        _byFollower = new Dictionary<MobileParty, Hero>();
-        foreach (var (hero, party) in connected)
-        {
-            _parties[hero] = party;
-            if (hero.Clan != null && !_byClan.ContainsKey(hero.Clan)) _byClan[hero.Clan] = hero;
-            if (party != null) _byParty[party] = hero;
-            if (FbBooks.Peek(hero.StringId, "_banditsFollowers") is IEnumerable followers)
-                foreach (var f in followers.OfType<MobileParty>()) _byFollower[f] = hero;
-        }
+        if (FbModels.MaySwap) Snapshot.Refresh(DateTime.UtcNow, TimeSpan.FromSeconds(1));
     }
 
-    internal static void Invalidate() => _builtAt = DateTime.MinValue;
+    private static Maps Build()
+    {
+        var maps = new Maps();
+        foreach (var (hero, party) in FbBooks.Connected())
+        {
+            maps.Players.Add(hero);
+            maps.Parties[hero] = party;
+            if (hero.Clan != null && !maps.ByClan.ContainsKey(hero.Clan)) maps.ByClan[hero.Clan] = hero;
+            if (party != null) maps.ByParty[party] = hero;
+        }
+        maps.Followers = FbFollowerRules.Copy<MobileParty>(maps.Players.Select(h => FbBooks.Peek(h.StringId, "_banditsFollowers")));
+        return maps;
+    }
 }
 
 internal sealed class FbModelsComponent : IFbComponent
@@ -232,18 +283,27 @@ internal sealed class FbModelsComponent : IFbComponent
     {
         FbModels.Bind(_found);
         var h = new Harmony(Owner);
-        foreach (var (m, _) in _found)
+        // Without this the swap would race the party movement's worker threads, so it goes on before any model patch.
+        var tick = AccessTools.Method(typeof(CampaignTickCacheDataStore), "RealTick") ?? throw new MissingMethodException("CampaignTickCacheDataStore.RealTick not found");
+        h.Patch(tick, prefix: new HarmonyMethod(typeof(FbModels), nameof(FbModels.MovingPrefix)) { priority = Priority.First },
+            finalizer: new HarmonyMethod(typeof(FbModels), nameof(FbModels.MovingFinalizer)));
+        FbModels.BindFollowerSpeed(AccessTools.PropertyGetter(typeof(MBGameModel<PartySpeedModel>), "BaseModel"),
+            context.Type("Fourberie.FModelHelperSpeed")?.GetField("_hordeCallStr", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as TextObject);
+        foreach (var (m, kind) in _found)
         {
-            var prefix = m.ReturnType == typeof(ExplainedNumber) ? nameof(FbModels.ExplainedPrefix)
+            var prefix = kind == FbModelTable.Kind.Follower
+                    ? m.ReturnType == typeof(ExplainedNumber) ? nameof(FbModels.FollowerSpeedPrefix)
+                    : m.ReturnType == typeof(CampaignTime) ? nameof(FbModels.FollowerTimePrefix) : null
+                : m.ReturnType == typeof(ExplainedNumber) ? nameof(FbModels.ExplainedPrefix)
                 : m.ReturnType == typeof(float) ? nameof(FbModels.FloatPrefix)
                 : m.ReturnType == typeof(bool) ? nameof(FbModels.BoolPrefix)
-                : m.ReturnType == typeof(CampaignTime) ? nameof(FbModels.TimePrefix)
-                : m.ReturnType == typeof(TaleWorlds.CampaignSystem.ComponentInterfaces.DiplomacyModel.DiplomacyStance?) ? nameof(FbModels.StancePrefix)
+                : m.ReturnType == typeof(DiplomacyModel.DiplomacyStance?) ? nameof(FbModels.StancePrefix)
                 : null;
             if (prefix == null) { Log.Warn($"{FourberieLayer.Tag}models: {m.Name} returns {m.ReturnType.Name}; left as written"); continue; }
             h.Patch(m, prefix: new HarmonyMethod(typeof(FbModels), prefix) { priority = Priority.First });
         }
         var summed = _found.Count(f => f.Item2 == FbModelTable.Kind.Summed);
-        return $"{_found.Count - summed} model answer(s) given as their owner, {summed} summed over connected players";
+        var followers = _found.Count(f => f.Item2 == FbModelTable.Kind.Follower);
+        return $"{_found.Count - summed - followers} model answer(s) given as their owner, {summed} summed over connected players, {followers} for bandit followers without a book";
     }
 }

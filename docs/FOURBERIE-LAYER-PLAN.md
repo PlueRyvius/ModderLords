@@ -222,8 +222,11 @@ Every fact above holds in 0.1.5; detail with file and line references in `_fourb
    A watch logs any party Fourberie code still makes on a player's game, with where it came from.
 5. **Models** (`FbModels`, `FbOwners`). On the server, Fourberie's model answers now come from the right player's book:
    - **Run as their owner:** clan gold, income and expenses (the player who leads the clan); food and power (the
-     player's own party); speed and embarking (a bandit follower, as the player whose book lists it); survival chance
-     (a player's hero or party); the partner-faction stance (the player who rules either faction).
+     player's own party); survival chance (a player's hero or party); the partner-faction stance (the player who rules
+     either faction). Only on the game thread and never while parties move: the game moves them on several threads, and
+     entering a book swaps statics all of them read. Such a call keeps the plain answer.
+   - **From a copy of every connected player's follower list, entering no book:** a bandit follower's speed (+2 on land)
+     and embarking or disembarking time (1 hour).
    - **As the player Coop is asking for:** a faction's daily crime change.
    - **Summed over connected players:** town loyalty and town security. Each is the
      plain answer plus every player's contribution, as one "(F) Fourberie" line.

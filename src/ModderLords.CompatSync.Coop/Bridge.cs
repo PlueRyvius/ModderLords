@@ -76,6 +76,7 @@ public static class Bridge
         Steps.Run("LivingEconomy.LeStateMirror.ServerTick", () => LivingEconomy.LeStateMirror.ServerTick());
         Steps.Run("Fourberie.FourberieLayer.Tick", () => Fourberie.FourberieLayer.Tick());
         Steps.Run("Fourberie.FbBooks.ServerTick", () => Fourberie.FbBooks.ServerTick());
+        Steps.Run("Fourberie.FbOwners.ServerTick", () => Fourberie.FbOwners.ServerTick());
         Steps.Run("Fourberie.FbMirrorClient.ClientTick", () => Fourberie.FbMirrorClient.ClientTick());
         Steps.Run("Fourberie.FbEffects.ClientTick", () => Fourberie.FbEffects.ClientTick());
         Steps.Run("Taom.SpecialResourceSyncComponent.ClientTick", () => Taom.SpecialResourceSyncComponent.ClientTick());
