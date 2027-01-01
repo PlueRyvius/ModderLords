@@ -337,7 +337,8 @@ Every fact above holds in 0.1.5; detail with file and line references in `_fourb
    as single player would.
 3. **T3 is acceptable** for flows that phase 2 shows cannot be made coherent.
 4. **Fourberie's author is not contacted.** Nothing of Fourberie's is copied or shipped; everything binds by reflection.
-5. **Unanswered prompts: the AI decides** (2026-09-30, shared with the Bellum layer). A prompt that involves a player
+5. **Unanswered prompts: the AI decides** (2026-09-30, shared with the Bellum layer; replaced for Fourberie on
+   2027-01-01, see below, and not yet rebuilt). A prompt that involves a player
    goes to that player, with a 10-minute timer. No answer means the AI decides, so the AI can still act (pay, declare,
    leave) for an away player. An offline player is no special case: their prompt waits, reaches them if they reconnect
    in time, and otherwise the AI decides at the same deadline.
@@ -348,6 +349,27 @@ Every fact above holds in 0.1.5; detail with file and line references in `_fourb
    - the first options of a list;
    - so: blackmail is paid (NPC victims always pay), an arranged bribe is paid, influence is spent when there is enough,
      a clan leaving a kingdom keeps its holdings (as vanilla AI clans do), and notices are acknowledged.
+
+## Decisions (maintainer, 2027-01-01)
+
+For Coop 0.1.9 and Fourberie 1.5.7.8, on a dedicated server. "Built" names the PR; the rest is decided and not built.
+
+1. **Players acting against each other is the host's choice.** One setting, off by default. Built (#655). Contracts on
+   another player's clan follow it. A player who rules a kingdom gives no contracts for now.
+2. **Lord's hall and prison infiltration get a private copy of the scene.** Coop shares those scenes, and the mod turns
+   every guard hostile there and treats every other hero as a target, another player's included. If a private copy
+   cannot be made to work under Coop, the infiltration is refused while another player is in the scene, with a line
+   saying why.
+3. **The safe-house raids, the extortion fight and the grand heist stay off**, greyed out before any payment is taken.
+   Real battles on the server come later; a rolled outcome is not wanted.
+4. **Two players may hold the same town as territory, and keep safe houses in the same hideout.**
+5. **Bandit support is per player and does not stack across players. A bandit party follows one player at a time.**
+6. **An unanswered prompt is a refusal.** This replaces decision 5 of 2026-09-30 for Fourberie: the AI no longer says yes
+   and spends an away player's gold. A prompt for an offline player waits for them, and its 10 minutes start when they
+   join.
+7. **Crime ratings are Coop's own.** Built (#653).
+8. **The F2 key in a stealth mission, a leftover test key that jumps to the lord's hall, is switched off in co-op.**
+   Single player keeps it.
 
 ## Risks
 
