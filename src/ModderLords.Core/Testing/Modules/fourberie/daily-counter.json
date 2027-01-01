@@ -1,0 +1,25 @@
+{
+  // _crimeValue[301] counts saboteurs in training; Fourberie's daily tick moves one a day from there to 300.
+  // A player's own game must not count too, so both sides must show exactly one step per daily tick.
+  "api": 2,
+  "name": "daily-counter",
+  "mode": "coop",
+  "world": "shared",
+  "description": "A daily counter in the player's book moves once a day, on the server, and the player's game shows the same.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "fourb.counter", "side": "client:1", "as": "left", "args": {"text": "timed handlers left to the server"}},
+    {"id": "fourb.setBook", "side": "client:1", "args": {"field": "_crimeValue", "key": "300", "value": "0"}},
+    {"id": "fourb.setBook", "side": "client:1", "args": {"field": "_crimeValue", "key": "301", "value": "10"}},
+    {"id": "fourb.book", "side": "server", "args": {"heroName": "$me.heroName", "field": "_crimeValue", "key": "301", "expected": "10"}},
+    {"id": "fourb.passDays", "side": "server", "as": "time", "timeoutSeconds": 900, "args": {"days": 2, "heroName": "$me.heroName", "realSeconds": 800}},
+    {"id": "fourb.book", "side": "server", "args": {"heroName": "$me.heroName", "field": "_crimeValue", "key": "301", "expected": "10", "plus": "$time.minus"}},
+    {"id": "fourb.book", "side": "server", "args": {"heroName": "$me.heroName", "field": "_crimeValue", "key": "300", "expected": "0", "plus": "$time.value"}},
+    {"id": "fourb.book", "side": "client:1", "args": {"field": "_crimeValue", "key": "301", "expected": "10", "plus": "$time.minus"}},
+    {"id": "fourb.book", "side": "client:1", "args": {"field": "_crimeValue", "key": "300", "expected": "0", "plus": "$time.value"}},
+    {"id": "fourb.counter", "side": "client:1", "args": {"text": "timed handlers left to the server", "moreThan": "$left.value"}},
+    {"id": "fourb.noTrouble", "side": "server", "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

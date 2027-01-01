@@ -1,0 +1,43 @@
+{
+  // Two players' games. client:2 is given a town; client:1's scandal there must be refused while the host's setting is
+  // off, and go through once it is on. A crime raised for one player must not touch the other's rating.
+  "api": 2,
+  "name": "two-players",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "One player's action against another's town is refused while the host's setting is off and applied when it is on, and crime stays with the player who earned it.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "game.whoAmI", "side": "client:2", "as": "two", "args": {"notHeroName": "$me.heroName"}},
+    {"id": "clan.giveTown", "side": "server", "as": "own", "args": {"heroName": "$two.heroName"}},
+    {"id": "fourb.pickTown", "side": "server", "as": "town", "args": {"heroName": "$me.heroName", "town": "$own.settlement"}},
+    {"id": "party.toTownGate", "side": "server", "args": {"heroName": "$me.heroName", "town": "$town.value"}},
+    {"id": "settlement.enter", "side": "client:1", "args": {"town": "$town.value"}},
+    {"id": "fourb.pvp", "side": "server", "args": {"expected": "false"}},
+    {"id": "fourb.number", "side": "server", "as": "gold", "args": {"what": "gold", "heroName": "$me.heroName"}},
+    {"id": "fourb.number", "side": "server", "as": "loyalty", "args": {"what": "loyalty", "town": "$town.value"}},
+    {"id": "fourb.counter", "side": "server", "as": "refused", "args": {"text": "refused", "after": "player changes applied"}},
+    {"id": "fourb.menuOption", "side": "client:1", "args": {"menu": "town_scansuccess", "option": "town_fb_nice"}},
+    {"id": "fourb.counter", "side": "server", "args": {"text": "refused", "after": "player changes applied", "moreThan": "$refused.value"}},
+    {"id": "fourb.number", "side": "server", "args": {"what": "gold", "heroName": "$me.heroName", "from": "$gold.value"}},
+    {"id": "fourb.number", "side": "server", "args": {"what": "loyalty", "town": "$town.value", "from": "$loyalty.value"}},
+    {"id": "fourb.number", "side": "client:1", "args": {"what": "gold", "heroName": "$me.heroName", "from": "$gold.value"}},
+    {"id": "game.sawMessage", "side": "client:1", "args": {"text": "Players cannot act against each other"}},
+    {"id": "fourb.pvp", "side": "server", "args": {"set": "true"}},
+    {"id": "party.toTownGate", "side": "server", "args": {"heroName": "$me.heroName", "town": "$town.value"}},
+    {"id": "settlement.enter", "side": "client:1", "args": {"town": "$town.value"}},
+    {"id": "fourb.menuOption", "side": "client:1", "args": {"menu": "town_scansuccess", "option": "town_fb_nice"}},
+    {"id": "fourb.number", "side": "server", "args": {"what": "gold", "heroName": "$me.heroName", "within": "2", "from": "$gold.value", "change": "$town.scandalGold"}},
+    {"id": "fourb.number", "side": "server", "args": {"what": "loyalty", "town": "$town.value", "from": "$loyalty.value", "change": "-40"}},
+    {"id": "fourb.pickTown", "side": "server", "as": "far", "args": {"heroName": "$me.heroName", "not": "$own.settlement"}},
+    {"id": "fourb.number", "side": "server", "as": "mine", "args": {"what": "crime", "heroName": "$me.heroName", "faction": "$far.faction"}},
+    {"id": "fourb.number", "side": "server", "as": "theirs", "args": {"what": "crime", "heroName": "$two.heroName", "faction": "$far.faction"}},
+    {"id": "fourb.serverCrime", "side": "server", "as": "raise", "args": {"heroName": "$me.heroName", "faction": "$far.faction", "amount": "9"}},
+    {"id": "fourb.number", "side": "server", "args": {"what": "crime", "heroName": "$me.heroName", "faction": "$far.faction", "from": "$mine.value", "change": "$raise.value"}},
+    {"id": "fourb.number", "side": "server", "args": {"what": "crime", "heroName": "$two.heroName", "faction": "$far.faction", "from": "$theirs.value"}},
+    {"id": "fourb.number", "side": "client:2", "args": {"what": "crime", "faction": "$far.faction", "from": "$theirs.value"}},
+    {"id": "fourb.noTrouble", "side": "server", "args": {"allow": "the target is another player's, and the host has not allowed that"}, "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "args": {"allow": "the target is another player's, and the host has not allowed that"}, "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

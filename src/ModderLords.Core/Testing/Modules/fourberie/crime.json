@@ -1,0 +1,26 @@
+{
+  // A crime raised by code the server runs for a player is in Coop's rating for them, and the daily change applies once.
+  "api": 2,
+  "name": "crime",
+  "mode": "coop",
+  "world": "shared",
+  "description": "A crime the server raises for a player lands in their own rating once, and a Fourberie territory's daily crime applies once a day.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "fourb.pickTown", "side": "server", "as": "town", "args": {"heroName": "$me.heroName"}},
+    {"id": "fourb.number", "side": "server", "as": "before", "args": {"what": "crime", "heroName": "$me.heroName", "faction": "$town.faction"}},
+    {"id": "fourb.serverCrime", "side": "server", "as": "raise", "args": {"heroName": "$me.heroName", "faction": "$town.faction", "amount": "12"}},
+    {"id": "fourb.number", "side": "server", "as": "raised", "args": {"what": "crime", "heroName": "$me.heroName", "faction": "$town.faction", "from": "$before.value", "change": "$raise.value"}},
+    {"id": "fourb.number", "side": "client:1", "args": {"what": "crime", "faction": "$town.faction", "from": "$raised.value"}},
+    {"id": "fourb.dailyCrime", "side": "server", "args": {"heroName": "$me.heroName", "faction": "$town.faction", "line": "(F) Territories", "times": 0}},
+    {"id": "fourb.setBook", "side": "client:1", "args": {"field": "_territoryList", "key": "$town.value", "list": "add"}},
+    {"id": "fourb.book", "side": "server", "args": {"heroName": "$me.heroName", "field": "_territoryList", "key": "$town.value", "expected": "1"}},
+    {"id": "fourb.dailyCrime", "side": "server", "as": "daily", "args": {"heroName": "$me.heroName", "faction": "$town.faction", "line": "(F) Territories"}},
+    {"id": "fourb.passDays", "side": "server", "timeoutSeconds": 600, "args": {"days": 1, "heroName": "$me.heroName", "realSeconds": 500}},
+    {"id": "fourb.number", "side": "server", "as": "after", "args": {"what": "crime", "heroName": "$me.heroName", "faction": "$town.faction", "within": "0.1", "from": "$raised.value", "change": "$daily.value"}},
+    {"id": "fourb.number", "side": "client:1", "args": {"what": "crime", "faction": "$town.faction", "from": "$after.value"}},
+    {"id": "fourb.noTrouble", "side": "server", "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  // Men a player puts in a ledger party on their PC reach the same party on the server.
+  "api": 2,
+  "name": "ledgers",
+  "mode": "coop",
+  "world": "shared",
+  "description": "Troops a player adds to their gang's ledger party arrive on the server once.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "fourb.ledger", "side": "server", "as": "gang", "args": {"heroName": "$me.heroName", "role": "fb_crimebase_party"}},
+    {"id": "fourb.ledgerAdd", "side": "client:1", "args": {"role": "fb_crimebase_party", "count": 7}},
+    {"id": "fourb.ledger", "side": "server", "args": {"heroName": "$me.heroName", "role": "fb_crimebase_party", "men": "$gang.men", "plus": 7}},
+    {"id": "fourb.ledger", "side": "client:1", "args": {"role": "fb_crimebase_party", "men": "$gang.men", "plus": 7}},
+    {"id": "fourb.noTrouble", "side": "server", "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

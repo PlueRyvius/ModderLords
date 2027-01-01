@@ -1,0 +1,11 @@
+{
+  "id": "fourberie",
+  "title": "Fourberie",
+  "description": "Fourberie in Coop with ModderLords' built-in layer for it: every part of the layer starts on both sides, each player has a book, ledger parties and crime of their own on the server, timed handlers run once, what a menu changes on a player's PC reaches the server once, players cannot act against each other unless the host allows it, and bandit followers move at Fourberie's speed.",
+  "requires": [
+    {
+      "id": "Fourberie"
+    }
+  ],
+  "steps": "ModderLords.Tests.Fourberie.dll"
+}

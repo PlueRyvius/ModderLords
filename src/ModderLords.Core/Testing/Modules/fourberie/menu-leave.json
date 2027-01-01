@@ -1,0 +1,30 @@
+{
+  // castle_rob_fail is where Fourberie sends a player caught robbing a town. Its option takes a fine, adds 20 crime
+  // and leaves the town, all in one method on the player's PC.
+  "api": 2,
+  "name": "menu-leave",
+  "mode": "coop",
+  "world": "shared",
+  "description": "The fine and crime of a failed robbery, whose menu also leaves the town, reach the server once.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "hero.addGold", "side": "server", "args": {"heroName": "$me.heroName", "amount": 20000}},
+    {"id": "fourb.pickTown", "side": "server", "as": "town", "args": {"heroName": "$me.heroName"}},
+    {"id": "party.toTownGate", "side": "server", "args": {"heroName": "$me.heroName", "town": "$town.value"}},
+    {"id": "settlement.enter", "side": "client:1", "args": {"town": "$town.value"}},
+    {"id": "fourb.number", "side": "server", "as": "gold", "args": {"what": "gold", "heroName": "$me.heroName"}},
+    {"id": "fourb.number", "side": "server", "as": "crime", "args": {"what": "crime", "heroName": "$me.heroName", "faction": "$town.faction"}},
+    {"id": "fourb.serverCrime", "side": "server", "as": "raise", "args": {"heroName": "$me.heroName", "faction": "$town.faction", "amount": "20", "only": "expect"}},
+    {"id": "fourb.counter", "side": "server", "as": "applied", "args": {"text": "player changes applied"}},
+    {"id": "fourb.menuOption", "side": "client:1", "args": {"menu": "castle_rob_fail", "option": "rob_fb_back"}},
+    {"id": "fourb.number", "side": "server", "as": "fined", "args": {"what": "gold", "heroName": "$me.heroName", "within": "2", "from": "$gold.value", "change": "$town.robFine"}},
+    {"id": "fourb.number", "side": "client:1", "args": {"what": "gold", "heroName": "$me.heroName", "from": "$fined.value"}},
+    {"id": "fourb.number", "side": "server", "as": "wanted", "args": {"what": "crime", "heroName": "$me.heroName", "faction": "$town.faction", "from": "$crime.value", "change": "$raise.value"}},
+    {"id": "fourb.number", "side": "client:1", "args": {"what": "crime", "faction": "$town.faction", "from": "$wanted.value"}},
+    {"id": "party.settlement", "side": "server", "args": {"heroName": "$me.heroName", "expected": "none"}},
+    {"id": "fourb.counter", "side": "server", "args": {"text": "player changes applied", "moreThan": "$applied.value"}},
+    {"id": "fourb.noTrouble", "side": "server", "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  // The layer's own self-test (FbSelfTest), with two lords standing in as players, then a save for selftest-check.
+  "api": 2,
+  "name": "selftest-run",
+  "mode": "coop",
+  "world": "fresh",
+  "description": "The layer's self-test passes on the server: books, ledgers, every timed handler, menus and effects for two stand-in players.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "fourb.selfTest", "side": "server", "timeoutSeconds": 200, "args": {"mode": "run"}},
+    {"id": "fourb.noTrouble", "side": "server", "args": {"allow": "a player's change was not applied"}, "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "args": {"allow": "a player's change was not applied"}, "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true},
+    {"id": "coop.saveWorld", "side": "server", "timeoutSeconds": 600, "args": {"world": "fourberie-selftest"}}
+  ]
+}

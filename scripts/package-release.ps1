@@ -71,10 +71,10 @@ Get-ChildItem $compatOut -Recurse -Filter *.pdb | Remove-Item -Force
 # The modules players install too, each of which can also be released on its own.
 foreach ($m in $CompatModules) { Build-CompatModule $m (Join-Path $out "compat\$($m.Id)") }
 
-# Test modules' own step DLLs (the Tests tab looks for them in compat\ beside the exe). Bellum's reads its mod by
-# reflection and builds everywhere; the others are built only where their mod is installed (Directory.Build.props),
+# Test modules' own step DLLs (the Tests tab looks for them in compat\ beside the exe). Bellum's and Fourberie's read their mod by
+# reflection and build everywhere; the others are built only where their mod is installed (Directory.Build.props),
 # so say which ship rather than fail on a PC without one of those mods.
-foreach ($m in 'Bellum', 'Retinues', 'Smithing', 'Taom') {
+foreach ($m in 'Bellum', 'Fourberie', 'Retinues', 'Smithing', 'Taom') {
     $dll = Join-Path $root "src\ModderLords.Tests.$m\bin\Release\ModderLords.Tests.$m.dll"
     if (Test-Path $dll) { Copy-Item $dll (Join-Path $out 'compat') -Force; Write-Host "test module steps: ModderLords.Tests.$m.dll" }
     else { Write-Warning "test module steps: ModderLords.Tests.$m.dll was not built (its mod is not installed here); the release's Tests tab will say so" }

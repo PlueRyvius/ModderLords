@@ -1,0 +1,30 @@
+{
+  // A bandit party following a player gets Fourberie's "Horde call" speed on the server, without the player's book
+  // being entered while parties move on many threads; and its hourly cost in crime is the player's.
+  "api": 2,
+  "name": "follower",
+  "mode": "coop",
+  "world": "shared",
+  "description": "A player's bandit follower moves 2 faster on the server, its upkeep raises that player's crime, and a day of moving parties brings no errors.",
+  "steps": [
+    {"id": "game.whoAmI", "side": "client:1", "as": "me"},
+    {"id": "party.addItem", "side": "server", "args": {"heroName": "$me.heroName", "item": "grain", "count": 60}},
+    {"id": "fourb.pickBandit", "side": "server", "as": "bandit", "args": {"heroName": "$me.heroName"}},
+    {"id": "fourb.partySpeed", "side": "server", "args": {"party": "$bandit.value", "line": "Horde call", "gone": "true"}},
+    {"id": "fourb.follow", "side": "client:1", "args": {"party": "$bandit.value"}},
+    {"id": "fourb.book", "side": "server", "args": {"heroName": "$me.heroName", "field": "_banditsFollowers", "key": "$bandit.value", "expected": "1"}},
+    {"id": "fourb.partySpeed", "side": "server", "args": {"party": "$bandit.value", "line": "Horde call", "bonus": "2"}},
+    {"id": "fourb.hordeHour", "side": "server", "as": "hour", "args": {"heroName": "$me.heroName", "only": "expect"}},
+    {"id": "fourb.number", "side": "server", "as": "crime", "args": {"what": "crime", "heroName": "$me.heroName", "faction": "$hour.faction"}},
+    {"id": "fourb.hordeHour", "side": "server", "args": {"heroName": "$me.heroName"}},
+    {"id": "fourb.number", "side": "server", "args": {"what": "crime", "heroName": "$me.heroName", "faction": "$hour.faction", "within": "0.0005", "from": "$crime.value", "change": "$hour.value"}},
+    {"id": "fourb.counter", "side": "server", "as": "answers", "args": {"text": "for followers"}},
+    {"id": "fourb.passDays", "side": "server", "timeoutSeconds": 600, "args": {"days": 1, "respeed": "$bandit.value", "heroName": "$me.heroName", "realSeconds": 500}},
+    {"id": "fourb.counter", "side": "server", "args": {"text": "for followers", "moreThan": "$answers.value"}},
+    {"id": "fourb.book", "side": "server", "args": {"heroName": "$me.heroName", "field": "_banditsFollowers", "key": "$bandit.value", "expected": "1"}},
+    {"id": "fourb.gameSpeed", "side": "server", "args": {"party": "$bandit.value", "line": "Horde call"}},
+    {"id": "fourb.noTrouble", "side": "server", "continueOnFail": true},
+    {"id": "fourb.noTrouble", "side": "client:1", "continueOnFail": true},
+    {"id": "game.noErrors", "side": "client:1", "continueOnFail": true}
+  ]
+}
