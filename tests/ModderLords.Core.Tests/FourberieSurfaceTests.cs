@@ -112,6 +112,26 @@ public sealed class FourberieSurfaceTests
         Assert.True(unaccounted.Count == 0, "handler(s) neither run per player nor listed as deliberately not: " + string.Join(", ", unaccounted));
     }
 
+    /// <summary>A player's game skips the timed handlers, found by name: each must be on a tick event, and no tick event may have another.</summary>
+    [Fact]
+    public void TheTimedHandlersAreTheOnesRegisteredOnTickEvents()
+    {
+        if (FourberieDll() is not { } dll) return;
+        using var module = Module(dll);
+        var onTicks = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var register in module.Types.SelectMany(t => t.Methods).Where(m => m.Name == "RegisterEvents" && m.HasBody))
+        {
+            var heard = "";   // CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, Handler): the event, then the handler
+            foreach (var i in register.Body.Instructions)
+            {
+                if (i.Operand is not MethodReference r) continue;
+                if (r.DeclaringType.Name == "CampaignEvents") heard = r.Name;
+                else if (i.OpCode == OpCodes.Ldftn && heard.Contains("Tick")) onTicks.Add(r.DeclaringType.FullName + "." + r.Name);
+            }
+        }
+        Assert.Equal(onTicks, FbFields.Handlers.Where(h => FbFields.IsTimed(h.Method)).Select(h => h.Type + "." + h.Method).OrderBy(n => n, StringComparer.Ordinal));
+    }
+
     /// <summary>Where each party Fourberie makes is handled (phase 4). Keyed by the method, or for a lambda the method it is written in.</summary>
     private static readonly Dictionary<string, string> PartyCreators = new(StringComparer.Ordinal)
     {
