@@ -36,6 +36,9 @@ public static class FbRecordGate
         if (_serverRun > 0) _serverRun--;
     }
 
+    /// <summary>On a player's game in a co-op session: inside a handler the server also runs for this player.</summary>
+    public static bool InServerRun => _serverRun > 0 && IsCoopClient?.Invoke() == true;
+
     public static bool Recording => _depth > 0;
 
     /// <summary>

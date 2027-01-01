@@ -19,8 +19,9 @@ namespace ModderLords.CompatSync.Coop.Fourberie;
 /// power. On the server "the player" is an idle stand-in with an empty book, so none of that applied to anyone.
 ///
 /// Owned answers run as their owner: a clan's gold as the player who leads it, a player's party as that player, a bandit
-/// follower as the player whose book lists it, a stance as the player who rules one side. World answers that every
-/// player's activity feeds (town loyalty and security, a faction's daily crime change) are the plain answer plus each
+/// follower as the player whose book lists it, a stance as the player who rules one side. The daily crime change names no
+/// player, but Coop asks it once per player with that player standing in, so it is answered from that player's book.
+/// World answers that every player's activity feeds (town loyalty and security) are the plain answer plus each
 /// connected player's contribution, one line "(F) Fourberie". Only on the server; a player's game already answers with
 /// its own book. Offline players' empires freeze here too: only connected players count.
 /// </summary>
@@ -142,6 +143,8 @@ internal static class FbModels
         FbModelTable.Kind.PartyBase => args[0] is PartyBase pb && pb.MobileParty != null ? FbOwners.ByParty(pb.MobileParty) : null,
         FbModelTable.Kind.Survival => (args[1] as CharacterObject)?.HeroObject is { } h && FbOwners.IsPlayer(h) ? h
             : args[0] is PartyBase sp && sp.MobileParty != null ? FbOwners.ByParty(sp.MobileParty) : null,
+        // Coop's daily crime round covers offline players too; theirs stays the plain answer (empires freeze offline).
+        FbModelTable.Kind.Asked => ServerRelay.PlayerScope.StandIn is { } asked && FbOwners.IsPlayer(asked) ? asked : null,
         FbModelTable.Kind.Stance => FbOwners.RulerOf(args[0] as IFaction) ?? FbOwners.RulerOf(args[1] as IFaction),
         _ => null,
     };
