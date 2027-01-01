@@ -21,6 +21,12 @@ public static class FbEffectWire
     public const int MaxOps = 200;
     public const int MaxPayload = 256 * 1024;
 
+    /// <summary>
+    /// A single believable gold transfer. A negative one is normal: the game writes "a settlement pays a hero" as the
+    /// hero giving the settlement a negative amount.
+    /// </summary>
+    internal static bool IsBelievableGold(int amount) => amount is >= -10_000_000 and <= 10_000_000;
+
     /// <summary>Largest believable single change, per delta target property.</summary>
     public static readonly IReadOnlyDictionary<string, float> DeltaBounds = new Dictionary<string, float>(StringComparer.Ordinal)
     {

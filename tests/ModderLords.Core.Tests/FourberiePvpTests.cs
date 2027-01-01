@@ -66,6 +66,17 @@ public sealed class FourberiePvpTests
     [InlineData(0, 0, false)]
     public void AWorkshopPaymentIsKnownByItsPrice(int paid, int price, bool expected) => Assert.Equal(expected, FbPvpRules.IsAbout(paid, price));
 
+    /// <summary>A town paying a hero reaches the server as the hero giving the town a negative amount (seen in a real game: every such payout was refused).</summary>
+    [Fact]
+    public void ATownPayingAHeroIsBelievableAndTheTownIsTheOneWhoPays()
+    {
+        Assert.True(FbEffectWire.IsBelievableGold(-2500));
+        Assert.False(FbEffectWire.IsBelievableGold(-20_000_000));
+        Assert.Equal(new object?[] { null, "town", "hero", null, 2500, true, "" }, FbPvpRules.PaidForward(new object?[] { "hero", null, null, "town", -2500, true, "" }));
+        var plain = new object?[] { "hero", null, null, "town", 2500, true, "" };
+        Assert.Same(plain, FbPvpRules.PaidForward(plain));
+    }
+
     [Fact]
     public void OneRefusedActionSaysOneLine()
     {

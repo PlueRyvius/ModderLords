@@ -79,6 +79,7 @@ internal static class FbPvp
         {
             // Giver hero and party, then recipient hero and party. Money out of another player's purse or town is a
             // robbery. Paying another player is fine (Fourberie settles grudges that way) unless it buys their workshop.
+            values = FbPvpRules.PaidForward(values);
             if (IsAnothers(actor, values[0] as Hero)) target = Name(values[0] as Hero);
             else if (values[1] is PartyBase giver && IsAnothers(actor, giver)) target = giver.Name?.ToString();
             else if (values[2] is Hero seller && values[4] is int price && IsAnothers(actor, seller) && IsWorkshopPrice(actor, seller, price))
