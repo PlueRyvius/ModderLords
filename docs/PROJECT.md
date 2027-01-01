@@ -54,7 +54,7 @@ Size limit: 8,000 characters. To add something, shorten or remove something else
 | `src/ModderLords.Remote` | Servers on Linux machines, over SSH |
 | `src/ModderLords.Compat` | **Not the module of the same name.** It holds the server guards, which stop pop-ups and screens crashing the server. Module id: `DedicatedServer.ModderLordsCompat` |
 | `src/ModderLords.CompatSync` and `.Coop` | The module the server and players load. Module id: `ModderLords.Compat`. Only the `.Coop` half touches Coop. |
-| `coop-compat/` | Co-op modules for Bellum Civile and Living Economy, shipped with the app. **Change these**, not the older copies in `CompatSync.Coop`, which stay off when these are loaded. |
+| `coop-compat/` | Co-op modules for Bellum Civile and Living Economy, shipped with the app. **Change these**, not the older copies in `CompatSync.Coop`, which stay off when these are loaded. New compat for a mod goes here too. |
 | `src/ModderLords.Foundry` | The maintainer's tool; not in releases |
 | `worker/`, `tools/report-triage` | Online services: reports, compat records, commissions board |
 
@@ -109,3 +109,4 @@ The package script refuses a release whose module changed without a new version.
 | Bellum Civile support | [BELLUM-COOP-COVERAGE](BELLUM-COOP-COVERAGE.md) |
 | Test servers | [LIVE-SERVERS](LIVE-SERVERS.md) |
 | The Foundry | [FOUNDRY](FOUNDRY.md) |
+| Coop compat modules | [the rules](../coop-compat/README.md), [COMPAT-KIT-PLAN](COMPAT-KIT-PLAN.md) |
