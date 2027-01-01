@@ -1,0 +1,38 @@
+{
+  // The battle sites: the cave hold's garrison and the guardian army, beaten in real field battles through the
+  // normal encounter. Sizes are tuned down so a test battle takes minutes; the champion still joins the last wave.
+  "api": 2,
+  "name": "guardians",
+  "mode": "singleplayer",
+  "description": "The cave hold and the guardian army are revealed, attacked through the normal encounter and beaten; each gives its piece, and the field champion arrives 1.5 times normal size.",
+  "requires": [ { "id": "TheArmor" } ],
+  "steps": [
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reset" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.tune", "args": "cave 6" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.tune", "args": "field 10" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.tune", "args": "champion 150" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.recruit", "args": "40", "expect": "recruited 40" } },
+    { "id": "settlement.leave", "side": "game" },
+
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reveal", "args": "cave", "expect": "revealed near" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "siteParties.cave" }, "as": "cave" },
+    // No wearing a site down: a garrison that survives a battle comes back to full.
+    { "id": "console.run", "side": "game", "args": { "command": "armor.thin", "args": "cave 4", "expect": "cave guardians 2" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.restore", "args": "cave", "expect": "cave guardians 6" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.goto", "args": "cave", "expect": "beside" } },
+    { "id": "battle.fight", "side": "game", "timeoutSeconds": 900, "args": { "enemy": "$cave.value", "battleSeconds": 480 } },
+    { "id": "game.pause", "side": "game" },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "sites.cave", "expected": "cleared", "untilSeconds": 20 } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "{\"piece\":\"gloves\",\"holder\":\"party:player_party\"}" } },
+
+    { "id": "console.run", "side": "game", "args": { "command": "armor.reveal", "args": "field", "expect": "revealed near" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "siteParties.field" }, "as": "field" },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.goto", "args": "field", "expect": "beside" } },
+    { "id": "battle.fight", "side": "game", "timeoutSeconds": 900, "args": { "enemy": "$field.value", "battleSeconds": 480 } },
+    { "id": "game.pause", "side": "game" },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "live.championScale", "expected": "1.50" } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "field": "sites.field", "expected": "cleared", "untilSeconds": 20 } },
+    { "id": "console.run", "side": "game", "args": { "command": "armor.state", "expect": "{\"piece\":\"boots\",\"holder\":\"party:player_party\"}" } },
+    { "id": "game.noErrors", "side": "game", "continueOnFail": true }
+  ]
+}
