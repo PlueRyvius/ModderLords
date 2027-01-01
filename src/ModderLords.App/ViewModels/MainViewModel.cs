@@ -639,8 +639,12 @@ public partial class MainViewModel : ObservableObject
         Live = new LiveServersViewModel(this);
         if (!initialize) return;
         LoadProfileList();
-        LoadProfile(ProfileNames.FirstOrDefault() ?? "default");
+        LoadProfile(ProfileToOpen(ProfileIndexStore.Load().Recent, ProfileNames));
     }
+
+    /// <summary>The profile open last when it is still there, else the first one: reopening goes on where the user was.</summary>
+    internal static string ProfileToOpen(IReadOnlyList<string> recent, IReadOnlyList<string> names) =>
+        names.FirstOrDefault(n => n.Equals(recent.FirstOrDefault(), StringComparison.OrdinalIgnoreCase)) ?? names.FirstOrDefault() ?? "default";
 
     /// <summary>Applies the saved mode at startup, before the first scan, so the app never briefly scans as the
     /// wrong half of itself.</summary>

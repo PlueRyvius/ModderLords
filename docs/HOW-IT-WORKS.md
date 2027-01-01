@@ -804,8 +804,17 @@ If you got an old world or an old character, your newest world is most likely st
 **Saves** and press **Launch server**. The saves are in `CoopData\DedicatedServer\Game Saves`, in your Documents folder's
 `Mount and Blade II Bannerlord`, not in the game's folder.
 
-A scheduled restart doesn't ask; it writes a warning in the Console and goes on. ModderLords doesn't ask about a new
-world either, nor when the save hosted last was deleted or renamed.
+A scheduled restart doesn't ask: it always brings back the world that was running, as it was saved at the stop, whatever
+is picked on **Saves**. ModderLords doesn't ask about a new world either, nor when the save hosted last was deleted or
+renamed.
+
+### Going on after closing ModderLords
+<!-- help-keywords: reopen, restart modderlords, continue, resume, pick up where I left off, close, last profile, last save, remember, same server -->
+
+ModderLords opens with the profile you had open last, and with the save that profile launched last picked on **Saves**.
+So after closing it, press **Launch server** to go on with the same world. If you had picked another save without
+launching it, the status bar and the Console say so; pick yours again on **Saves** to host it. A save this profile never launched,
+such as a world you just imported, stays picked.
 
 ### Save backups
 <!-- help-keywords: backup, restore, older save, rollback, revert -->
@@ -1027,8 +1036,13 @@ terms, for scheduled restarts and for **Update server**. The CLI and the test ha
 
 Next, `DifferentSaveCheck` compares the profile's save with the one in its last launch that served, from the launch
 history. The history holds codes, so the last save's name comes from matching them against the saves folder; no match,
-no question. `HostViewModel.ConfirmDifferentSave` asks, or only warns in the Console during a restart. **Update server**
-asks it before the stop.
+no question. `HostViewModel.ConfirmDifferentSave` asks. **Update server** asks it before the stop, so its restart only notes the
+change in the Console. A scheduled restart passes the running save to `RestartAsync`, and `LaunchSnapshot` puts it in the
+profile copy that is launched; an older version picked under a save waits for the host's own launch too.
+
+At startup `MainViewModel.ProfileToOpen` takes the newest entry of `profile-index.json`, and `ContinueLastSave` picks the
+save of the profile's last launch in the history (`DifferentSaveCheck.ToContinue`), in memory only until the next save or
+launch.
 
 **Update server** (`HostViewModel.Update.cs`, with `ServerUpdate` for the parts without WPF) is Stop and then the normal
 launch, so the save, the backup and the setup are the launch's own. What it adds comes before the stop:

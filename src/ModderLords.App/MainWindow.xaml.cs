@@ -62,6 +62,7 @@ public partial class MainWindow : Window
             UiStateStore.Save(_ui);
         };
         ViewModel.ApplyMode(AppMode.Host);
+        ViewModel.Host?.ContinueLastSave();
         _baseTitle = Title;
         ViewModel.Update = new UpdateViewModel(ViewModel, _ui);
         if (App.UpdatedFrom is { } from)

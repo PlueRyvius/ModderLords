@@ -189,9 +189,11 @@ public partial class HostViewModel
     /// Stops the server (which saves) and launches it again through the normal launch, which backs the world up. True once
     /// it serves; false when it did not stop, or ended before serving. A heavy mod can load for hours, so there is no limit.
     /// </summary>
-    private async Task<bool> RestartAsync(string what)
+    /// <param name="save">The save to host whatever is picked now; null for the one picked.</param>
+    private async Task<bool> RestartAsync(string what, string? save = null)
     {
         _restarting = true;
+        _restartSave = save;
         UpdateServerCommand.NotifyCanExecuteChanged();
         try
         {
@@ -207,7 +209,7 @@ public partial class HostViewModel
             while (!IsServing && _launching) await Task.Delay(500);
             return IsServing;
         }
-        finally { _restarting = false; UpdateServerCommand.NotifyCanExecuteChanged(); }
+        finally { _restarting = false; _restartSave = null; UpdateServerCommand.NotifyCanExecuteChanged(); }
     }
 
     private sealed record LiveListFile(string Path, IReadOnlyList<string> Problems);
