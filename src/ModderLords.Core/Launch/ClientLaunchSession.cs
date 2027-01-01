@@ -65,13 +65,19 @@ public static class ClientLaunchSession
         var installedOfficials = catalog.Modules
             .Where(m => m.Source == ModuleSourceKind.GameModules && OfficialModules.IsGameModule(m.Id))
             .ToList();
-        var officials = profile.ClientOfficialModules
+        // The required ones are wanted whatever the profile's saved list says.
+        var wantedOfficials = OfficialModules.WithRequired(profile.ClientOfficialModules);
+        var officials = wantedOfficials
             .Select(want => installedOfficials.FirstOrDefault(m => m.FolderName.Equals(want, StringComparison.OrdinalIgnoreCase)
                                                                   || m.Id.Equals(want, StringComparison.OrdinalIgnoreCase)))
             .Where(m => m is not null).Select(m => m!)
             .DistinctBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        foreach (var want in profile.ClientOfficialModules)
+        var missingBase = OfficialModules.RequiredIds
+            .Where(id => !officials.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))).ToList();
+        foreach (var id in missingBase)
+            messages.Add($"WARNING the game's own module {id} was not found in {GamePaths.ModulesDir(gameRoot)} ({WhyNotFound(gameRoot, id)}); the game cannot start without it");
+        foreach (var want in wantedOfficials.Where(id => !OfficialModules.IsRequired(id)))
             if (!officials.Any(m => m.FolderName.Equals(want, StringComparison.OrdinalIgnoreCase) || m.Id.Equals(want, StringComparison.OrdinalIgnoreCase)))
                 messages.Add($"official module {want} is not installed in {GamePaths.ModulesDir(gameRoot)}; skipped");
 
@@ -149,10 +155,13 @@ public static class ClientLaunchSession
                 .Select(pm => pm.Id).Concat(profile.ClientOfficialModules.Where(id => !officials.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))))
                 .Concat(compatMissing)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            MissingBaseModules = missingBase,
             RequiresIsolatedView = excludedFolders.Count > 0 || mods.Any(m => m.Source == ModuleSourceKind.Custom ||
                 catalog.Candidates(m.Id).Select(c => Path.GetFullPath(c.FolderPath)).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1),
         };
         var problems = plan.Validate().ToList();
+        // With no mods and no game modules at all, "No modules selected" would hide the real cause.
+        if (plan.ModuleIds.Count == 0 && missingBase.Count > 0) throw new MissingBaseModulesException(missingBase, GamePaths.ModulesDir(gameRoot));
         if (problems.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, problems));
         if (profile.AutomaticCompatibility && ModderLords.Analysis.CompatibilityPlanner.BundledContracts().Any(c =>
             c.Provider == "ModderLords" && ((c.OfflineValidated && c.RuntimeValidated) || ModderLords.Operations.OperationValidationMode.Allows(c.Id)) &&
@@ -164,6 +173,15 @@ public static class ClientLaunchSession
         }
 
         return new Prepared(gameRoot, catalog, officials, mods, order, plan, messages);
+    }
+
+    /// <summary>What is on disk where a required module should be, for the launch log: gone, or there but unreadable.</summary>
+    private static string WhyNotFound(string gameRoot, string id)
+    {
+        var folder = Path.Combine(GamePaths.ModulesDir(gameRoot), id);
+        return !Directory.Exists(folder) ? "no such folder"
+            : !File.Exists(Path.Combine(folder, "SubModule.xml")) ? "its folder has no SubModule.xml, or it cannot be accessed"
+            : "its SubModule.xml could not be read as this module";
     }
 
     /// <summary>
@@ -178,6 +196,13 @@ public static class ClientLaunchSession
     /// </param>
     public static System.Diagnostics.Process Start(ClientLaunchPlan plan, Action<string>? note = null, GameWindowStart window = GameWindowStart.Normal)
     {
+        // First: the advice below, to untick what is missing, is wrong for these.
+        var modulesDir = GamePaths.ModulesDir(plan.GameRoot);
+        var missingBase = plan.MissingBaseModules.Count > 0 ? new MissingBaseModulesException(plan.MissingBaseModules, modulesDir) : null;
+        Support.DecisionRecord.Allowed("client.baseModules", missingBase is null,
+            missingBase?.Message ?? "The game's own required modules are installed.",
+            ("missing", plan.MissingBaseModules), ("folder", modulesDir));
+        if (missingBase is not null) throw missingBase;
         if (plan.MissingModules.Count > 0)
             throw new InvalidOperationException("Missing selected mods: " + string.Join(", ", plan.MissingModules) +
                 ". Download them and Rescan, or untick them to launch without them. The imported list has been kept.");

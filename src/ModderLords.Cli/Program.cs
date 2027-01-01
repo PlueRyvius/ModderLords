@@ -153,7 +153,9 @@ if (cmd == "play")
     if (opts.ContainsKey("dry-run")) return 0;
 
     if (ClientLauncher.IsClientRunning()) { Console.Error.WriteLine("Bannerlord (or its launcher) is already running."); return 2; }
-    var started = ClientLaunchSession.Start(prepared.Plan, note => Console.WriteLine("[ModderLords] " + note));
+    System.Diagnostics.Process started;
+    try { started = ClientLaunchSession.Start(prepared.Plan, note => Console.WriteLine("[ModderLords] " + note)); }
+    catch (InvalidOperationException ex) { Console.Error.WriteLine(ex.Message); return 2; }
     Console.WriteLine($"started pid {started.Id}");
     return 0;
 }

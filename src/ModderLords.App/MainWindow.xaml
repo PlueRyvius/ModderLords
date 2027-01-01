@@ -249,7 +249,7 @@
                         <DockPanel Margin="0,0,0,2">
                             <!-- Why the last launch, join or check went the way it did, from the decision record. -->
                             <controls:WhyLink DockPanel.Dock="Right" Margin="8,0,0,0"
-                                         Keys="server.launch,server.preflight,server.package,host.launch.saveWarSails,host.launch.coopTerms,server.join,client.game,client.coop,client.matchesServer" />
+                                         Keys="server.launch,server.preflight,server.package,host.launch.saveWarSails,host.launch.coopTerms,server.join,client.game,client.baseModules,client.coop,client.matchesServer" />
                             <TextBlock Text="{Binding Status}" FontStyle="Italic" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
                         </DockPanel>
                         <TextBlock Visibility="{Binding IsHost, Converter={StaticResource BoolToVis}}"><Run Text="{l:T 'Server: '}" FontWeight="Bold" /><Run Text="{Binding ServerRoot}" /></TextBlock>

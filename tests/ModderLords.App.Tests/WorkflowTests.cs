@@ -1357,6 +1357,70 @@ public class WorkflowTests
     });
 
     [Fact]
+    public void RequiredGameModulesAreNotLostWhenAScanDoesNotFindThem() => Sta(() =>
+    {
+        using var fixture = new Fixture();
+        var core = Path.Combine(fixture.Root, "Modules", "SandBoxCore");
+        Directory.Delete(core, true);
+        var vm = fixture.ViewModel();
+        // As a profile saved before the fix: the missing one is already off the list.
+        vm.Profile.ClientOfficialModules = ["Native", "Sandbox"];
+        vm.Rescan();
+        var row = vm.Mods.Single(m => m.Id == "SandBoxCore");
+        Assert.True(row.IsMissing);
+        Assert.False(row.CanToggle);
+
+        // Neither way of taking a missing mod off the list may take this one.
+        Assert.Equal(0, vm.MissingCount);
+        vm.RemoveMissingRows();
+        vm.SelectedMod = row;
+        Assert.False(vm.RemoveModCommand.CanExecute(null));
+        vm.CollectProfileFromRows();
+        Assert.Contains("SandBoxCore", vm.Profile.ClientOfficialModules);
+
+        fixture.Module("SandBoxCore");
+        vm.Rescan();
+        Assert.False(vm.Mods.Single(m => m.Id == "SandBoxCore").IsMissing);
+        Assert.Contains("SandBoxCore", ClientLaunchSession.Prepare(vm.Profile).Plan.ModuleIds);
+    });
+
+    [Fact]
+    public void LaunchClientRefusesWithoutTheGamesOwnModules() => Sta(() =>
+    {
+        if (ClientLauncher.IsClientRunning()) return;   // it would say that instead
+        using var fixture = new Fixture();
+        Directory.Delete(Path.Combine(fixture.Root, "Modules", "SandBoxCore"), true);
+        var vm = fixture.ViewModel();
+        // A second reason not to start, whose "untick them" advice must not be the one shown.
+        vm.Profile.Mods.Add(new ProfileMod { Id = "GoneMod" });
+        vm.Rescan();
+        vm.LaunchClientCommand.ExecuteAsync(null).Wait();
+        Assert.Contains("SandBoxCore", vm.Status);
+        Assert.Contains(Path.Combine(fixture.Root, "Modules"), vm.Status);
+        Assert.DoesNotContain("GoneMod", vm.Status);
+    });
+
+    [Fact]
+    public void AClientMatchedToARunningServerIsRefusedWithoutTheGamesOwnModules() => Sta(() =>
+    {
+        using var fixture = new Fixture(); fixture.Module("RunningMod");
+        var vm = fixture.ViewModel(); vm.Rescan();
+        vm.Mods.Single(m => m.Id == "RunningMod").Enabled = true;
+        var client = ClientLaunchSession.Prepare(vm.Profile);
+        var paths = ServerPaths.Create(vm.Profile.DedicatedServerRoot!, fixture.Root, fixture.Root);
+        var selections = client.Modules.Selections;
+        var prepared = new LaunchSession.Prepared(paths, client.Catalog, selections, client.Order,
+            OverlayPlanner.Plan(Path.Combine(fixture.Root, "overlay"), paths.ModulesRoot, selections),
+            new LaunchPlan { Paths = paths, ModuleIds = client.Order.ModuleIds }, []);
+
+        Directory.Delete(Path.Combine(fixture.Root, "Modules", "SandBoxCore"), true);
+        var launch = ServerMatchedClient.Prepare(prepared, vm.Profile);
+
+        var refused = Assert.Throws<MissingBaseModulesException>(() => ClientLaunchSession.Start(launch.Plan));
+        Assert.Equal(["SandBoxCore"], refused.Modules);
+    });
+
+    [Fact]
     public void RepeatedPreviewsDoNotRepeatMessages() => Sta(() =>
     {
         using var fixture = new Fixture();

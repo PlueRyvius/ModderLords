@@ -107,7 +107,7 @@ public partial class ModRow : ObservableObject
     /// Only an entry whose mod is no longer installed can be taken off the list. An installed mod is simply unticked:
     /// it is still on disk, so the next scan would put it straight back.
     /// </summary>
-    public bool CanRemove => IsMissing;
+    public bool CanRemove => IsMissing && !IsLocked;
     public string Id => Module.Id;
     public string Version => Module.Version;
     /// <summary>The Version cell: the version, or for a downloaded release whose tag says which build it is, that tag.</summary>
@@ -134,6 +134,7 @@ public partial class ModRow : ObservableObject
     {
         get
         {
+            if (IsMissing && IsLocked) return "Part of the base game, but not found in the game's Modules folder. Bannerlord cannot start without it. Check the game folder (Folders…), or verify the game's files.";
             if (IsMissing) return "Not installed. This entry is kept from the profile. Download it and Rescan, untick it to launch without it, or right-click → Remove from profile if you deleted it.";
             var band = Band switch
             {
@@ -193,7 +194,7 @@ public partial class ModRow : ObservableObject
 
     public bool HasVersionSiblings => VersionCount > 1;
 
-    public string Source => IsMissing ? "MISSING — download then Rescan" : Module.Source.ToString();
+    public string Source => IsMissing ? IsLocked ? "MISSING — verify the game's files" : "MISSING — download then Rescan" : Module.Source.ToString();
     public string Folder => Module.FolderPath;
     public string Bins => (Module.HasServerBin ? "server" : "") + (Module.HasServerBin && Module.HasClientBin ? " + " : "") + (Module.HasClientBin ? "client" : "");
     /// <summary>
@@ -1145,7 +1146,7 @@ public partial class MainViewModel : ObservableObject
         // mod order, and writing them into Profile.Mods would make every exported mod list mention Native.
         var officialRows = Mods.Where(r => r.IsGameModule).ToList();
         if (officialRows.Count > 0)
-            Profile.ClientOfficialModules = officialRows.Where(r => r.Enabled || r.IsLocked).Select(r => r.Id).ToList();
+            Profile.ClientOfficialModules = OfficialModules.WithRequired(officialRows.Where(r => r.Enabled || r.IsLocked).Select(r => r.Id));
 
         // A profile names each mod once, so the rows for one id collapse back to a single entry: the ticked copy
         // if there is one, otherwise the first. SourcePath is what carries the choice of copy to the launch.
@@ -1376,7 +1377,8 @@ public partial class MainViewModel : ObservableObject
                          || wantedOfficials.Contains(m.Id) || wantedOfficials.Contains(m.FolderName);
                 Mods.Add(new ModRow { Module = m, Enabled = on, Role = ServerRole.AsShipped, HostMode = IsHost });
             }
-            foreach (var id in Profile.ClientOfficialModules.Where(id => !Mods.Any(r => r.Id.Equals(id, StringComparison.OrdinalIgnoreCase))))
+            // A required one shows as missing even when the saved list has lost it.
+            foreach (var id in OfficialModules.WithRequired(Profile.ClientOfficialModules).Where(id => !Mods.Any(r => r.Id.Equals(id, StringComparison.OrdinalIgnoreCase))))
                 Mods.Add(new ModRow
                 {
                     Module = new DiscoveredModule(id, "not installed", "", ModuleSourceKind.GameModules,
@@ -1933,8 +1935,9 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     internal (ModuleCatalog Catalog, string? GameRoot)? ScannedCatalog { get; private set; }
 
-    /// <summary>Rows kept from the profile whose mod is no longer installed. Drives the "Remove missing" button.</summary>
-    public int MissingCount => Mods.Count(r => r.IsMissing);
+    /// <summary>Rows kept from the profile whose mod is no longer installed. Drives the "Remove missing" button, so it
+    /// leaves out the game's required modules: with those removed, a launch used to start the game without them.</summary>
+    public int MissingCount => Mods.Count(r => r.CanRemove);
 
     [RelayCommand(CanExecute = nameof(CanRemoveMod))]
     private void RemoveMod()
@@ -1949,7 +1952,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(HasMissing))]
     private void RemoveAllMissing()
     {
-        var ids = Mods.Where(r => r.IsMissing).Select(r => r.Id).ToList();
+        var ids = Mods.Where(r => r.CanRemove).Select(r => r.Id).ToList();
         if (ids.Count == 0) return;
         if (MessageBox.Show(Loc.F("Take these {0} mod(s) that are no longer installed off profile '{1}'?\n\n{2}", ids.Count, Profile.Name, string.Join("\n", ids)),
                 Loc.T("Remove missing mods"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
@@ -2159,7 +2162,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Removes every missing row without asking. The command asks first; tests call this directly.</summary>
     internal void RemoveMissingRows()
     {
-        var rows = Mods.Where(r => r.IsMissing).ToList();
+        var rows = Mods.Where(r => r.CanRemove).ToList();
         if (rows.Count == 0) return;
         RemoveRows(rows);
         Status = Loc.F("Removed {0} missing mod(s) from profile '{1}'. Save to keep the change.", rows.Count, Profile.Name);
@@ -2926,6 +2929,16 @@ public partial class MainViewModel : ObservableObject
             ProfileChangeLog.Did(Profile.Name, "start the game");
             WatchGame(p, prepared);
             WatchForUpdateRequest(p);
+        }
+        catch (MissingBaseModulesException ex)
+        {
+            var text = Loc.F(MissingBaseModulesException.MessageFormat, string.Join(", ", ex.Modules), ex.Folder);
+            Status = text.ReplaceLineEndings(" ");
+            Log(LogCategory.Error, "[ModderLords] Play: " + ex.Message);
+            AppendClientLaunchLog(clientLog, "not started: " + ex.Message);
+            // Too long for the one-line status, and the game's absence needs explaining.
+            if (Application.Current is not null)
+                MessageBox.Show(text, Loc.T("Game files missing"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (Exception ex)
         {

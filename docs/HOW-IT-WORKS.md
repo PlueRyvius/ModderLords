@@ -234,6 +234,12 @@ brings your TaleWorlds launcher's list in line with them: it shows every mod it 
 nothing until you accept, and backs the old list up to `%LOCALAPPDATA%\ModderLords\launcher-backups`. **Don't ask
 again for this profile** applies the changes silently from then on.
 
+If one of the modules the game itself needs (Native, SandBoxCore or Sandbox) isn't in the game's `Modules` folder,
+your game isn't started, because it would only crash. ModderLords names what is missing and the folder it looked in.
+Check the game folder under **Folders…**. If it is right, the game's files are damaged: verify them in Steam, or repair
+or reinstall a GOG, Xbox or copied install. These modules stay on the **Mods** tab as missing and can't be removed; they
+are used again once they are back.
+
 If a mod is installed twice at different versions (a local copy and the Workshop one), both are listed and you pick
 which loads. **Profiles** keep named mod sets. The profile button on the top bar switches between pinned and recent
 ones; its **Manage profiles…** (Ctrl+P) opens the Profiles window, with groups, pins, search (by name or by a mod in
@@ -957,6 +963,10 @@ what was copied in a ledger (`copied-files.json`), and takes files the game chan
 when the game exits, before the next such launch, or when the app next starts with no game running. A file that also
 changed in the installed mod since the launch is left alone there.
 
+`ClientLaunchSession.Prepare` always asks for the required modules (`OfficialModules.RequiredIds`), whatever the
+profile's saved list says, and puts any it cannot find in `ClientLaunchPlan.MissingBaseModules`. `Start`, which every
+launch of the player's game goes through, refuses such a plan. Optional modules never block this way.
+
 Two things happen before the game starts, so it reaches the main menu with nobody at the keyboard:
 
 - **The shader cache's module list.** The engine keeps the module set its shader cache was built for in
@@ -1535,7 +1545,7 @@ choices are recorded at a few places they all pass through:
 - `JoinRefusalWatch` (`server.join`): every refusal, including ones where the mod lists match and wordings ModderLords
   does not know. Only differences in the lists are sent as a join-refused report;
 - `ModuleSelector` (`server.copy.<id>` / `client.copy.<id>`);
-- `ClientLaunchSession` (`client.game`, `client.coop`);
+- `ClientLaunchSession` (`client.game`, `client.baseModules`, `client.coop`);
 - `ClientManifest.CompareWithLauncherData` (`client.matchesServer`).
 
 A few UI choices record themselves too (the War Sails box, **Create**, the Linux server choice, the experimental
