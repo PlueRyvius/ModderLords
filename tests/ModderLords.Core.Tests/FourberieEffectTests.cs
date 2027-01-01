@@ -120,6 +120,56 @@ public sealed class FbRecordGateTests : IDisposable
         StandInModCode.MenuConsequence();
         Assert.Equal(new[] { "GiveGold" }, StandInWorld.Recorded);
     }
+
+    // The mod in an assembly of its own: here the test's own frame must not count as the mod's.
+    private static MethodInfo SeparateModMenu()
+    {
+        var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
+            "public static class SeparateMod { public static void Menu(System.Action act) { act(); System.GC.KeepAlive(act); } }");
+        var references = AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location))
+            .Select(a => Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(a.Location));
+        using var image = new MemoryStream();
+        var result = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("SeparateMod" + Guid.NewGuid().ToString("N"), [tree], references,
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary)).Emit(image);
+        Assert.True(result.Success, string.Join("\n", result.Diagnostics));
+        return Assembly.Load(image.ToArray()).GetType("SeparateMod")!.GetMethod("Menu")!;
+    }
+
+    public static void OtherPatch() { }
+
+    [Fact]
+    public void AnActionMadeDirectlyInAPatchedModMethodIsTheMods()
+    {
+        var menu = SeparateModMenu();
+        FbRecordGate.Mod = menu.DeclaringType!.Assembly;
+        StandInWorld.GiveGold(100);
+        Assert.Empty(StandInWorld.Recorded);   // nothing of this mod's on the stack
+
+        // As FbLeave patches every menu option that leaves a settlement.
+        _harmony.Patch(menu, prefix: new HarmonyMethod(typeof(FbRecordGateTests), nameof(OtherPatch)),
+            finalizer: new HarmonyMethod(typeof(FbRecordGateTests), nameof(OtherPatch)));
+        var run = menu.CreateDelegate<Action<Action>>();
+        MethodBase? named = null;
+        run(() =>
+        {
+            named = FbRecordGate.FirstFrameOf(FbRecordGate.Mod!, new System.Diagnostics.StackTrace(false).GetFrames());
+            StandInWorld.GiveGold(100);
+        });
+        Assert.Equal(new[] { "GiveGold" }, StandInWorld.Recorded);
+        Assert.Equal("Menu", named?.Name);
+    }
+
+    [Fact]
+    public void APatchedHandlerTheServerRunsIsStillNotRecorded()
+    {
+        var handler = SeparateModMenu();
+        FbRecordGate.Mod = handler.DeclaringType!.Assembly;
+        _harmony.Patch(handler, prefix: new HarmonyMethod(typeof(FbRecordGate), nameof(FbRecordGate.ServerRunPrefix)),
+            finalizer: new HarmonyMethod(typeof(FbRecordGate), nameof(FbRecordGate.ServerRunFinalizer)));
+        handler.CreateDelegate<Action<Action>>()(() => StandInWorld.GiveGold(100));
+        Assert.Empty(StandInWorld.Recorded);
+    }
 }
 
 public sealed class FbEffectWireTests
