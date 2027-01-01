@@ -43,6 +43,8 @@ it. After a fix, run only the suites it touches; run the whole module once, befo
   - Part 2 for how it works underneath: a new module, channel, message, launch step or contract.
   - `README.md` too, where it describes the tab or setting that changed.
   - A fix that changes nothing anyone can see needs none of this. Say so in the PR's checklist.
+- **New Coop compat for a mod is a module of its own** in `coop-compat/`, never a new layer in
+  `src/ModderLords.CompatSync.Coop`. Follow `coop-compat/README.md`, which also lists every place a new module is named.
 - **Run the app for UI changes.** A green build proves nothing for UI. Never drive the desktop while someone is using the machine; take a screenshot first.
 - **Windows PowerShell 5.1:**
   - Pass commit messages and release notes via files (`git commit -F`, `--notes-file`).
