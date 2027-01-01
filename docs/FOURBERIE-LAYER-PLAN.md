@@ -52,10 +52,11 @@ headless-safe as long as nothing calls into those paths. Release 1.0.7 already a
 
 What actually happens, using Coop facts verified in source (A5, file and line references there):
 
-1. **Clients never tick.** Coop skips `CampaignPeriodicEventManager.TickPeriodicEvents` on clients, so no
-   Hourly/Daily/Weekly/DailyTickSettlement/DailyTickHero handler of *any* mod runs there. `MapEventEnded` is also
-   server-only. Every Fourberie income, cooldown, scheme timer, base upkeep, healing, revenge and bandit tick therefore
-   **runs only on the server**.
+1. **Clients get only the general ticks.** Coop skips `CampaignPeriodicEventManager.TickPeriodicEvents` on clients, so
+   no per-party, per-settlement, per-hero or per-clan tick handler of *any* mod runs there. The general hourly, daily
+   and weekly events come from `OnTick` instead and **do fire on clients** (corrected for Coop 0.1.9; this said they
+   did not). Left alone, those Fourberie handlers run on the server and again on the player's game, so the layer skips
+   every timed handler on a player's game (`FbTicks.SkipOnCoopClient`).
 2. **On the server, "the player" is an idle placeholder.** Coop substitutes the main hero only while it processes a
    specific player's request. So on the server Fourberie runs one criminal empire for nobody: the placeholder has no
    base, and its revenge loop targets the placeholder's companions.

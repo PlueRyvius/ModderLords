@@ -112,6 +112,26 @@ public sealed class FourberieSurfaceTests
         Assert.True(unaccounted.Count == 0, "handler(s) neither run per player nor listed as deliberately not: " + string.Join(", ", unaccounted));
     }
 
+    /// <summary>A player's game skips the timed handlers, found by name: each must be on a tick event, and no tick event may have another.</summary>
+    [Fact]
+    public void TheTimedHandlersAreTheOnesRegisteredOnTickEvents()
+    {
+        if (FourberieDll() is not { } dll) return;
+        using var module = Module(dll);
+        var onTicks = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var register in module.Types.SelectMany(t => t.Methods).Where(m => m.Name == "RegisterEvents" && m.HasBody))
+        {
+            var heard = "";   // CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, Handler): the event, then the handler
+            foreach (var i in register.Body.Instructions)
+            {
+                if (i.Operand is not MethodReference r) continue;
+                if (r.DeclaringType.Name == "CampaignEvents") heard = r.Name;
+                else if (i.OpCode == OpCodes.Ldftn && heard.Contains("Tick")) onTicks.Add(r.DeclaringType.FullName + "." + r.Name);
+            }
+        }
+        Assert.Equal(onTicks, FbFields.Handlers.Where(h => FbFields.IsTimed(h.Method)).Select(h => h.Type + "." + h.Method).OrderBy(n => n, StringComparer.Ordinal));
+    }
+
     /// <summary>Where each party Fourberie makes is handled (phase 4). Keyed by the method, or for a lambda the method it is written in.</summary>
     private static readonly Dictionary<string, string> PartyCreators = new(StringComparer.Ordinal)
     {
@@ -211,7 +231,8 @@ public sealed class FourberieSurfaceTests
         using var module = Module(dll);
         var behavior = module.GetType(FbFields.Behavior);
         var create = behavior.Methods.Single(m => m.Name == "CreateVirtualParty");
-        Assert.True(create.IsStatic && create.Parameters.Count == 2 && create.Parameters[0].ParameterType.FullName == "System.String"
+        Assert.True(create.IsStatic && create.Parameters.Count == 3 && create.Parameters[0].ParameterType.FullName == "System.String"
+            && create.Parameters[2].ParameterType.FullName == "TaleWorlds.CampaignSystem.Clan"
             && create.ReturnType.FullName == "TaleWorlds.CampaignSystem.Party.MobileParty");
         var roles = FbLedgerRoles.Ids.ToHashSet(StringComparer.Ordinal);
         foreach (var body in AllBodies(module))
@@ -223,6 +244,8 @@ public sealed class FourberieSurfaceTests
                 // The role id is the string pushed for the first argument: the nearest ldstr before the name's TextObject.
                 var role = list.Take(k).Reverse().Where(i => i.OpCode == OpCodes.Ldstr).Select(i => (string)i.Operand).Skip(1).FirstOrDefault();
                 Assert.True(role != null && roles.Contains(role), Owner(body) + " asks CreateVirtualParty for '" + role + "'");
+                // The layer makes ledgers for the player's clan because every caller does.
+                Assert.True(list[k - 1].Operand is MethodReference { Name: "get_PlayerClan" }, Owner(body) + " asks CreateVirtualParty for a clan other than the player's");
             }
         }
     }
@@ -371,6 +394,6 @@ public sealed class FourberieSurfaceTests
         var manifest = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(dll)!, "..", "..", "SubModule.xml"));
         if (!File.Exists(manifest)) return;
         // Not a gate (the layer binds by name and checks each member); a reminder to re-review when Fourberie updates.
-        Assert.Contains("v1.4.8.2", File.ReadAllText(manifest));
+        Assert.Contains("v1.5.7.8", File.ReadAllText(manifest));
     }
 }

@@ -36,7 +36,7 @@ internal static class FbFields
     {
         (Behavior, "_BanditryMissionStarted"), (Behavior, "_isBanditryMission"), (Behavior, "_processchck"),
         (Behavior, "_textObjectAlley"), (Behavior, "_targetSab"), (Behavior, "_influenceCost"), (Behavior, "_stash"),
-        (Behavior, "_fortune"), (Behavior, "_equipSwitch"), (Behavior, "_equipBckup"), (Behavior, "_kingval"),
+        (Behavior, "_equipSwitch"), (Behavior, "_equipBckup"), (Behavior, "_kingval"),
         (Behavior, "_clanval"), (Behavior, "_clanval2"), (Behavior, "_playerEncounterRoster"), (Behavior, "_AiEncounterRoster"),
         (Behavior, "_playerEncounterRosterXP"), (Behavior, "_isDisguisedGuard"), (Behavior, "_sceneString"),
         ("Fourberie.FourbBanditBehavior", "_partyTemp"), ("Fourberie.FourbBanditBehavior", "_mapAction"),
@@ -116,6 +116,12 @@ internal static class FbFields
         ("Fourberie.FourbSafeHouseBehavior", "SHOnSiegeBombardmentWallHit", 5, Reach.Connected),
         ("Fourberie.FourbSafeHouseBehavior", "OnGameLoadFinished", 0, Reach.Everyone),
     };
+
+    /// <summary>
+    /// Whether one of <see cref="Handlers"/> runs on the campaign clock: those, and only those, have "Tick" in their name
+    /// (FourberieSurfaceTests checks it against the events they are registered on). A player's game skips them in co-op.
+    /// </summary>
+    internal static bool IsTimed(string method) => method.Contains("Tick");
 
     /// <summary>
     /// Event handlers Fourberie registers that are deliberately NOT run per player: one-time setup (menus and dialogs,

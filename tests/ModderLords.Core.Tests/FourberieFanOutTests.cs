@@ -80,6 +80,7 @@ public sealed class FourberieFanOutTests : IDisposable
     {
         _harmony.UnpatchAll(_harmony.Id);
         FbTicks.Host = null;
+        FbTicks.IsCoopClient = null;
     }
 
     private Dictionary<int, int> Crime(string key) => (Dictionary<int, int>)_host.Books[key][0]!;
@@ -126,5 +127,39 @@ public sealed class FourberieFanOutTests : IDisposable
         FbTicks.Host = null;     // a player's game, or the layer off
         StandInFourberie.DailyTick();
         Assert.Equal(1, StandInFourberie.Crime[1]);
+    }
+
+    [Fact]
+    public void APlayersGameSkipsATimedHandlerOnlyDuringACoopSession()
+    {
+        _harmony.UnpatchAll(_harmony.Id);   // a player's game has the skip, not the fan-out
+        _harmony.Patch(typeof(StandInFourberie).GetMethod(nameof(StandInFourberie.DailyTick))!,
+            prefix: new HarmonyMethod(typeof(FbTicks).GetMethod(nameof(FbTicks.SkipOnCoopClient), BindingFlags.NonPublic | BindingFlags.Static)));
+        var session = false;
+        FbTicks.IsCoopClient = () => session;
+
+        StandInFourberie.DailyTick();                       // single player: as written
+        Assert.Equal(1, StandInFourberie.Crime[1]);
+        session = true;
+        StandInFourberie.DailyTick();                       // co-op: the server runs it for this player
+        Assert.Equal(1, StandInFourberie.Crime[1]);
+        session = false;
+        StandInFourberie.DailyTick();                       // back in single player
+        Assert.Equal(2, StandInFourberie.Crime[1]);
+    }
+
+    [Fact]
+    public void TheTimedHandlersAreTheSixteenTickOnes()
+    {
+        var timed = FbFields.Handlers.Where(h => FbFields.IsTimed(h.Method)).ToList();
+        Assert.Equal(new[]
+        {
+            "FourberieBehavior.HourlyTick", "FourberieBehavior.DailyTick", "FourberieBehavior.WeeklyTick", "FourberieBehavior.DailyTickSet",
+            "FourberieBehavior.DailyTickHero", "FourbBanditBehavior.BanditHourlyTick", "FourbBanditBehavior.BanditDailTick",
+            "FourbBanditBehavior.BanditWeeklyTick", "FourbBanditBehavior.FOnDailyTickParty", "FourbBanditBehavior.FOnDailyTickSettlement",
+            "FourbContractBehavior.HourlyTick", "FourbContractBehavior.DailyTickClan", "FourbFightClubBehavior.PitWeeklyTick",
+            "FourbFightClubBehavior.PitDailyTickHero", "FourbSafeHouseBehavior.SHSHourlyTickF", "FourbSafeHouseBehavior.SHDailyTickF",
+        }, timed.Select(h => h.Type.Substring("Fourberie.".Length) + "." + h.Method));
+        Assert.All(timed, h => Assert.Equal(FbFields.Reach.Connected, h.Reach));
     }
 }
