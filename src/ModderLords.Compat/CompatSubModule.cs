@@ -42,6 +42,8 @@ public sealed class CompatSubModule : MBSubModuleBase
             Log.Info($"server guards installed: {installed}");
             try { Log.Info("roster cache guard: " + RosterCacheGuard.Install(Harmony)); }
             catch (Exception ex) { Log.Info("roster cache guard: not installed: " + ex.GetBaseException().Message); }
+            try { Log.Info("hideout count guard: " + HideoutCountGuard.Install(Harmony)); }
+            catch (Exception ex) { Log.Info("hideout count guard: not installed: " + ex.GetBaseException().Message); }
             try { ServerName.Install(Harmony); }
             catch (Exception ex) { Log.Info("server name: not installed: " + ex.GetBaseException().Message); }
 
