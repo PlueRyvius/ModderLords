@@ -1,5 +1,20 @@
 namespace ModderLords.Core.Launch;
 
+/// <summary>The game was not started because its own required modules are not in its Modules folder.</summary>
+public sealed class MissingBaseModulesException(IReadOnlyList<string> modules, string folder)
+    : InvalidOperationException(string.Format(MessageFormat, string.Join(", ", modules), folder))
+{
+    /// <summary>{0} the missing modules, {1} the folder checked. The app translates it, so it is its own key.</summary>
+    public const string MessageFormat = "Bannerlord was not started. Modules that are part of the game itself were not found: {0}.\n\n"
+        + "Folder checked: {1}\n\n"
+        + "The game cannot start without them. First check that the game folder set for this profile is the right one (Folders…). "
+        + "If it is, the game's files are damaged or incomplete. On Steam, right-click Bannerlord, then Properties > Installed Files > "
+        + "Verify integrity of game files. For a GOG, Xbox or copied install, repair or reinstall the game.";
+
+    public IReadOnlyList<string> Modules { get; } = modules;
+    public string Folder { get; } = folder;
+}
+
 /// <summary>
 /// How to start the player's game with an exact module set, bypassing the TaleWorlds launcher.
 ///
@@ -17,6 +32,10 @@ public sealed record ClientLaunchPlan
     public required IReadOnlyList<string> ModuleIds { get; init; }
     public IReadOnlyList<Modules.DiscoveredModule> SelectedModules { get; init; } = [];
     public IReadOnlyList<string> MissingModules { get; init; } = [];
+
+    /// <summary>The game's own required modules (<see cref="Modules.OfficialModules.RequiredIds"/>) that are not in its
+    /// Modules folder. The game crashes as it loads without them, so <see cref="ClientLaunchSession.Start"/> refuses.</summary>
+    public IReadOnlyList<string> MissingBaseModules { get; init; } = [];
     public bool RequiresIsolatedView { get; init; }
 
     /// <summary>

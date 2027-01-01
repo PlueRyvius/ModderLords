@@ -14,6 +14,9 @@ public static class OfficialModules
     public static readonly IReadOnlySet<string> Required = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "Native", "SandBoxCore", "Sandbox", "SandBox" };
 
+    /// <summary>The ids of <see cref="Required"/>, each once, in load order.</summary>
+    public static readonly IReadOnlyList<string> RequiredIds = ["Native", "SandBoxCore", "Sandbox"];
+
     /// <summary>Official modules a player can reasonably turn off. Some of them have to be off for coop.</summary>
     public static readonly IReadOnlySet<string> Optional = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "StoryMode", "CustomBattle", "BirthAndDeath", "Multiplayer", "FastMode" };
@@ -30,5 +33,14 @@ public static class OfficialModules
     public static bool IsGameModule(string id) => All.Contains(id);
 
     public static bool IsRequired(string id) => Required.Contains(id);
+
+    /// <summary>A profile's list of official modules, with any required one it lacks put back. The list is a choice only
+    /// about the optional ones: a profile saved without SandBoxCore still needs it.</summary>
+    public static List<string> WithRequired(IEnumerable<string> ids)
+    {
+        var list = ids.ToList();
+        return RequiredIds.Where(id => !list.Contains(id, StringComparer.OrdinalIgnoreCase)).Concat(list).ToList();
+    }
+
     public static bool IsDlc(string id) => Dlc.Contains(id);
 }

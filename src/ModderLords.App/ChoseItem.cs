@@ -36,6 +36,7 @@ internal sealed record ChoseItem(string What, string Why, string Key)
             "host.newWorld.warSails" => Loc.T("War Sails in a new world"),
             "host.newWorld.create" => Loc.T("Creating a new world"),
             "client.game" => Loc.T("Your game folder"),
+            "client.baseModules" => Loc.T("Your game's own modules"),
             "client.coop" => Loc.T("Which Coop your game loads"),
             "client.matchesServer" => Loc.T("Your mods and the server's"),
             _ => key,
