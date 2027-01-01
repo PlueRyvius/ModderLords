@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Reflection;
+using HarmonyLib;
 
 namespace ModderLords.CompatSync.Coop.Fourberie;
 
@@ -26,8 +27,8 @@ public static class FbRecordGate
 
     /// <summary>
     /// Prefix/finalizer pair for every mod method the server runs itself (fanned-out handlers): while one runs on this
-    /// thread nothing is recorded. A flag rather than a stack check, because Harmony's replacement for a patched method
-    /// does not show in a stack trace at all.
+    /// thread nothing is recorded. A flag, tested before the stack is walked: these handlers are the mod's own code too,
+    /// so the stack alone would say to record.
     /// </summary>
     public static void ServerRunPrefix() => _serverRun++;
 
@@ -58,12 +59,21 @@ public static class FbRecordGate
     }
 
     /// <summary>A frame of the mod's own code is on the stack.</summary>
-    private static bool FromMod()
+    private static bool FromMod() => FirstFrameOf(Mod!, new StackTrace(2, false).GetFrames()) != null;
+
+    /// <summary>
+    /// The innermost of these frames that is the mod's own code. A mod method with a Harmony patch on it (every Leave
+    /// option, FbLeave) runs as a replacement that belongs to no type, so such a frame is taken back to its original.
+    /// </summary>
+    internal static MethodBase? FirstFrameOf(Assembly mod, StackFrame[]? frames)
     {
-        var frames = new StackTrace(2, false).GetFrames();
-        if (frames == null) return false;
+        if (frames == null) return null;
         foreach (var frame in frames)
-            if (frame.GetMethod()?.DeclaringType?.Assembly == Mod) return true;
-        return false;
+        {
+            var method = frame.GetMethod();
+            if (method?.DeclaringType == null) method = Harmony.GetMethodFromStackframe(frame);
+            if (method?.DeclaringType?.Assembly == mod) return method;
+        }
+        return null;
     }
 }

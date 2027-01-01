@@ -252,9 +252,10 @@ Every fact above holds in 0.1.5; detail with file and line references in `_fourb
    - **The player's own party:** troops and items, netted per troop and item and sent only outside missions, so
      Fourberie's take-out-and-put-back around a fight sends nothing.
    - **What is not recorded:**
-     - calls without a Fourberie frame on the stack;
-     - calls under a handler the server already runs (on a player's game those handlers carry a flag, because
-       Harmony's replacement methods do not show in stack traces);
+     - calls without a Fourberie frame on the stack (a Fourberie method the layer patches counts: its frame is taken
+       back to the original method);
+     - calls under a handler the server already runs (on a player's game those handlers carry a flag, tested before
+       the stack);
      - calls nested in another recorded call, since the server's replay makes them.
    - **Server checks:** the server replays in the player's scope, with bounds (gold ≤ 10M per transfer, relation
      ≤ 100, XP, renown, stat deltas, troop and item counts never below zero). An absurd value is refused; the rest of

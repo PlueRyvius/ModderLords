@@ -70,8 +70,7 @@ internal static class FbGaps
     internal static void WatchPostfix(MethodBase __originalMethod)
     {
         if (!FourberieLayer.IsCoopClient || _mod == null) return;
-        var frame = new StackTrace(1, false).GetFrames()?.Select(f => f.GetMethod())
-            .FirstOrDefault(m => m?.DeclaringType?.Assembly == _mod);
+        var frame = FbRecordGate.FirstFrameOf(_mod, new StackTrace(1, false).GetFrames());
         if (frame == null) return;
         _phantoms++;
         var where = frame.DeclaringType?.Name + "." + frame.Name;
