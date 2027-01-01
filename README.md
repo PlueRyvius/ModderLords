@@ -574,7 +574,8 @@ Workshop update or after Steam re-downloaded the server.
 ### Saves *(Host mode)*
 
 Every `.sav` in the server's save folder with the character, level, day and the community mods it was written with.
-Selecting one sets it as the save to host. The box below lists differences between that save and your current mod set.
+Selecting one sets it as the save to host, also while a server runs; when that is another save than this profile hosted
+last, **Launch server** asks before hosting it. The box below lists differences between that save and your current mod set.
 The engine loads such a save anyway and logs *module mismatch ... Forcing load anyway*; the tool never rewrites a save.
 
 A save started with **Campaign** (Story Mode) instead of **Sandbox** cannot be hosted: the server has no StoryMode

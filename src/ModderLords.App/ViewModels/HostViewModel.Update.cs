@@ -100,6 +100,8 @@ public partial class HostViewModel
             if (OtherGame(machine.Stock, nextInfo.Versions.Game) is { } why) { UpdateStatus = why; return; }
         }
         else if (!await ConfirmOlderCompat(profile)) { UpdateStatus = Loc.T("Not updated."); return; }
+        // The save picked may have changed while the server ran. Asked while it still does: the restart itself asks nothing.
+        if (!await ConfirmDifferentSave(profile)) { UpdateStatus = Loc.T("Not updated."); return; }
 
         var running = machine is not null ? machine.Runs : _runningInfo is { } info ? await info : null;
         var changes = running is null ? [] : ServerUpdate.Changes(running, nextInfo);
