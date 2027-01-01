@@ -775,6 +775,21 @@ A player can type `modderlords.give <player> <amount>` in their own console to h
 player. It only moves gold they have, so it works with cheats off. Both players get a message saying how much was
 given.
 
+### Another save than last time
+<!-- help-tab: Saves -->
+<!-- help-keywords: lost save, lost world, missing save, missing character, wrong world, wrong save, wrong character, old character, different save, save to host, find saves, save folder -->
+
+Clicking a save on **Saves** makes it the one the next launch hosts, even while a server is running. So when **Launch
+server** or **Update server** is about to host another save than this profile hosted last, ModderLords asks first and
+names both. **Cancel** launches nothing; **OK** hosts the save you picked. The other save is not changed either way.
+
+If you got an old world or an old character, your newest world is most likely still there: stop the server, pick it on
+**Saves** and press **Launch server**. The saves are in `CoopData\DedicatedServer\Game Saves`, in your Documents folder's
+`Mount and Blade II Bannerlord`, not in the game's folder.
+
+A scheduled restart doesn't ask; it writes a warning in the Console and goes on. ModderLords doesn't ask about a new
+world either, nor when the save hosted last was deleted or renamed.
+
 ### Save backups
 <!-- help-keywords: backup, restore, older save, rollback, revert -->
 
@@ -992,6 +1007,11 @@ the save name is empty or not on disk. `NewWorldChoices` is the decision without
 Create disabled) and `ChangesFor` (the profile's save name and `GenerateWorldWithActiveMods`, and the `mod-config.json`
 keys to set through `ModConfig.Apply`, only keys the file has, plus `ServerChoices`, the Server tab settings it shows). It is skipped for the relaunch after accepting Coop's
 terms, for scheduled restarts and for **Update server**. The CLI and the test harness don't show it.
+
+Next, `DifferentSaveCheck` compares the profile's save with the one in its last launch that served, from the launch
+history. The history holds codes, so the last save's name comes from matching them against the saves folder; no match,
+no question. `HostViewModel.ConfirmDifferentSave` asks, or only warns in the Console during a restart. **Update server**
+asks it before the stop.
 
 **Update server** (`HostViewModel.Update.cs`, with `ServerUpdate` for the parts without WPF) is Stop and then the normal
 launch, so the save, the backup and the setup are the launch's own. What it adds comes before the stop:
