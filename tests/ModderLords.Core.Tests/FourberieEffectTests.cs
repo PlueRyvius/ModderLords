@@ -98,6 +98,22 @@ public sealed class FbRecordGateTests : IDisposable
     }
 
     [Fact]
+    public void ACrimeIsLeftToTheServerOnlyInsideAHandlerItRunsToo()
+    {
+        Assert.False(FbRecordGate.InServerRun);
+        FbRecordGate.ServerRunPrefix();
+        try
+        {
+            Assert.True(FbRecordGate.InServerRun);
+            FbRecordGate.IsCoopClient = () => false;   // single-player: nobody else would raise it
+            Assert.False(FbRecordGate.InServerRun);
+        }
+        finally { FbRecordGate.ServerRunFinalizer(); }
+        FbRecordGate.IsCoopClient = () => true;
+        Assert.False(FbRecordGate.InServerRun);
+    }
+
+    [Fact]
     public void AfterAServerRunHandlerEndsRecordingWorksAgain()
     {
         StandInModCode.ServerRunTick();

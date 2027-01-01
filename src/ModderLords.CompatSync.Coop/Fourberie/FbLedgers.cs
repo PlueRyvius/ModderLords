@@ -110,7 +110,7 @@ internal static class FbLedgers
 
     // ---- CreateVirtualParty ------------------------------------------------------------------------------------
 
-    /// <summary>Prefix on CreateVirtualParty(partyNameID, partyName): the player's existing ledger, emptied, when there is one.</summary>
+    /// <summary>Prefix on CreateVirtualParty(partyNameID, partyName, actualClan): the player's existing ledger, emptied, when there is one.</summary>
     internal static bool CreatePrefix(string partyNameID, TextObject partyName, ref MobileParty __result)
     {
         if (PlayerKey() is not { } key || !Roles.Any(r => r.Role == partyNameID)) return true;
@@ -144,11 +144,15 @@ internal static class FbLedgers
         _made++;
     }
 
+    /// <summary>Inside the player's scope Clan.PlayerClan is that player's clan, which is what Fourberie itself passes as the owner.</summary>
+    private static MobileParty? Create(string role, string name) =>
+        _create!.Invoke(null, new object[] { role, new TextObject(name), Clan.PlayerClan }) as MobileParty;
+
     /// <summary>Server, inside the player's scope: their saboteur party, made the way Fourberie's "Create a saboteur party" makes it.</summary>
     internal static MobileParty? MakeSaboteurParty()
     {
         var (role, name) = Roles.First(r => r.Role == "fb_saboteurs_party");
-        return _create?.Invoke(null, new object[] { role, new TextObject(name) }) as MobileParty;
+        return _create == null ? null : Create(role, name);
     }
 
     /// <summary>Server, inside the player's scope: makes any ledger this player does not have yet.</summary>
@@ -158,7 +162,7 @@ internal static class FbLedgers
         foreach (var (role, name) in Roles)
         {
             if (Find(key, role) != null) continue;
-            try { _create.Invoke(null, new object[] { role, new TextObject(name) }); }
+            try { Create(role, name); }
             catch (Exception ex) { Log.Warn($"{FourberieLayer.Tag}ledgers: could not make '{role}': {ex.GetBaseException().Message}"); }
         }
     }
@@ -297,8 +301,8 @@ internal sealed class FbLedgersComponent : IFbComponent
     public string? SkipReason(FbContext context)
     {
         if (context.Fields == null) return "no books: " + context.FieldsProblem;
-        _create = context.Method(FbFields.Behavior, "CreateVirtualParty", 2);
-        return _create == null ? "FourberieBehavior.CreateVirtualParty not found" : null;
+        _create = context.Method(FbFields.Behavior, "CreateVirtualParty", 3);
+        return _create == null ? "FourberieBehavior.CreateVirtualParty(name id, name, clan) not found" : null;
     }
 
     public string Install(FbContext context)

@@ -32,23 +32,33 @@ internal sealed class FbTicksComponent : IFbComponent
 
     public string? SkipReason(FbContext context)
     {
-        if (!context.IsServer) return "client (Coop never ticks a player's game)";
         if (context.Fields == null) return "no books: " + context.FieldsProblem;
+        // Without books the server has nothing to run or send for this player, so their game keeps its own ticks.
+        if (!context.IsServer && FbGameRefs.Problem is { } p) return "no books: " + p;
         _found.Clear();
         var missing = new List<string>();
         foreach (var (type, method, count, reach) in FbFields.Handlers)
         {
+            if (!context.IsServer && !FbFields.IsTimed(method)) continue;
             var m = context.Method(type, method, count);
             if (m == null) missing.Add(type.Substring(type.LastIndexOf('.') + 1) + "." + method);
             else _found.Add((m, reach));
         }
         if (_found.Count == 0) return "Fourberie changed; none of its handlers were found";
-        if (missing.Count > 0) Log.Warn(FourberieLayer.Tag + "ticks: not found (Fourberie changed?), these run once for nobody: " + FourberieLayer.Some(missing));
+        if (missing.Count > 0) Log.Warn(FourberieLayer.Tag + "ticks: not found (Fourberie changed?), " + (context.IsServer ? "these run once for nobody: " : "these also run on this player's game: ") + FourberieLayer.Some(missing));
         return null;
     }
 
     public string Install(FbContext context)
     {
+        if (!context.IsServer)
+        {
+            FbTicks.IsCoopClient = () => FourberieLayer.IsCoopClient;
+            var skip = new HarmonyMethod(typeof(FbTicks), nameof(FbTicks.SkipOnCoopClient)) { priority = Priority.First };
+            var client = new Harmony(Owner);
+            foreach (var (m, _) in _found) client.Patch(m, prefix: skip);
+            return $"{_found.Count} timed handler(s) run only on the server during co-op";
+        }
         FbTicks.Bind(_found);
         FbTicks.Host = new FbBooksFanOutHost();
         var h = new Harmony(Owner);

@@ -52,10 +52,11 @@ headless-safe as long as nothing calls into those paths. Release 1.0.7 already a
 
 What actually happens, using Coop facts verified in source (A5, file and line references there):
 
-1. **Clients never tick.** Coop skips `CampaignPeriodicEventManager.TickPeriodicEvents` on clients, so no
-   Hourly/Daily/Weekly/DailyTickSettlement/DailyTickHero handler of *any* mod runs there. `MapEventEnded` is also
-   server-only. Every Fourberie income, cooldown, scheme timer, base upkeep, healing, revenge and bandit tick therefore
-   **runs only on the server**.
+1. **Clients get only the general ticks.** Coop skips `CampaignPeriodicEventManager.TickPeriodicEvents` on clients, so
+   no per-party, per-settlement, per-hero or per-clan tick handler of *any* mod runs there. The general hourly, daily
+   and weekly events come from `OnTick` instead and **do fire on clients** (corrected for Coop 0.1.9; this said they
+   did not). Left alone, those Fourberie handlers run on the server and again on the player's game, so the layer skips
+   every timed handler on a player's game (`FbTicks.SkipOnCoopClient`).
 2. **On the server, "the player" is an idle placeholder.** Coop substitutes the main hero only while it processes a
    specific player's request. So on the server Fourberie runs one criminal empire for nobody: the placeholder has no
    base, and its revenge loop targets the placeholder's companions.
@@ -150,8 +151,7 @@ Every fact above holds in 0.1.5; detail with file and line references in `_fourb
   location sync and plays the mission on that player's game only. Nothing throws.
 - **`PlayerEncounter.StartBattleInternal`** asks the server and silently refuses a battle against a party the server
   does not know. Fourberie's ambushes need **server-created parties** (phase 4).
-- **Crime:** only `Kingdom.MainHeroCrimeRating` is synced, and it is one value per kingdom shared by every player.
-  Per-player crime still needs carrying (phase 6).
+- **Crime:** in 0.1.5 one value per kingdom was shared by every player. Coop 0.1.9 keeps it per player (phase 6b).
 - **Unguarded on clients:** `ChangeKingdomAction` and `GainRenownAction`/`Clan.Renown` are not blocked; they change the
   local game silently. Item and troop rosters made on a client are local only.
 - **`TimeControlMode`:** sets outside Coop's own controls are refused everywhere, so Fourberie's time stops do nothing.
@@ -224,7 +224,8 @@ Every fact above holds in 0.1.5; detail with file and line references in `_fourb
    - **Run as their owner:** clan gold, income and expenses (the player who leads the clan); food and power (the
      player's own party); speed and embarking (a bandit follower, as the player whose book lists it); survival chance
      (a player's hero or party); the partner-faction stance (the player who rules either faction).
-   - **Summed over connected players:** town loyalty, town security and a faction's daily crime change. Each is the
+   - **As the player Coop is asking for:** a faction's daily crime change.
+   - **Summed over connected players:** town loyalty and town security. Each is the
      plain answer plus every player's contribution, as one "(F) Fourberie" line.
 
    A Cecil test requires every model answer that reads "the player" to be either scoped or listed as players'-games-only
@@ -260,19 +261,15 @@ Every fact above holds in 0.1.5; detail with file and line references in `_fourb
      the batch still applies.
    - **Tests:** the gate under real Harmony with a stand-in mod, plus the live self-test of the replay.
 
-   **6b, done (`FbCrime`): each player's own crime rating.** Coop switches vanilla's daily crime behaviour off and
-   shares one crime number per kingdom; upstream #3234 says crime is missing in co-op. Now:
-   - **Server scope swap:** entering a player's scope swaps every faction's rating to theirs, through the backing field,
-     so Coop broadcasts nothing.
-   - **Crimes stay with the player:** a crime write inside their run stays theirs. ChangeCrimeRatingAction runs whole:
-     its notice, and its war past the threshold.
-   - **Daily change restored:** once a day each connected player gets vanilla's daily change as them (decay, owned
-     alleys, Fourberie's territories and base).
-   - **Book:** ratings travel and save in the book (`ml_crime`); a player's game shows their own and reports its own
-     crimes back.
-   - **Known limit:** a crime write the server makes outside any player's run still goes to Coop's shared number.
-   - **Live:** a 40-point crime stays the player's; the other player and the shared number are untouched; the daily
-     change took it to 39; it survives save and reload.
+   **6b, done: each player's own crime rating, kept by Coop.** Coop 0.1.9 stores ratings per player, credits a change
+   on the server to whoever stands in as the player, and applies the daily change once per player (offline ones too).
+   - **Server runs:** a crime in a player's run reaches Coop as that player's; the layer no longer stores or swaps
+     ratings, and no longer runs a daily change of its own.
+   - **Daily change:** Fourberie's answer comes from the book of the player Coop is asking for. An offline player gets
+     the plain answer, as their empire is frozen.
+   - **Players' games** (`FbCrime`): Coop sends their crimes to the server, except those raised in a handler the server
+     runs for that player too, which would count twice.
+   - **Older saves:** a book's `ml_crime` section is ignored and dropped at the next save.
    **6c, to do:** revisit the fights against on-the-spot parties (`FbGaps`).
 7. **T3 notices + docs**: `docs/FOURBERIE-LAYER.md` as the user-facing layer doc, the README mod list and a live test
    script.

@@ -1047,6 +1047,14 @@ public partial class HostViewModel : ObservableObject
                 return launchProfile;
             }
 
+            // Before anything is made or moved. A world the box above just named is not on disk yet, so it is not asked about.
+            if (!attach && !eulaAccepted && !await ConfirmDifferentSave(launchProfile))
+            {
+                Status = Loc.T("Not launched.");
+                IsRunning = false;
+                return launchProfile;
+            }
+
             var profileModuleIds = launchProfile.EnabledMods.Select(m => m.Id).ToList();
             // Asked for either by the tick box or by TAOM, which cannot be served from the vanilla template at all.
             var worldPaths = LaunchSession.ResolvePaths(launchProfile);
@@ -2364,6 +2372,36 @@ public partial class HostViewModel : ObservableObject
     }
 
     internal static readonly System.Net.Http.HttpClient CompatHttp = new() { Timeout = TimeSpan.FromMinutes(1) };
+
+    /// <summary>
+    /// Asks before hosting another save than this profile hosted last (<see cref="DifferentSaveCheck"/>). True to go on.
+    /// A restart is not asked (nobody may be there); it goes on, and the Console has the warning.
+    /// </summary>
+    /// <param name="savesDir">Where the saves are; the server's own folder when null. Tests use one of their own.</param>
+    internal async Task<bool> ConfirmDifferentSave(Profile launchProfile, string? savesDir = null)
+    {
+        var last = await Task.Run(() =>
+        {
+            string dir;
+            try { dir = savesDir ?? LaunchSession.ResolvePaths(launchProfile).SavesDir; }
+            catch (Exception) { return null; }   // Preflight says what is wrong with the server folder.
+            return DifferentSaveCheck.Find(LaunchHistory.Load(), launchProfile.Name, launchProfile.SaveName, DifferentSaveCheck.SavesIn(dir));
+        });
+        if (last is null) return true;
+        var save = launchProfile.SaveName.Trim();
+        AddLine(LogCategory.Warning, $"[ModderLords] this launch hosts the save '{save}'; last time this profile hosted '{last.Save}'");
+        var go = _restarting || AskDifferentSave(
+            Loc.F("This launch hosts another save than last time.\n\nLast time: {0}\n(server started {1})\n\nThis launch: {2}\n\nPlayers get the characters they have in the save you host. The other save is not changed. To host it again, press Cancel and pick it on the Saves tab.\n\nHost '{2}'?",
+                last.Save, last.StartedUtc.ToLocalTime().ToString("g"), save));
+        DecisionRecord.Record("host.launch.differentSave", _restarting ? "warned" : go ? "allowed" : "refused",
+            _restarting ? "A restart hosts another save than last time; nobody was asked." : go ? "The host chose to host another save than last time." : "The host cancelled: it was another save than last time.",
+            ("save", save), ("lastSave", last.Save));
+        return go;
+    }
+
+    /// <summary>Shows the question; true is OK. Replaceable so tests need no window.</summary>
+    internal Func<string, bool> AskDifferentSave { get; set; } = text =>
+        MessageBox.Show(text, Loc.T("Another save than last time"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
 
     /// <summary>
     /// Asks before a world is loaded with older compat files than it was last saved with. True to go on. A scheduled

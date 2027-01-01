@@ -36,7 +36,7 @@ internal static class FbFields
     {
         (Behavior, "_BanditryMissionStarted"), (Behavior, "_isBanditryMission"), (Behavior, "_processchck"),
         (Behavior, "_textObjectAlley"), (Behavior, "_targetSab"), (Behavior, "_influenceCost"), (Behavior, "_stash"),
-        (Behavior, "_fortune"), (Behavior, "_equipSwitch"), (Behavior, "_equipBckup"), (Behavior, "_kingval"),
+        (Behavior, "_equipSwitch"), (Behavior, "_equipBckup"), (Behavior, "_kingval"),
         (Behavior, "_clanval"), (Behavior, "_clanval2"), (Behavior, "_playerEncounterRoster"), (Behavior, "_AiEncounterRoster"),
         (Behavior, "_playerEncounterRosterXP"), (Behavior, "_isDisguisedGuard"), (Behavior, "_sceneString"),
         ("Fourberie.FourbBanditBehavior", "_partyTemp"), ("Fourberie.FourbBanditBehavior", "_mapAction"),
@@ -118,6 +118,12 @@ internal static class FbFields
     };
 
     /// <summary>
+    /// Whether one of <see cref="Handlers"/> runs on the campaign clock: those, and only those, have "Tick" in their name
+    /// (FourberieSurfaceTests checks it against the events they are registered on). A player's game skips them in co-op.
+    /// </summary>
+    internal static bool IsTimed(string method) => method.Contains("Tick");
+
+    /// <summary>
     /// Event handlers Fourberie registers that are deliberately NOT run per player: one-time setup (menus and dialogs,
     /// the new-game reset) and things that only happen on a player's own game (menus opening, inventory screens,
     /// missions). FourberieSurfaceTests checks that every registered handler is in one list or the other.
@@ -196,10 +202,10 @@ internal static class FbGapsTable
     };
 }
 
-/// <summary>Fourberie model methods the server answers as their owner, or summed over players (FbModels).</summary>
+/// <summary>Fourberie model methods the server answers as their owner, as the player Coop is asking for, or summed over players (FbModels).</summary>
 internal static class FbModelTable
 {
-    internal enum Kind { Clan, Party, Follower, PartyBase, Survival, Stance, Summed }
+    internal enum Kind { Clan, Party, Follower, PartyBase, Survival, Stance, Asked, Summed }
 
     /// <summary>(model type, method, parameter count, how its owner is found).</summary>
     internal static readonly (string Type, string Method, int Params, Kind Kind)[] Methods =
@@ -217,6 +223,6 @@ internal static class FbModelTable
         ("Fourberie.FModelDiplo", "IsAtConstantWar", 2, Kind.Stance),
         ("Fourberie.FModelLoyalty", "CalculateLoyaltyChange", 2, Kind.Summed),
         ("Fourberie.FModelSecurity", "CalculateSecurityChange", 2, Kind.Summed),
-        ("Fourberie.FModelCrime", "GetDailyCrimeRatingChange", 2, Kind.Summed),
+        ("Fourberie.FModelCrime", "GetDailyCrimeRatingChange", 2, Kind.Asked),
     };
 }
