@@ -219,9 +219,13 @@ public partial class LiveSettingsViewModel : ObservableObject
 
     [ObservableProperty] private LiveObjectVm? _selectedObject;
     [ObservableProperty] private string _statusText = "Server not running.";
-    [ObservableProperty] private bool _isLive;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RevertCommand))]
+    private bool _isLive;
     /// <summary>Tab gate: live, or something cached/overridden to edit offline.</summary>
-    [ObservableProperty] private bool _isEnabled;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RevertCommand))]
+    private bool _isEnabled;
     [ObservableProperty] private string _gateHint = "Available once the server has run with Settings sync on (Server tab).";
     [ObservableProperty] private string _modeText = "Offline";
     [ObservableProperty] private string _applyReport = "";
@@ -266,26 +270,33 @@ public partial class LiveSettingsViewModel : ObservableObject
         ProtectPlayerKingdoms = Read(nameof(ProtectPlayerKingdoms));
         ProtectFromRebellions = Read(nameof(ProtectFromRebellions));
         BothPerks = Read(nameof(BothPerks));
+        _hostOptionsLoaded = HostOptionValues();
     }
+
+    /// <summary>The Host tab's options as loaded or last applied, so the change log names only what the host changed.</summary>
+    private Dictionary<string, string> _hostOptionsLoaded = new(StringComparer.Ordinal);
+
+    private Dictionary<string, string> HostOptionValues() => new(StringComparer.Ordinal)
+    {
+        [nameof(FreezeOfflinePlayers)] = FreezeOfflinePlayers ? "true" : "false",
+        [nameof(OfflineAging)] = OfflineAging,
+        [nameof(AwaySummary)] = AwaySummary ? "true" : "false",
+        [nameof(ProtectPlayerKingdoms)] = ProtectPlayerKingdoms ? "true" : "false",
+        [nameof(ProtectFromRebellions)] = ProtectFromRebellions ? "true" : "false",
+        [nameof(BothPerks)] = BothPerks ? "true" : "false",
+    };
 
     /// <summary>Stores the Host tab's options as overrides (applied at every launch) and, while the server runs, sends them live.</summary>
     [RelayCommand]
     private async Task ApplyHostOptions()
     {
-        var values = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            [nameof(FreezeOfflinePlayers)] = FreezeOfflinePlayers ? "true" : "false",
-            [nameof(OfflineAging)] = OfflineAging,
-            [nameof(AwaySummary)] = AwaySummary ? "true" : "false",
-            [nameof(ProtectPlayerKingdoms)] = ProtectPlayerKingdoms ? "true" : "false",
-            [nameof(ProtectFromRebellions)] = ProtectFromRebellions ? "true" : "false",
-            [nameof(BothPerks)] = BothPerks ? "true" : "false",
-        };
-        var changed = Changed(OwnSettingsId, values);
+        var values = HostOptionValues();
+        var changed = values.Where(v => _hostOptionsLoaded.GetValueOrDefault(v.Key) != v.Value).Select(v => $"{OwnSettingsId}.{v.Key}").ToList();
         _overrides.Set(OwnSettingsId, values);
         try { SettingsOverridesStore.Save(_profileName, _overrides); }
         catch (Exception ex) { HostOptionsReport = Loc.T("Not saved: ") + ex.Message; return; }
         ProfileChangeLog.SettingsChanged(_profileName, "host options", changed, WhenApplied);
+        _hostOptionsLoaded = values;
         if (_client is null) { HostOptionsReport = Loc.F("Saved for '{0}'; applied when the server next starts.", _profileName); return; }
         HostOptionsReport = Loc.T("Sending to the server…");
         try
