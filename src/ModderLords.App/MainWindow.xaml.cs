@@ -538,6 +538,19 @@ public partial class MainWindow : Window
         return true;
     }
 
+    /// <summary>The save to host when its name box got the focus. Typing is logged once, on leaving, not per key.</summary>
+    private (string Profile, string? Save)? _saveBeforeTyping;
+
+    private void SaveName_GotKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e) =>
+        _saveBeforeTyping = (ViewModel.Profile.Name, ViewModel.Profile.SaveName);
+
+    private void SaveName_LostKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+    {
+        if (_saveBeforeTyping is { } was && was.Profile == ViewModel.Profile.Name)
+            ProfileChangeLog.SaveChosen(was.Profile, "Save to host box", was.Save, ViewModel.Profile.SaveName);
+        _saveBeforeTyping = null;
+    }
+
     public async Task ShowSupportReportAsync()
     {
         SupportReportContext context;

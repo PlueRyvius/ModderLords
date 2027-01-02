@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ModderLords.Core.Profiles;
 using ModderLords.Coop.Live;
 using ModderLords.App.Localization;
 
@@ -280,9 +281,11 @@ public partial class LiveSettingsViewModel : ObservableObject
             [nameof(ProtectFromRebellions)] = ProtectFromRebellions ? "true" : "false",
             [nameof(BothPerks)] = BothPerks ? "true" : "false",
         };
+        var changed = Changed(OwnSettingsId, values);
         _overrides.Set(OwnSettingsId, values);
         try { SettingsOverridesStore.Save(_profileName, _overrides); }
         catch (Exception ex) { HostOptionsReport = Loc.T("Not saved: ") + ex.Message; return; }
+        ProfileChangeLog.SettingsChanged(_profileName, "host options", changed, WhenApplied);
         if (_client is null) { HostOptionsReport = Loc.F("Saved for '{0}'; applied when the server next starts.", _profileName); return; }
         HostOptionsReport = Loc.T("Sending to the server…");
         try
@@ -536,11 +539,19 @@ public partial class LiveSettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>The settings whose stored value these would change, as settingsId.property.</summary>
+    private List<string> Changed(string settingsId, Dictionary<string, string> values) =>
+        values.Where(v => _overrides.Get(settingsId, v.Key) != v.Value).Select(v => $"{settingsId}.{v.Key}").ToList();
+
+    private string WhenApplied => _client is null ? "server not running" : "server running";
+
     private void StoreOverrides(LiveObjectVm obj, Dictionary<string, string> values)
     {
+        var changed = Changed(obj.SettingsId, values);
         _overrides.Set(obj.SettingsId, values);
         try { SettingsOverridesStore.Save(_profileName, _overrides); }
         catch (Exception ex) { ApplyReport = Loc.T("Override not saved: ") + ex.Message; return; }
+        ProfileChangeLog.SettingsChanged(_profileName, "mod settings", changed, WhenApplied);
         foreach (var p in obj.AllProperties)
             if (values.TryGetValue(p.Id, out var v)) p.OverrideValue = v;
         obj.RefreshOverrideCount();
@@ -561,9 +572,11 @@ public partial class LiveSettingsViewModel : ObservableObject
     {
         var obj = SelectedObject;
         if (obj is null) return;
+        var cleared = _overrides.Objects.TryGetValue(obj.SettingsId, out var stored) ? stored.Keys.Select(k => $"{obj.SettingsId}.{k}").ToList() : [];
         _overrides.Clear(obj.SettingsId);
         try { SettingsOverridesStore.Save(_profileName, _overrides); }
         catch (Exception ex) { ApplyReport = Loc.T("Overrides not cleared: ") + ex.Message; return; }
+        ProfileChangeLog.SettingsChanged(_profileName, "clear mod settings", cleared, WhenApplied);
         foreach (var p in obj.AllProperties)
         {
             p.OverrideValue = null;

@@ -387,6 +387,7 @@ public static class ProfileStore
             File.Move(from, to);
         }
         if (!Directory.EnumerateFileSystemEntries(deletedFolder).Any()) Directory.Delete(deletedFolder);
+        ProfileChangeLog.Did(deleted.Name, "restore a deleted profile");
         return deleted.Name;
     }
 
@@ -409,6 +410,7 @@ public static class ProfileStore
         copy.Name = newName;
         copy.Pinned = false;
         Save(copy);
+        ProfileChangeLog.Did(newName, "copy a profile", "from " + Support.LaunchHistory.Code(name));
         return copy;
     }
 
