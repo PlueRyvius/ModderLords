@@ -38,6 +38,7 @@ public sealed class SaveListReportTests : IDisposable
         Assert.Equal([1, 0, 0, 1], list.Select(e => e.Backups));
         Assert.Equal(LaunchHistory.Code("New world"), list[1].CoopCopyOf);
         Assert.False(list[0].Readable);
+        Assert.InRange(list[0].NewestBackupUtc!.Value, DateTime.UtcNow.AddMinutes(-2), DateTime.UtcNow.AddMinutes(1));
 
         var text = SaveListReport.Describe(paths, "Old world", remote: false);
         Assert.DoesNotContain("world", text.Replace("ServerIsOnAnotherMachine", ""), StringComparison.OrdinalIgnoreCase);

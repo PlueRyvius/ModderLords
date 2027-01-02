@@ -19,7 +19,7 @@ public static class SaveListReport
     /// <param name="CoopCopyOf">The save this is Coop's own previous copy of (&lt;save&gt;.backupN).</param>
     /// <param name="Readable">False for a file whose header cannot be read: the Saves tab does not list it.</param>
     public sealed record Entry(string Save, bool OnDisk, bool Selected, string? CoopCopyOf = null, bool? Readable = null,
-        DateTime? LastWriteUtc = null, long? Bytes = null, double? CampaignDay = null, int Backups = 0, DateTime? NewestBackup = null);
+        DateTime? LastWriteUtc = null, long? Bytes = null, double? CampaignDay = null, int Backups = 0, DateTime? NewestBackupUtc = null);
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
@@ -39,14 +39,14 @@ public static class SaveListReport
             var backups = SaveBackups.List(paths, name);
             entries.Add(new Entry(LaunchHistory.Code(name), true, IsSelected(name),
                 SaveBackups.IsCoopCopy(name, out var owner) ? LaunchHistory.Code(owner) : null, header is not null,
-                file.LastWriteTimeUtc, file.Length, header?.DayLong, backups.Count, backups.FirstOrDefault()?.TakenAt));
+                file.LastWriteTimeUtc, file.Length, header?.DayLong, backups.Count, backups.FirstOrDefault()?.TakenAt.ToUniversalTime()));
         }
         var root = SaveBackups.Root(paths);
         foreach (var dir in Directory.Exists(root) ? Directory.GetDirectories(root) : [])
         {
             var name = Path.GetFileName(dir);
             if (names.Contains(name) || SaveBackups.List(paths, name) is not { Count: > 0 } backups) continue;
-            entries.Add(new Entry(LaunchHistory.Code(name), false, IsSelected(name), Backups: backups.Count, NewestBackup: backups[0].TakenAt));
+            entries.Add(new Entry(LaunchHistory.Code(name), false, IsSelected(name), Backups: backups.Count, NewestBackupUtc: backups[0].TakenAt.ToUniversalTime()));
         }
         return entries;
     }
