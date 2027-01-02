@@ -196,6 +196,8 @@ public sealed class ProfileChangeLogTests
         var lines = Lines(profile);
         Assert.Equal(2, lines.Count);
         Assert.All(lines, l => Assert.Equal(("host options", "server not running"), (l.By, l.Note)));
+        // The first Apply stores all the options; only the one that changed is named.
+        Assert.EndsWith(".AwaySummary", Assert.Single(lines[0].Settings!));
         Assert.EndsWith(".BothPerks", Assert.Single(lines[1].Settings!));
     }
 
