@@ -6,6 +6,7 @@ using ModderLords.Core.Launch;
 using ModderLords.Core.Modules;
 using ModderLords.Core.Profiles;
 using ModderLords.Core.Saves;
+using ModderLords.Core.Support;
 
 namespace ModderLords.App.ViewModels;
 
@@ -425,7 +426,11 @@ public partial class ProfilesViewModel : ObservableObject
         do { suggested = $"{row.Name} {n++}"; } while (ProfileStore.Exists(suggested));
         if (AskName(Loc.T("Name the copy"), suggested, null, s => ProfileStore.NameProblem(s)) is not { } name) return;
         // A verified profile's copy is the user's own: its mods are theirs to change.
-        if (row.Verified is { } entry) ProfileStore.Save(VerifiedProfiles.ToProfile(entry, name, _main.Profile, row.Checks, ownCopy: true));
+        if (row.Verified is { } entry)
+        {
+            ProfileStore.Save(VerifiedProfiles.ToProfile(entry, name, _main.Profile, row.Checks, ownCopy: true));
+            ProfileChangeLog.Did(name, "copy a profile", "from the verified profile " + LaunchHistory.Code(row.Name));
+        }
         // The open profile's copy carries its unsaved edits, as a copy of what is on screen.
         else if (row.IsCurrent) { _main.SaveCurrentAs(name); }
         else ProfileStore.Duplicate(row.Name, name);

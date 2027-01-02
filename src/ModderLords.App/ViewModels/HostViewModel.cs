@@ -314,16 +314,31 @@ public partial class HostViewModel : ObservableObject
     {
         var was = Profile.SaveName;
         if (DifferentSaveCheck.ToContinue(LaunchHistory.Load(), Profile.Name, was, Saves.Select(s => s.Name).ToList()) is not { } last) return;
-        SelectedSave = Saves.First(s => s.Name == last);
+        ChooseSave(Saves.First(s => s.Name == last), "opening ModderLords");
         // Short: the status line is cut off in a narrow window. The Console has the whole of it.
         Main.Status = string.IsNullOrWhiteSpace(was) ? Loc.F("Continuing '{0}'", last) : Loc.F("Continuing '{0}', not '{1}'", last, was);
         AddLine(LogCategory.Tool, $"[ModderLords] Launch server continues '{last}', the save this profile launched last"
             + (string.IsNullOrWhiteSpace(was) ? "" : $". '{was}' was picked; pick it on the Saves tab to host it instead"));
     }
 
+    private string _saveChosenBy = SavesList;
+    private const string SavesList = "Saves list";
+
+    /// <summary>Selects a save for the host, and says so in the change log: it would read as the host's own click.</summary>
+    private void ChooseSave(SaveRow? row, string by)
+    {
+        _saveChosenBy = by;
+        try { SelectedSave = row; }
+        finally { _saveChosenBy = SavesList; }
+    }
+
     partial void OnSelectedSaveChanged(SaveRow? value)
     {
-        if (value is not null) Profile.SaveName = value.Name;
+        if (value is not null)
+        {
+            ProfileChangeLog.SaveChosen(Profile.Name, _saveChosenBy, Profile.SaveName, value.Name);
+            Profile.SaveName = value.Name;
+        }
         OnPropertyChanged(nameof(Profile));
         UpdateSaveDiff();
     }
@@ -612,7 +627,7 @@ public partial class HostViewModel : ObservableObject
             AddLine(LogCategory.Tool, $"[ModderLords] imported '{name}' into {paths.SavesDir}");
             AddLine(LogCategory.Tool, "[ModderLords] " + SessionLine(r));
             RefreshSaves(paths);
-            SelectedSave = Saves.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            ChooseSave(Saves.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)), "import a save");
             Status = Loc.F("Imported save '{0}'", name);
             return true;
         }
@@ -740,6 +755,7 @@ public partial class HostViewModel : ObservableObject
                 if (raw != row.Original) changes.Add((row.Path, raw));
             }
             var n = Coop.Config.ModConfig.Apply(paths, changes);
+            if (n > 0) ProfileChangeLog.SettingsChanged(Profile.Name, "gameplay settings", changes.Select(c => c.Item1), IsRunning ? "server running" : "server not running");
             Status = n == 0 ? Loc.T("Gameplay settings unchanged") : Loc.F("Saved {0} gameplay setting(s) to mod-config.json", n) + (IsRunning ? Loc.T(" (applies on next server start)") : "");
             LoadGameplay();
         }

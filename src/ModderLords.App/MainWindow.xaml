@@ -569,7 +569,8 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
                         <TextBlock Text="{l:T 'Save to host:'}" VerticalAlignment="Center" />
-                        <TextBox Width="260" Margin="6,0" Text="{Binding Profile.SaveName, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBox Width="260" Margin="6,0" Text="{Binding Profile.SaveName, UpdateSourceTrigger=PropertyChanged}"
+                                 GotKeyboardFocus="SaveName_GotKeyboardFocus" LostKeyboardFocus="SaveName_LostKeyboardFocus" />
                         <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource MutedForeground}" Text="{l:T 'Launch server hosts the save picked here. For a new world, use Create new world beside Launch server.'}" />
                     </StackPanel>
                     <!-- Seeding from the game: the server can only ever create a vanilla world, so a world containing

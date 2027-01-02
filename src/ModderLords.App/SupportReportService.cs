@@ -14,6 +14,7 @@ using ModderLords.Core.Support;
 using ModderLords.Coop.Compat;
 using ModderLords.Coop.Config;
 using ModderLords.Coop.Launch;
+using ModderLords.Coop.Saves;
 
 namespace ModderLords.App;
 
@@ -201,6 +202,9 @@ internal static class SupportReportService
         if (Environment.MachineName.Length >= 4) secrets.Add(Environment.MachineName);
         AddStructuredConfiguration(serverPaths, generated, warnings, new SupportRedactor(tokens, secrets));
         AddServerDetails(profile, serverPaths, generated);
+        if (serverPaths is not null)
+            generated.Add(new SupportGeneratedText(SaveListReport.ArchiveName,
+                SaveListReport.Describe(serverPaths, profile.SaveName, !string.IsNullOrWhiteSpace(profile.Server.RemoteHost)), 100, true));
         generated.Add(new SupportGeneratedText("decisions.json", DecisionRecord.ToJson(), 100, true));
         var launches = LaunchHistory.Load();
         var since = new[] { LaunchRecord.Server, LaunchRecord.Game }.Select(k => LaunchComparison.For(launches, k)?.Describe()).OfType<string>().ToList();

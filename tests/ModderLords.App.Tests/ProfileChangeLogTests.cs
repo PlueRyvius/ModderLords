@@ -147,6 +147,76 @@ public sealed class ProfileChangeLogTests
         Assert.Contains(SupportReportService.Capture(main).Sources, s => s.Path == ProfileChangeLog.FilePath);
     }
 
+    /// <summary>A host's world was "lost" because another save got picked while the server ran, and nothing said so.</summary>
+    [Fact]
+    public void Picking_another_save_is_logged_at_once_as_codes()
+    {
+        var profile = New();
+        profile.SaveName = "Newest world";
+        var host = new MainViewModel(false) { Mode = AppMode.Host, Profile = profile }.Host!;
+        var rows = new[] { "Newest world", "Older world" }.Select(n => new SaveRow
+        {
+            Header = new Core.Saves.SaveHeader(n + ".sav", [], new Dictionary<string, string>(), "", "", "", 0, DateTime.UtcNow, 1),
+        }).ToList();
+        host.SelectedSave = rows[0];   // the same save: a refresh of the list, not a pick
+        host.SelectedSave = rows[1];
+
+        var line = Assert.Single(Lines(profile));
+        Assert.Equal(("edited", "Saves list"), (line.Kind, line.By));
+        Assert.Equal(["SaveName"], line.Settings);
+        Assert.Equal(Core.Support.LaunchHistory.Code("Older world"), line.Save);
+        Assert.Equal("was " + Core.Support.LaunchHistory.Code("Newest world"), line.Note);
+        Assert.DoesNotContain("Older world", Text());
+    }
+
+    [Fact]
+    public void Settings_outside_the_profile_are_named_and_a_long_list_is_cut()
+    {
+        var profile = New();
+        ProfileChangeLog.SettingsChanged(profile.Name, "gameplay settings", []);
+        ProfileChangeLog.SettingsChanged(profile.Name, "gameplay settings", Enumerable.Range(0, 60).Select(i => "s" + i), "server running");
+        var line = Assert.Single(Lines(profile));
+        Assert.Equal(ProfileChangeLog.MaxSettings + 1, line.Settings!.Count);
+        Assert.Equal("and 10 more", line.Settings[^1]);
+        Assert.Equal("server running", line.Note);
+    }
+
+    [Fact]
+    public void Mod_settings_changed_and_cleared_with_no_server_are_logged_by_name_only()
+    {
+        var profile = New();
+        var live = new LiveSettingsViewModel();
+        live.OnProfileSelected(profile.Name);
+        live.AwaySummary = !live.AwaySummary;
+        live.ApplyHostOptionsCommand.Execute(null);
+        live.BothPerks = !live.BothPerks;
+        live.ApplyHostOptionsCommand.Execute(null);
+        live.ApplyHostOptionsCommand.Execute(null);   // nothing new
+
+        var lines = Lines(profile);
+        Assert.Equal(2, lines.Count);
+        Assert.All(lines, l => Assert.Equal(("host options", "server not running"), (l.By, l.Note)));
+        Assert.EndsWith(".BothPerks", Assert.Single(lines[1].Settings!));
+    }
+
+    [Fact]
+    public void Copying_and_restoring_a_profile_are_logged()
+    {
+        var profile = New();
+        ProfileStore.Save(profile);
+        var copy = new Profile { Name = profile.Name + " copy" };
+        ProfileStore.Duplicate(profile.Name, copy.Name);
+        ProfileStore.Restore(ProfileStore.Delete(copy.Name)!);
+
+        var did = Lines(copy).Where(l => l.Kind == "did").ToList();
+        Assert.Equal(["copy a profile", "restore a deleted profile"], did.Select(l => l.By));
+        Assert.Equal("from " + Code(profile), did[0].Note);
+    }
+
+    [Fact]
+    public void An_import_of_compat_records_names_the_mods_it_changed() =>
+        Assert.Equal("added A, B; updated none; kept 1", MainViewModel.ImportedRecords(new(["A", "B"], [], ["C"])));
+
     [Fact]
     public void Only_the_drop_down_says_a_role_was_chosen()
     {

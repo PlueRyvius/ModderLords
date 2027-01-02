@@ -808,6 +808,7 @@ public partial class MainViewModel : ObservableObject
         copy.Name = name;
         copy.Pinned = false;
         ProfileStore.Save(copy);
+        ProfileChangeLog.Did(name, "copy a profile", "from " + LaunchHistory.Code(Profile.Name) + ", with what was on screen");
         LoadProfileList();
         SelectedProfileName = Profile.Name;
     }
@@ -1588,6 +1589,7 @@ public partial class MainViewModel : ObservableObject
             if (win.RemoveLocal)
             {
                 CompatDb.RemoveLocal(CompatDb.LocalPath, SelectedMod.Id);
+                ProfileChangeLog.Did(Profile.Name, "remove a compat record", SelectedMod.Id);
                 RefreshCompatBadges();
                 Status = Loc.F("{0}: local record removed", SelectedMod.Id) + (SelectedMod.Compat.Source == CompatSource.Bundled ? Loc.T(", showing the bundled one") : "");
             }
@@ -1596,6 +1598,7 @@ public partial class MainViewModel : ObservableObject
                 // Only what differs from the bundled record is stored. The dialog edits the effective record, and saving
                 // that whole would pin today's bundled values in the local file, hiding every later bundled fix.
                 CompatDb.SaveLocal(CompatDb.LocalPath, part);
+                ProfileChangeLog.Did(Profile.Name, "edit a compat record", $"{SelectedMod.Id}: {win.Result.Verdict}, role {win.Result.DefaultRole?.ToString() ?? "not set"}");
                 RefreshCompatBadges();
                 Status = Loc.F("{0}: recorded as {1} in {2}", SelectedMod.Id, SelectedMod.CompatText, CompatDb.LocalPath);
             }
@@ -1603,6 +1606,7 @@ public partial class MainViewModel : ObservableObject
             {
                 // Nothing differs from the bundled record, so there is nothing of the user's to keep.
                 CompatDb.RemoveLocal(CompatDb.LocalPath, SelectedMod.Id);
+                ProfileChangeLog.Did(Profile.Name, "edit a compat record", SelectedMod.Id + ": same as the bundled one, none kept");
                 RefreshCompatBadges();
                 Status = Loc.F("{0}: same as the bundled record, no local record kept", SelectedMod.Id);
             }
@@ -1881,6 +1885,14 @@ public partial class MainViewModel : ObservableObject
         return proofs.Count;
     }
 
+    /// <summary>Which mods' records an import changed, for the change log: the first few by id, and how many were kept.</summary>
+    internal static string ImportedRecords(CompatDb.ImportResult r)
+    {
+        static string Ids(IReadOnlyCollection<string> ids) => ids.Count == 0 ? "none"
+            : string.Join(", ", ids.Take(20)) + (ids.Count > 20 ? $" and {ids.Count - 20} more" : "");
+        return $"added {Ids(r.Added)}; updated {Ids(r.Updated)}; kept {r.Kept.Count}";
+    }
+
     [RelayCommand]
     private void ImportCompat()
     {
@@ -1889,6 +1901,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var r = CompatDb.ImportLocal(CompatDb.LocalPath, File.ReadAllText(dlg.FileName));
+            ProfileChangeLog.Did(Profile.Name, "import compat records", ImportedRecords(r));
             RefreshCompatBadges();
             if (r.Added.Count > 0) Messages.Add("compat import: added " + string.Join(", ", r.Added));
             if (r.Updated.Count > 0) Messages.Add("compat import: updated " + string.Join(", ", r.Updated));

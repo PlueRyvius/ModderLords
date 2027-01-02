@@ -854,7 +854,9 @@ added. Many of these never show up in a log, so a report without them can't expl
 names the Coop server that actually runs, with its own Coop and game versions, which can differ from the player's.
 It also lists your last 50 launches of the server and the game: which mods ran, with which version and role, whether
 their files changed, and how each launch ended. And it has the order you did things in, such as changing a role,
-loading an older save or updating ModderLords. Saves and profiles are short codes there, and players are never named.
+picking another save to host, changing settings (which ones, not their values), copying or restoring a profile, editing
+a compat record, loading an older save or updating ModderLords. For a host it lists every save the server has, with when
+it was last written and how many backups there are, so a "lost" world can be found. Saves and profiles are short codes there, and players are never named.
 Nothing to do: this is collected as you use the app, and stays on this PC unless you send a report. The same list shows under **What ModderLords chose for you**
 in this window, so you can read it before sending anything; it only appears when there is something on it.
 
@@ -1570,9 +1572,18 @@ their roles; the Role drop-down and adding dropped mods write a line of their ow
 file that something else changed since this process last read or wrote it, such as a second copy of ModderLords. Profiles
 are short codes rather than names, and settings other than the mods' are named without values. Lines of kind `did` give
 the order of events: launching and stopping the server, starting the game, loading an older version of a save,
-importing a save or a mod list, renaming or deleting a profile, and updating ModderLords (`ProfileChangeLog.Did`). Their
-save codes match the launch history's. It starts afresh past
+importing a save or a mod list, renaming, copying, deleting or restoring a profile, editing, removing or importing compat
+records, and updating ModderLords (`ProfileChangeLog.Did`). Their
+save codes match the launch history's. The save to host gets a line as soon as it changes (`SaveChosen`), with the old
+and new codes and whether the list, the name box (once, on leaving it) or ModderLords chose it. Settings kept outside the
+profile, which are the gameplay settings, a mod's own and the Host tab's options, are named when saved or cleared, never
+with values (`SettingsChanged`). It starts afresh past
 256 KB, the old file kept as `profile-changes.old.jsonl`, and the bundle carries both beside the decision record.
+
+**The list of saves** (`Coop/Saves/SaveListReport.cs`, `saves.json` in the bundle) has every save in the server's folder
+under the same codes: last written, size, campaign day, whether it is the selected one, whether its header can be read
+(the Saves tab leaves out one that can't), and its backups. A save with only backups left is listed too. For a server on
+another machine it says so, since these are this PC's saves.
 
 **The launch history** (`Core/Support/LaunchHistory.cs`, `logs\launch-history.json`) keeps the last 50 server and game
 launches, because launch logs are large and a report carries only the newest few. An entry holds the versions, each mod

@@ -60,6 +60,32 @@ public static class ProfileChangeLog
         Safely(() => Append(New("edited", profileName, by) with { Note = note }));
 
     /// <summary>
+    /// The save to host changed: picked in the list, typed, or chosen by the app. A host's world was "lost" because this
+    /// happened while another one ran, and the log had only the next save of the profile. Both saves are codes.
+    /// </summary>
+    public static void SaveChosen(string profileName, string by, string? from, string? to) => Safely(() =>
+    {
+        static string? Code(string? save) => string.IsNullOrWhiteSpace(save) ? null : Support.LaunchHistory.Code(save);
+        if (Code(from) == Code(to)) return;
+        Append(New("edited", profileName, by) with { Settings = ["SaveName"], Save = Code(to), Note = "was " + (Code(from) ?? "none") });
+    });
+
+    /// <summary>At most this many settings are named in one line; the rest are counted.</summary>
+    public const int MaxSettings = 50;
+
+    /// <summary>
+    /// Settings kept outside the profile file (gameplay settings, a mod's own) were changed. By name only: a value can
+    /// be a password.
+    /// </summary>
+    public static void SettingsChanged(string profileName, string by, IEnumerable<string> settings, string? note = null) => Safely(() =>
+    {
+        var names = settings.ToList();
+        if (names.Count == 0) return;
+        if (names.Count > MaxSettings) names = [.. names.Take(MaxSettings), $"and {names.Count - MaxSettings} more"];
+        Append(New("edited", profileName, by) with { Settings = names, Note = note });
+    });
+
+    /// <summary>
     /// Someone did something that matters when a problem is put in order: launched, stopped, loaded an older save. The
     /// note is ours, never anything typed; a save is written as a code (<see cref="Support.LaunchHistory.Code"/>).
     /// </summary>
